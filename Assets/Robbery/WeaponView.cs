@@ -200,11 +200,7 @@ namespace RobAndRepeat
             if (switching || firing || reloading || equipped != Slot.R19) return;
             reloadTime = 0;
             reloading = true;
-            if (reloadSound.clip)
-            {
-                reloadSound.pitch = reloadSound.clip.length / ReloadDuration;
-                reloadSound.Play();
-            }
+            if (reloadSound.clip) reloadSound.Play();
             magazine.gameObject.SetActive(true);
         }
 
