@@ -65,7 +65,7 @@ namespace RobAndRepeat
             shopMusic.clip = Resources.Load<AudioClip>(withCash ? "Audio/ExitWithCash" : "Audio/ExitEmpty");
             if (!shopMusic.clip) yield break;
 
-            float level = shopMusic.volume * (withCash ? 1f : .75f);
+            float level = shopMusic.volume * (withCash ? 1.2f : .9f);
             shopMusic.volume = level;
             shopMusic.Play();
             // Results freeze game time. Fade before scene unload even on an early replay.
