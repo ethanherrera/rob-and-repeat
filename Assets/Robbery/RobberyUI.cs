@@ -64,7 +64,7 @@ namespace RobAndRepeat
                 GUI.DrawTexture(new Rect(-2,-2,4,4),Texture2D.whiteTexture,
                     ScaleMode.StretchToFill,true,0,Paper,0,2);
             }
-            DrawAwareness(scale);
+            if (!store.Health.Dead) DrawAwareness(scale);
             float left = -Screen.width/(2*scale)+26, top = -Screen.height/(2*scale)+24;
             Panel(left,top,104,44,Dark);
             Text(left,top,104,44,"$"+bag.Value,22,Mint);
@@ -84,12 +84,12 @@ namespace RobAndRepeat
             }
             if (warning <= 0 && !focused) return;
             Panel(-134,173,268,46,Dark);
-            if (warning > 0 || taken == 8)
+            if (warning > 0 || LootEmpty)
                 Text(-134,173,268,46,warning > 0 ? message : "Register empty",18,Paper);
             else
             {
                 if (opened) Text(-90,173,48,46,"Hold",17,Paper);
-                string action = store.Directed ? "Take pile" : opened ? "Take cash" : "Open register";
+                string action = opened ? "Take cash" : "Open register";
                 Hint(opened ? -34 : -83,196,"E",action);
             }
             if (elapsed > 0) Panel(-134,219,268*Mathf.Clamp01(elapsed/LootDuration),4,Mint);

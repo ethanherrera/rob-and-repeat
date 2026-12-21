@@ -8,7 +8,7 @@ namespace RobAndRepeat
         Task task;
         Transform mover;
         BoxCollider pile;
-        int placed, collected;
+        int placed, collected, heldPileSize;
         float panicTime, pickupTime;
         bool carrying;
         Vector3 pickupFrom, releaseFrom;
@@ -17,7 +17,7 @@ namespace RobAndRepeat
         static readonly Vector3 WorkPoint = new(1.70f, 0, 1.47f);
         static readonly Vector3 Corner = new(4.12f, 0, 3.92f);
         static readonly Vector3 PileCenter = new(2.23f, 1.09f, .45f);
-        public bool Directed => task != Task.Waiting;
+        public bool Directed => !Health.Dead && task != Task.Waiting;
         public bool DrawerOpened { get; private set; }
         public int CounterStacks => placed - collected;
         public bool CashAvailable => CounterStacks > 0;
@@ -28,22 +28,37 @@ namespace RobAndRepeat
         public ActorVision CashierVision => cashierVision ??= new ActorVision();
         public Vector3 AlertAnchor => head.position + Vector3.up * .40f;
 
+        void BindEyes()
+        {
+            if (head) return;
+            head = Cashier.transform.Find("Torso/Head");
+            leftEye = head.Find("EyeL");
+            rightEye = head.Find("EyeR");
+        }
+
+        public void ReactToAttack(bool gunshot, Vector3 weaponPosition)
+        {
+            if (Health.Dead || Cashier.IsPanicked) return;
+            BindEyes();
+            if (gunshot || CanSeeWeapon(weaponPosition)) Cashier.Attacked();
+        }
+
         public void ObserveWeapon(bool gunVisible, Vector3 gunPosition, float dt)
         {
-            if (!head)
-            {
-                head = Cashier.transform.Find("Torso/Head");
-                leftEye = head.Find("EyeL");
-                rightEye = head.Find("EyeR");
-            }
+            if (Health.Dead) return;
+            BindEyes();
             var vision = CashierVision;
             if (Cashier.IsPanicked) vision.Confirm();
+            bool seen = gunVisible && !vision.Confirmed && CanSeeWeapon(gunPosition);
+            if (vision.Advance(seen, dt)) Cashier.Threaten();
+        }
+
+        bool CanSeeWeapon(Vector3 position)
+        {
             Vector3 eyes = (leftEye.position + rightEye.position) * .5f;
             // Use the animated face direction without relying on the FBX's local axes.
             Vector3 forward = Vector3.ProjectOnPlane(eyes - head.position, Vector3.up);
-            bool seen = gunVisible && !vision.Confirmed &&
-                ActorVision.CanSee(eyes, forward, gunPosition, cashierBody);
-            if (vision.Advance(seen, dt)) Cashier.Threaten();
+            return ActorVision.CanSee(eyes, forward, position, cashierBody);
         }
 
         void SetUpCashier()
@@ -60,6 +75,7 @@ namespace RobAndRepeat
 
         void OnEnable()
         {
+            ApplySignMaterial();
             if (!Cashier) return;
             Cashier.DrawerOpened += OpenTill;
             Cashier.ItemPickedUp += PickUp;
@@ -74,24 +90,24 @@ namespace RobAndRepeat
             Cashier.ItemPlaced -= Place;
         }
 
-        public bool IsAimingAtCashier(Ray aim) => !Directed && Physics.Raycast(aim, out var hit, 2.5f,
+        public bool IsAimingAtCashier(Ray aim) => !Health.Dead && !Directed && Physics.Raycast(aim, out var hit, 2.5f,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide) && hit.collider == cashierBody;
 
         public void Threaten(int taken)
         {
-            if (Directed) return;
+            if (Health.Dead || Directed) return;
             task = Task.Threatened;
             placed = collected = taken;
             Cashier.Threaten();
         }
 
-        void OpenTill() => DrawerOpened = true;
+        void OpenTill() { if (!Health.Dead) DrawerOpened = true; }
 
         // Indices below collected are in the player's possession or discarded.
         // [collected, placed) is on the counter. Only placed can be in the hand.
         void PickUp()
         {
-            if (task != Task.Emptying || placed >= bundles.Length) return;
+            if (Health.Dead || task != Task.Emptying || placed >= bundles.Length) return;
             pickupFrom = bundles[placed].position;
             pickupTime = Time.time;
             carrying = true;
@@ -109,6 +125,22 @@ namespace RobAndRepeat
             if (placed == bundles.Length) task = Task.AfterTransfer;
         }
 
+        public void CollectCounterStack()
+        {
+            if (!CashAvailable) return;
+            // Keep the initial aim area until release, even as the stack shrinks.
+            heldPileSize = Mathf.Max(heldPileSize, CounterStacks);
+            collected++;
+            ArrangeCash();
+        }
+
+        public void ReleasePile()
+        {
+            if (heldPileSize == 0) return;
+            heldPileSize = 0;
+            ArrangeCash();
+        }
+
         void ArrangeCash()
         {
             int count = placed - collected;
@@ -116,6 +148,7 @@ namespace RobAndRepeat
             if (count == 0) return;
             for (int i = 0; i < count; i++)
                 bundles[collected+i].position = PileSlot(i);
+            count = Mathf.Max(count, heldPileSize);
             float height = .069f * ((count+3)/4);
             pile.size = new Vector3(count == 1 ? .17f : .36f, height, count <= 2 ? .21f : .43f);
             pile.transform.position = PileCenter + new Vector3(count > 1 ? .09f : 0, height/2, count > 2 ? -.11f : 0);

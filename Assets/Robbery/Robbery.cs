@@ -6,7 +6,8 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery : MonoBehaviour
     {
-        float LootDuration => store.Directed ? .30f : .75f;
+        bool targetingPile;
+        float LootDuration => targetingPile ? .15f : .75f;
         const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
         const float CrouchFov = 62f, WalkFov = 64f, SprintFov = 74f;
         Camera view;
@@ -47,12 +48,14 @@ namespace RobAndRepeat
             var hand = new GameObject("Weapon View");
             hand.transform.SetParent(transform, false);
             weapons = hand.AddComponent<WeaponView>();
+            weapons.Impact += ResolveImpact;
             hasFocus = Application.isFocused;
             SetMode(ScreenMode.Playing);
         }
 
         void SetMode(ScreenMode next)
         {
+            if (store) store.ReleasePile();
             mode = next;
             jumpRemaining = 0;
             sprinting = false;
@@ -83,6 +86,7 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
+            if (weapons) weapons.Impact -= ResolveImpact;
             Time.timeScale = 1;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -98,24 +102,24 @@ namespace RobAndRepeat
                 Restart();
                 return;
             }
+            weapons.Impact += ResolveImpact;
             hasFocus = Application.isFocused;
             view = GetComponent<Camera>();
             view.nearClipPlane = .03f;
             SetMode(mode);
         }
 
+        // The first-person mesh is compressed into the camera. Sight tests use
+        // a stable weapon point inside the player capsule for both weapon types.
+        Vector3 WeaponPosition => transform.position + transform.right * .10f +
+            transform.forward * .18f - Vector3.up * .23f;
+
         void LateUpdate()
         {
             float eye = player.height - .18f;
             transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
             if (mode == ScreenMode.Playing && hasFocus)
-            {
-                // The first-person mesh is scaled into the camera for rendering. Use a
-                // stable weapon point inside the player radius for cover and crouching.
-                var gun = transform.position + transform.right * .10f +
-                    transform.forward * .18f - Vector3.up * .23f;
-                store.ObserveWeapon(weapons.HasGunEquipped, gun, Time.deltaTime);
-            }
+                store.ObserveWeapon(weapons.HasGunEquipped, WeaponPosition, Time.deltaTime);
             // Match the subtle zoom to the camera's vertical crouch transition.
             float stance = Mathf.InverseLerp(CrouchHeight, StandingHeight, transform.localPosition.y + .18f);
             float target = sprinting ? SprintFov : Mathf.Lerp(CrouchFov, WalkFov, stance);
@@ -174,9 +178,6 @@ namespace RobAndRepeat
             if (key.digit1Key.wasPressedThisFrame) weapons.Select(false);
             else if (key.digit2Key.wasPressedThisFrame) weapons.Select(true);
             if (key.rKey.wasPressedThisFrame) weapons.Reload();
-            UpdateAttack(mouse.rightButton.wasPressedThisFrame, mouse.leftButton.wasPressedThisFrame,
-                mouse.leftButton.isPressed);
-
             var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : mouse.delta.ReadValue() * .105f;
             yaw += delta.x;
             pitch = Mathf.Clamp(pitch - delta.y, -82, 82);
@@ -193,6 +194,8 @@ namespace RobAndRepeat
             MovePlayer(player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
                 key.spaceKey.wasPressedThisFrame, Time.deltaTime);
 
+            UpdateAttack(mouse.rightButton.wasPressedThisFrame, mouse.leftButton.wasPressedThisFrame,
+                mouse.leftButton.isPressed);
             Tick(Time.deltaTime, key.eKey.wasPressedThisFrame, key.eKey.isPressed, key.fKey.wasPressedThisFrame);
         }
 
@@ -201,7 +204,14 @@ namespace RobAndRepeat
             bool attacked = secondary ? weapons.Attack(true)
                 : primary ? weapons.Attack(false)
                 : held && weapons.TryFire();
-            if (attacked) store.Cashier.Attacked();
+            if (attacked) store.ReactToAttack(weapons.HasGunEquipped, WeaponPosition);
+        }
+
+        void ResolveImpact(StrikeKind strike)
+        {
+            if (mode != ScreenMode.Playing) return;
+            store.Strike(new Ray(transform.position, transform.forward), strike);
+            if (store.Health.Dead) canCompliment = canThreaten = false;
         }
 
         void SetCrouch(bool low)
@@ -270,11 +280,14 @@ namespace RobAndRepeat
                 store.Cashier.Talk();
                 canCompliment = false;
             }
-            else if (!opened && pressed && store.CanInteract(ray, false)) opened = true;
+            else if (!opened && pressed && store.CanInteract(ray, false, out _)) opened = true;
             store.UpdateDrawer(opened, taken, dt);
-            focused = store.CanInteract(ray, opened);
+            bool previousPile = targetingPile;
+            focused = store.CanInteract(ray, opened, out targetingPile);
+            if (targetingPile != previousPile) { elapsed = 0; blocked = false; }
+            if (!held || !focused || !targetingPile) store.ReleasePile();
             if (!held || !focused) { elapsed = 0; blocked = false; }
-            if (!opened || !focused || !held || taken >= 8 || blocked) return;
+            if (!opened || !focused || !held || LootEmpty || blocked) return;
             if (!bag.FindSpace(out _))
             {
                 Notify("No space in inventory");
@@ -284,24 +297,16 @@ namespace RobAndRepeat
             }
             elapsed += dt;
             if (elapsed < LootDuration) return;
-            if (store.Directed)
-            {
-                elapsed = 0;
-                taken += bag.PackUpTo(store.CounterStacks);
-                store.UpdateDrawer(true, taken, 0);
-                focused = store.CashAvailable;
-                if (focused)
-                {
-                    Notify("No space in inventory");
-                    blocked = true;
-                }
-                return;
-            }
             elapsed -= LootDuration;
-            if (bag.Pack()) taken++;
+            if (!bag.Pack()) return;
+            taken++;
+            if (targetingPile) store.CollectCounterStack();
             store.UpdateDrawer(true, taken, 0);
-            if (taken == 8) elapsed = 0;
+            if (targetingPile && !store.CashAvailable) focused = false;
+            if (!focused || LootEmpty) elapsed = 0;
         }
+
+        bool LootEmpty => !targetingPile && taken + store.CounterStacks >= 8;
 
         void Notify(string text) { message = text; warning = 1.75f; }
         void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);

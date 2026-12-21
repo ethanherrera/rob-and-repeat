@@ -8,6 +8,7 @@ namespace RobAndRepeat
     {
         Transform drawer, till;
         Renderer digits;
+        Material worldText;
         const float DrawerTravel = .56f;
         BoxCollider registerBase, registerBody, cashTray, drawerFront;
         public bool HasRegister => digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
@@ -115,8 +116,8 @@ namespace RobAndRepeat
                     lamp.intensity = 4;
                     lamp.color = new Color(1,.97f,.9f);
                 }
-            Sign("COLD DRINKS", -.6f,2.97f,4.73f,.059f,new Color(.06f,.23f,.21f));
-            var display = Sign("0.00",1.62f,1.614f,.30f,.011f,new Color(.65f,1,.43f));
+            Sign("COLD DRINKS", -.6f,2.97f,4.795f,.059f,new Color(.06f,.23f,.21f));
+            var display = Sign("0.00",1.53f,1.629f,.307f,.011f,new Color(.65f,1,.43f));
             display.SetParent(till, true);
             digits = display.GetComponent<Renderer>();
             till.SetPositionAndRotation(new Vector3(3.06f,0,.50f), Quaternion.Euler(0,180,0));
@@ -124,10 +125,22 @@ namespace RobAndRepeat
 
         void LateUpdate()
         {
+            UpdateFlash();
             FollowHand();
-            // TextMesh draws through the casing unless hidden on the customer side.
-            if (digits == null) return;
-            digits.enabled = Vector3.Dot(transform.position - digits.transform.position, till.forward) < 0;
+        }
+
+        void ApplySignMaterial()
+        {
+            if (worldText || !digits) return;
+            // Both TextMeshes use the same built-in font. Leave its shared UI material intact.
+            worldText = new Material(Resources.Load<Shader>("WorldText"));
+            worldText.mainTexture = digits.GetComponent<TextMesh>().font.material.mainTexture;
+            foreach (var sign in root.GetComponentsInChildren<TextMesh>())
+            {
+                var surface = sign.GetComponent<Renderer>();
+                surface.sharedMaterial = worldText;
+                surface.enabled = true;
+            }
         }
 
         Transform Sign(string text, float x, float y, float z, float size, Color color)
@@ -160,13 +173,14 @@ namespace RobAndRepeat
             return collider;
         }
 
-        public bool CanInteract(Ray aim, bool open)
+        public bool CanInteract(Ray aim, bool open, out bool targetingPile)
         {
-            if (Directed) return CashAvailable && Physics.Raycast(aim, out var cashHit, 2.2f,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide) && cashHit.collider == pile;
-            if (open && travel < DrawerTravel) return false;
-            if (!Physics.Raycast(aim, out var hit, 1.8f, Physics.DefaultRaycastLayers,
+            targetingPile = false;
+            if (!Physics.Raycast(aim, out var hit, 2.2f, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Collide)) return false;
+            targetingPile = hit.collider == pile && CashAvailable;
+            if (targetingPile) return true;
+            if (Directed || hit.distance > 1.8f || (open && travel < DrawerTravel)) return false;
             if (open) return hit.collider == cashTray && hit.normal.y > .99f;
             return (hit.collider == registerBase || hit.collider == registerBody)
                 && Vector3.Dot(hit.normal, till.forward) < -.99f;
@@ -174,23 +188,21 @@ namespace RobAndRepeat
 
         public void UpdateDrawer(bool open, int taken, float dt)
         {
-            if (Directed && collected != taken)
-            {
-                collected = taken;
-                ArrangeCash();
-            }
-            if (dt > 0) AdvanceCashier(dt);
+            if (dt > 0 && Directed) AdvanceCashier(dt);
             travel = Mathf.MoveTowards(travel, open ? DrawerTravel : 0, dt * 2.6f);
             drawer.localPosition = Vector3.back * travel;
             for (int i = 0; i < bundles.Length; i++)
             {
-                bundles[i].gameObject.SetActive(i >= taken);
+                // A stopped transfer can leave loot in both the drawer and the pile.
+                bool visible = i < placed ? i >= collected : i >= taken + CounterStacks;
+                bundles[i].gameObject.SetActive(visible);
             }
             cashTray.enabled = drawerFront.enabled = travel >= DrawerTravel;
         }
 
         void OnDestroy()
         {
+            if (worldText) Destroy(worldText);
             if (materialsToRelease == null) return;
             foreach (var material in materialsToRelease) Object.Destroy(material);
         }

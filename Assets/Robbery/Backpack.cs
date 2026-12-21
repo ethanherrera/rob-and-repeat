@@ -36,19 +36,16 @@ namespace RobAndRepeat
 
         public bool Pack()
         {
-            if (!FindSpace(out var area)) return false;
-            slots.Add(area);
-            return true;
-        }
-
-        public int PackUpTo(int available)
-        {
-            // A first-fit placement can strand two separate cells. Try both orientations
-            // without moving existing items. The 4x3 bag bounds the search to six stacks.
-            int limit = Mathf.Min(available, Columns * Rows / 2 - Count);
-            for (int count = limit; count > 0; count--)
-                if (TryPack(count, 0)) return count;
-            return 0;
+            // Plan around existing stacks so this pickup won't strand free cells.
+            // Keep just the first placement, even when several stacks would fit.
+            int before = Count;
+            for (int count = Columns * Rows / 2 - before; count > 0; count--)
+            {
+                if (!TryPack(count, 0)) continue;
+                slots.RemoveRange(before + 1, count - 1);
+                return true;
+            }
+            return false;
         }
 
         bool TryPack(int remaining, int start)

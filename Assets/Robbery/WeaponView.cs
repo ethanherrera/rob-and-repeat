@@ -42,6 +42,7 @@ namespace RobAndRepeat
         static readonly Vector3 GunPosition = new(.143f, -.155f, .37f);
         enum Motion { Idle, Forehand, Backhand, Stab }
         Motion motion, queued;
+        public event System.Action<StrikeKind> Impact;
         bool nextBackhand;
         float time;
         float Duration => motion == Motion.Stab ? .72f : .46f;
@@ -246,6 +247,7 @@ namespace RobAndRepeat
             nextShot = Time.time + ShotInterval;
             firing = true;
             SetFireEffects(true);
+            Impact?.Invoke(StrikeKind.Bullet);
             return true;
         }
 
@@ -279,7 +281,11 @@ namespace RobAndRepeat
         {
             if (motion != Motion.Idle)
             {
+                float contact = motion == Motion.Stab ? .30f : motion == Motion.Forehand ? .20f : .25f;
+                float previous = time;
                 time += Time.deltaTime;
+                if (previous < contact && time >= contact)
+                    Impact?.Invoke(motion == Motion.Stab ? StrikeKind.Stab : StrikeKind.Swing);
                 if (time >= Duration) Begin(queued);
             }
             Vector3 position = gripPosition, angles = gripAngles;
