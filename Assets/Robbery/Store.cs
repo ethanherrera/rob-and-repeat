@@ -25,16 +25,9 @@ namespace RobAndRepeat
         public CashierReactions Cashier { get; private set; }
         BoxCollider cashierBody;
 
-        void Awake()
+        internal static Material[] ApplyPaints(Transform root)
         {
             var paints = new Dictionary<string, Material>();
-            root = Object.Instantiate(Resources.Load<GameObject>("CornerShop")).transform;
-            root.Find("Clerk").gameObject.SetActive(false);
-            Cashier = Instantiate(Resources.Load<GameObject>("CashierActor"), root, false)
-                .GetComponent<CashierReactions>();
-            Cashier.transform.position = new Vector3(2.62f, 0, 1.17f);
-            BuildOffice();
-            duffleModel = Instantiate(Resources.Load<GameObject>("CompactDuffle"),root,false).transform;
             foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
             {
                 var materials = renderer.sharedMaterials;
@@ -60,9 +53,22 @@ namespace RobAndRepeat
                 }
                 renderer.sharedMaterials = materials;
             }
+            var owned = new Material[paints.Count];
+            paints.Values.CopyTo(owned,0);
+            return owned;
+        }
+
+        void Awake()
+        {
+            root = Object.Instantiate(Resources.Load<GameObject>("CornerShop")).transform;
+            root.Find("Clerk").gameObject.SetActive(false);
+            Cashier = Instantiate(Resources.Load<GameObject>("CashierActor"), root, false)
+                .GetComponent<CashierReactions>();
+            Cashier.transform.position = new Vector3(2.62f, 0, 1.17f);
+            BuildOffice();
+            duffleModel = Instantiate(Resources.Load<GameObject>("CompactDuffle"),root,false).transform;
+            materialsToRelease = ApplyPaints(root);
             duffleModel.gameObject.SetActive(false);
-            materialsToRelease = new Material[paints.Count];
-            paints.Values.CopyTo(materialsToRelease,0);
             // The FBX parts share the shop origin. Turn the whole station around
             // the counter centre, keeping interaction surfaces in the same frame.
             till = new GameObject("Checkout").transform;
@@ -238,35 +244,8 @@ namespace RobAndRepeat
             cashTray.enabled = drawerFront.enabled = travel >= DrawerTravel;
         }
 
-        public bool Drop(CharacterController player, bool duffle, int cash)
-        {
-            var size = duffle ? new Vector3(.574f,.26f,.30f) : new Vector3(.16f,.069f,.205f);
-            var origin = player.transform.position + Vector3.up * (player.height * .64f);
-            var facing = player.transform.rotation;
-            // Prefer the space in front. Check the full path before trying a side or rear drop.
-            for (int i = 0; i < 8; i++)
-            {
-                var rotation = facing * Quaternion.Euler(0,45 * (i%2 == 0 ? -i/2 : (i+1)/2),0);
-                var direction = rotation * Vector3.forward;
-                var point = origin + direction * .76f;
-                if (Physics.Raycast(origin,direction,.76f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
-                    || Physics.CheckBox(point,size*.51f,rotation,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                    continue;
-                var item = new GameObject(duffle ? "Dropped duffle" : "Dropped cash");
-                item.transform.SetParent(root,false);
-                item.transform.SetPositionAndRotation(point,rotation);
-                var source = duffle ? duffleModel : safeBundles[0];
-                var model = Instantiate(source,item.transform,true);
-                model.localPosition = Vector3.zero;
-                model.rotation = rotation * source.rotation;
-                model.gameObject.SetActive(true);
-                item.AddComponent<BoxCollider>().size = size;
-                item.AddComponent<DroppedItem>().Release(duffle,cash,player,cashierBody);
-                Physics.SyncTransforms();
-                return true;
-            }
-            return false;
-        }
+        public bool Drop(CharacterController player, bool duffle, int cash) =>
+            DroppedItem.TryDrop(player,duffle,cash,duffle ? duffleModel : safeBundles[0],root,cashierBody);
 
         void OnDestroy()
         {

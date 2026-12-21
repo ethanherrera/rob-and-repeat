@@ -12,11 +12,30 @@ namespace RobAndRepeat
         readonly Texture2D duffle = Resources.Load<Texture2D>("JobUI/Duffle");
         readonly Texture2D bill = Resources.Load<Texture2D>("JobUI/Bill");
         readonly Texture2D stripes = Resources.Load<Texture2D>("JobUI/Stripes");
-        static readonly Rect MoveButton = new(-600,126,416,54);
-        static readonly Rect AllButton = new(-600,196,416,64);
-        static readonly Rect CloseButton = new(458,309,162,54);
-        static readonly Rect RotateButton = new(268,309,171,54);
+        static readonly Rect CashButton = new(-600,86,416,55);
+        static readonly Rect DropButton = new(-600,151,201,53);
+        static readonly Rect DiscardButton = new(-385,151,201,53);
+        static readonly Rect MoveButton = new(-600,217,201,58);
+        static readonly Rect AllButton = new(-385,217,201,58);
+        static readonly Rect CloseButton = new(458,311,162,54);
+        static readonly Rect RotateButton = new(268,311,171,54);
+        static readonly Rect CancelButton = new(-236,59,200,60);
+        static readonly Rect ConfirmButton = new(36,59,200,60);
+        readonly System.Func<bool,int,bool> drop;
+        readonly System.Action pickupSound, fullSound;
+        bool confirming;
+        readonly InteractionUI controls;
+        Texture2D pointerIcon;
+        Rect? pressed;
         GUIStyle label;
+        internal StashScreen(InteractionUI controls, System.Func<bool,int,bool> drop,
+            System.Action pickupSound, System.Action fullSound)
+        {
+            this.controls = controls;
+            this.drop = drop;
+            this.pickupSound = pickupSound;
+            this.fullSound = fullSound;
+        }
         GarageInventory inventory;
         Backpack source;
         Backpack Other => source == inventory.pack ? inventory.stash : inventory.pack;
@@ -24,31 +43,38 @@ namespace RobAndRepeat
         Vector2 pointer, press, grab;
         bool held, dragging, rotated;
         string message;
-        float previousScale;
+
         public bool Open => inventory != null;
 
-        public void Show()
+        public void Show(GarageInventory data)
         {
-            inventory = GarageInventory.Load();
+            inventory = data;
+            inventory.stash.DuffleFilled += fullSound;
+            confirming = false;
             source = inventory.pack.Count > 0 ? inventory.pack : inventory.stash;
             selected = source.Count - 1;
-            message = "Drag between grids";
-            previousScale = Time.timeScale;
-            Time.timeScale = 0;
+            message = selected < 0 ? "Both inventories empty" : source == inventory.pack ? "Selected in backpack" : "Selected in stash";
+            pointer = new Vector2(-110,0);
         }
 
-        public void CancelDrag() => held = dragging = rotated = false;
+        public void CancelDrag()
+        {
+            held = dragging = rotated = false;
+            pressed = null;
+        }
 
         public void Close()
         {
             if (!Open) return;
             CancelDrag();
-            Time.timeScale = previousScale;
+            inventory.stash.DuffleFilled -= fullSound;
             inventory = null;
+            if (pointerIcon) Object.Destroy(pointerIcon);
+            pointerIcon = null;
         }
 
-        static int Cell(Backpack bag) => bag.Width == Backpack.Columns ? 104 : 80;
-        static Vector2 Origin(Backpack bag) => new(bag.Width == Backpack.Columns ? -600 : -40,-204);
+        static int Cell(Backpack bag) => bag.Width == Backpack.Columns ? 92 : 80;
+        static Vector2 Origin(Backpack bag) => new(bag.Width == Backpack.Columns ? -576 : -40,-204);
 
         static Rect Slot(Backpack bag, RectInt area)
         {
@@ -60,6 +86,14 @@ namespace RobAndRepeat
         {
             var bag = pointer.x < -110 ? inventory.pack : inventory.stash;
             return Slot(bag,new RectInt(0,0,bag.Width,bag.Height)).Contains(pointer) ? bag : null;
+        }
+
+        int IndexAt(Backpack bag)
+        {
+            if (bag != null)
+                for (int i = 0; i < bag.Count; i++)
+                    if (Slot(bag,bag[i]).Contains(pointer)) return i;
+            return -1;
         }
 
         void Changed(string text)
@@ -75,6 +109,7 @@ namespace RobAndRepeat
             if (!source.QuickTransfer(selected,target)) { message = "No room · Item kept in place"; return; }
             source = target;
             selected = source.Count - 1;
+            pickupSound();
             Changed(target == inventory.pack ? "Moved to backpack" : "Moved to stash");
         }
 
@@ -99,31 +134,123 @@ namespace RobAndRepeat
             return area;
         }
 
-        public void Tick(Keyboard key, Mouse mouse)
+        bool CanUseCash => selected >= 0 && (source.IsDuffle(selected) ?
+            source.StoredAt(selected) > 0 : source.HasDuffle);
+
+        void UseCash()
         {
-            var p = mouse.position.ReadValue();
-            float scale = Mathf.Min(Screen.width/1440f,Screen.height/810f);
-            if (scale <= 0) return;
-            pointer = new Vector2(p.x-Screen.width*.5f,Screen.height*.5f-p.y)/scale;
-            bool click = mouse.leftButton.wasPressedThisFrame;
-            if (key.escapeKey.wasPressedThisFrame || click && CloseButton.Contains(pointer))
+            if (selected < 0) return;
+            bool duffleItem = source.IsDuffle(selected);
+            if (!CanUseCash) { message = duffleItem ? "Duffle empty" : "No duffle in this grid"; return; }
+            if (duffleItem ? !source.Withdraw(selected) : !source.MoveToDuffle(selected))
             {
-                if (held) CancelDrag(); else Close();
+                message = duffleItem ? "No space in inventory" : "Duffle full";
                 return;
             }
-            if (key.rKey.wasPressedThisFrame || click && RotateButton.Contains(pointer)) Rotate();
+            selected = Mathf.Min(selected,source.Count-1);
+            pickupSound();
+            Changed(duffleItem ? "Withdrew $100" : "Moved to duffle");
+        }
+
+        void Remove(bool physical)
+        {
+            if (selected < 0) return;
+            bool bag = source.IsDuffle(selected);
+            if (physical && !drop(bag,bag ? source.StoredAt(selected) : Backpack.StackValue))
+            {
+                message = "No room to drop here";
+                return;
+            }
+            source.Discard(selected);
+            selected = Mathf.Min(selected,source.Count-1);
+            confirming = false;
+            Changed(physical ? "Pick up before leaving" : "Item discarded");
+        }
+
+        Rect? ButtonAtPointer()
+        {
+            if (confirming)
+            {
+                if (CancelButton.Contains(pointer)) return CancelButton;
+                if (ConfirmButton.Contains(pointer)) return ConfirmButton;
+                return null;
+            }
+            if (selected >= 0 && DropButton.Contains(pointer)) return DropButton;
+            if (selected >= 0 && DiscardButton.Contains(pointer)) return DiscardButton;
+            if (CanUseCash && CashButton.Contains(pointer)) return CashButton;
+            if (CloseButton.Contains(pointer)) return CloseButton;
+            if (MoveButton.Contains(pointer) && selected >= 0) return MoveButton;
+            if (AllButton.Contains(pointer) && inventory.pack.Count > 0) return AllButton;
+            if (RotateButton.Contains(pointer) && selected >= 0 && !source.IsDuffle(selected)) return RotateButton;
+            return null;
+        }
+
+        void Activate(Rect button)
+        {
+            if (button == CancelButton) confirming = false;
+            else if (button == ConfirmButton) Remove(false);
+            else if (button == DiscardButton) confirming = true;
+            else if (button == DropButton) Remove(true);
+            else if (button == CashButton) UseCash();
+            else if (button == CloseButton) Close();
+            else if (button == MoveButton) Quick();
+            else if (button == RotateButton) Rotate();
+            else if (button == AllButton)
+            {
+                int moved = inventory.pack.StashAll(inventory.stash);
+                source = inventory.pack.Count > 0 ? inventory.pack : inventory.stash;
+                selected = source.Count - 1;
+                if (moved > 0) pickupSound();
+                Changed(moved+" stashed · "+(inventory.pack.Count == 0 ? "Backpack empty" : inventory.pack.Count+" left in backpack"));
+            }
+        }
+
+        public void Tick(Keyboard key, Mouse mouse, bool allowMotion)
+        {
+            float scale = Mathf.Min(Screen.width/1440f,Screen.height/810f);
+            if (scale <= 0) return;
+            InteractionUI.UpdatePointer(ref pointer,mouse,scale,allowMotion);
+            if (key.escapeKey.wasPressedThisFrame || key.tabKey.wasPressedThisFrame)
+            {
+                if (confirming) { confirming = false; pressed = null; }
+                else if (held) CancelDrag();
+                else Close();
+                return;
+            }
+            if (confirming && key.qKey.wasPressedThisFrame) { Remove(false); pressed = null; return; }
+            if (!confirming && key.rKey.wasPressedThisFrame)
+            {
+                var grid = UnderPointer();
+                int over = IndexAt(grid);
+                if (!held && over >= 0) { source = grid; selected = over; }
+                Rotate();
+            }
+            bool click = mouse.leftButton.wasPressedThisFrame;
+            if (click) pressed = ButtonAtPointer();
+            if (pressed.HasValue)
+            {
+                if (mouse.leftButton.isPressed) return;
+                var button = pressed.Value;
+                pressed = null;
+                if (mouse.leftButton.wasReleasedThisFrame && ButtonAtPointer() == button) Activate(button);
+                return;
+            }
+            if (confirming) return;
             var target = UnderPointer();
+            bool right = mouse.rightButton.wasPressedThisFrame;
+            if (!held && (right || key.eKey.wasPressedThisFrame || key.gKey.wasPressedThisFrame || key.qKey.wasPressedThisFrame))
+            {
+                int hover = IndexAt(target);
+                if (hover >= 0) { source = target; selected = hover; }
+                else if (right) return;
+                if (selected < 0) return;
+                if (right || key.qKey.wasPressedThisFrame) confirming = true;
+                else if (key.gKey.wasPressedThisFrame) Remove(true);
+                else UseCash();
+                return;
+            }
             if (click)
             {
-                if (MoveButton.Contains(pointer)) { Quick(); return; }
-                if (AllButton.Contains(pointer))
-                {
-                    int moved = inventory.pack.StashAll(inventory.stash);
-                    source = inventory.pack.Count > 0 ? inventory.pack : inventory.stash;
-                    selected = source.Count - 1;
-                    Changed(moved+" stashed · "+(inventory.pack.Count == 0 ? "Backpack empty" : inventory.pack.Count+" left in backpack"));
-                    return;
-                }
                 if (target == null) return;
                 for (int i = 0; i < target.Count; i++)
                 {
@@ -131,6 +258,7 @@ namespace RobAndRepeat
                     if (!r.Contains(pointer)) continue;
                     source = target;
                     selected = i;
+                    message = source == inventory.pack ? "Selected in backpack" : "Selected in stash";
                     if (key.leftShiftKey.isPressed || key.rightShiftKey.isPressed) { Quick(); return; }
                     press = pointer;
                     grab = (pointer-r.position)/Cell(source);
@@ -143,9 +271,20 @@ namespace RobAndRepeat
             if (mouse.leftButton.isPressed) return;
             if (dragging)
             {
-                if (target != null && source.Transfer(selected,target,Placement(target).position,rotated))
+                int over = IndexAt(target);
+                if (target == source && !source.IsDuffle(selected) && source.IsDuffle(over))
                 {
-                    if (source != target) selected = target.Count - 1;
+                    if (source.MoveToDuffle(selected,over))
+                    {
+                        selected = over - (selected < over ? 1 : 0);
+                        pickupSound();
+                        Changed("Moved to duffle");
+                    }
+                    else message = "Duffle full";
+                }
+                else if (target != null && source.Transfer(selected,target,Placement(target).position,rotated))
+                {
+                    if (source != target) { selected = target.Count - 1; pickupSound(); }
                     source = target;
                     Changed("Item moved");
                 }
@@ -164,12 +303,10 @@ namespace RobAndRepeat
             GUI.Label(rect,text,label);
         }
 
-        void Button(Rect r, string text, bool primary = false, bool enabled = true)
+        void Button(Rect r, string key, string text, bool enabled, bool primary = false)
         {
-            bool hot = enabled && r.Contains(pointer);
-            Panel(r.x,r.y,r.width,r.height,enabled && (primary || hot) ? Yellow : Slate,6);
-            Text(r,text,primary ? 29 : 22,!enabled ? Muted : primary || hot ? Dark : Paper,
-                primary ? headline : heavy,TextAnchor.MiddleCenter);
+            controls.Button(r,key,text,primary && enabled ? Yellow : Slate,!held && r.Contains(pointer),
+                light:primary && enabled,center:true,enabled:enabled);
         }
 
         void Item(Backpack bag, int i, Rect r, bool active, bool valid = true)
@@ -178,16 +315,10 @@ namespace RobAndRepeat
             var fill = !valid ? new Color32(102,48,43,255) : active ? new Color32(66,76,55,255) : new Color32(44,75,69,255);
             Panel(r.x+3,r.y+3,r.width-6,r.height-6,border,7);
             Panel(r.x+5,r.y+5,r.width-10,r.height-10,fill,5);
+            if (!active && !dragging && r.Contains(pointer)) Panel(r.x+5,r.y+5,r.width-10,r.height-10,new Color(1,1,1,.12f),5);
             bool large = bag.IsDuffle(i);
             if (large) GUI.DrawTexture(new Rect(r.x+12,r.y+8,r.width-24,r.height-28),duffle,ScaleMode.ScaleToFit);
-            else
-            {
-                var prior = GUI.matrix;
-                if (r.height > r.width) GUIUtility.RotateAroundPivot(90,r.center);
-                float w = Mathf.Max(r.width,r.height)*.78f;
-                GUI.DrawTexture(new Rect(r.center.x-w/2,r.center.y-w*.27f,w,w*.54f),bill,ScaleMode.ScaleToFit);
-                GUI.matrix = prior;
-            }
+            else InteractionUI.CashIcon(r,bill);
             float width = large ? 84 : 60;
             var price = new Rect(r.xMax-width-9,r.yMax-36,width,27);
             Panel(price.x,price.y,width,27,Chip,4);
@@ -199,7 +330,8 @@ namespace RobAndRepeat
             var origin = Origin(bag);
             float x = origin.x;
             int c = Cell(bag), width = c*bag.Width;
-            Card(x-31,-341,width+62,641);
+            bool pack = bag == inventory.pack;
+            Card(pack ? -631 : x-31,-341,pack ? 478 : width+62,641);
             Text(new Rect(x,-323,270,28),caption,16,Yellow,heavy);
             Text(new Rect(x,-299,width-128,72),title,54,Paper,headline);
             Text(new Rect(x+width-170,-283,166,40),bag.Used+" / "+(bag.Width*bag.Height)+" cells",20,Muted,body,TextAnchor.MiddleRight);
@@ -207,40 +339,64 @@ namespace RobAndRepeat
                 for (int col = 0; col < bag.Width; col++)
                 {
                     var r = new Rect(x+col*c,origin.y+row*c,c,c);
-                    Panel(r.x+3,r.y+3,c-6,c-6,new Color32(30,46,49,255),6);
-                    Text(r,"+",19,new Color32(105,126,123,255),body,TextAnchor.MiddleCenter);
+                    controls.Cell(r.x+3,r.y+3,c-6);
                 }
             for (int i = 0; i < bag.Count; i++)
             {
                 var r = Slot(bag,bag[i]);
                 bool active = source == bag && selected == i;
-                if (!active || !dragging) Item(bag,i,r,active || !dragging && r.Contains(pointer));
+                if (!active || !dragging) Item(bag,i,r,active);
             }
         }
 
-        public void Draw(float w, float h)
+        public void Draw(bool captured)
         {
             if (Event.current.type != EventType.Repaint) return;
-            Panel(-w,-h,2*w,2*h,new Color32(9,19,21,188));
             Grid(inventory.pack,"BACKPACK","O N   Y O U");
             Grid(inventory.stash,"STASH","G A R A G E    /    R O B M E");
             GUI.DrawTexture(new Rect(526,-318,70,12),stripes,ScaleMode.ScaleToFit);
-            string action = selected < 0 ? "Select an item" :
-                (source == inventory.pack ? "Stash " : "Take ") + (source.IsDuffle(selected) ? "cash duffle bag" : "cash stack");
-            Button(MoveButton,action,false,selected >= 0);
-            Button(AllButton,"STASH ALL  >",true,inventory.pack.Count > 0);
-            Panel(-631,310,1262,58,Dark,8);
-            Text(new Rect(-606,313,383,50),message,20,Mint,heavy);
-            Text(new Rect(-192,313,435,50),"Shift + Click    Quick transfer",20,Paper);
-            Button(RotateButton,"R    Rotate",false,selected >= 0 && !source.IsDuffle(selected));
-            Button(CloseButton,"Esc    Close");
-            if (!dragging) return;
+            bool hasItem = selected >= 0;
+            bool isBag = hasItem && source.IsDuffle(selected);
+            string action = source == inventory.pack ? "Stash item" : "Take item";
+            Button(CashButton,"E",isBag ? "Withdraw "+Money(Backpack.StackValue) : "Move to duffle",CanUseCash);
+            Button(DropButton,"G","Drop",hasItem);
+            controls.Button(DiscardButton,"Q","Discard",Slate,!held && DiscardButton.Contains(pointer),
+                danger:true,center:true,enabled:hasItem);
+            Button(MoveButton,null,action,hasItem);
+            Button(AllButton,null,"Stash all",inventory.pack.Count > 0,true);
+            Panel(-631,306,1262,64,Dark,8);
+            Text(new Rect(-606,313,325,50),message,18,Mint,heavy);
+            controls.Hint(-264,338,"LMB","Drag",false,18);
+            controls.Hint(-112,338,"SHIFT + LMB","Quick transfer",false,18);
+            Button(RotateButton,"R","Rotate",selected >= 0 && !source.IsDuffle(selected));
+            Button(CloseButton,"ESC","Close",true);
+            if (dragging) DrawDrag();
+            if (confirming)
+            {
+                Panel(-640,-350,1280,728,new Color(.01f,.06f,.07f,.79f),9);
+                Card(-273,-152,546,304);
+                Text(new Rect(-236,-122,472,32),"P E R M A N E N T   A C T I O N",15,Coral,heavy);
+                string item = isBag ? "DUFFLE AND "+Money(source.StoredAt(selected)) : Money(Backpack.StackValue);
+                Text(new Rect(-236,-81,472,54),"DISCARD "+item+"?",38,Paper,headline);
+                Text(new Rect(-236,-18,472,55),"You can’t recover this. Drop it instead to pick it up later.",18,Muted);
+                Button(CancelButton,"ESC","Cancel",true);
+                controls.Button(ConfirmButton,"Q","Discard",Coral,ConfirmButton.Contains(pointer),light:true,center:true);
+            }
+            if (captured) InteractionUI.Pointer(pointer,ref pointerIcon);
+        }
+
+        void DrawDrag()
+        {
             var target = UnderPointer();
             var grid = target ?? source;
             var area = Placement(grid);
             var rect = Slot(grid,area);
             if (target == null) rect.position = pointer-grab*Cell(grid);
-            Item(source,selected,rect,true,target != null && target.Fits(area,target == source ? selected : -1));
+            int over = IndexAt(target);
+            bool deposit = target == source && !source.IsDuffle(selected) && source.IsDuffle(over);
+            bool valid = deposit ? source.StoredAt(over) < Backpack.DuffleCapacity :
+                target != null && target.Fits(area,target == source ? selected : -1);
+            Item(source,selected,InteractionUI.VisibleDrag(rect),true,valid);
         }
     }
 }

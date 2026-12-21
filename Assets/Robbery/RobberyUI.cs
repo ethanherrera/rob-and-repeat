@@ -25,6 +25,7 @@ namespace RobAndRepeat
 
         void LoadStyle()
         {
+            controls = new InteractionUI();
             body = Resources.Load<Font>("JobUI/Barlow-SemiBold");
             heavy = Resources.Load<Font>("JobUI/Barlow-ExtraBold");
             headline = Resources.Load<Font>("JobUI/BarlowCondensed-ExtraBoldItalic");
@@ -64,20 +65,10 @@ namespace RobAndRepeat
             GUI.Label(new Rect(x,y,w,h),text,label);
         }
 
-        static int KeyWidth(string key) => Mathf.Max(32,16+key.Length*11);
-        void Key(float x,float y,string key,bool dark=false,bool danger=false)
-        {
-            int w=KeyWidth(key);
-            Panel(x,y-13,w,32,new Color(0,0,0,.4f),5);
-            Panel(x,y-16,w,32,dark ? Dark : danger ? Coral : Paper,5);
-            Text(x,y-16,w,32,key,17,dark ? Paper : Dark,TextAnchor.MiddleCenter,heavy);
-        }
-
-        void Hint(float x,float y,string key,string title,bool danger=false,int size=21)
-        {
-            Key(x,y,key,false,danger);
-            Text(x+KeyWidth(key)+12,y-19,250,38,title,size,danger ? Coral : Paper,Left);
-        }
+        InteractionUI controls;
+        void Key(float x,float y,string key) => controls.Key(x,y,key);
+        void Hint(float x,float y,string key,string title,bool danger=false,int size=21) =>
+            controls.Hint(x,y,key,title,danger,size);
 
         // Inventory and pause use one relative pointer so Tab never releases the OS cursor.
         Vector2 menuPointer;
@@ -87,13 +78,7 @@ namespace RobAndRepeat
         void UpdateMenuPointer(Mouse mouse)
         {
             if (UiScale<=0) return;
-            if (Time.frameCount>ignoreLookUntil)
-            {
-                Vector2 delta=mouse.delta.ReadValue();
-                menuPointer+=new Vector2(delta.x,-delta.y)/UiScale;
-            }
-            var limit=new Vector2(Screen.width,Screen.height)/(2*UiScale);
-            menuPointer=Vector2.Max(-limit,Vector2.Min(limit-Vector2.one,menuPointer));
+            InteractionUI.UpdatePointer(ref menuPointer,mouse,UiScale,Time.frameCount>ignoreLookUntil);
             if (!mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame)
                 pressedButton=null;
         }
@@ -101,23 +86,7 @@ namespace RobAndRepeat
         void DrawMenuPointer()
         {
             if (!hasFocus || !PointerCaptured || Event.current.type!=EventType.Repaint) return;
-            if (!pointerIcon)
-            {
-                pointerIcon=new Texture2D(20,26,TextureFormat.RGBA32,false)
-                    { hideFlags=HideFlags.HideAndDontSave, filterMode=FilterMode.Point };
-                for (int y=0;y<26;y++)
-                    for (int x=0;x<20;x++)
-                    {
-                        bool Inside(int i,int j) => i>=0 && j>=0 &&
-                            ((j<=18 && i<=j && (i<=5 || j<=14-i/3+2)) ||
-                             (j>=11 && j<=22 && i>=j/2-2 && i<=j/2+2));
-                        bool fill=Inside(x-2,y-2);
-                        bool edge=Inside(x-3,y-2)||Inside(x-1,y-2)||Inside(x-2,y-3)||Inside(x-2,y-1);
-                        pointerIcon.SetPixel(x,25-y,fill ? Paper : edge ? Dark : Color.clear);
-                    }
-                pointerIcon.Apply(false,true);
-            }
-            GUI.DrawTexture(new Rect(menuPointer.x-2,menuPointer.y-2,26,34),pointerIcon);
+            InteractionUI.Pointer(menuPointer,ref pointerIcon);
         }
 
         bool ActionButton(Rect r,string key,string title,Color fill,bool light=false,bool danger=false)
@@ -125,16 +94,7 @@ namespace RobAndRepeat
             bool native=mode==ScreenMode.Results;
             bool hover=r.Contains(native ? Event.current.mousePosition :
                 mode==ScreenMode.Backpack ? BagPointer : menuPointer);
-            Panel(r.x,r.y,r.width,r.height,hover ? Color.Lerp(fill,Paper,.15f) : fill,6);
-            float x=r.x+16;
-            if (native && key!=null)
-            {
-                label.font=body;
-                label.fontSize=r.height<56?18:21;
-                x=r.center.x-(KeyWidth(key)+12+label.CalcSize(new GUIContent(title)).x)/2;
-            }
-            if (key!=null) { Key(x,r.center.y,key,light); x+=KeyWidth(key)+12; }
-            Text(x,r.y,r.xMax-x,r.height,title,r.height<56?18:21,light?Dark:danger?Coral:Paper,Left);
+            controls.Button(r,key,title,fill,hover,light,danger,native && key!=null);
             if (native) return GUI.Button(r,GUIContent.none,GUIStyle.none);
             if (!GUI.enabled || !hasFocus || !hover || Event.current.type!=EventType.Repaint) return false;
             var mouse=Mouse.current;
@@ -155,8 +115,8 @@ namespace RobAndRepeat
         void OnGUI()
         {
             float scale=UiScale;
-            if (scale<=0 || !store || capturing) return;
-            if (label==null) LoadStyle();
+            if (scale<=0 || (!store && !garage) || backdrop.Capturing) return;
+            if (label==null || controls==null) LoadStyle();
             var previous=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
                 Quaternion.identity,Vector3.one*scale);
@@ -167,13 +127,19 @@ namespace RobAndRepeat
                 if (Event.current.type==EventType.Repaint)
                 {
                     DrawHud(halfW,halfH,scale);
-                    travel.DrawArrival(false,halfW,halfH);
+                    if (!garage || garagePrompt == null && !pickup) travel.DrawArrival(garage != null,halfW,halfH);
                 }
             }
             else
             {
-                DrawBackdrop(halfW,halfH);
-                if (mode==ScreenMode.Backpack) DrawInventory();
+                backdrop.Draw(halfW,halfH);
+                if (mode==ScreenMode.Brief) travel.DrawBrief(halfW,halfH,ResumeGarage);
+                else if (mode==ScreenMode.Stash)
+                {
+                    stash.Draw(hasFocus && PointerCaptured);
+                    DrawToast(-ToastWidth/2,-302);
+                }
+                else if (mode==ScreenMode.Backpack) DrawInventory();
                 else if (mode==ScreenMode.Pause) DrawPause();
                 else DrawReceipt();
                 if (mode==ScreenMode.Backpack || mode==ScreenMode.Pause) DrawMenuPointer();
@@ -183,11 +149,14 @@ namespace RobAndRepeat
 
         void DrawHud(float halfW,float halfH,float scale)
         {
-            if (hasFocus && PointerCaptured)
-            {
-                Panel(-6,-6,12,12,new Color(0,0,0,.42f),6);
-                Panel(-4,-4,8,8,Paper,4);
-            }
+            if (hasFocus && PointerCaptured) InteractionUI.Crosshair();
+            if (store) DrawJobObjective(halfW,halfH,scale);
+            DrawBagHud(halfW-40,36-halfH);
+            DrawPrompt(InteractionUI.PromptY(halfH));
+        }
+
+        void DrawJobObjective(float halfW,float halfH,float scale)
+        {
             if (!store.Health.Dead) DrawAwareness(scale);
             var pos=player.transform.position;
             bool outdoors=Mathf.Abs(pos.x)>4.9f || Mathf.Abs(pos.z)>4.9f;
@@ -205,7 +174,10 @@ namespace RobAndRepeat
             GUI.DrawTexture(new Rect(x+25,y+26,33,33),flagIcon,ScaleMode.ScaleToFit,true,0,Tint(Yellow),0,0);
             Text(x+73,y+11,200,24,"C O R N E R   S H O P",14,Yellow,Left,heavy);
             Text(x+73,y+32,width-75,40,objective,24,Paper,Left);
-            x=halfW-40;
+        }
+
+        void DrawBagHud(float x,float y)
+        {
             int extra=bag.Value>=1000 ? 75 : bag.Value>=100 ? 42 : 0;
             Panel(x-258-extra,y,258+extra,74,Chip,9);
             GUI.DrawTexture(new Rect(x-238-extra,y+23,28,28),bagIcon,ScaleMode.ScaleToFit,true,0,Tint(Paper),0,0);
@@ -214,7 +186,6 @@ namespace RobAndRepeat
             Text(x-145,y,78,74,UsedCells()+" / "+Backpack.Columns*Backpack.Rows,20,Paper);
             Key(x-63,y+36,"TAB");
             DrawToast(x-ToastWidth,y+88);
-            DrawPrompt(halfH-112);
         }
 
         void DrawPrompt(float y)
@@ -231,6 +202,11 @@ namespace RobAndRepeat
                 Panel(-180,y-36,360,72,Chip,9);
                 Hint(-156,y,"E",pickup.IsDuffle?"Pick up duffle":"Pick up cash");
                 Text(60,y-20,100,40,Money(pickup.Cash),22,Mint,Right,heavy);
+                return;
+            }
+            if (garage)
+            {
+                if (garagePrompt != null) controls.Prompt(y,garagePrompt);
                 return;
             }
             if (canCompliment || canThreaten)
@@ -250,16 +226,15 @@ namespace RobAndRepeat
                     Store.OfficeTarget.OpenDoor=>"Open door", Store.OfficeTarget.CloseDoor=>"Close door",
                     Store.OfficeTarget.OpenSafe=>"Open safe", _=>"Close safe"
                 };
-                Panel(-110,y-36,220,72,Chip,9);
-                Hint(-82,y,"E",action);
+                controls.Prompt(y,action);
                 return;
             }
             if (!focused) return;
             bool collect=opened || targetingSafe;
+            if (!collect && !LootEmpty) { controls.Prompt(y,"Open register"); return; }
             float width=collect && !LootEmpty ? 354 : 248;
             Panel(-width/2,y-36,width,72,Chip,9);
             if (LootEmpty) Text(-124,y-25,248,50,targetingSafe?"Safe empty":"Register empty",22,Paper);
-            else if (!collect) Hint(-99,y,"E","Open register",false,23);
             else
             {
                 Hint(-154,y,"E","Hold to take cash",false,22);

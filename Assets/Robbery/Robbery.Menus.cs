@@ -4,39 +4,11 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery
     {
-        // Capture once per pause. Downsampling avoids a full-resolution blur on every frame.
-        RenderTexture backdrop;
-        bool capturing;
-        System.Collections.IEnumerator CaptureBackdrop()
-        {
-            capturing=true;
-            yield return new WaitForEndOfFrame();
-            capturing=false;
-            if (mode==ScreenMode.Playing || !isActiveAndEnabled) yield break;
-            var frame=new Texture2D(Screen.width,Screen.height,TextureFormat.RGBA32,true);
-            frame.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0,false);
-            frame.Apply(true,true);
-            backdrop=RenderTexture.GetTemporary(Mathf.Max(1,Screen.width/14),Mathf.Max(1,Screen.height/14),0);
-            backdrop.filterMode=FilterMode.Bilinear;
-            Graphics.Blit(frame,backdrop);
-            Destroy(frame);
-        }
+        readonly MenuBackdrop backdrop = new();
 
-        void ReleaseBackdrop()
-        {
-            if (backdrop) RenderTexture.ReleaseTemporary(backdrop);
-            backdrop=null;
-        }
-
-        void DrawBackdrop(float w,float h)
-        {
-            if (backdrop) GUI.DrawTexture(new Rect(-w,-h,2*w,2*h),backdrop,ScaleMode.StretchToFill,false);
-            Panel(-w,-h,2*w,2*h,new Color(.025f,.075f,.08f,.92f));
-        }
-
-        static readonly string[] ControlKeys={"WASD","SHIFT","C","SPACE","E","F","1 / 2","LMB / RMB","R","TAB"};
+        static readonly string[] ControlKeys={"WASD","SHIFT","C","SPACE","E","F","1 / 2 / 3","LMB / RMB","R","TAB"};
         static readonly string[] ControlNames={"Move","Toggle sprint while moving forward","Toggle crouch","Jump",
-            "Interact / hold to collect","Threaten cashier","Switch weapons","Primary / secondary attack","Reload","Backpack"};
+            "Interact / hold to collect","Threaten cashier","Knife / R19 / put away","Primary / secondary attack","Reload","Backpack"};
 
         bool settingsOpen;
         static readonly Rect MasterTrack = new(-235,-100,470,44);
@@ -111,12 +83,12 @@ namespace RobAndRepeat
             }
             Card(-272,-222,544,444);
             GUI.DrawTexture(new Rect(-235,-185,74,9),stripes);
-            Text(-235,-150,470,26,"C O R N E R   S H O P",15,Muted,Left,heavy);
+            Text(-235,-150,470,26,garage ? "G A R A G E" : "C O R N E R   S H O P",15,Muted,Left,heavy);
             Text(-235,-116,470,75,"PAUSED",64,Paper,Left,headline);
             Panel(-235,-14,470,1,Slate);
             Text(-235,1,238,50,"Backpack value",20,Paper,Left);
             Text(0,1,235,50,Money(bag.Value),40,Mint,Right,headline);
-            if (ActionButton(new Rect(-235,60,470,61),"ESC","Resume job",Yellow,true)) SetMode(ScreenMode.Playing);
+            if (ActionButton(new Rect(-235,60,470,61),"ESC",garage ? "Resume" : "Resume job",Yellow,true)) SetMode(ScreenMode.Playing);
             if (ActionButton(new Rect(-235,136,228,51),null,"View controls",Slate)) controlsOpen=true;
             if (ActionButton(new Rect(7,136,228,51),null,"Settings",Slate)) settingsOpen=true;
         }

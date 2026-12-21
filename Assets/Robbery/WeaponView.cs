@@ -29,11 +29,12 @@ namespace RobAndRepeat
         float reloadTime;
         bool reloading;
         const float ReloadDuration = 1.35f;
-        enum Slot { Knife, R19 }
+        enum Slot { Knife, R19, Empty }
         Slot equipped, selected;
         const float Holster = .12f, Draw = .34f;
         float switchTime;
         bool switching;
+        public bool Unarmed => selected == Slot.Empty;
         public bool PistolInHand => equipped == Slot.R19;
         public bool HasGunEquipped => !switching && PistolInHand;
         Vector3 fromPosition;
@@ -169,9 +170,11 @@ namespace RobAndRepeat
 
         }
 
-        public void Select(bool usePistol)
+        public void Select(bool usePistol) => Select(usePistol ? Slot.R19 : Slot.Knife);
+        public void PutAway() => Select(Slot.Empty);
+
+        void Select(Slot next)
         {
-            Slot next = usePistol ? Slot.R19 : Slot.Knife;
             if (selected == next) return;
             if (firing) EndFire();
             if (reloading) EndReload();
@@ -182,17 +185,18 @@ namespace RobAndRepeat
             switchTime = 0;
             switching = true;
             switchSound.Stop();
-            switchSound.clip = usePistol ? pistolSwitch : knifeSwitch;
+            if (Unarmed) return;
+            switchSound.clip = next == Slot.R19 ? pistolSwitch : knifeSwitch;
             if (switchSound.clip) switchSound.Play();
         }
 
         void Equip()
         {
             equipped = selected;
-            var visible = equipped == Slot.Knife ? knife : pistol;
-            var hidden = equipped == Slot.Knife ? pistol : knife;
-            hidden.SetActive(false);
-            visible.SetActive(true);
+            knife.SetActive(equipped == Slot.Knife);
+            pistol.SetActive(equipped == Slot.R19);
+            sleeve.gameObject.SetActive(equipped != Slot.Empty);
+            if (equipped == Slot.Empty) switching = false;
         }
 
         public void Reload()
@@ -307,6 +311,7 @@ namespace RobAndRepeat
 
         public bool Attack(bool stab)
         {
+            if (Unarmed) return false;
             if (switching)
             {
                 Equip();
@@ -333,6 +338,7 @@ namespace RobAndRepeat
 
         void LateUpdate()
         {
+            if (equipped == Slot.Empty && !switching) return;
             if (motion != Motion.Idle)
             {
                 float contact = motion == Motion.Stab ? .30f : motion == Motion.Forehand ? .20f : .25f;

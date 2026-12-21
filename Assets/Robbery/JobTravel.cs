@@ -25,6 +25,7 @@ namespace RobAndRepeat
         int readyFrames;
         int lastRenderFrame = -1;
         GUIStyle label;
+        readonly InteractionUI controls = new();
         AsyncOperation load;
         bool home;
         float departed;
@@ -164,14 +165,8 @@ namespace RobAndRepeat
 
         bool Button(Rect r,string key,string title,bool primary)
         {
-            Color fill = primary ? Yellow : Slate;
-            Color ink = primary ? Dark : Paper;
-            Box(r.x,r.y,r.width,r.height,r.Contains(Event.current.mousePosition) ? Color.Lerp(fill,Paper,.16f) : fill,6);
-            float x = r.center.x-(primary ? 87 : 76);
-            float width = primary ? 74 : 49;
-            Box(x,r.center.y-16,width,32,ink,5);
-            Text(new Rect(x,r.center.y-16,width,32),key,bold,17,primary ? Paper : Dark,true);
-            Text(new Rect(x+width+12,r.y,130,r.height),title,body,21,ink);
+            controls.Button(r,key,title,primary ? Yellow : Slate,r.Contains(Event.current.mousePosition),
+                light:primary,center:true);
             return GUI.Button(r,GUIContent.none,GUIStyle.none);
         }
 

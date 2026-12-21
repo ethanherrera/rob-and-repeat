@@ -38,16 +38,23 @@ namespace RobAndRepeat
         void DropItem(int index)
         {
             bool duffle = bag.IsDuffle(index);
-            if (store.Drop(player,duffle,duffle ? bag.StoredAt(index) : Backpack.StackValue))
+            if (Drop(duffle,duffle ? bag.StoredAt(index) : Backpack.StackValue))
+            {
                 bag.Discard(index);
+                if (garage) InventoryNotice("Pick up before leaving");
+            }
             else InventoryNotice("No room to drop here");
         }
         bool canCompliment, canThreaten;
         Store store;
+        Garage garage;
+        GarageInventory homeInventory;
+        StashScreen stash;
+        string garagePrompt;
         CharacterController player;
         float pitch = 2, yaw = 20.4f, elapsed, warning;
         int taken, ignoreLookUntil;
-        enum ScreenMode { Playing, Backpack, Pause, Results }
+        enum ScreenMode { Playing, Backpack, Pause, Results, Brief, Stash }
         ScreenMode mode;
         JobTravel travel;
         bool enteredShop, opened, focused, blocked, hasFocus;
@@ -92,22 +99,31 @@ namespace RobAndRepeat
 
         void Start()
         {
-            shopMusic = SceneMusic.PlayLoop(gameObject, "Audio/CornerStoreMusic");
-            store = gameObject.AddComponent<Store>();
+            shopMusic = SceneMusic.PlayLoop(gameObject, garage ? "Audio/GarageMusic" : "Audio/CornerStoreMusic");
             menuClick = SpatialSound.Attach(gameObject, "Audio/MenuClick");
             menuClick.spatialBlend = 0f;
             pickupSound = SpatialSound.Attach(new GameObject("Pickup sound"), "Audio/ItemPickup");
-            registerSound = SpatialSound.Attach(store.RegisterSpeaker, "Audio/RegisterOpen");
-            var body = new GameObject("Player");
-            body.transform.SetPositionAndRotation(new Vector3(-1.75f,.01f,-9.5f), Quaternion.Euler(0,yaw,0));
-            player = body.AddComponent<CharacterController>();
-            player.height = StandingHeight;
-            player.center = Vector3.up * (StandingHeight * .5f + .01f);
-            player.radius = .28f;
-            player.stepOffset = .18f;
-            transform.SetParent(player.transform);
-            transform.localPosition = Vector3.up * 1.62f;
-            transform.localRotation = Quaternion.Euler(pitch,0,0);
+            if (garage)
+            {
+                player = garage.GetComponent<CharacterController>();
+                yaw = player.transform.eulerAngles.y;
+                pitch = Mathf.DeltaAngle(0,transform.localEulerAngles.x);
+            }
+            else
+            {
+                store = gameObject.AddComponent<Store>();
+                registerSound = SpatialSound.Attach(store.RegisterSpeaker, "Audio/RegisterOpen");
+                var body = new GameObject("Player");
+                body.transform.SetPositionAndRotation(new Vector3(-1.75f,.01f,-9.5f), Quaternion.Euler(0,yaw,0));
+                player = body.AddComponent<CharacterController>();
+                player.height = StandingHeight;
+                player.center = Vector3.up * (StandingHeight * .5f + .01f);
+                player.radius = .28f;
+                player.stepOffset = .18f;
+                transform.SetParent(player.transform);
+                transform.localPosition = Vector3.up * 1.62f;
+                transform.localRotation = Quaternion.Euler(pitch,0,0);
+            }
             view = GetComponent<Camera>();
             view.nearClipPlane = .03f;
             view.fieldOfView = WalkFov;
@@ -121,6 +137,7 @@ namespace RobAndRepeat
 
         void SetMode(ScreenMode next)
         {
+            if (garage && mode == ScreenMode.Backpack && next != mode) homeInventory.Save();
             if (mode != next && mode != ScreenMode.Results && next != ScreenMode.Results && menuClick)
                 menuClick.Play();
             if (store) store.ReleasePile();
@@ -129,8 +146,8 @@ namespace RobAndRepeat
             menuPointer = Vector2.zero;
             pressedButton = null;
             selectedItem = 0;
-            if (next == ScreenMode.Playing) ReleaseBackdrop();
-            else if (!backdrop && !capturing) StartCoroutine(CaptureBackdrop());
+            if (next == ScreenMode.Playing) backdrop.Release();
+            else if (!backdrop.Ready && !backdrop.Capturing) StartCoroutine(backdrop.Capture());
             mode = next;
             noticeUntil = 0;
             motion.ClearJump();
@@ -144,6 +161,7 @@ namespace RobAndRepeat
         void OnApplicationFocus(bool active)
         {
             hasFocus = active;
+            if (!active) stash?.CancelDrag();
             pressedButton = null;
             if (!active) { sprinting = false; motion.ClearJump(); }
             if (player == null) return;
@@ -157,8 +175,9 @@ namespace RobAndRepeat
 
         void ApplyCursor()
         {
-            capturePending = hasFocus && mode != ScreenMode.Results && !PointerCaptured;
-            if (hasFocus && mode != ScreenMode.Results)
+            bool native = mode == ScreenMode.Results || mode == ScreenMode.Brief;
+            capturePending = hasFocus && !native && !PointerCaptured;
+            if (hasFocus && !native)
             {
                 ignoreLookUntil = Time.frameCount + 1;
                 // Keep the lock across menu transitions. Only recapture after focus loss.
@@ -183,9 +202,11 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
+            if (garage && mode == ScreenMode.Backpack) homeInventory?.Save();
+            stash?.Close();
             bag.DuffleFilled -= PlayDuffleFull;
             travel?.Release();
-            ReleaseBackdrop();
+            backdrop.Release();
             if (pointerIcon) Destroy(pointerIcon);
             if (heldFill) Destroy(heldFill);
             if (spareFill) Destroy(spareFill);
@@ -197,18 +218,28 @@ namespace RobAndRepeat
 
         void OnEnable()
         {
+            garage = GetComponentInParent<Garage>();
             duffleIcon = Resources.Load<Texture2D>("JobUI/Duffle");
             if (player == null)
             {
-                bag = GarageInventory.Load().pack;
+                var inventory = GarageInventory.Load();
+                if (garage) homeInventory = inventory;
+                bag = inventory.pack;
                 startingCash = bag.Value;
             }
+            if (garage)
+            {
+                homeInventory ??= GarageInventory.Load();
+                homeInventory.pack = bag;
+                stash = new StashScreen(new InteractionUI(),Drop,() => PlayPickup(transform.position),PlayDuffleFull);
+                if (mode == ScreenMode.Stash) mode = ScreenMode.Playing;
+            }
             bag.DuffleFilled += PlayDuffleFull;
-            travel = new JobTravel(GetComponent<Camera>(), false);
+            travel = new JobTravel(GetComponent<Camera>(), garage != null);
             if (shopMusic) MusicLevel = SceneMusic.SavedLevel;
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;
-            if (store == null || !store.HasRegister || !store.Ready || store.Cashier == null || weapons == null)
+            if ((!garage && (store == null || !store.HasRegister || !store.Ready || store.Cashier == null)) || weapons == null)
             {
                 enabled = false;
                 Restart();
@@ -231,7 +262,7 @@ namespace RobAndRepeat
             if (travel.Loading) return;
             float eye = player.height - .18f;
             transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
-            if (mode == ScreenMode.Playing && hasFocus)
+            if (store && mode == ScreenMode.Playing && hasFocus)
                 store.ObserveWeapon(weapons.HasGunEquipped, WeaponPosition, Time.deltaTime);
             // Match the subtle zoom to the camera's vertical crouch transition.
             float stance = Mathf.InverseLerp(CrouchHeight, StandingHeight, transform.localPosition.y + .18f);
@@ -248,6 +279,12 @@ namespace RobAndRepeat
             var key = Keyboard.current;
             var mouse = Mouse.current;
             if (key == null || mouse == null) return;
+            if (mode == ScreenMode.Brief)
+            {
+                if (key.escapeKey.wasPressedThisFrame) ResumeGarage();
+                else if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) travel.Begin(false);
+                return;
+            }
             if (mode == ScreenMode.Results)
             {
                 if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) travel.Begin(true);
@@ -258,6 +295,12 @@ namespace RobAndRepeat
             {
                 CapturePointer();
                 if (!key.escapeKey.wasPressedThisFrame && !key.tabKey.wasPressedThisFrame) return;
+            }
+            if (mode == ScreenMode.Stash)
+            {
+                stash.Tick(key, mouse, Time.frameCount > ignoreLookUntil);
+                if (!stash.Open) ResumeGarage();
+                return;
             }
             if (mode != ScreenMode.Playing) UpdateMenuPointer(mouse);
             if (settingsOpen) UpdateVolumeSliders(mouse);
@@ -275,6 +318,7 @@ namespace RobAndRepeat
                     return;
                 }
                 if (HandleDrag(mouse,key)) return;
+                if (key.rKey.wasPressedThisFrame) { RotateStack(ActiveItem()); return; }
                 if (key.gKey.wasPressedThisFrame || key.eKey.wasPressedThisFrame)
                 {
                     int index = ActiveItem();
@@ -304,6 +348,7 @@ namespace RobAndRepeat
             if (mode != ScreenMode.Playing) return;
             if (key.digit1Key.wasPressedThisFrame) weapons.Select(false);
             else if (key.digit2Key.wasPressedThisFrame) weapons.Select(true);
+            else if (key.digit3Key.wasPressedThisFrame) weapons.PutAway();
             if (key.rKey.wasPressedThisFrame) weapons.Reload();
             var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : mouse.delta.ReadValue() * .105f;
             yaw += delta.x;
@@ -327,7 +372,8 @@ namespace RobAndRepeat
             else
                 UpdateAttack(mouse.rightButton.wasPressedThisFrame, mouse.leftButton.wasPressedThisFrame,
                     mouse.leftButton.isPressed);
-            Tick(Time.deltaTime, key.eKey.wasPressedThisFrame, key.eKey.isPressed, key.fKey.wasPressedThisFrame);
+            if (garage) TickGarage(key.eKey.wasPressedThisFrame);
+            else Tick(Time.deltaTime, key.eKey.wasPressedThisFrame, key.eKey.isPressed, key.fKey.wasPressedThisFrame);
         }
 
         void UpdateAttack(bool secondary, bool primary, bool held)
@@ -335,12 +381,17 @@ namespace RobAndRepeat
             bool attacked = secondary ? weapons.Attack(true)
                 : primary ? weapons.Attack(false)
                 : held && weapons.TryFire();
-            if (attacked) store.ReactToAttack(weapons.HasGunEquipped, WeaponPosition);
+            if (attacked && store) store.ReactToAttack(weapons.HasGunEquipped, WeaponPosition);
         }
 
         void ResolveImpact(StrikeKind strike)
         {
             if (mode != ScreenMode.Playing) return;
+            if (garage)
+            {
+                if (strike == StrikeKind.Swing || strike == StrikeKind.Stab) weapons.PlayKnifeMiss();
+                return;
+            }
             bool hitPerson = store.Strike(new Ray(transform.position, transform.forward), strike, out bool hitSurface);
             if (!hitPerson && !hitSurface && (strike == StrikeKind.Swing || strike == StrikeKind.Stab))
                 weapons.PlayKnifeMiss();
@@ -361,6 +412,56 @@ namespace RobAndRepeat
             crouched = low;
             player.height = low ? CrouchHeight : StandingHeight;
             player.center = Vector3.up * (player.height * .5f + .01f);
+        }
+
+        void ResumeGarage() => SetMode(ScreenMode.Playing);
+
+        bool Drop(bool duffle, int cash)
+        {
+            if (store) return store.Drop(player,duffle,cash);
+            var model = duffle ? Resources.Load<GameObject>("CompactDuffle").transform :
+                Resources.Load<GameObject>("CornerShop").transform.Find("Bundle0");
+            return model && DroppedItem.TryDrop(player,duffle,cash,model);
+        }
+
+        void TickGarage(bool interact)
+        {
+            warning -= Time.deltaTime;
+            garagePrompt = null;
+            pickup = null;
+            if (!Physics.Raycast(transform.position,transform.forward,out var hit,2.35f,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) return;
+            if (hit.collider.TryGetComponent(out pickup))
+            {
+                if (interact) CollectPickup();
+                return;
+            }
+            if (garage.IsChest(hit.collider))
+            {
+                garagePrompt = "Open stash";
+                if (!interact) return;
+                stash.Show(homeInventory);
+                SetMode(ScreenMode.Stash);
+            }
+            else if (garage.IsExit(hit.collider))
+            {
+                garagePrompt = "Leave garage";
+                if (interact) SetMode(ScreenMode.Brief);
+            }
+        }
+
+        void CollectPickup()
+        {
+            if (pickup.IsDuffle ? bag.AddDuffle(pickup.Cash) : bag.Pack())
+            {
+                PlayPickup(pickup.transform.position);
+                pickup.gameObject.SetActive(false);
+                Destroy(pickup.gameObject);
+                pickup = null;
+                warning = 0;
+                homeInventory?.Save();
+            }
+            else Notify("No space in inventory");
         }
 
         internal void Tick(float dt, bool pressed, bool held, bool threaten = false)
@@ -413,15 +514,7 @@ namespace RobAndRepeat
                 elapsed = 0;
                 store.ReleasePile();
                 if (!pressed) return;
-                if (pickup.IsDuffle ? bag.AddDuffle(pickup.Cash) : bag.Pack())
-                {
-                    PlayPickup(pickup.transform.position);
-                    pickup.gameObject.SetActive(false);
-                    Destroy(pickup.gameObject);
-                    pickup = null;
-                    warning = 0;
-                }
-                else Notify("No space in inventory");
+                CollectPickup();
                 return;
             }
             bool previousPile = targetingPile;

@@ -70,15 +70,7 @@ namespace RobAndRepeat
                 selected ? new Color32(66,76,55,255) : new Color32(44,75,69,255),6);
             bool duffle=bag.IsDuffle(index);
             if (duffle) GUI.DrawTexture(new Rect(x+12,y+7,w-24,h-24),duffleIcon,ScaleMode.ScaleToFit);
-            else
-            {
-                var prior=GUI.matrix;
-                if (h>w)
-                    GUI.matrix=prior*Matrix4x4.Translate(r.center)*Matrix4x4.Rotate(Quaternion.Euler(0,0,90))*
-                        Matrix4x4.Translate(-r.center);
-                GUI.DrawTexture(new Rect(r.center.x-102,r.center.y-57,204,114),billIcon);
-                GUI.matrix=prior;
-            }
+            else InteractionUI.CashIcon(r,billIcon);
             float priceWidth=duffle?84:68;
             Panel(x+w-priceWidth-9,y+h-39,priceWidth,30,Chip,4);
             Text(x+w-priceWidth-9,y+h-39,priceWidth,30,
@@ -127,7 +119,7 @@ namespace RobAndRepeat
 
         void DrawWeaponSlot(float y,bool pistol)
         {
-            bool held=weapons.PistolInHand==pistol;
+            bool held=!weapons.Unarmed && weapons.PistolInHand==pistol;
             if (!heldFill) heldFill=SlotFill(true);
             if (!spareFill) spareFill=SlotFill(false);
             const float x=-629;
@@ -139,6 +131,7 @@ namespace RobAndRepeat
                 Panel(x+17,y+27,8,8,Yellow,4);
                 Text(x+33,y+18,180,25,"I N  H A N D",14,Yellow,Left,heavy);
             }
+            controls.Key(x+192,y+32,pistol ? "2" : "1");
             var icon=pistol ? pistolIcon : knifeIcon;
             var rect=pistol ? new Rect(x+22,y+42,199,143) : new Rect(x+12,y+41,216,145);
             for (int i=-1;i<=1;i++)
@@ -158,16 +151,14 @@ namespace RobAndRepeat
             Card(-497,-333,994,666);
             Panel(-459,-288,6,17,Yellow);
             Panel(-449,-288,6,17,Yellow);
-            Text(-432,-296,320,32,"J O B   P A U S E D",15,Yellow,Left,heavy);
+            Text(-432,-296,320,32,garage ? "G A R A G E" : "J O B   P A U S E D",15,Yellow,Left,heavy);
             Text(-460,-267,480,74,"BACKPACK",64,Paper,Left,headline);
             Text(176,-285,284,28,"P A C K   V A L U E",15,Muted,Right,heavy);
             Text(124,-261,336,66,Money(bag.Value),52,Mint,Right,headline);
             for (int i=0;i<Backpack.Columns*Backpack.Rows;i++)
             {
                 float x=GridOrigin.x+i%Backpack.Columns*Cell+3,y=GridOrigin.y+i/Backpack.Columns*Cell+3;
-                Panel(x,y,124,124,Slate,7);
-                Panel(x+1,y+1,122,122,new Color32(28,43,45,255),6);
-                Text(x,y,124,124,"+",24,new Color(1,1,1,.18f));
+                controls.Cell(x,y,Cell-6);
             }
             int hover=dragging<0 ? HoveredStack() : -1;
             int target=dragging>=0 && !bag.IsDuffle(dragging) ? HoveredStack() : -1;
@@ -196,7 +187,7 @@ namespace RobAndRepeat
             if (dragging>=0 && Mouse.current!=null)
             {
                 var area=DraggedArea(BagPointer);
-                Stack(dragging,ScreenSlot(area),true,overDuffle?hasRoom:bag.Fits(area,dragging));
+                Stack(dragging,InteractionUI.VisibleDrag(ScreenSlot(area),BackpackOffset),true,overDuffle?hasRoom:bag.Fits(area,dragging));
             }
         }
 
@@ -244,13 +235,19 @@ namespace RobAndRepeat
             return true;
         }
 
+        void RotateStack(int index)
+        {
+            if (index < 0 || bag.IsDuffle(index)) return;
+            if (!bag.Move(index,bag[index].position,true)) InventoryNotice("No room to rotate");
+        }
+
         void DrawItemDetails(int index)
         {
             Panel(94,-159,366,384,new Color32(14,27,28,255),7);
             if (bag.Count==0)
             {
                 Text(118,-116,318,52,"BAG EMPTY",40,Paper,Left,headline);
-                Text(118,-58,318,65,"Hold E near cash to collect it.",19,Muted,Left);
+                Text(118,-58,318,65,garage ? "Press E at the chest to take items." : "Hold E near cash to collect it.",19,Muted,Left);
                 return;
             }
             bool duffle=bag.IsDuffle(index);
@@ -274,7 +271,7 @@ namespace RobAndRepeat
             }
             else
             {
-                Text(118,17,318,43,"Press R while dragging to rotate.",18,Muted,Left);
+                if (ActionButton(new Rect(118,14,318,49),"R","Rotate",Slate)) RotateStack(index);
                 if (bag.HasDuffle && ActionButton(new Rect(118,73,318,53),"E","Move to duffle",Slate))
                 {
                     TransferCash(index);
