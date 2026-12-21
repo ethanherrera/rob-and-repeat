@@ -31,7 +31,11 @@ namespace RobAndRepeat
                 digitSound.spatialBlend=0f;
                 codeSuccess=Resources.Load<AudioClip>("Audio/LockCodeSuccess");
             }
-            if (digitSound.clip) digitSound.Play();
+            if (digitSound.clip)
+            {
+                digitSound.Stop();
+                digitSound.PlayOneShot(digitSound.clip,.5f);
+            }
             if (completed && codeSuccess) digitSound.PlayOneShot(codeSuccess);
         }
         float nextTick;
