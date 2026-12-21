@@ -49,7 +49,7 @@ namespace RobAndRepeat
         string message;
 
         const string MusicKey = "Audio.Music";
-        const float MusicGain = .125f;
+        const float MusicGain = .1f;
         float MusicLevel
         {
             get => shopMusic.volume / MusicGain;
