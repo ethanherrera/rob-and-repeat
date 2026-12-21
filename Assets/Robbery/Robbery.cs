@@ -287,7 +287,9 @@ namespace RobAndRepeat
         void ResolveImpact(StrikeKind strike)
         {
             if (mode != ScreenMode.Playing) return;
-            store.Strike(new Ray(transform.position, transform.forward), strike);
+            bool hitPerson = store.Strike(new Ray(transform.position, transform.forward), strike, out bool hitSurface);
+            if (!hitPerson && !hitSurface && (strike == StrikeKind.Swing || strike == StrikeKind.Stab))
+                weapons.PlayKnifeMiss();
             if (store.Health.Dead) canCompliment = canThreaten = false;
         }
 

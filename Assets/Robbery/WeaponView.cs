@@ -53,13 +53,14 @@ namespace RobAndRepeat
 
         readonly List<AudioSource> shotSounds = new();
         AudioSource switchSound;
-        AudioClip knifeSwitch, pistolSwitch;
+        AudioClip knifeSwitch, pistolSwitch, knifeMiss;
         AudioClip pistolShot;
         AudioClip casingDrop;
 
         void OnEnable()
         {
             if (!switchSound) switchSound = SpatialSound.Attach(gameObject);
+            if (!knifeMiss) knifeMiss = Resources.Load<AudioClip>("Audio/KnifeMiss");
             if (!knifeSwitch) knifeSwitch = Resources.Load<AudioClip>("Audio/KnifeSwitch");
             if (!pistolSwitch) pistolSwitch = Resources.Load<AudioClip>("Audio/PistolSwitch");
             if (!casingDrop) casingDrop = Resources.Load<AudioClip>("Audio/CasingDrop");
@@ -277,6 +278,12 @@ namespace RobAndRepeat
             landing.y = 0f;
             yield return new WaitForSeconds(Mathf.Sqrt(2f * Mathf.Max(0f, ejection.y) / 9.81f));
             PlayAt(casingDrop, landing, .45f);
+        }
+
+        public void PlayKnifeMiss()
+        {
+            var eye = transform.parent.position;
+            if (knifeMiss) PlayAt(knifeMiss, eye + (transform.position - eye) / ViewScale, 1f);
         }
 
         public bool TryFire()

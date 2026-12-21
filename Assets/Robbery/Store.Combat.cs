@@ -11,8 +11,9 @@ namespace RobAndRepeat
         float flashRemaining;
         public ActorHealth Health => health ??= new ActorHealth();
 
-        float FirstSurface(Ray aim, StrikeKind kind)
+        float FirstSurface(Ray aim, StrikeKind kind, out bool hitSurface)
         {
+            hitSurface = false;
             bool bullet = kind == StrikeKind.Bullet;
             float limit = bullet ? Mathf.Infinity : 1.85f;
             // A full NonAlloc result is unordered and can omit the nearest surface.
@@ -30,16 +31,17 @@ namespace RobAndRepeat
                 // Only the drawer triggers represent solid geometry.
                 if (hit.collider == cashierBody) continue;
                 if (hit.collider.isTrigger && hit.collider != drawerFront && hit.collider != cashTray) continue;
+                hitSurface = true;
                 limit = Mathf.Min(limit, hit.distance);
             }
             return limit;
         }
 
-        public bool Strike(Ray aim, StrikeKind kind)
+        public bool Strike(Ray aim, StrikeKind kind, out bool hitSurface)
         {
-            if (Health.Dead) return false;
             // Resolve one center-ray impact synchronously. ProjectileFX is visual only.
-            float distance = FirstSurface(aim, kind);
+            float distance = FirstSurface(aim, kind, out hitSurface);
+            if (Health.Dead) return false;
             hitParts ??= Cashier.GetComponentsInChildren<MeshRenderer>();
             Transform closest = null;
             foreach (var part in hitParts)
