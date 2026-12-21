@@ -51,18 +51,14 @@ namespace RobAndRepeat
         static readonly Vector3 Wrist = new(.062f, -.015f, .022f);
         static readonly Vector3 SleeveAxis = new(.158f, -.061f, .012f);
 
-        AudioSource pistolSound;
+        readonly List<AudioSource> shotSounds = new();
+        AudioClip pistolShot;
         AudioClip casingDrop;
 
         void OnEnable()
         {
             if (!casingDrop) casingDrop = Resources.Load<AudioClip>("Audio/CasingDrop");
-            if (!pistolSound)
-            {
-                pistolSound = gameObject.AddComponent<AudioSource>();
-                pistolSound.playOnAwake = false;
-                pistolSound.clip = Resources.Load<AudioClip>("Audio/PistolShot");
-            }
+            if (!pistolShot) pistolShot = Resources.Load<AudioClip>("Audio/PistolShot");
 
             // A Play Mode script reload can leave an older model hierarchy alive.
             if (modelVersion != CurrentModel || knife == null || pistol == null || pistolGlove == null)
@@ -253,12 +249,26 @@ namespace RobAndRepeat
             SetFireEffects(false);
         }
 
-        System.Collections.IEnumerator PlayCasingDrop()
+        // Keep each tail at its original position even when the player turns or moves.
+        void PlayAt(AudioClip clip, Vector3 position, float volume)
         {
-            // CasingFX is animated in camera space. Estimate the fall to the shop floor at y = 0.
-            float height = Mathf.Max(0f, transform.position.y + gripPosition.y);
-            yield return new WaitForSeconds(Mathf.Sqrt(2f * height / 9.81f));
-            pistolSound.PlayOneShot(casingDrop, .45f);
+            var source = shotSounds.Find(sound => sound && !sound.isPlaying);
+            if (!source)
+            {
+                source = SpatialSound.Attach(new GameObject("Weapon sound"));
+                shotSounds.Add(source);
+            }
+            source.transform.position = position;
+            source.PlayOneShot(clip, volume);
+        }
+
+        System.Collections.IEnumerator PlayCasingDrop(Vector3 ejection)
+        {
+            // CasingFX is camera-relative. Approximate its landing on the shop floor.
+            var landing = ejection + transform.parent.right * .65f;
+            landing.y = 0f;
+            yield return new WaitForSeconds(Mathf.Sqrt(2f * Mathf.Max(0f, ejection.y) / 9.81f));
+            PlayAt(casingDrop, landing, .45f);
         }
 
         public bool TryFire()
@@ -267,8 +277,10 @@ namespace RobAndRepeat
             nextShot = Time.time + ShotInterval;
             firing = true;
             SetFireEffects(true);
-            if (pistolSound.clip) pistolSound.PlayOneShot(pistolSound.clip);
-            if (casingDrop) StartCoroutine(PlayCasingDrop());
+            // Undo the first-person model compression around the camera.
+            var eye = transform.parent.position;
+            if (pistolShot) PlayAt(pistolShot, eye + (flash.transform.position - eye) / ViewScale, 1f);
+            if (casingDrop) StartCoroutine(PlayCasingDrop(eye + (transform.position - eye) / ViewScale));
             Impact?.Invoke(StrikeKind.Bullet);
             return true;
         }

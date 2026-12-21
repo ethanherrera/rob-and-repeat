@@ -6,6 +6,11 @@ namespace RobAndRepeat
 {
     public sealed partial class Store : MonoBehaviour
     {
+        public GameObject RegisterSpeaker => registerBody.gameObject;
+        public Vector3 CashPosition(bool safe, bool counter, int taken) =>
+            safe ? safeBundles[safeRemaining - 1].position :
+            counter ? bundles[collected].position : bundles[taken + CounterStacks].position;
+
         Transform drawer, till;
         Renderer digits;
         Material worldText;

@@ -50,26 +50,19 @@ namespace RobAndRepeat
 
         AudioSource pickupSound, registerSound;
 
-        AudioSource CreateSound(string path)
-        {
-            var source = gameObject.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            source.clip = Resources.Load<AudioClip>(path);
-            return source;
-        }
-
-        void PlayPickup()
+        void PlayPickup(Vector3 position)
         {
             pickupSound.Stop();
+            pickupSound.transform.position = position;
             pickupSound.Play();
         }
 
         void Start()
         {
-            pickupSound = CreateSound("Audio/ItemPickup");
-            registerSound = CreateSound("Audio/RegisterOpen");
             bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();
+            pickupSound = SpatialSound.Attach(new GameObject("Pickup sound"), "Audio/ItemPickup");
+            registerSound = SpatialSound.Attach(store.RegisterSpeaker, "Audio/RegisterOpen");
             var body = new GameObject("Player");
             body.transform.SetPositionAndRotation(new Vector3(-1.75f,.01f,-9.5f), Quaternion.Euler(0,yaw,0));
             player = body.AddComponent<CharacterController>();
@@ -387,7 +380,7 @@ namespace RobAndRepeat
                 if (!pressed) return;
                 if (pickup.IsDuffle ? bag.AddDuffle(pickup.Cash) : bag.Pack())
                 {
-                    PlayPickup();
+                    PlayPickup(pickup.transform.position);
                     pickup.gameObject.SetActive(false);
                     Destroy(pickup.gameObject);
                     pickup = null;
@@ -415,7 +408,7 @@ namespace RobAndRepeat
             if (elapsed < LootDuration) return;
             elapsed -= LootDuration;
             if (!bag.Pack()) return;
-            PlayPickup();
+            PlayPickup(store.CashPosition(targetingSafe, targetingPile, taken));
             if (targetingSafe)
             {
                 store.TakeSafeStack();

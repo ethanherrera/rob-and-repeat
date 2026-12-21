@@ -27,15 +27,9 @@ namespace RobAndRepeat
             Block("Back right",5.275f,1.65f,4.85f,1.41f,3.3f,.1f);
             Block("Lintel",4.08f,2.77f,4.85f,1,1.06f,.1f);
             staffDoor = Hinged(room.Find("StaffDoor"),4.08f,1.13f,4.86f,.976f,2.22f,.08f);
-            staffDoorSound = staffDoor.gameObject.AddComponent<AudioSource>();
-            staffDoorSound.playOnAwake = false;
-            staffDoorSound.spatialBlend = 1f;
-            staffDoorSound.clip = Resources.Load<AudioClip>("Audio/OfficeDoorOpen");
+            staffDoorSound = SpatialSound.Attach(staffDoor.gameObject, "Audio/OfficeDoorOpen");
             safeDoor = Hinged(safe.Find("Door"),5.12f,.47f,7.64f,.75f,.78f,.13f);
-            safeDoorSound = safeDoor.gameObject.AddComponent<AudioSource>();
-            safeDoorSound.playOnAwake = false;
-            safeDoorSound.spatialBlend = 1f;
-            safeDoorSound.clip = Resources.Load<AudioClip>("Audio/SafeDoorOpen");
+            safeDoorSound = SpatialSound.Attach(safeDoor.gameObject, "Audio/SafeDoorOpen");
             Block("Safe back",5.1f,.45f,8.27f,.79f,.9f,.06f);
             foreach (int side in new[]{-1,1})
             {
