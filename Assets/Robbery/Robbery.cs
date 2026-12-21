@@ -41,11 +41,11 @@ namespace RobAndRepeat
         bool canCompliment, canThreaten;
         Store store;
         CharacterController player;
-        float pitch = 7, yaw = 12, elapsed, warning;
+        float pitch = 2, yaw = 20.4f, elapsed, warning;
         int taken, ignoreLookUntil;
         enum ScreenMode { Playing, Backpack, Pause, Results }
         ScreenMode mode;
-        bool opened, focused, blocked, hasFocus;
+        bool enteredShop, opened, focused, blocked, hasFocus;
         string message;
 
         void Start()
@@ -53,7 +53,7 @@ namespace RobAndRepeat
             bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();
             var body = new GameObject("Player");
-            body.transform.SetPositionAndRotation(new Vector3(.53f,.01f,-3.45f), Quaternion.Euler(0,yaw,0));
+            body.transform.SetPositionAndRotation(new Vector3(-1.75f,.01f,-9.5f), Quaternion.Euler(0,yaw,0));
             player = body.AddComponent<CharacterController>();
             player.height = StandingHeight;
             player.center = Vector3.up * (StandingHeight * .5f + .01f);
@@ -323,7 +323,9 @@ namespace RobAndRepeat
         {
             if (mode != ScreenMode.Playing) return;
             warning -= dt;
-            if (player.transform.position.z < -4.86f)
+            var position = player.transform.position;
+            if (Mathf.Abs(position.x) < 4.8f && Mathf.Abs(position.z) < 4.8f) enteredShop = true;
+            if (store.AtExit(position))
             {
                 SetMode(ScreenMode.Results);
                 return;

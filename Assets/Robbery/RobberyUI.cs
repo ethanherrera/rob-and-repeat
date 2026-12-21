@@ -176,7 +176,11 @@ namespace RobAndRepeat
                 Panel(-4,-4,8,8,Paper,4);
             }
             if (!store.Health.Dead) DrawAwareness(scale);
-            string objective=bag.Value>0 || taken==8 ? "Leave through the front door" :
+            var pos=player.transform.position;
+            bool outdoors=Mathf.Abs(pos.x)>4.9f || Mathf.Abs(pos.z)>4.9f;
+            if (pos.x>=2.18f && pos.x<=5.98f && pos.z>=4.8f && pos.z<=8.6f) outdoors=false;
+            string objective=!enteredShop ? "Enter the corner shop" :
+                outdoors || bag.Value>0 || taken==8 ? "Reach the exit in front of the shop" :
                 targetingSafe ? "Take cash" : store.Directed && !store.CashAvailable ?
                 "Wait for the cashier" : !opened ? "Open the register" : "Take cash";
             float x=40-halfW,y=36-halfH;

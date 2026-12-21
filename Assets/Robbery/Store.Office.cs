@@ -21,7 +21,6 @@ namespace RobAndRepeat
                 "FilingCabinet","StockRack","Radiator","WallShelves","CCTVMonitor","WindowBlinds"})
                 room.Find(part).gameObject.AddComponent<BoxCollider>();
 
-            Block("Office floor",4.08f,-.1f,6.75f,3.8f,.2f,3.7f);
             Block("Office ceiling",4.08f,3.35f,6.7f,3.8f,.1f,3.6f);
             Block("Back left",-.705f,1.65f,4.85f,8.59f,3.3f,.1f);
             Block("Back right",5.275f,1.65f,4.85f,1.41f,3.3f,.1f);

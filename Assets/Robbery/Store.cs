@@ -11,7 +11,7 @@ namespace RobAndRepeat
         Material worldText;
         const float DrawerTravel = .56f;
         BoxCollider registerBase, registerBody, cashTray, drawerFront;
-        public bool HasRegister => duffleModel != null && staffDoor != null && digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
+        public bool HasRegister => exitBadge != null && duffleModel != null && staffDoor != null && digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
         Transform[] bundles = new Transform[8];
         Material[] materialsToRelease;
         Transform root, duffleModel;
@@ -76,7 +76,7 @@ namespace RobAndRepeat
                 bundles[i] = pivot;
             }
 
-            Block("Floor", 0,-.1f,0,12,.2f,14);
+            BuildStreet();
             Block("Ceiling", 0,3.36f,0,9.7f,.12f,9.7f);
             FillSafe();
             Block("Coolers", -.58f,1.1f,4.13f,8,2.2f,1.31f);
@@ -119,6 +119,7 @@ namespace RobAndRepeat
                     lamp.intensity = 4;
                     lamp.color = new Color(1,.97f,.9f);
                 }
+            Sign("CORNER SHOP",0,2.98f,-5.025f,.044f,new Color(.06f,.23f,.21f));
             Sign("COLD DRINKS", -.6f,2.97f,4.795f,.059f,new Color(.06f,.23f,.21f));
             var display = Sign("0.00",1.53f,1.629f,.307f,.011f,new Color(.65f,1,.43f));
             display.SetParent(till, true);
@@ -126,8 +127,37 @@ namespace RobAndRepeat
             till.SetPositionAndRotation(new Vector3(3.06f,0,.50f), Quaternion.Euler(0,180,0));
         }
 
+        static readonly Vector3 ExitPoint = new(1.2f,0,-9.7f);
+        Transform exitBadge;
+
+        public bool AtExit(Vector3 position) =>
+            Vector3.ProjectOnPlane(position - ExitPoint,Vector3.up).sqrMagnitude <= .93f * .93f;
+
+        void BuildStreet()
+        {
+            // One continuous surface from the sales floor to the outer curbs.
+            Block("Ground",0,-.1f,.65f,18.6f,.2f,25);
+            Block("Front boundary",0,3,-11.65f,18.6f,6.2f,.2f);
+            Block("Rear boundary",0,3,12.98f,18.6f,6.2f,.2f);
+            foreach (float x in new[]{-9.05f,9.05f})
+                Block("Side boundary",x,3,.65f,.2f,6.2f,25);
+            foreach (float x in new[]{-4f,3.7f})
+                Block("Parking lamp",x,2,-9,.1f,4,.1f);
+            foreach (float z in new[]{-2.7f,3.3f,6.4f})
+                Block("Street lamp",7.6f,1.47f,z,.08f,2.94f,.08f);
+            Block("Shop lintel",0,2.96f,-4.8f,1.8f,.78f,.17f);
+            root.Find("ExitRing").position = ExitPoint;
+            exitBadge = new GameObject("Street exit").transform;
+            exitBadge.SetParent(root,false);
+            root.Find("ExitBadge").SetParent(exitBadge,true);
+            exitBadge.position = ExitPoint + Vector3.up * 1.48f;
+        }
+
         void LateUpdate()
         {
+            var bearing = Vector3.ProjectOnPlane(ExitPoint - transform.position, Vector3.up);
+            if (bearing.sqrMagnitude > .001f) exitBadge.forward = bearing;
+            exitBadge.position = ExitPoint + Vector3.up * (1.48f + .08f * Mathf.Sin(Time.time * 2.6f));
             UpdateFlash();
             FollowHand();
         }
