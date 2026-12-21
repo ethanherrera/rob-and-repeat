@@ -15,7 +15,7 @@ namespace RobAndRepeat
         GameObject knife, pistol;
         Transform pistolGlove;
         int modelVersion;
-        const int CurrentModel = 3; // Bump when the runtime grip hierarchy changes.
+        const int CurrentModel = 4; // Bump when the runtime grip hierarchy changes.
         Transform leftHand, leftSleeve, magazine, gunGrip;
         GameObject gunModel;
         AnimationClip reloadClip, fireClip;
@@ -81,6 +81,8 @@ namespace RobAndRepeat
             foreach (string model in new[] { "RightGrip", "KitchenKnife", "RobmeR19" })
             {
                 var part = Instantiate(Resources.Load<GameObject>(model), transform, false);
+                // Capture only this asset’s meshes before attaching the already shaded glove.
+                var meshes = part.GetComponentsInChildren<MeshRenderer>(true);
                 if (model != "RobmeR19") part.transform.SetParent(knife.transform, false);
                 if (model == "RobmeR19")
                 {
@@ -111,7 +113,7 @@ namespace RobAndRepeat
                     if (part.TryGetComponent<Animator>(out var animator)) animator.enabled = false;
                     pistol.SetActive(false);
                 }
-                foreach (var mesh in part.GetComponentsInChildren<MeshRenderer>(true))
+                foreach (var mesh in meshes)
                 {
                     if (mesh.name == "ReloadGlove")
                     {
