@@ -51,8 +51,17 @@ namespace RobAndRepeat
         static readonly Vector3 Wrist = new(.062f, -.015f, .022f);
         static readonly Vector3 SleeveAxis = new(.158f, -.061f, .012f);
 
+        AudioSource pistolSound;
+
         void OnEnable()
         {
+            if (!pistolSound)
+            {
+                pistolSound = gameObject.AddComponent<AudioSource>();
+                pistolSound.playOnAwake = false;
+                pistolSound.clip = Resources.Load<AudioClip>("Audio/PistolShot");
+            }
+
             // A Play Mode script reload can leave an older model hierarchy alive.
             if (modelVersion != CurrentModel || knife == null || pistol == null || pistolGlove == null)
             {
@@ -248,6 +257,7 @@ namespace RobAndRepeat
             nextShot = Time.time + ShotInterval;
             firing = true;
             SetFireEffects(true);
+            if (pistolSound.clip) pistolSound.PlayOneShot(pistolSound.clip);
             Impact?.Invoke(StrikeKind.Bullet);
             return true;
         }
