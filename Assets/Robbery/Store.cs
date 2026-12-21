@@ -4,17 +4,18 @@ using UnityEngine.Rendering;
 
 namespace RobAndRepeat
 {
-    public sealed class Store
+    public sealed class Store : MonoBehaviour
     {
-        public readonly Transform Drawer;
-        public readonly Collider Register;
-        readonly Transform[] bundles = new Transform[8];
-        readonly Dictionary<string, Material> paints = new();
-        readonly Transform root;
+        Transform drawer;
+        public Collider Register { get; private set; }
+        Transform[] bundles = new Transform[8];
+        Material[] materialsToRelease;
+        Transform root;
         float travel;
 
-        public Store()
+        void Awake()
         {
+            var paints = new Dictionary<string, Material>();
             root = Object.Instantiate(Resources.Load<GameObject>("CornerShop")).transform;
             foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
             {
@@ -41,7 +42,9 @@ namespace RobAndRepeat
                 }
                 renderer.sharedMaterials = materials;
             }
-            Drawer = root.Find("Drawer");
+            materialsToRelease = new Material[paints.Count];
+            paints.Values.CopyTo(materialsToRelease,0);
+            drawer = root.Find("Drawer");
             for (int i = 0; i < bundles.Length; i++)
                 bundles[i] = root.Find("Bundle" + i);
 
@@ -61,7 +64,7 @@ namespace RobAndRepeat
 
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.71f,.69f,.73f);
-            var sun = RenderSettings.sun ?? Object.FindFirstObjectByType<Light>();
+            var sun = RenderSettings.sun ?? Object.FindAnyObjectByType<Light>();
             sun.transform.rotation = Quaternion.Euler(22, -18, 0);
             sun.color = new Color(1,.71f,.47f);
             sun.intensity = 2.2f;
@@ -106,10 +109,10 @@ namespace RobAndRepeat
         public void UpdateDrawer(bool open, int taken, float dt)
         {
             travel = Mathf.MoveTowards(travel, open ? .56f : 0, dt * 2.6f);
-            Drawer.position = Vector3.back * travel;
+            drawer.position = Vector3.back * travel;
             for (int i = 0; i < bundles.Length; i++)
             {
-                bundles[i].position = Drawer.position;
+                bundles[i].position = drawer.position;
                 bundles[i].gameObject.SetActive(i >= taken);
             }
             var box = (BoxCollider)Register;
@@ -117,9 +120,10 @@ namespace RobAndRepeat
             box.size = new Vector3(.87f,.65f,.65f+travel);
         }
 
-        public void Dispose()
+        void OnDestroy()
         {
-            foreach (var material in paints.Values) Object.Destroy(material);
+            if (materialsToRelease == null) return;
+            foreach (var material in materialsToRelease) Object.Destroy(material);
         }
     }
 }

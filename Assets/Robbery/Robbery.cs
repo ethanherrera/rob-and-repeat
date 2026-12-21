@@ -7,7 +7,7 @@ namespace RobAndRepeat
     public sealed partial class Robbery : MonoBehaviour
     {
         const float SecondsPerStack = .75f;
-        readonly Backpack bag = new();
+        Backpack bag = new();
         Store store;
         CharacterController player;
         float pitch = 7, yaw = 12, elapsed, warning;
@@ -19,7 +19,7 @@ namespace RobAndRepeat
 
         void Start()
         {
-            store = new Store();
+            store = gameObject.AddComponent<Store>();
             var body = new GameObject("Player");
             body.transform.SetPositionAndRotation(new Vector3(.53f,.01f,-3.45f), Quaternion.Euler(0,yaw,0));
             player = body.AddComponent<CharacterController>();
@@ -40,7 +40,7 @@ namespace RobAndRepeat
             mode = next;
             Time.timeScale = mode == ScreenMode.Playing ? 1 : 0;
             elapsed = warning = 0;
-            dragging = -1;
+            dragging = pendingDiscard = -1;
             ApplyCursor();
         }
 
@@ -49,7 +49,7 @@ namespace RobAndRepeat
             hasFocus = active;
             if (player == null) return;
             elapsed = 0;
-            dragging = -1;
+            dragging = pendingDiscard = -1;
             ApplyCursor();
         }
 
@@ -69,7 +69,19 @@ namespace RobAndRepeat
             Cursor.visible = true;
         }
 
-        void OnDestroy() => store?.Dispose();
+        void OnEnable()
+        {
+            // Start runs only once. Restore input and pause state after a script reload.
+            if (player == null) return;
+            if (store == null)
+            {
+                enabled = false;
+                Restart();
+                return;
+            }
+            hasFocus = Application.isFocused;
+            SetMode(mode);
+        }
 
         void Update()
         {
@@ -81,6 +93,25 @@ namespace RobAndRepeat
             {
                 if (key.enterKey.wasPressedThisFrame) Restart();
                 return;
+            }
+            if (mode == ScreenMode.Backpack)
+            {
+                if (pendingDiscard >= 0)
+                {
+                    if (key.escapeKey.wasPressedThisFrame || key.tabKey.wasPressedThisFrame)
+                        pendingDiscard = -1;
+                    else if (key.qKey.wasPressedThisFrame)
+                    {
+                        bag.Discard(pendingDiscard);
+                        pendingDiscard = -1;
+                    }
+                    return;
+                }
+                if (dragging < 0 && (key.qKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
+                {
+                    pendingDiscard = HoveredStack();
+                    return;
+                }
             }
             if (key.escapeKey.wasPressedThisFrame)
             {

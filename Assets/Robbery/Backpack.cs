@@ -3,10 +3,11 @@ using UnityEngine;
 
 namespace RobAndRepeat
 {
+    [System.Serializable]
     public sealed class Backpack
     {
         public const int Columns = 4, Rows = 3, StackValue = 100;
-        readonly List<RectInt> slots = new();
+        [SerializeField] List<RectInt> slots = new();
         public int Count => slots.Count;
         public int Value => Count * StackValue;
         public RectInt this[int index] => slots[index];

@@ -12,7 +12,8 @@ open it. Hold E to take one $100 stack every 0.75 seconds. Release E or look
 away to stop. Six of the eight stacks fill the backpack.
 
 Press Tab to pause and manage the bag. Drag a stack to move it, press R while
-dragging to rotate it, or right-click to discard it permanently for this run.
+dragging to rotate it. Hover over a stack and press Q or right-click to
+review a discard. Press Q to confirm permanent removal or Esc to cancel.
 Press Tab again to resume. Take any amount of cash through the front doorway
 behind the starting position, then press Enter to play again.
 
