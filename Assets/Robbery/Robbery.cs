@@ -10,7 +10,12 @@ namespace RobAndRepeat
         const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
         const float WalkFov = 64f, SprintFov = 74f;
         Camera view;
-        bool sprinting;
+        // The counter is 1.09 m tall. Leave 11 cm of clearance at the apex.
+        const float JumpHeight = 1.2f, Gravity = 24f;
+        const float StandingHeight = 1.8f, CrouchHeight = 1.2f, CrouchSpeed = 1.7f;
+        const float JumpBuffer = .1f, GroundGrace = .08f;
+        float verticalSpeed, jumpRemaining, graceRemaining;
+        bool sprinting, crouched;
         Backpack bag = new();
         Store store;
         CharacterController player;
@@ -27,8 +32,8 @@ namespace RobAndRepeat
             var body = new GameObject("Player");
             body.transform.SetPositionAndRotation(new Vector3(.53f,.01f,-3.45f), Quaternion.Euler(0,yaw,0));
             player = body.AddComponent<CharacterController>();
-            player.height = 1.8f;
-            player.center = Vector3.up * .91f;
+            player.height = StandingHeight;
+            player.center = Vector3.up * (StandingHeight * .5f + .01f);
             player.radius = .28f;
             player.stepOffset = .18f;
             transform.SetParent(player.transform);
@@ -44,6 +49,7 @@ namespace RobAndRepeat
         void SetMode(ScreenMode next)
         {
             mode = next;
+            jumpRemaining = 0;
             sprinting = false;
             Time.timeScale = mode == ScreenMode.Playing ? 1 : 0;
             elapsed = warning = 0;
@@ -54,7 +60,7 @@ namespace RobAndRepeat
         void OnApplicationFocus(bool active)
         {
             hasFocus = active;
-            if (!active) sprinting = false;
+            if (!active) { sprinting = false; jumpRemaining = 0; }
             if (player == null) return;
             elapsed = 0;
             dragging = pendingDiscard = -1;
@@ -95,6 +101,8 @@ namespace RobAndRepeat
 
         void LateUpdate()
         {
+            float eye = player.height - .18f;
+            transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
             float target = sprinting ? SprintFov : WalkFov;
             view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, target, 45f * Time.unscaledDeltaTime);
         }
@@ -155,14 +163,56 @@ namespace RobAndRepeat
             transform.localRotation = Quaternion.Euler(pitch,0,0);
             Vector3 move = new Vector3((key.dKey.isPressed?1:0)-(key.aKey.isPressed?1:0),0,
                 (key.wKey.isPressed?1:0)-(key.sKey.isPressed?1:0));
-            if (move.z <= 0) sprinting = false;
+            if (key.cKey.wasPressedThisFrame) SetCrouch(!crouched);
+            if (move.z <= 0 || crouched) sprinting = false;
             else if (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame)
                 sprinting = !sprinting;
-            float speed = sprinting ? SprintSpeed : WalkSpeed;
-            player.Move((player.transform.rotation * Vector3.ClampMagnitude(move,1)*speed
-                + Vector3.down*2) * Time.deltaTime);
+            float speed = crouched ? CrouchSpeed : sprinting ? SprintSpeed : WalkSpeed;
+            MovePlayer(player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
+                key.spaceKey.wasPressedThisFrame, Time.deltaTime);
 
             Tick(Time.deltaTime, key.eKey.wasPressedThisFrame, key.eKey.isPressed);
+        }
+
+        void SetCrouch(bool low)
+        {
+            if (low == crouched) return;
+            if (!low)
+            {
+                var head = player.transform.position + player.center +
+                    Vector3.up * (player.height * .5f - player.radius);
+                if (Physics.SphereCast(head, player.radius, Vector3.up, out _,
+                    StandingHeight - CrouchHeight, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    return;
+            }
+            crouched = low;
+            player.height = low ? CrouchHeight : StandingHeight;
+            player.center = Vector3.up * (player.height * .5f + .01f);
+        }
+
+        void MovePlayer(Vector3 horizontal, bool jumpPressed, float dt)
+        {
+            if (jumpPressed) jumpRemaining = JumpBuffer;
+            if (player.isGrounded && verticalSpeed <= 0)
+                graceRemaining = GroundGrace;
+            if (jumpRemaining > 0 && graceRemaining > 0)
+            {
+                SetCrouch(false);
+                if (!crouched)
+                {
+                    verticalSpeed = Mathf.Sqrt(2 * Gravity * JumpHeight);
+                    graceRemaining = jumpRemaining = 0;
+                }
+            }
+            graceRemaining = Mathf.Max(0, graceRemaining - dt);
+            jumpRemaining = Mathf.Max(0, jumpRemaining - dt);
+
+            // Integrate displacement with the average velocity for this frame.
+            float rise = (verticalSpeed - .5f * Gravity * dt) * dt;
+            verticalSpeed -= Gravity * dt;
+            var hits = player.Move(horizontal * dt + Vector3.up * rise);
+            if ((hits & CollisionFlags.Above) != 0 && verticalSpeed > 0) verticalSpeed = 0;
+            if ((hits & CollisionFlags.Below) != 0 && verticalSpeed < 0) verticalSpeed = -2f;
         }
 
         internal void Tick(float dt, bool pressed, bool held)

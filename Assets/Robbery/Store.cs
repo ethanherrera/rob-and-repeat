@@ -49,6 +49,7 @@ namespace RobAndRepeat
                 bundles[i] = root.Find("Bundle" + i);
 
             Block("Floor", 0,-.1f,0,12,.2f,14);
+            Block("Ceiling", 0,3.36f,0,9.7f,.12f,9.7f);
             Block("Back", 0,1.5f,4.65f,10,3,.3f);
             Block("Coolers", -.58f,1.1f,4.13f,8,2.2f,1.31f);
             foreach (int side in new[]{-1,1})
