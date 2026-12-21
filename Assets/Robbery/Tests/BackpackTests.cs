@@ -42,17 +42,27 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void ShortcutUsesFullestDuffleAndDragUsesChosenDuffle()
+        public void ConfirmationConsumesInputAndOnlyQConfirms()
+        {
+            Assert.AreEqual(InventoryCommand.None,InventoryInput.Resolve(true,rightClick:true,drop:true,transfer:true));
+            Assert.AreEqual(InventoryCommand.Close,InventoryInput.Resolve(true,close:true,discard:true));
+            Assert.AreEqual(InventoryCommand.Confirm,InventoryInput.Resolve(true,discard:true));
+            Assert.AreEqual(InventoryCommand.Discard,InventoryInput.Resolve(false,rightClick:true));
+            Assert.AreEqual(InventoryCommand.Transfer,InventoryInput.Resolve(false,transfer:true));
+        }
+
+        [Test]
+        public void ShortcutUsesMostRoomAndDragUsesChosenDuffle()
         {
             var bag = new Backpack();
             bag.AddDuffle(300);
             bag.AddDuffle(800);
             Assert.IsTrue(bag.Withdraw(1));
             Assert.IsTrue(bag.MoveToDuffle(2));
-            Assert.AreEqual(300,bag.StoredAt(0));
-            Assert.AreEqual(800,bag.StoredAt(1));
+            Assert.AreEqual(400,bag.StoredAt(0));
+            Assert.AreEqual(700,bag.StoredAt(1));
             Assert.IsTrue(bag.Withdraw(1));
-            Assert.IsTrue(bag.MoveToDuffle(2,0));
+            Assert.IsTrue(bag.MoveToDuffle(2,1));
             Assert.AreEqual(400,bag.StoredAt(0));
             Assert.AreEqual(700,bag.StoredAt(1));
             Assert.AreEqual(1100,bag.Value);

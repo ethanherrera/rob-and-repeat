@@ -33,12 +33,12 @@ namespace RobAndRepeat
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) || hit.collider==witness.Body;
         }
 
-        readonly Vector2[] markers=new Vector2[3];
+        readonly Vector2[] markers=new Vector2[5];
         int markerCount;
 
         void DrawAwareness(float scale,Store.Witness witness,int index)
         {
-            if (witness.Health.Dead) return;
+            if (witness.Health.Dead || witness.Gone || witness.Fleeing) return;
             var vision = witness.Vision;
             bool calling=witness.Call.Calling;
             bool handlingCash=witness.Activity==Store.WitnessActivity.HandlingCash;
@@ -61,7 +61,7 @@ namespace RobAndRepeat
             if (overhead && point.y < -halfHeight + 156 &&
                 (point.x < -halfWidth + 470 || point.x > halfWidth - 390 || Mathf.Abs(point.x) < TimerHalfWidth + 38))
                 overhead = false;
-            if (overhead && ToastVisible && point.y < -halfHeight + 250 &&
+            if (overhead && (ToastVisible || store.Dispatch.Heat!=Crime.None) && point.y < -halfHeight + 280 + (ToastVisible ? 100 : 0) &&
                 point.x > halfWidth - ToastWidth - 77) overhead = false;
             // Never turn a hidden overhead marker into a compass bearing.
             if (display==MarkerMode.Visible && (!overhead || !HeadVisible(witness))) return;

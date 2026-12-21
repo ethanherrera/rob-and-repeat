@@ -88,7 +88,9 @@ namespace RobAndRepeat
             BuildOffice();
             PlaceSecurityCameras();
             duffleModel = Instantiate(Resources.Load<GameObject>("CompactDuffle"),root,false).transform;
+            SetUpPolice();
             materialsToRelease = ApplyPaints(root);
+            foreach (var officer in patrol) officer.Pivot.gameObject.SetActive(false);
             duffleModel.gameObject.SetActive(false);
             // The FBX parts share the shop origin. Turn the whole station around
             // the counter centre, keeping interaction surfaces in the same frame.
@@ -271,6 +273,7 @@ namespace RobAndRepeat
 
         void OnDestroy()
         {
+            if (chirp) Destroy(chirp);
             if (worldText) Destroy(worldText);
             if (materialsToRelease == null) return;
             foreach (var material in materialsToRelease) Object.Destroy(material);

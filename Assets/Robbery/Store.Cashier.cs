@@ -30,6 +30,7 @@ namespace RobAndRepeat
         internal void RegisterOpened()
         {
             AlarmCashier();
+            Noise(registerBody.bounds.center,7);
             WitnessEvent(registerBody.bounds.center+Vector3.up*.25f);
         }
 

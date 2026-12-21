@@ -36,10 +36,23 @@ namespace RobAndRepeat
             torso.AddForce(impulse, ForceMode.VelocityChange);
         }
 
+        internal void FallOfficer(Store.Officer officer,CharacterController controller,Vector3 impulse)
+        {
+            player=controller;
+            var torso=Add(officer.Torso,null,28);
+            Add(officer.Head.GetChild(0),torso,5,35);
+            for(int i=0;i<officer.Limbs.Length;i+=2)
+            {
+                var upper=Add(officer.Limbs[i],torso,6,70);
+                Add(officer.Limbs[i+1],upper,4,75,12);
+            }
+            torso.AddForce(impulse,ForceMode.VelocityChange);
+        }
+
         Rigidbody Add(Transform part, Rigidbody parent, float mass, float swing = 0, float twist = 30)
         {
             var node = new GameObject(part.name + " physics");
-            node.layer = Physics.IgnoreRaycastLayer;
+            node.layer = LayerMask.NameToLayer("Ignore Raycast");
             node.transform.SetParent(transform, false);
             node.transform.SetPositionAndRotation(part.position, part.rotation);
             var renderer = part.GetComponent<MeshRenderer>();

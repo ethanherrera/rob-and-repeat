@@ -103,7 +103,7 @@ namespace RobAndRepeat
             Physics.IgnoreCollision(shape,player);
             if (cashier) Physics.IgnoreCollision(shape,cashier);
             // Ragdoll limbs use Ignore Raycast. Keep impacts with the actual shop.
-            shape.excludeLayers = 1 << Physics.IgnoreRaycastLayer;
+            shape.excludeLayers = Physics.IgnoreRaycastLayer;
             body = gameObject.AddComponent<Rigidbody>();
             body.mass = IsDuffle ? 1.2f : .12f;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;

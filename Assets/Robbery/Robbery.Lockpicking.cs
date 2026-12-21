@@ -9,10 +9,59 @@ namespace RobAndRepeat
         Texture2D lockFace,lockCore;
         float coreRotation;
         float missUntil;
-        AudioSource lockSound;
-        AudioClip lockTone;
+        AudioSource lockSound, unlockSound, pinSound;
+        AudioClip lockTone, codeSuccess;
+        AudioSource digitSound, breakSound;
+
+        void PlayBrokenPick()
+        {
+            if (!breakSound)
+            {
+                breakSound=SpatialSound.Attach(gameObject,"Audio/LockpickBreak");
+                breakSound.spatialBlend=0f;
+            }
+            if (breakSound.clip) breakSound.PlayOneShot(breakSound.clip,.35f);
+        }
+
+        void PlayDigit(bool completed)
+        {
+            if (!digitSound)
+            {
+                digitSound=SpatialSound.Attach(gameObject,"Audio/LockDigit");
+                digitSound.spatialBlend=0f;
+                codeSuccess=Resources.Load<AudioClip>("Audio/LockCodeSuccess");
+            }
+            if (digitSound.clip)
+            {
+                digitSound.Stop();
+                digitSound.PlayOneShot(digitSound.clip,.5f);
+            }
+            if (completed && codeSuccess) digitSound.PlayOneShot(codeSuccess);
+        }
         float nextTick;
         int lastLight=-1;
+
+        AudioSource pickTurn;
+
+        void SetPickTurning(bool moving)
+        {
+            if (!moving)
+            {
+                if (pickTurn && pickTurn.isPlaying) pickTurn.Stop();
+                return;
+            }
+            if (!pickTurn)
+            {
+                pickTurn=SpatialSound.Attach(gameObject,"Audio/LockpickTurn");
+                pickTurn.spatialBlend=0f;
+                pickTurn.loop=true;
+            }
+            if (pickTurn.clip && !pickTurn.isPlaying)
+            {
+                pickTurn.pitch=1.5f;
+                pickTurn.Play();
+            }
+        }
 
         void LockClick(float pitch)
         {
@@ -38,6 +87,7 @@ namespace RobAndRepeat
 
         void EndLock()
         {
+            SetPickTurning(false);
             activeLock=null;
             waitForMouseRelease=true;
             motion.ClearJump();
@@ -51,6 +101,7 @@ namespace RobAndRepeat
             Tick(dt,false,false);
             var puzzle=activeLock;
             if (puzzle==null) return;
+            float previousAngle=puzzle.Angle;
             if (key.escapeKey.wasPressedThisFrame || office is not (Store.OfficeTarget.PickDoor or Store.OfficeTarget.PickSafe)
                 || store.Puzzle(office)!=puzzle)
             {
@@ -58,46 +109,79 @@ namespace RobAndRepeat
                 return;
             }
             if (waitForMouseRelease && !mouse.leftButton.isPressed) waitForMouseRelease=false;
+            bool memory=puzzle.Kind==LockPuzzle.Game.Memory;
+            bool left=memory ? key.aKey.wasPressedThisFrame : key.aKey.isPressed;
+            bool right=memory ? key.dKey.wasPressedThisFrame : key.dKey.isPressed;
+            int direction=(right?1:0)-(left?1:0);
+            if (memory) puzzle.Move(direction,dt);
             // Judge the marker the player saw before advancing the dial.
             if (key.spaceKey.wasPressedThisFrame || (!waitForMouseRelease && mouse.leftButton.wasPressedThisFrame))
             {
+                int picksBefore=bag.PickCount;
+                bool enteringDigit=puzzle.Kind==LockPuzzle.Game.Memory && puzzle.Ready && picksBefore>0;
                 var result=puzzle.Press(bag);
+                if (result==LockPuzzle.Result.Miss || (result==LockPuzzle.Result.Empty && picksBefore>0))
+                    PlayBrokenPick();
+                if (enteringDigit) PlayDigit(result==LockPuzzle.Result.Unlocked);
+                bool pinSet=puzzle.Kind!=LockPuzzle.Game.Memory &&
+                    result is LockPuzzle.Result.Set or LockPuzzle.Result.Unlocked;
+                if (pinSet)
+                {
+                    if (!pinSound)
+                    {
+                        pinSound=SpatialSound.Attach(gameObject,"Audio/LockpickPin");
+                        pinSound.spatialBlend=0f;
+                    }
+                    if (pinSound.clip) pinSound.Play();
+                }
                 if (result is LockPuzzle.Result.Empty or LockPuzzle.Result.Unlocked)
                 {
                     bool won=result==LockPuzzle.Result.Unlocked;
                     EndLock();
                     if (won)
                     {
+                        if (!unlockSound)
+                        {
+                            unlockSound=SpatialSound.Attach(gameObject,"Audio/LockpickSuccess");
+                            unlockSound.spatialBlend=0f;
+                        }
+                        if (lockSound) lockSound.Stop();
+                        if (unlockSound.clip) unlockSound.Play();
                         office=store.UpdateOffice(new Ray(transform.position,transform.forward),true,0,player);
                         ShowToast(cylinderIcon,"UNLOCKED",bag.PickCount==1?"1 pick left":bag.PickCount+" picks left");
                     }
-                    else Notify("Out of lockpicks");
-                    LockClick(won?2f:.29f);
+                    else
+                    {
+                        Notify("Out of lockpicks");
+                        if (picksBefore==0) LockClick(.29f);
+                    }
                     return;
                 }
                 if (result!=LockPuzzle.Result.None)
                 {
                     missUntil=result==LockPuzzle.Result.Miss ? Time.time+.85f : 0;
-                    LockClick(result==LockPuzzle.Result.Miss ? .29f : 1.15f+puzzle.Step*.18f);
                     nextTick=Time.time+.24f;
                 }
             }
+            if (!memory) puzzle.Move(direction,dt);
             puzzle.Advance(dt);
+            SetPickTurning(puzzle.Kind==LockPuzzle.Game.SweetSpot && puzzle.Angle!=previousAngle &&
+                key.aKey.isPressed!=key.dKey.isPressed);
             coreRotation=Mathf.MoveTowards(coreRotation,90f*puzzle.Step/puzzle.Length,dt*140);
             if (puzzle.Kind==LockPuzzle.Game.SweetSpot && Time.time>=nextTick)
             {
                 LockClick(puzzle.Close?1.75f:.55f+.7f*puzzle.Heat);
                 nextTick=Time.time+.55f-.46f*puzzle.Heat;
             }
-            if (puzzle.Light>=0 && puzzle.Light!=lastLight) LockClick(.7f+.24f*puzzle.Light);
+            if (puzzle.Watching && puzzle.Light>=0 && puzzle.Light!=lastLight) LockClick(.7f+.24f*puzzle.Light);
             lastLight=puzzle.Light;
         }
 
         static readonly string[] LockTitles={"CATCH THE CLICK","FIND THE SWEET SPOT","ECHO THE CLICKS"};
         static readonly string[] LockHelp={
             "Set each pin as the white marker crosses\nthe yellow zone.",
-            "Listen for faster clicks. Set each pin\nwhen the dial turns green.",
-            "Watch the four lights. Then select each\nnumber in order as the highlight cycles."};
+            "Hold A or D to rotate. Set each pin\nwhen the dial turns green.",
+            "Watch the four-digit code. Use A and D\nto select each number in order."};
 
         void DrawLock(float halfW,float halfH)
         {
@@ -107,7 +191,9 @@ namespace RobAndRepeat
             bool sweet=puzzle.Kind==LockPuzzle.Game.SweetSpot;
             Panel(-halfW,-halfH,halfW*2,halfH*2,new Color32(5,16,19,196));
             Panel(-halfW,-halfH,halfW*2,88,Dark);
-            Text(44-halfW,-halfH,360,88,"ROB & REPEAT",37,Paper,Left,headline);
+            if (store.Dispatch.Heat==Crime.None) Text(44-halfW,-halfH,360,88,"ROB & REPEAT",37,Paper,Left,headline);
+            else Text(44-halfW,-halfH,485,88,"HEAT "+(int)store.Dispatch.Heat+"   "+ResponseStatus+
+                (store.Dispatch.OnScene?"":"  "+ResponseTime),25,Yellow,Left,heavy);
             StopwatchIcon(-54,44-halfH,1,Yellow,Dark);
             Text(-30,-halfH,128,88,RobberyTime,37,Paper,Left,headline);
             Text(halfW-340,-halfH,295,88,office==Store.OfficeTarget.PickSafe?"OFFICE SAFE":"STAFF DOOR",32,Paper,Right,headline);
@@ -133,17 +219,26 @@ namespace RobAndRepeat
                 controls.Key(100,144,"SPACE",true);
                 Text(204,120,26,48,"/",23,Dark);
                 controls.Key(240,144,"LMB",true);
-                Text(325,103,210,82,memory?"SELECT LIGHT":"SET PIN",30,Dark,TextAnchor.MiddleCenter,headline);
+                Text(325,103,210,82,memory?"ENTER DIGIT":"SET PIN",30,Dark,TextAnchor.MiddleCenter,headline);
             }
             Panel(-halfW,halfH-88,halfW*2,88,Dark);
             GUI.DrawTexture(new Rect(34-halfW,halfH-80,70,72),picksIcon,ScaleMode.ScaleToFit);
             Text(114-halfW,halfH-88,300,88,"Lockpicks  × "+bag.PickCount,24,Paper,Left,heavy);
-            Text(-320,halfH-88,640,88,"One pick per miss  •  One pick to unlock",21,Muted);
+            if (store.Arrest.Progress>0)
+            {
+                var matrix=GUI.matrix;
+                GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(0,halfH-85,0),Quaternion.identity,Vector3.one*.78f);
+                DrawArrest(0);
+                GUI.matrix=matrix;
+            }
+            else if (store.Dispatch.Heat==Crime.None && store.NoticeRemaining>0)
+                DrawDispatchNotice(halfH-72);
+            else Text(-320,halfH-88,640,88,"One pick per miss  •  One pick to unlock",21,Muted);
             Hint(halfW-216,halfH-44,"ESC","Back out");
             // Keep the most urgent call visible without covering the dial.
             float progress=-1;
             foreach (var w in store.Witnesses)
-                if (!w.Health.Dead && w.Call.Calling && (markerModes[(int)MarkerType.Calling]==MarkerMode.Always ||
+                if (!w.Gone && !w.Fleeing && !w.Health.Dead && w.Call.Calling && (markerModes[(int)MarkerType.Calling]==MarkerMode.Always ||
                     markerModes[(int)MarkerType.Calling]==MarkerMode.Visible && HeadVisible(w)))
                     progress=Mathf.Max(progress,w.Call.RingProgress);
             if (progress>=0)
@@ -202,7 +297,7 @@ namespace RobAndRepeat
             GUI.matrix=center*Matrix4x4.Rotate(Quaternion.Euler(0,0,coreRotation));
             GUI.DrawTexture(faceRect,lockCore);
             GUI.matrix=center;
-            string caption=memory?(puzzle.Watching?"WATCH":"REPEAT"):sweet?(puzzle.Close?"SET NOW":puzzle.Heat>.65f?"WARM":"COLD"):"PIN 0"+(puzzle.Step+1);
+            string caption=memory?(puzzle.Watching?"WATCH":"A  <   "+(puzzle.Light+1)+"   >  D"):sweet?(puzzle.Close?"SET NOW":puzzle.Heat>.65f?"WARM":"COLD"):"PIN 0"+(puzzle.Step+1);
             Panel(-103,206,206,49,Dark,8);
             Text(-103,206,206,49,caption,23,sweet && puzzle.Close?Mint:Paper,TextAnchor.MiddleCenter,heavy);
             GUI.matrix=prior;

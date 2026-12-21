@@ -99,6 +99,7 @@ namespace RobAndRepeat
                 if (!doorLock.Solved) return OfficeTarget.PickDoor;
                 if (pressed)
                 {
+                    Noise(staffDoor.bounds.center,6);
                     staffOpen = !staffOpen;
                     if (staffDoorSound.clip) staffDoorSound.Play();
                     if (staffOpen)
@@ -114,6 +115,7 @@ namespace RobAndRepeat
                 if (!safeLock.Solved) return OfficeTarget.PickSafe;
                 if (pressed)
                 {
+                    Noise(safeDoor.bounds.center,5);
                     safeOpen = !safeOpen;
                     if (safeDoorSound.clip)
                     {

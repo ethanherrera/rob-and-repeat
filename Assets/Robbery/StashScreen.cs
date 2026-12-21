@@ -213,15 +213,16 @@ namespace RobAndRepeat
         public void Tick(Keyboard key, Mouse mouse, Vector2 menuPointer)
         {
             pointer = menuPointer;
-            if (key.escapeKey.wasPressedThisFrame || key.tabKey.wasPressedThisFrame)
+            var command=InventoryInput.Read(key,mouse,confirming);
+            if (command==InventoryCommand.Close)
             {
                 if (confirming) { confirming = false; pressed = null; }
                 else if (held) CancelDrag();
                 else Close();
                 return;
             }
-            if (confirming && key.qKey.wasPressedThisFrame) { Remove(false); pressed = null; return; }
-            if (!confirming && key.rKey.wasPressedThisFrame)
+            if (command==InventoryCommand.Confirm) { Remove(false); pressed = null; return; }
+            if (command==InventoryCommand.Rotate)
             {
                 var grid = UnderPointer();
                 int over = IndexAt(grid);
@@ -241,14 +242,14 @@ namespace RobAndRepeat
             if (confirming) return;
             var target = UnderPointer();
             bool right = mouse.rightButton.wasPressedThisFrame;
-            if (!held && (right || key.eKey.wasPressedThisFrame || key.gKey.wasPressedThisFrame || key.qKey.wasPressedThisFrame))
+            if (!held && (command is InventoryCommand.Transfer or InventoryCommand.Drop or InventoryCommand.Discard))
             {
                 int hover = IndexAt(target);
                 if (hover >= 0) { source = target; selected = hover; }
                 else if (right) return;
                 if (selected < 0) return;
-                if (right || key.qKey.wasPressedThisFrame) confirming = true;
-                else if (key.gKey.wasPressedThisFrame) Remove(true);
+                if (command==InventoryCommand.Discard) confirming = true;
+                else if (command==InventoryCommand.Drop) Remove(true);
                 else UseCash();
                 return;
             }
@@ -392,7 +393,7 @@ namespace RobAndRepeat
                 Panel(-640,-350,1280,728,new Color(.01f,.06f,.07f,.79f),9);
                 Card(-273,-152,546,304);
                 Text(new Rect(-236,-122,472,32),"P E R M A N E N T   A C T I O N",15,Coral,heavy);
-                string item = source.IsTool(selected) ? source.ItemAt(selected).ToolLabel.ToUpperInvariant() : isBag ? "DUFFLE AND "+Money(source.StoredAt(selected)) : Money(source.ItemAt(selected).Cash);
+                string item=DiscardName(source,selected);
                 Text(new Rect(-236,-81,472,54),"DISCARD "+item+"?",38,Paper,headline);
                 Text(new Rect(-236,-18,472,55),"You can’t recover this. Drop it instead to pick it up later.",18,Muted);
                 Button(CancelButton,"ESC","Cancel",true);
@@ -409,7 +410,7 @@ namespace RobAndRepeat
             if (target == null) rect.position = pointer-grab*Cell(grid);
             int over = IndexAt(target);
             bool deposit = target == source && source.IsCash(selected) && source.IsDuffle(over);
-            bool valid = deposit ? source.StoredAt(over)+source.ItemAt(selected).Cash <= Backpack.DuffleCapacity :
+            bool valid = deposit ? source.CanDeposit(selected,over) :
                 target != null && (target.Fits(area,target == source ? selected : -1) || target.CanMergeAt(source.ItemAt(selected),area.position));
             Item(source,selected,InteractionUI.VisibleDrag(rect),true,valid);
         }
