@@ -9,7 +9,7 @@ namespace RobAndRepeat
         Transform[] safeBundles;
         int safeRemaining;
         bool staffOpen, safeOpen;
-        AudioSource staffDoorSound;
+        AudioSource staffDoorSound, safeDoorSound;
         public bool SafeEmpty => safeRemaining == 0;
 
         void BuildOffice()
@@ -32,6 +32,10 @@ namespace RobAndRepeat
             staffDoorSound.spatialBlend = 1f;
             staffDoorSound.clip = Resources.Load<AudioClip>("Audio/OfficeDoorOpen");
             safeDoor = Hinged(safe.Find("Door"),5.12f,.47f,7.64f,.75f,.78f,.13f);
+            safeDoorSound = safeDoor.gameObject.AddComponent<AudioSource>();
+            safeDoorSound.playOnAwake = false;
+            safeDoorSound.spatialBlend = 1f;
+            safeDoorSound.clip = Resources.Load<AudioClip>("Audio/SafeDoorOpen");
             Block("Safe back",5.1f,.45f,8.27f,.79f,.9f,.06f);
             foreach (int side in new[]{-1,1})
             {
@@ -108,7 +112,11 @@ namespace RobAndRepeat
             }
             if (hit.collider == safeDoor)
             {
-                if (pressed) safeOpen = !safeOpen;
+                if (pressed)
+                {
+                    safeOpen = !safeOpen;
+                    if (safeOpen && safeDoorSound.clip) safeDoorSound.Play();
+                }
                 return safeOpen ? OfficeTarget.CloseSafe : OfficeTarget.OpenSafe;
             }
             if (hit.collider == safeCash && safeOpen && safeDoor.transform.parent.rotation == Quaternion.Euler(0,-105,0))
