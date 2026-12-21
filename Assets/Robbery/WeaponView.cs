@@ -15,10 +15,15 @@ namespace RobAndRepeat
         GameObject knife, pistol;
         Transform pistolGlove;
         int modelVersion;
-        const int CurrentModel = 2; // Bump when the runtime grip hierarchy changes.
+        const int CurrentModel = 3; // Bump when the runtime grip hierarchy changes.
         Transform leftHand, leftSleeve, magazine, gunGrip;
         GameObject gunModel;
-        AnimationClip reloadClip;
+        AnimationClip reloadClip, fireClip;
+        Transform gunWrist;
+        GameObject flash, casing, projectile;
+        const float ShotInterval = .20f;
+        float nextShot;
+        bool firing;
         Vector3 gripRest;
         Quaternion gripRestRotation;
         float reloadTime;
@@ -40,7 +45,6 @@ namespace RobAndRepeat
         float time;
         float Duration => motion == Motion.Stab ? .72f : .46f;
         static readonly Vector3 GunOffset = new(-.065f,-.036f,0);
-        static readonly Vector3 GunWrist = GunOffset + GunInHand * new Vector3(-.096f,-.07f,-.007f);
         static readonly Vector3 Wrist = new(.062f, -.015f, .022f);
         static readonly Vector3 SleeveAxis = new(.158f, -.061f, .012f);
 
@@ -59,6 +63,7 @@ namespace RobAndRepeat
                 modelVersion = CurrentModel;
             }
             switching = false;
+            EndFire();
             EndReload();
             Begin(Motion.Idle);
             Equip();
@@ -66,6 +71,7 @@ namespace RobAndRepeat
 
         void BuildModels()
         {
+            transform.localScale = Vector3.one;
             knife = new GameObject("Knife mount");
             knife.transform.SetParent(transform, false);
             var palette = new Dictionary<string, Material>();
@@ -87,14 +93,22 @@ namespace RobAndRepeat
                     gripRestRotation = gunGrip.localRotation;
                     magazine = gunGrip.Find("FreshMagazine");
                     foreach (var clip in Resources.LoadAll<AnimationClip>(model))
+                    {
                         if (clip.name == "ReloadPartial") reloadClip = clip;
+                        if (clip.name == "Fire") fireClip = clip;
+                    }
+                    flash = gunGrip.Find("MuzzleFlash").gameObject;
+                    casing = part.transform.Find("CasingFX").gameObject;
+                    projectile = part.transform.Find("ProjectileFX").gameObject;
                     leftHand.SetParent(pistol.transform, true);
-                    pistolGlove.SetParent(pistol.transform, true);
+                    // The clip rotates Grip. Keep the glove and sleeve attached throughout recoil.
+                    pistolGlove.SetParent(gunGrip, true);
+                    gunWrist = new GameObject("Gun wrist").transform;
+                    gunWrist.SetParent(pistol.transform, false);
+                    gunWrist.localPosition = new(-.096f,-.07f,-.007f);
+                    gunWrist.SetParent(gunGrip, true);
                     pistol.transform.SetLocalPositionAndRotation(GunOffset, GunInHand);
                     if (part.TryGetComponent<Animator>(out var animator)) animator.enabled = false;
-                    foreach (var child in part.GetComponentsInChildren<Transform>(true))
-                        if (child.name is "FreshMagazine" or "MuzzleFlash" or "ProjectileFX" or "CasingFX")
-                            child.gameObject.SetActive(false);
                     pistol.SetActive(false);
                 }
                 foreach (var mesh in part.GetComponentsInChildren<MeshRenderer>(true))
@@ -119,7 +133,7 @@ namespace RobAndRepeat
                             finish = new Material(shader) { color = color };
                             finish.SetFloat("_Smoothness", model == "KitchenKnife" ? .48f : .13f);
                             finish.EnableKeyword("_EMISSION");
-                            finish.SetColor("_EmissionColor", color.linear * .25f);
+                            finish.SetColor("_EmissionColor", color.linear * (mesh.name == "MuzzleFlash" ? 3f : .25f));
                             palette.Add(swatch, finish);
                         }
                         slots[i] = finish;
@@ -140,6 +154,7 @@ namespace RobAndRepeat
         {
             Slot next = usePistol ? Slot.R19 : Slot.Knife;
             if (selected == next) return;
+            if (firing) EndFire();
             if (reloading) EndReload();
             selected = next;
             Begin(Motion.Idle);
@@ -160,7 +175,7 @@ namespace RobAndRepeat
 
         public void Reload()
         {
-            if (switching || reloading || equipped != Slot.R19) return;
+            if (switching || firing || reloading || equipped != Slot.R19) return;
             reloadTime = 0;
             reloading = true;
             magazine.gameObject.SetActive(true);
@@ -208,6 +223,20 @@ namespace RobAndRepeat
             leftSleeve.SetLocalPositionAndRotation(wrist - bend * Wrist, bend);
         }
 
+        void SetFireEffects(bool active)
+        {
+            flash.SetActive(active);
+            casing.SetActive(active);
+            projectile.SetActive(active);
+        }
+
+        void EndFire()
+        {
+            if (firing) fireClip.SampleAnimation(gunModel, 0);
+            firing = false;
+            SetFireEffects(false);
+        }
+
         public void Attack(bool stab)
         {
             if (switching)
@@ -215,7 +244,14 @@ namespace RobAndRepeat
                 Equip();
                 switching = false;
             }
-            if (equipped == Slot.R19) return;
+            if (equipped == Slot.R19)
+            {
+                if (stab || reloading || Time.time < nextShot) return;
+                nextShot = Time.time + ShotInterval;
+                firing = true;
+                SetFireEffects(true);
+                return;
+            }
 
             Motion next = stab ? Motion.Stab : nextBackhand ? Motion.Backhand : Motion.Forehand;
             if (motion == Motion.Idle) Begin(next);
@@ -262,6 +298,13 @@ namespace RobAndRepeat
             }
             if (equipped == Slot.R19)
             {
+                if (firing)
+                {
+                    float elapsed = Time.time - (nextShot - ShotInterval);
+                    if (elapsed >= fireClip.length) EndFire();
+                    // Start on the flash frame even when rendering below the clip's 60 fps.
+                    else fireClip.SampleAnimation(gunModel, Mathf.Max(1f / fireClip.frameRate, elapsed));
+                }
                 position = GunPosition;
                 rotation = GunPose;
             }
@@ -270,7 +313,7 @@ namespace RobAndRepeat
             transform.SetLocalPositionAndRotation(position * ViewScale, rotation);
             // Keep the arm connected to a point below the right edge as the wrist turns.
             var elbow = new Vector3(.34f,-.32f,.04f);
-            var wrist = equipped == Slot.R19 ? GunWrist : Wrist;
+            var wrist = equipped == Slot.R19 ? transform.InverseTransformPoint(gunWrist.position) : Wrist;
             var axis = Quaternion.Inverse(rotation) * (elbow - position) - wrist;
             var bend = Quaternion.FromToRotation(SleeveAxis, axis);
             sleeve.SetLocalPositionAndRotation(wrist - bend * Wrist, bend);
