@@ -49,6 +49,12 @@ namespace RobAndRepeat
         string message;
 
         const string MusicKey = "Audio.Music";
+        const float MusicGain = .5f;
+        float MusicLevel
+        {
+            get => shopMusic.volume / MusicGain;
+            set => shopMusic.volume = Mathf.Clamp01(value) * MusicGain;
+        }
         AudioSource pickupSound, registerSound, shopMusic;
         bool musicInside;
 
@@ -78,7 +84,7 @@ namespace RobAndRepeat
             shopMusic.playOnAwake = false;
             shopMusic.loop = true;
             shopMusic.spatialBlend = 0f;
-            shopMusic.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicKey, .5f));
+            MusicLevel = PlayerPrefs.GetFloat(MusicKey, .5f);
             shopMusic.clip = Resources.Load<AudioClip>("Audio/CornerStoreMusic");
             bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();

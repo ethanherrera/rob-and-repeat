@@ -64,9 +64,9 @@ namespace RobAndRepeat
             float value=Mathf.Round(Mathf.InverseLerp(track.xMin,track.xMax,menuPointer.x)*100)/100f;
             if (track==MasterTrack && value!=SpatialSound.Master) SpatialSound.SetMaster(value);
             if (track==EffectsTrack && value!=SpatialSound.Effects) SpatialSound.SetEffects(value);
-            if (track==MusicTrack && value!=shopMusic.volume)
+            if (track==MusicTrack && value!=MusicLevel)
             {
-                shopMusic.volume=value;
+                MusicLevel=value;
                 PlayerPrefs.SetFloat(MusicKey,value);
             }
             if (button.wasReleasedThisFrame) pressedButton=null;
@@ -92,7 +92,7 @@ namespace RobAndRepeat
                 Text(-235,-238,470,72,"SETTINGS",58,Paper,Left,headline);
                 DrawVolume(MasterTrack,"Master volume",SpatialSound.Master);
                 DrawVolume(EffectsTrack,"Sound effects",SpatialSound.Effects);
-                DrawVolume(MusicTrack,"Music",shopMusic.volume);
+                DrawVolume(MusicTrack,"Music",MusicLevel);
                 if (ActionButton(new Rect(-235,189,470,61),"ESC","Back to pause",Slate)) CloseSettings();
                 return;
             }
