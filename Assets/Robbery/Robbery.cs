@@ -48,7 +48,22 @@ namespace RobAndRepeat
         bool enteredShop, opened, focused, blocked, hasFocus;
         string message;
 
-        AudioSource pickupSound, registerSound;
+        const string MusicKey = "Audio.Music";
+        AudioSource pickupSound, registerSound, shopMusic;
+        bool musicInside;
+
+        void UpdateShopMusic(Vector3 position)
+        {
+            bool salesFloor = Mathf.Abs(position.x) < 4.8f && Mathf.Abs(position.z) < 4.8f;
+            bool officeInterior = position.x >= 2.18f && position.x <= 5.98f &&
+                position.z >= 4.8f && position.z <= 8.6f;
+            if (salesFloor) enteredShop = true;
+            bool inside = salesFloor || officeInterior;
+            if (inside == musicInside) return;
+            musicInside = inside;
+            if (inside && shopMusic.clip) shopMusic.Play();
+            else shopMusic.Stop();
+        }
 
         void PlayPickup(Vector3 position)
         {
@@ -59,6 +74,12 @@ namespace RobAndRepeat
 
         void Start()
         {
+            shopMusic = gameObject.AddComponent<AudioSource>();
+            shopMusic.playOnAwake = false;
+            shopMusic.loop = true;
+            shopMusic.spatialBlend = 0f;
+            shopMusic.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicKey, .5f));
+            shopMusic.clip = Resources.Load<AudioClip>("Audio/CornerStoreMusic");
             bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();
             pickupSound = SpatialSound.Attach(new GameObject("Pickup sound"), "Audio/ItemPickup");
@@ -342,7 +363,7 @@ namespace RobAndRepeat
             if (mode != ScreenMode.Playing) return;
             warning -= dt;
             var position = player.transform.position;
-            if (Mathf.Abs(position.x) < 4.8f && Mathf.Abs(position.z) < 4.8f) enteredShop = true;
+            UpdateShopMusic(position);
             if (store.AtExit(position))
             {
                 SetMode(ScreenMode.Results);

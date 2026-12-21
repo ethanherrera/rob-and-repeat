@@ -39,8 +39,9 @@ namespace RobAndRepeat
             "Interact / hold to collect","Threaten cashier","Switch weapons","Primary / secondary attack","Reload","Backpack"};
 
         bool settingsOpen;
-        static readonly Rect MasterTrack = new(-235,-50,470,44);
-        static readonly Rect EffectsTrack = new(-235,51,470,44);
+        static readonly Rect MasterTrack = new(-235,-100,470,44);
+        static readonly Rect EffectsTrack = new(-235,1,470,44);
+        static readonly Rect MusicTrack = new(-235,102,470,44);
 
         void CloseSettings()
         {
@@ -56,12 +57,18 @@ namespace RobAndRepeat
             {
                 if (MasterTrack.Contains(menuPointer)) pressedButton=MasterTrack;
                 else if (EffectsTrack.Contains(menuPointer)) pressedButton=EffectsTrack;
+                else if (MusicTrack.Contains(menuPointer)) pressedButton=MusicTrack;
             }
-            if (pressedButton!=MasterTrack && pressedButton!=EffectsTrack) return;
+            if (pressedButton!=MasterTrack && pressedButton!=EffectsTrack && pressedButton!=MusicTrack) return;
             var track=pressedButton.Value;
             float value=Mathf.Round(Mathf.InverseLerp(track.xMin,track.xMax,menuPointer.x)*100)/100f;
             if (track==MasterTrack && value!=SpatialSound.Master) SpatialSound.SetMaster(value);
             if (track==EffectsTrack && value!=SpatialSound.Effects) SpatialSound.SetEffects(value);
+            if (track==MusicTrack && value!=shopMusic.volume)
+            {
+                shopMusic.volume=value;
+                PlayerPrefs.SetFloat(MusicKey,value);
+            }
             if (button.wasReleasedThisFrame) pressedButton=null;
         }
 
@@ -80,12 +87,13 @@ namespace RobAndRepeat
         {
             if (settingsOpen)
             {
-                Card(-272,-238,544,476);
-                GUI.DrawTexture(new Rect(-235,-204,74,9),stripes);
-                Text(-235,-188,470,72,"SETTINGS",58,Paper,Left,headline);
+                Card(-272,-288,544,576);
+                GUI.DrawTexture(new Rect(-235,-254,74,9),stripes);
+                Text(-235,-238,470,72,"SETTINGS",58,Paper,Left,headline);
                 DrawVolume(MasterTrack,"Master volume",SpatialSound.Master);
                 DrawVolume(EffectsTrack,"Sound effects",SpatialSound.Effects);
-                if (ActionButton(new Rect(-235,139,470,61),"ESC","Back to pause",Slate)) CloseSettings();
+                DrawVolume(MusicTrack,"Music",shopMusic.volume);
+                if (ActionButton(new Rect(-235,189,470,61),"ESC","Back to pause",Slate)) CloseSettings();
                 return;
             }
             if (controlsOpen)
