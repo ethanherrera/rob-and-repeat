@@ -5,7 +5,7 @@ namespace RobAndRepeat
 {
     public static class ItemDefinition
     {
-        public const string ZipTie = "zip_tie", Change = "cash_50";
+        public const string Lockpick = "lockpick", ZipTie = "zip_tie", Change = "cash_50";
         public const string Cash = "cash_100", Duffle = "duffle_small";
         public const string Knife = "kitchen_knife", Pistol = "r19";
     }
@@ -18,9 +18,12 @@ namespace RobAndRepeat
         public int changeCount;
         public List<string> extraIds = new();
         public const int StackLimit = 10;
-        public int MaxQuantity => IsZipTie ? StackLimit : 1;
+        public int MaxQuantity => IsTool ? StackLimit : 1;
         public int Quantity => 1+(extraIds?.Count ?? 0);
-        public string TieLabel => Quantity==1 ? "Zip tie" : "Zip ties × "+Quantity;
+        public bool IsLockpick => definitionId==ItemDefinition.Lockpick;
+        public bool IsTool => IsZipTie || IsLockpick;
+        public string ToolName => IsLockpick ? "Lockpick" : "Zip tie";
+        public string ToolLabel => Quantity==1 ? ToolName : ToolName+"s × "+Quantity;
         internal bool CanMerge(ItemInstance other) => definitionId==other.definitionId && Quantity<MaxQuantity;
         // Returns true when the entire source stack moved. Otherwise its remainder stays in place.
         internal bool Merge(ItemInstance other)
@@ -76,7 +79,7 @@ namespace RobAndRepeat
             if (extraIds!=null) foreach (string id in extraIds) if (!Unique(id,seen)) return false;
             if (changeCount<0 || changeCount>cashIds.Count || (!IsDuffle && changeCount!=0)) return false;
             if (required != null) return definitionId == required && cashIds.Count == 0;
-            if (!IsDuffle) return (IsCash || IsZipTie) && cashIds.Count == 0;
+            if (!IsDuffle) return (IsCash || IsTool) && cashIds.Count == 0;
             if (cashIds.Count > 20 || Cash > Backpack.DuffleCapacity) return false;
             foreach (string id in cashIds) if (!Unique(id,seen)) return false;
             return true;

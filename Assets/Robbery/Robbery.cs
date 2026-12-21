@@ -164,11 +164,12 @@ namespace RobAndRepeat
         void SetMode(ScreenMode next)
         {
             ResetTie();
-            if (next==ScreenMode.Robme) { shoppingTies=false; deliveredUntil=0; }
+            if (next==ScreenMode.Robme) { product=0; deliveredUntil=0; }
             if (mode != next && mode != ScreenMode.Results && next != ScreenMode.Results && menuClick)
                 menuClick.Play();
             if (store) store.ReleasePile();
             if (store && next!=ScreenMode.Playing) store.StopDial();
+            activeLock=null;
             if (settingsOpen) CloseSettings();
             controlsOpen = false;
             menuPointer = next == ScreenMode.Stash ? new Vector2(-110,0) : Vector2.zero;
@@ -339,6 +340,7 @@ namespace RobAndRepeat
             // Advance exactly once for every menu, including nested dialogs and the computer.
             if (titleScreen || mode != ScreenMode.Playing) UpdateMenuPointer(mouse);
             if (titleScreen) { UpdateTitle(key,mouse); return; }
+            if (activeLock!=null && mode==ScreenMode.Playing) { UpdateLock(key,mouse); return; }
             if (mode == ScreenMode.Brief)
             {
                 if (key.escapeKey.wasPressedThisFrame) ResumeGarage();
@@ -624,6 +626,23 @@ namespace RobAndRepeat
                 hit.collider.TryGetComponent(out pickup);
             var previousOffice = office;
             office = store.UpdateOffice(ray,pressed,dt,player);
+            if (pressed && office is Store.OfficeTarget.PickDoor or Store.OfficeTarget.PickSafe)
+            {
+                if (bag.PickCount>0)
+                {
+                    activeLock=store.Puzzle(office);
+                    activeLock.Begin();
+                    coreRotation=90f*activeLock.Step/activeLock.Length;
+                    nextTick=missUntil=0;
+                    lastLight=-1;
+                    ResetTie();
+                    elapsed=warning=0;
+                    sprinting=false;
+                    motion.ClearJump();
+                    store.ReleasePile();
+                }
+                else Notify("Lockpick required");
+            }
             var target = office == Store.OfficeTarget.None ? store.Target(ray) : null;
             canCompliment = target!=null && target.Actor==store.Cashier && store.Cashier.CanCompliment;
             canThreaten = target!=null && !target.Restrained && weapons.HasGunEquipped;

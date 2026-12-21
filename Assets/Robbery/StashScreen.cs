@@ -9,6 +9,7 @@ namespace RobAndRepeat
         readonly Font body = Resources.Load<Font>("JobUI/Barlow-SemiBold");
         readonly Font heavy = Resources.Load<Font>("JobUI/Barlow-ExtraBold");
         readonly Font headline = Resources.Load<Font>("JobUI/BarlowCondensed-ExtraBoldItalic");
+        readonly Texture2D pick=Resources.Load<Texture2D>("JobUI/HookPick"), picks=Resources.Load<Texture2D>("JobUI/Lockpicks");
         readonly Texture2D tie=Resources.Load<Texture2D>("JobUI/ZipTie"), bundle=Resources.Load<Texture2D>("JobUI/TieBundle");
         readonly Texture2D duffle = Resources.Load<Texture2D>("JobUI/Duffle");
         readonly Texture2D bill = Resources.Load<Texture2D>("JobUI/Bill");
@@ -143,7 +144,7 @@ namespace RobAndRepeat
         void UseCash()
         {
             if (selected < 0) return;
-            if (source.IsZipTie(selected)) return;
+            if (source.IsTool(selected)) return;
             int amount=source.ItemAt(selected).Withdrawal;
             bool duffleItem = source.IsDuffle(selected);
             if (!CanUseCash) { message = duffleItem ? "Duffle empty" : "No duffle in this grid"; return; }
@@ -320,11 +321,11 @@ namespace RobAndRepeat
             Panel(r.x+5,r.y+5,r.width-10,r.height-10,fill,5);
             if (!active && !dragging && r.Contains(pointer)) Panel(r.x+5,r.y+5,r.width-10,r.height-10,new Color(1,1,1,.12f),5);
             bool large = bag.IsDuffle(i);
-            if (bag.IsZipTie(i))
+            if (bag.IsTool(i))
             {
                 int count=bag.ItemAt(i).Quantity;
                 Panel(r.x+6,r.y+6,r.width-12,r.height-12,new Color32(210,214,187,255),4);
-                GUI.DrawTexture(new Rect(r.x+8,r.y+8,r.width-16,r.height-16),count==1?tie:bundle,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(new Rect(r.x+8,r.y+8,r.width-16,r.height-16),bag.ItemAt(i).IsLockpick ? (count==1?pick:picks) : count==1?tie:bundle,ScaleMode.ScaleToFit);
                 var badge=new Rect(r.xMax-45,r.yMax-29,38,22);
                 Panel(badge.x,badge.y,badge.width,badge.height,Chip,4);
                 Text(badge,"×"+count,15,Paper,heavy,TextAnchor.MiddleCenter);
@@ -372,7 +373,7 @@ namespace RobAndRepeat
             bool hasItem = selected >= 0;
             bool isBag = hasItem && source.IsDuffle(selected);
             string action = source == inventory.pack ? "Stash item" : "Take item";
-            if (hasItem && source.IsZipTie(selected)) Text(CashButton,"ZIP TIE  "+source.ItemAt(selected).Quantity+" / "+ItemInstance.StackLimit,19,Paper,heavy,TextAnchor.MiddleCenter);
+            if (hasItem && source.IsTool(selected)) Text(CashButton,source.ItemAt(selected).ToolName.ToUpperInvariant()+"  "+source.ItemAt(selected).Quantity+" / "+ItemInstance.StackLimit,19,Paper,heavy,TextAnchor.MiddleCenter);
             else Button(CashButton,"E",isBag ? "Withdraw "+Money(source.ItemAt(selected).Withdrawal) : "Move to duffle",CanUseCash);
             Button(DropButton,"G","Drop",hasItem);
             controls.Button(DiscardButton,"Q","Discard",Slate,!held && DiscardButton.Contains(pointer),
@@ -391,7 +392,7 @@ namespace RobAndRepeat
                 Panel(-640,-350,1280,728,new Color(.01f,.06f,.07f,.79f),9);
                 Card(-273,-152,546,304);
                 Text(new Rect(-236,-122,472,32),"P E R M A N E N T   A C T I O N",15,Coral,heavy);
-                string item = source.IsZipTie(selected) ? source.ItemAt(selected).TieLabel.ToUpperInvariant() : isBag ? "DUFFLE AND "+Money(source.StoredAt(selected)) : Money(source.ItemAt(selected).Cash);
+                string item = source.IsTool(selected) ? source.ItemAt(selected).ToolLabel.ToUpperInvariant() : isBag ? "DUFFLE AND "+Money(source.StoredAt(selected)) : Money(source.ItemAt(selected).Cash);
                 Text(new Rect(-236,-81,472,54),"DISCARD "+item+"?",38,Paper,headline);
                 Text(new Rect(-236,-18,472,55),"You can’t recover this. Drop it instead to pick it up later.",18,Muted);
                 Button(CancelButton,"ESC","Cancel",true);

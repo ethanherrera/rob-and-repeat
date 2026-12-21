@@ -8,7 +8,7 @@ source = Path(__file__).resolve().parent / 'RobmeShop.html'
 output = Path.cwd() / 'Assets/Resources/JobUI/RobmeShop.png'
 # Leave the live balance, price, feedback and button to Robbery.Robme.
 page = source.read_text().replace('$2,400', '')
-if '--zip-tie' in sys.argv:
+if '--zip-tie' in sys.argv or '--lockpick' in sys.argv:
     import base64, re
     output = output.with_name('RobmeZipTie.png')
     art = base64.b64encode(source.with_name('ZipTie.svg').read_bytes()).decode()
@@ -19,6 +19,13 @@ if '--zip-tie' in sys.argv:
     page = re.sub('<p>.*?</p>', '<p>Hold E near a surrendered civilian for 2 seconds.<br>Stops police calls for the rest of the job.</p>', page)
     page = page.replace('CASH CAPACITY','USES').replace('$1,000','Single use').replace('2 × 2','1 × 1')
     page = re.sub('<rect x="2" y="6".*?</svg>', '<path d="M3 17L12 26L29 6"/></svg>', page)
+
+    if '--lockpick' in sys.argv:
+        output = output.with_name('RobmeLockpick.png')
+        art = base64.b64encode((source.parents[2]/'Equipment/Icons/HookPick.png').read_bytes()).decode()
+        page = re.sub(r'data:image/svg\+xml;base64,[^"]+', 'data:image/png;base64,'+art, page)
+        page = page.replace('zip-tie','lockpick').replace('ZIP TIE','LOCKPICK').replace('RM–ZT01','RM–LP01')
+        page = re.sub('<p>.*?</p>', '<p>Pick the staff door or safe. Each miss costs<br>one pick. Unlocking costs one more.</p>', page)
 
 css = '.balance{margin-right:110px}.price,button{visibility:hidden}'
 # IMGUI presents the bitmap as linear values. Use the same sRGB conversion as Robbery.Tint.

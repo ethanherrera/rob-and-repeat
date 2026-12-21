@@ -69,11 +69,11 @@ namespace RobAndRepeat
             Panel(x+2,y+2,w-4,h-4,!valid ? new Color32(102,48,43,255) :
                 selected ? new Color32(66,76,55,255) : new Color32(44,75,69,255),6);
             bool duffle=bag.IsDuffle(index);
-            if (bag.IsZipTie(index))
+            if (bag.IsTool(index))
             {
                 int count=bag.ItemAt(index).Quantity;
                 Panel(x+7,y+7,w-14,h-14,new Color32(210,214,187,255),5);
-                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),bag.ItemAt(index).IsLockpick ? (count==1?pickIcon:picksIcon) : count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
                 Panel(x+w-59,y+h-38,50,29,Chip,4);
                 Text(x+w-59,y+h-38,50,29,"×"+count,18,Paper,TextAnchor.MiddleCenter,heavy);
                 return;
@@ -276,11 +276,11 @@ namespace RobAndRepeat
             var slot=bag[index];
             Text(118,-141,210,35,"S E L E C T E D",15,Yellow,Left,heavy);
             Text(318,-141,118,35,slot.width+" × "+slot.height,18,Muted,Right);
-            if (bag.IsZipTie(index))
+            if (bag.IsTool(index))
             {
-                Text(118,-91,318,56,"ZIP TIE",40,Paper,Left,headline);
+                Text(118,-91,318,56,bag.ItemAt(index).ToolName.ToUpperInvariant(),40,Paper,Left,headline);
                 Text(118,-25,318,44,bag.ItemAt(index).Quantity+" / "+ItemInstance.StackLimit+" in stack",21,Mint,Left,heavy);
-                Text(118,20,318,80,"Hold E for 2 seconds near a\nsurrendered civilian to prevent\npolice calls for the rest of the job.",18,Paper,Left);
+                Text(118,20,318,80,bag.ItemAt(index).IsLockpick ? "Use E at a locked door or safe.\nEach miss costs one pick.\nUnlocking costs one more." : "Hold E for 2 seconds near a\nsurrendered civilian to prevent\npolice calls for the rest of the job.",18,Paper,Left);
                 ItemActions(index);
                 return;
             }
@@ -321,7 +321,7 @@ namespace RobAndRepeat
             Panel(-497,-333,994,666,new Color(.01f,.06f,.07f,.79f),9);
             Card(-273,-152,546,304);
             Text(-236,-122,472,32,"P E R M A N E N T   A C T I O N",15,Coral,Left,heavy);
-            string item=bag.IsZipTie(pendingDiscard)?bag.ItemAt(pendingDiscard).TieLabel.ToUpperInvariant():bag.IsDuffle(pendingDiscard)?"DUFFLE AND "+Money(bag.StoredAt(pendingDiscard)):Money(bag.ItemAt(pendingDiscard).Cash);
+            string item=bag.IsTool(pendingDiscard)?bag.ItemAt(pendingDiscard).ToolLabel.ToUpperInvariant():bag.IsDuffle(pendingDiscard)?"DUFFLE AND "+Money(bag.StoredAt(pendingDiscard)):Money(bag.ItemAt(pendingDiscard).Cash);
             Text(-236,-81,472,54,"DISCARD "+item+"?",38,Paper,Left,headline);
             Text(-236,-18,472,55,"You can’t recover this. Drop it instead to\npick it up later.",19,Muted,Left);
             if (ActionButton(new Rect(-236,59,200,60),"ESC","Cancel",Slate)) pendingDiscard=-1;

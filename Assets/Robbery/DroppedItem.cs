@@ -21,7 +21,7 @@ namespace RobAndRepeat
             ? Resources.Load<GameObject>("CompactDuffle").transform
             : Resources.Load<GameObject>("CornerShop").transform.Find("Bundle0");
 
-        static Vector3 Size(ItemInstance item) => item.IsZipTie ? new Vector3(.105f,.019f,.28f) : item.IsDuffle ? new Vector3(.574f,.26f,.30f) : new Vector3(.16f,.069f,.205f);
+        static Vector3 Size(ItemInstance item) => item.IsLockpick ? new Vector3(.20f,.035f,.21f) : item.IsZipTie ? new Vector3(.105f,.019f,.28f) : item.IsDuffle ? new Vector3(.574f,.26f,.30f) : new Vector3(.16f,.069f,.205f);
 
         internal static bool TryDrop(CharacterController player, ItemInstance content, Transform source, Transform root = null, Collider cashierBody = null)
         {
@@ -54,19 +54,19 @@ namespace RobAndRepeat
         {
             bool duffle = content.IsDuffle;
             var size = Size(content);
-            var item = new GameObject(content.IsZipTie ? "Dropped zip ties" : duffle ? "Dropped duffle" : "Dropped cash");
+            var item = new GameObject(content.IsTool ? "Dropped "+content.ToolLabel : duffle ? "Dropped duffle" : "Dropped cash");
             item.transform.SetParent(root,false);
             item.transform.SetPositionAndRotation(point,rotation);
-            if (content.IsZipTie) source=Resources.Load<GameObject>("ZipTies").transform;
+            if (content.IsTool) source=Resources.Load<GameObject>(content.IsLockpick?"Lockpicks":"ZipTies").transform;
             var model = Instantiate(source,item.transform,true);
             model.localPosition = Vector3.zero;
             model.rotation = rotation * source.rotation;
             model.gameObject.SetActive(true);
             // The garage uses the imported bundle directly, with its shop-space origin.
-            if (content.IsZipTie)
+            if (content.IsTool)
             {
                 foreach (Transform part in model)
-                    part.gameObject.SetActive((part.name=="ClosedTie")==(content.Quantity==1));
+                    part.gameObject.SetActive(content.IsLockpick ? content.Quantity>1 || part.name=="HookPick" : (part.name=="ClosedTie")==(content.Quantity==1));
                 var meshes=model.GetComponentsInChildren<MeshRenderer>();
                 var bounds=meshes[0].bounds;
                 foreach (var mesh in meshes) bounds.Encapsulate(mesh.bounds);
@@ -76,7 +76,7 @@ namespace RobAndRepeat
                 model.position += point - model.GetComponent<MeshRenderer>().bounds.center;
             item.AddComponent<BoxCollider>().size = size;
             var drop = item.AddComponent<DroppedItem>();
-            if (!root || content.IsZipTie) drop.ownedPaints = Store.ApplyPaints(model);
+            if (!root || content.IsTool) drop.ownedPaints = Store.ApplyPaints(model);
             drop.Release(content,player,cashierBody);
             return drop;
         }
