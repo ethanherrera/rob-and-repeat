@@ -25,19 +25,36 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void ShortcutUsesMostFreeSpaceAndDragUsesChosenDuffle()
+        public void PickupsFillOneDuffleBeforeStartingTheNext()
         {
             var bag = new Backpack();
-            bag.AddDuffle(800);
+            bag.AddDuffle(0);
+            bag.AddDuffle(0);
+            for (int i = 1; i <= 10; i++)
+            {
+                Assert.IsTrue(bag.Pack());
+                Assert.AreEqual(i * Backpack.StackValue, bag.StoredAt(0));
+                Assert.AreEqual(0, bag.StoredAt(1));
+            }
+            Assert.IsTrue(bag.Pack());
+            Assert.AreEqual(1000, bag.StoredAt(0));
+            Assert.AreEqual(100, bag.StoredAt(1));
+        }
+
+        [Test]
+        public void ShortcutUsesFullestDuffleAndDragUsesChosenDuffle()
+        {
+            var bag = new Backpack();
             bag.AddDuffle(300);
-            Assert.IsTrue(bag.Withdraw(0));
+            bag.AddDuffle(800);
+            Assert.IsTrue(bag.Withdraw(1));
             Assert.IsTrue(bag.MoveToDuffle(2));
-            Assert.AreEqual(700,bag.StoredAt(0));
-            Assert.AreEqual(400,bag.StoredAt(1));
+            Assert.AreEqual(300,bag.StoredAt(0));
+            Assert.AreEqual(800,bag.StoredAt(1));
             Assert.IsTrue(bag.Withdraw(1));
             Assert.IsTrue(bag.MoveToDuffle(2,0));
-            Assert.AreEqual(800,bag.StoredAt(0));
-            Assert.AreEqual(300,bag.StoredAt(1));
+            Assert.AreEqual(400,bag.StoredAt(0));
+            Assert.AreEqual(700,bag.StoredAt(1));
             Assert.AreEqual(1100,bag.Value);
             Assert.AreEqual(2,bag.Count);
         }

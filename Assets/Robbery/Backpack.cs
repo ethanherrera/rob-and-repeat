@@ -27,7 +27,8 @@ namespace RobAndRepeat
         sealed class Duffle
         {
             public int slot, cash;
-            public int Free => DuffleCapacity - cash;
+            public int Capacity => DuffleCapacity;
+            public int Free => Capacity - cash;
         }
 
         [SerializeField] List<Duffle> duffles = new();
@@ -51,13 +52,14 @@ namespace RobAndRepeat
         public bool IsDuffle(int index) => At(index) != null;
         public int StoredAt(int index) => At(index)?.cash ?? 0;
         public bool HasDuffle => duffles.Count > 0;
-        public bool CanPack => MostSpace() != null || FindSpace(out _);
+        public bool CanPack => PreferredDuffle() != null || FindSpace(out _);
 
-        Duffle MostSpace()
+        Duffle PreferredDuffle()
         {
             Duffle best = null;
             foreach (var bag in duffles)
-                if (bag.Free >= StackValue && (best == null || bag.Free > best.Free))
+                if (bag.Free >= StackValue && (best == null || bag.Capacity > best.Capacity ||
+                    (bag.Capacity == best.Capacity && bag.cash > best.cash)))
                     best = bag;
             return best;
         }
@@ -65,7 +67,7 @@ namespace RobAndRepeat
         public bool MoveToDuffle(int source, int? destination = null)
         {
             if (source < 0 || source >= Count || IsDuffle(source)) return false;
-            var target = destination.HasValue ? At(destination.Value) : MostSpace();
+            var target = destination.HasValue ? At(destination.Value) : PreferredDuffle();
             if (target == null || target.Free < StackValue) return false;
             Discard(source);
             Deposit(target);
@@ -122,7 +124,7 @@ namespace RobAndRepeat
 
         public bool Pack()
         {
-            var bag = MostSpace();
+            var bag = PreferredDuffle();
             if (bag == null) return PackLoose();
             Deposit(bag);
             return true;
