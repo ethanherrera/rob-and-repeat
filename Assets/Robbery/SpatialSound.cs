@@ -7,6 +7,25 @@ namespace RobAndRepeat
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class SpatialSound
     {
+        static AudioSource playerAlert;
+        static double nextAlertTime;
+
+        // All NPCs share one notification channel. Suppressed alerts never queue.
+        public static void PlayAlert()
+        {
+            double now = AudioSettings.dspTime;
+            if (playerAlert && now < nextAlertTime) return;
+            if (!playerAlert)
+            {
+                playerAlert = Attach(new GameObject("Player alert"), "Audio/PlayerAlert");
+                playerAlert.spatialBlend = 0f;
+            }
+            if (!playerAlert.clip) return;
+            playerAlert.Stop();
+            playerAlert.Play();
+            nextAlertTime = now + 3d;
+        }
+
         const string MasterKey = "Audio.Master";
         const string EffectsKey = "Audio.Effects";
         static readonly List<AudioSource> effects = new();
@@ -17,6 +36,8 @@ namespace RobAndRepeat
         static void LoadVolumes()
         {
             effects.Clear();
+            playerAlert = null;
+            nextAlertTime = 0;
             AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(MasterKey, 1f));
             Effects = Mathf.Clamp01(PlayerPrefs.GetFloat(EffectsKey, .9f));
         }
