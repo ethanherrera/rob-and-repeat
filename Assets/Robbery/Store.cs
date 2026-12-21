@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace RobAndRepeat
 {
-    public sealed class Store : MonoBehaviour
+    public sealed partial class Store : MonoBehaviour
     {
         Transform drawer, till;
         Renderer digits;
@@ -63,8 +63,13 @@ namespace RobAndRepeat
             drawer.SetParent(till, true);
             for (int i = 0; i < bundles.Length; i++)
             {
-                bundles[i] = root.Find("Bundle" + i);
-                bundles[i].SetParent(drawer, true);
+                // The exported bundles share the store origin. Give each a centred pivot.
+                var model = root.Find("Bundle" + i);
+                var pivot = new GameObject("Cash stack " + i).transform;
+                pivot.SetParent(drawer, false);
+                pivot.position = model.GetComponent<MeshRenderer>().bounds.center;
+                model.SetParent(pivot, true);
+                bundles[i] = pivot;
             }
 
             Block("Floor", 0,-.1f,0,12,.2f,14);
@@ -80,6 +85,7 @@ namespace RobAndRepeat
                 Block("Shelves",x,.8f,.62f,.96f,1.6f,3.78f);
             Block("Counter",2.71f,.54f,.25f,4.19f,1.09f,.99f);
             cashierBody = Block("Cashier body",2.62f,.97f,1.17f,.71f,1.94f,.45f);
+            SetUpCashier();
             // Match the stepped profile so a ray above the drawer hits the keypad,
             // not an invisible front face extending up to the display.
             registerBase = TillBlock("Till base",1.53f,1.185f,.17f,.85f,.185f,.62f);
@@ -118,6 +124,7 @@ namespace RobAndRepeat
 
         void LateUpdate()
         {
+            FollowHand();
             // TextMesh draws through the casing unless hidden on the customer side.
             if (digits == null) return;
             digits.enabled = Vector3.Dot(transform.position - digits.transform.position, till.forward) < 0;
@@ -159,6 +166,8 @@ namespace RobAndRepeat
 
         public bool CanInteract(Ray aim, bool open)
         {
+            if (Directed) return CashAvailable && Physics.Raycast(aim, out var cashHit, 2.2f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide) && cashHit.collider == pile;
             if (open && travel < DrawerTravel) return false;
             if (!Physics.Raycast(aim, out var hit, 1.8f, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Collide)) return false;
@@ -169,6 +178,12 @@ namespace RobAndRepeat
 
         public void UpdateDrawer(bool open, int taken, float dt)
         {
+            if (Directed && collected != taken)
+            {
+                collected = taken;
+                ArrangeCash();
+            }
+            if (dt > 0) AdvanceCashier(dt);
             travel = Mathf.MoveTowards(travel, open ? DrawerTravel : 0, dt * 2.6f);
             drawer.localPosition = Vector3.back * travel;
             for (int i = 0; i < bundles.Length; i++)

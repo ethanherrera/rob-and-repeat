@@ -17,13 +17,16 @@ forward to stand and sprint, or press Space to stand and jump.
 Press 1 for the kitchen knife or 2 for the R-19. Either mouse button skips
 the switch. With the knife, the same click swings (left) or stabs (right).
 With the R-19, tap left click for one shot or hold to fire every 0.2 seconds. Press R
-for a two-handed reload. Both are visual only. Inventory controls are unchanged.
+for a two-handed reload. Shots have no damage or ammo cost.
 
 Aim at the cashier up close and press E to compliment him. He smiles for
 about a second. Shooting, swinging or stabbing makes him gasp and panic
-until you leave, even if you miss.
+in place, even if you miss. Aim at him and press F to threaten him, including
+while he is panicking. He opens the register and puts the remaining stacks on
+the counter one at a time. Aim at the pile and hold E to collect them while he
+works. Once the drawer is empty he panics briefly, then hides in the back corner.
 
-Go behind the counter and aim at the drawer front and press E to open it. Once the drawer
+To rob the till yourself, go behind the counter, aim at the drawer front and press E. Once the drawer
 is fully out, aim down at the cash or the top of the tray and hold E to
 take one $100 stack every 0.75 seconds. Release E or look away to stop. Six of the eight stacks fill the backpack.
 

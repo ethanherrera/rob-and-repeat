@@ -18,7 +18,7 @@ namespace RobAndRepeat
         float verticalSpeed, jumpRemaining, graceRemaining;
         bool sprinting, crouched;
         Backpack bag = new();
-        bool facingCashier;
+        bool facingCashier, canThreaten;
         Store store;
         CharacterController player;
         float pitch = 7, yaw = 12, elapsed, warning;
@@ -92,7 +92,7 @@ namespace RobAndRepeat
         {
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;
-            if (store == null || !store.HasRegister || store.Cashier == null || weapons == null)
+            if (store == null || !store.HasRegister || !store.Ready || store.Cashier == null || weapons == null)
             {
                 enabled = false;
                 Restart();
@@ -185,7 +185,7 @@ namespace RobAndRepeat
             MovePlayer(player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
                 key.spaceKey.wasPressedThisFrame, Time.deltaTime);
 
-            Tick(Time.deltaTime, key.eKey.wasPressedThisFrame, key.eKey.isPressed);
+            Tick(Time.deltaTime, key.eKey.wasPressedThisFrame, key.eKey.isPressed, key.fKey.wasPressedThisFrame);
         }
 
         void UpdateAttack(bool secondary, bool primary, bool held)
@@ -193,7 +193,7 @@ namespace RobAndRepeat
             bool attacked = secondary ? weapons.Attack(true)
                 : primary ? weapons.Attack(false)
                 : held && weapons.TryFire();
-            if (attacked) store.Cashier.Threaten();
+            if (attacked) store.Cashier.Attacked();
         }
 
         void SetCrouch(bool low)
@@ -237,7 +237,7 @@ namespace RobAndRepeat
             if ((hits & CollisionFlags.Below) != 0 && verticalSpeed < 0) verticalSpeed = -2f;
         }
 
-        internal void Tick(float dt, bool pressed, bool held)
+        internal void Tick(float dt, bool pressed, bool held, bool threaten = false)
         {
             if (mode != ScreenMode.Playing) return;
             warning -= dt;
@@ -248,7 +248,15 @@ namespace RobAndRepeat
             }
             var ray = new Ray(transform.position, transform.forward);
             facingCashier = store.CanCompliment(ray);
-            if (pressed && facingCashier)
+            canThreaten = store.CanThreaten(ray);
+            opened |= store.DrawerOpened;
+            if (threaten && canThreaten)
+            {
+                store.Threaten(taken);
+                canThreaten = facingCashier = false;
+                elapsed = 0;
+            }
+            else if (pressed && facingCashier)
             {
                 store.Cashier.Talk();
                 facingCashier = false;

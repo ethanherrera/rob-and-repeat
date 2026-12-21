@@ -68,13 +68,21 @@ namespace RobAndRepeat
             Panel(left,top,104,44,Dark);
             Text(left,top,104,44,"$"+bag.Value,22,Mint);
             string objective = bag.Count > 0 || taken == 8 ? "Leave through the front door" :
+                store.Directed && !store.CashAvailable ? "Wait for the cashier" :
                 !opened ? "Open the register" : "Take cash";
             Panel(-left-306,top,306,44,Dark);
             Text(-left-296,top,280,44,objective,17,Paper,TextAnchor.MiddleRight);
-            if (warning <= 0 && !focused && !facingCashier) return;
+            if (canThreaten)
+            {
+                float width = facingCashier ? 328 : 164;
+                Panel(-width/2,173,width,46,Dark);
+                if (facingCashier) Hint(-148,196,"E","Compliment");
+                Hint(facingCashier ? 20 : -64,196,"F","Threaten");
+                return;
+            }
+            if (warning <= 0 && !focused) return;
             Panel(-134,173,268,46,Dark);
-            if (facingCashier) Hint(-75,196,"E","Compliment");
-            else if (warning > 0 || taken == 8)
+            if (warning > 0 || taken == 8)
                 Text(-134,173,268,46,warning > 0 ? message : "Register empty",18,Paper);
             else
             {

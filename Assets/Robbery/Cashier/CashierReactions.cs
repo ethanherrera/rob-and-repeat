@@ -51,6 +51,11 @@ namespace RobAndRepeat
 
         public void Attacked() => Threaten();
 
+        public bool InPanic => !actor.IsInTransition(0) &&
+            actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Panic");
+
+        public void Walk() => PlayReaction("Walk");
+
         public void Comply(int count)
         {
             if (hiding || count < 1 || remaining > 0) return;
