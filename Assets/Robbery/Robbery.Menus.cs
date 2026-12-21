@@ -38,8 +38,56 @@ namespace RobAndRepeat
         static readonly string[] ControlNames={"Move","Toggle sprint while moving forward","Toggle crouch","Jump",
             "Interact / hold to collect","Threaten cashier","Switch weapons","Primary / secondary attack","Reload","Backpack"};
 
+        bool settingsOpen;
+        static readonly Rect MasterTrack = new(-235,-50,470,44);
+        static readonly Rect EffectsTrack = new(-235,51,470,44);
+
+        void CloseSettings()
+        {
+            settingsOpen=false;
+            pressedButton=null;
+            PlayerPrefs.Save();
+        }
+
+        void UpdateVolumeSliders(UnityEngine.InputSystem.Mouse mouse)
+        {
+            var button=mouse.leftButton;
+            if (button.wasPressedThisFrame)
+            {
+                if (MasterTrack.Contains(menuPointer)) pressedButton=MasterTrack;
+                else if (EffectsTrack.Contains(menuPointer)) pressedButton=EffectsTrack;
+            }
+            if (pressedButton!=MasterTrack && pressedButton!=EffectsTrack) return;
+            var track=pressedButton.Value;
+            float value=Mathf.Round(Mathf.InverseLerp(track.xMin,track.xMax,menuPointer.x)*100)/100f;
+            if (track==MasterTrack && value!=SpatialSound.Master) SpatialSound.SetMaster(value);
+            if (track==EffectsTrack && value!=SpatialSound.Effects) SpatialSound.SetEffects(value);
+            if (button.wasReleasedThisFrame) pressedButton=null;
+        }
+
+        void DrawVolume(Rect track,string title,float value)
+        {
+            float y=track.center.y;
+            Text(track.x,y-59,340,36,title,21,Paper,Left);
+            Text(track.xMax-100,y-59,100,36,Mathf.RoundToInt(value*100)+"%",21,Mint,Right,heavy);
+            Panel(track.x,y-5,track.width,10,Slate,5);
+            if (value>0) Panel(track.x,y-5,track.width*value,10,Mint,5);
+            bool active=pressedButton==track || track.Contains(menuPointer);
+            Panel(track.x+track.width*value-9,y-13,18,26,active?Yellow:Paper,5);
+        }
+
         void DrawPause()
         {
+            if (settingsOpen)
+            {
+                Card(-272,-238,544,476);
+                GUI.DrawTexture(new Rect(-235,-204,74,9),stripes);
+                Text(-235,-188,470,72,"SETTINGS",58,Paper,Left,headline);
+                DrawVolume(MasterTrack,"Master volume",SpatialSound.Master);
+                DrawVolume(EffectsTrack,"Sound effects",SpatialSound.Effects);
+                if (ActionButton(new Rect(-235,139,470,61),"ESC","Back to pause",Slate)) CloseSettings();
+                return;
+            }
             if (controlsOpen)
             {
                 Card(-405,-377,810,754);
@@ -61,7 +109,8 @@ namespace RobAndRepeat
             Text(-235,1,238,50,"Current haul",20,Paper,Left);
             Text(0,1,235,50,Money(bag.Value),40,Mint,Right,headline);
             if (ActionButton(new Rect(-235,60,470,61),"ESC","Resume job",Yellow,true)) SetMode(ScreenMode.Playing);
-            if (ActionButton(new Rect(-235,136,470,51),null,"View controls",Slate)) controlsOpen=true;
+            if (ActionButton(new Rect(-235,136,228,51),null,"View controls",Slate)) controlsOpen=true;
+            if (ActionButton(new Rect(7,136,228,51),null,"Settings",Slate)) settingsOpen=true;
         }
 
         void DrawReceipt()

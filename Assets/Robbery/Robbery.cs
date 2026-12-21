@@ -87,6 +87,7 @@ namespace RobAndRepeat
         void SetMode(ScreenMode next)
         {
             if (store) store.ReleasePile();
+            if (settingsOpen) CloseSettings();
             controlsOpen = false;
             menuPointer = Vector2.zero;
             pressedButton = null;
@@ -208,6 +209,7 @@ namespace RobAndRepeat
                 if (!key.escapeKey.wasPressedThisFrame && !key.tabKey.wasPressedThisFrame) return;
             }
             if (mode != ScreenMode.Playing) UpdateMenuPointer(mouse);
+            if (settingsOpen) UpdateVolumeSliders(mouse);
             if (mode == ScreenMode.Backpack)
             {
                 if (pendingDiscard >= 0)
@@ -238,6 +240,7 @@ namespace RobAndRepeat
             }
             if (key.escapeKey.wasPressedThisFrame)
             {
+                if (settingsOpen) { CloseSettings(); return; }
                 if (controlsOpen) { controlsOpen = false; return; }
                 SetMode(mode == ScreenMode.Playing ? ScreenMode.Pause : ScreenMode.Playing);
                 return;
