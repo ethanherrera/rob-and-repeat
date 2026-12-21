@@ -249,18 +249,33 @@ namespace RobAndRepeat
             }
             if (Time.unscaledTime < noticeUntil)
                 Text(-232,185,464,35,inventoryNotice,17,Paper);
-            else if (hover >= 0 && !bag.IsDuffle(hover) && bag.HasDuffle)
-                Hint(-83,202,"W","Move to duffle");
-            else if (bag.IsDuffle(hover))
+            Hint(-229,233,"LMB","Drag");
+            if (dragging >= 0 && !bag.IsDuffle(dragging)) Hint(-47,233,"R","Rotate");
+            Hint(111,233,"TAB","Resume");
+            if (hover >= 0 && dragging < 0) DrawItemTooltip(hover);
+        }
+
+        void DrawItemTooltip(int index)
+        {
+            // Anchor to the outer edge of the slot so the pointer never covers a hint.
+            var slot = ScreenSlot(bag[index]);
+            bool duffle = bag.IsDuffle(index);
+            bool transfer = duffle ? bag.StoredAt(index) > 0 : bag.HasDuffle;
+            const float width = 214;
+            float height = transfer ? 132 : 94;
+            float x = slot.center.x < 0 ? slot.xMin - width - 10 : slot.xMax + 10;
+            float y = slot.center.y - height / 2;
+            Panel(x+3,y+4,width,height,new Color(0,0,0,.24f));
+            Panel(x,y,width,height,new Color32(19,27,28,255));
+            Panel(slot.center.x < 0 ? x+width-3 : x,y,3,height,Mint);
+            float row = y+28;
+            if (transfer)
             {
-                if (bag.StoredAt(hover) > 0) Hint(-83,202,"E","Withdraw $100");
-                else Text(-232,185,464,35,"Empty · Cash goes here first",16,Mint);
+                Hint(x+19,row,duffle ? "E" : "W",duffle ? "Withdraw $100" : "Move to duffle");
+                row += 38;
             }
-            Hint(-255,235,"LMB","Drag");
-            Hint(-152,235,"R","Rotate");
-            Hint(-50,235,"G","Drop");
-            Hint(36,235,"Q","Discard");
-            Hint(145,235,"TAB","Resume");
+            Hint(x+19,row,"G","Drop");
+            Hint(x+19,row+38,"Q","Discard");
         }
     }
 }
