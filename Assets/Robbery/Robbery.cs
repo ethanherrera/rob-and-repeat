@@ -58,6 +58,29 @@ namespace RobAndRepeat
         }
         AudioSource pickupSound, registerSound, shopMusic, menuClick;
 
+        System.Collections.IEnumerator PlayExitMusic(bool withCash)
+        {
+            shopMusic.Stop();
+            shopMusic.loop = false;
+            shopMusic.clip = Resources.Load<AudioClip>(withCash ? "Audio/ExitWithCash" : "Audio/ExitEmpty");
+            if (!shopMusic.clip) yield break;
+
+            float level = shopMusic.volume * (withCash ? 1f : .75f);
+            shopMusic.volume = level;
+            shopMusic.Play();
+            // Results freeze game time. Fade before scene unload even on an early replay.
+            float departure = 1f;
+            while (shopMusic.isPlaying)
+            {
+                if (travel.Loading)
+                    departure = Mathf.MoveTowards(departure, 0f, Time.unscaledDeltaTime / .5f);
+                float tail = Mathf.Clamp01((shopMusic.clip.length - shopMusic.time) / .6f);
+                shopMusic.volume = level * Mathf.SmoothStep(0f, 1f, Mathf.Min(tail, departure));
+                if (departure <= 0f) { shopMusic.Stop(); yield break; }
+                yield return null;
+            }
+        }
+
         void PlayPickup(Vector3 position)
         {
             pickupSound.Stop();
@@ -342,10 +365,7 @@ namespace RobAndRepeat
             if (Mathf.Abs(position.x) < 4.8f && Mathf.Abs(position.z) < 4.8f) enteredShop = true;
             if (store.AtExit(position))
             {
-                shopMusic.Pause();
-                var cue = SpatialSound.Attach(gameObject, bag.Value > 0 ? "Audio/ExitWithCash" : "Audio/ExitEmpty");
-                cue.spatialBlend = 0f;
-                if (cue.clip) cue.Play();
+                StartCoroutine(PlayExitMusic(bag.Value > 0));
                 SetMode(ScreenMode.Results);
                 return;
             }
