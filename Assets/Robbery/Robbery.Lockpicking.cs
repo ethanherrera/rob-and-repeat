@@ -9,7 +9,7 @@ namespace RobAndRepeat
         Texture2D lockFace,lockCore;
         float coreRotation;
         float missUntil;
-        AudioSource lockSound;
+        AudioSource lockSound, unlockSound;
         AudioClip lockTone;
         float nextTick;
         int lastLight=-1;
@@ -68,11 +68,21 @@ namespace RobAndRepeat
                     EndLock();
                     if (won)
                     {
+                        if (!unlockSound)
+                        {
+                            unlockSound=SpatialSound.Attach(gameObject,"Audio/LockpickSuccess");
+                            unlockSound.spatialBlend=0f;
+                        }
+                        if (lockSound) lockSound.Stop();
+                        if (unlockSound.clip) unlockSound.Play();
                         office=store.UpdateOffice(new Ray(transform.position,transform.forward),true,0,player);
                         ShowToast(cylinderIcon,"UNLOCKED",bag.PickCount==1?"1 pick left":bag.PickCount+" picks left");
                     }
-                    else Notify("Out of lockpicks");
-                    LockClick(won?2f:.29f);
+                    else
+                    {
+                        Notify("Out of lockpicks");
+                        LockClick(.29f);
+                    }
                     return;
                 }
                 if (result!=LockPuzzle.Result.None)
