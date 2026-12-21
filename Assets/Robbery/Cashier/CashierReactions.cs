@@ -17,9 +17,13 @@ namespace RobAndRepeat
         void Awake()
         {
             actor = GetComponent<Animator>();
-            hitGrunt = gameObject.AddComponent<AudioSource>();
+            hitGrunt = transform.Find("Torso/Head").gameObject.AddComponent<AudioSource>();
             hitGrunt.playOnAwake = false;
             hitGrunt.spatialBlend = 1f;
+            hitGrunt.dopplerLevel = 0f;
+            hitGrunt.rolloffMode = AudioRolloffMode.Linear;
+            hitGrunt.minDistance = 1f;
+            hitGrunt.maxDistance = 8f;
             hitGrunt.clip = Resources.Load<AudioClip>("Audio/HitGrunt");
             CarryPoint = transform.Find("Torso/HandR/CarryPoint");
             if (!CarryPoint)
