@@ -1,9 +1,31 @@
 # Rob & Repeat
 
-Rob and Repeat is a first-person extraction roguelite project for macOS and
-Windows. This repository contains the Unity Universal 3D starter project.
-The scene has a camera, a directional light and a global volume. There is no
-playable game yet.
+Rob and Repeat is a first-person extraction roguelite prototype. Open
+`Assets/Scenes/Prototype.unity` and press Play. The store appears in Play Mode.
+
+## Play the first job
+
+Click the Game view to focus it. Gameplay locks the mouse to the center dot.
+Esc pauses and releases the pointer. Press Esc again or click Resume to return.
+Walk with WASD and aim with the mouse. While moving forward, tap either Shift
+key to toggle sprint. Forward diagonals keep sprint speed. Releasing W,
+moving backward, pausing, or opening the backpack cancels sprint.
+Press Space to jump onto the counter. Tap C to toggle crouch. Crouching
+slows movement and cancels sprint. With room overhead, tap Shift while moving
+forward to stand and sprint, or press Space to stand and jump.
+
+The kitchen knife is always equipped. Left-click for alternating swings or
+right-click for a stab. Both are visual only. Inventory controls are unchanged.
+
+Aim at the front of the register and press E to open it. Once the drawer
+is fully out, aim down at the cash or the top of the tray and hold E to
+take one $100 stack every 0.75 seconds. Release E or look away to stop. Six of the eight stacks fill the backpack.
+
+Press Tab to pause and manage the bag. Drag a stack to move it, press R while
+dragging to rotate it. Hover over a stack and press Q or right-click to
+review a discard. Press Q to confirm permanent removal or Esc to cancel.
+Press Tab again to resume. Leave through the front doorway behind the starting
+position at any time, even with $0. Press Enter to play again.
 
 ## Open on macOS
 
@@ -26,7 +48,11 @@ Run `WITH_ART=1 brew bundle install` to include Blender LTS on Apple silicon.
 Check the installation with `blender --version`.
 Keep editable Blender files outside `Assets` and export FBX models into
 `Assets` so Unity can import them without Blender installed. Git LFS tracks
-both formats.
+both formats. To regenerate the store model from the repository root, run
+`blender -b -t 2 -P ArtSource/store.py`. This replaces the exported FBX.
+Run `blender -b -t 2 -P ArtSource/grip.py` to rebuild the right glove and sleeve.
+In Play Mode, select Knife View under the camera to adjust Grip Position
+and Grip Angles. Copy preferred values into KnifeView.cs to keep them.
 
 ## Check the project
 

@@ -1,0 +1,6 @@
+{
+  "name": "RobAndRepeat.Tests",
+  "references": ["RobAndRepeat"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}
