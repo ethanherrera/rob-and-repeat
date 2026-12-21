@@ -56,20 +56,6 @@ namespace RobAndRepeat
             set => shopMusic.volume = Mathf.Clamp01(value) * MusicGain;
         }
         AudioSource pickupSound, registerSound, shopMusic;
-        bool musicInside;
-
-        void UpdateShopMusic(Vector3 position)
-        {
-            bool salesFloor = Mathf.Abs(position.x) < 4.8f && Mathf.Abs(position.z) < 4.8f;
-            bool officeInterior = position.x >= 2.18f && position.x <= 5.98f &&
-                position.z >= 4.8f && position.z <= 8.6f;
-            if (salesFloor) enteredShop = true;
-            bool inside = salesFloor || officeInterior;
-            if (inside == musicInside) return;
-            musicInside = inside;
-            if (inside && shopMusic.clip) shopMusic.Play();
-            else shopMusic.Stop();
-        }
 
         void PlayPickup(Vector3 position)
         {
@@ -86,6 +72,7 @@ namespace RobAndRepeat
             shopMusic.spatialBlend = 0f;
             MusicLevel = PlayerPrefs.GetFloat(MusicKey, .5f);
             shopMusic.clip = Resources.Load<AudioClip>("Audio/CornerStoreMusic");
+            if (shopMusic.clip) shopMusic.Play();
             bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();
             pickupSound = SpatialSound.Attach(new GameObject("Pickup sound"), "Audio/ItemPickup");
@@ -370,9 +357,10 @@ namespace RobAndRepeat
             if (mode != ScreenMode.Playing) return;
             warning -= dt;
             var position = player.transform.position;
-            UpdateShopMusic(position);
+            if (Mathf.Abs(position.x) < 4.8f && Mathf.Abs(position.z) < 4.8f) enteredShop = true;
             if (store.AtExit(position))
             {
+                shopMusic.Pause();
                 SetMode(ScreenMode.Results);
                 return;
             }
