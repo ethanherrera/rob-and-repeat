@@ -11,6 +11,8 @@ namespace RobAndRepeat
         [SerializeField] Font promptFont;
         CharacterController body;
         GUIStyle label;
+        PlayerMotion motion;
+        bool sprinting;
         float pitch;
         bool aiming, preview, focused;
         JobTravel travel;
@@ -18,7 +20,7 @@ namespace RobAndRepeat
 
         void OnEnable()
         {
-            travel = new JobTravel();
+            travel = new JobTravel(eyes, true);
             body = GetComponent<CharacterController>();
             pitch = Mathf.DeltaAngle(0,eyes.transform.localEulerAngles.x);
             OnApplicationFocus(Application.isFocused);
@@ -27,6 +29,7 @@ namespace RobAndRepeat
         void OnApplicationFocus(bool active)
         {
             focused = active;
+            if (!active || preview) { sprinting = false; motion.ClearJump(); }
             Cursor.lockState = active && !preview ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !active || preview;
             ignoreUntil = Time.frameCount + 2;
@@ -48,7 +51,12 @@ namespace RobAndRepeat
         {
             var key = Keyboard.current;
             var mouse = Mouse.current;
-            if (travel.Loading) { travel.Tick(); return; }
+            if (travel.Loading)
+            {
+                travel.Tick();
+                ignoreUntil = Time.frameCount + 2;
+                return;
+            }
             if (!focused || key == null || mouse == null) return;
             if (preview)
             {
@@ -70,7 +78,12 @@ namespace RobAndRepeat
             }
             var direction = new Vector3((key.dKey.isPressed ? 1 : 0)-(key.aKey.isPressed ? 1 : 0), 0,
                 (key.wKey.isPressed ? 1 : 0)-(key.sKey.isPressed ? 1 : 0));
-            body.SimpleMove(transform.TransformDirection(Vector3.ClampMagnitude(direction,1))*3.1f);
+            if (direction.z <= 0) sprinting = false;
+            else if (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame)
+                sprinting = !sprinting;
+            float speed = sprinting ? PlayerMotion.SprintSpeed : PlayerMotion.WalkSpeed;
+            motion.Move(body, transform.TransformDirection(Vector3.ClampMagnitude(direction,1)) * speed,
+                key.spaceKey.wasPressedThisFrame, Time.deltaTime);
             aiming = Physics.Raycast(eyes.transform.position,eyes.transform.forward,out var hit,2.35f,
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) && hit.collider == exitDoor;
             if (aiming && key.eKey.wasPressedThisFrame)

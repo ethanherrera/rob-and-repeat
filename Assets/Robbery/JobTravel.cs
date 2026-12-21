@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering;
 
 namespace RobAndRepeat
 {
@@ -19,14 +20,45 @@ namespace RobAndRepeat
         readonly Texture2D fade = Resources.Load<Texture2D>("JobUI/TravelFade");
         readonly Texture2D flag = Resources.Load<Texture2D>("JobUI/Flag");
         readonly Texture2D shop = Resources.Load<Texture2D>("JobUI/ShopFront");
-        readonly float arrived = Time.unscaledTime;
+        float arrived;
+        Camera destinationCamera;
+        int readyFrames;
+        int lastRenderFrame = -1;
         GUIStyle label;
         AsyncOperation load;
         bool home;
         float departed;
 
-        internal bool Loading => load != null;
-        float Progress => Mathf.Clamp01((Time.unscaledTime-departed)/TravelSeconds);
+        internal JobTravel(Camera camera, bool garage)
+        {
+            destinationCamera = camera;
+            home = garage;
+            RenderPipelineManager.endCameraRendering += CameraRendered;
+        }
+
+        internal bool Loading => load != null || destinationCamera != null;
+        float Progress => load == null ? .95f : Mathf.Clamp01((Time.unscaledTime-departed)/TravelSeconds);
+
+        static bool CompilingShaders
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return UnityEditor.ShaderUtil.anythingCompiling;
+#else
+                return false;
+#endif
+            }
+        }
+
+        // Scene activation precedes Start and the first URP render. Only count the
+        // player's camera, never the Editor's Scene view or an asset preview.
+        void CameraRendered(ScriptableRenderContext context, Camera camera)
+        {
+            if (camera != destinationCamera || lastRenderFrame == Time.frameCount) return;
+            lastRenderFrame = Time.frameCount;
+            readyFrames = CompilingShaders ? 0 : readyFrames + 1;
+        }
 
         internal void Begin(bool toGarage)
         {
@@ -46,13 +78,25 @@ namespace RobAndRepeat
 
         internal void Tick()
         {
-            if (Loading && Progress >= 1) Release();
+            if (load != null)
+            {
+                if (Progress >= 1) Release();
+                return;
+            }
+
+            // Reveal in Update, after two distinct frames have finished behind the cover.
+            if (CompilingShaders) readyFrames = 0;
+            if (readyFrames < 2) return;
+            Release();
+            arrived = Time.unscaledTime;
         }
 
         // Don't block the async scene queue if the owner is disabled during travel.
         internal void Release()
         {
-            if (Loading && !load.allowSceneActivation) load.allowSceneActivation = true;
+            RenderPipelineManager.endCameraRendering -= CameraRendered;
+            destinationCamera = null;
+            if (load != null && !load.allowSceneActivation) load.allowSceneActivation = true;
         }
 
         static Color Tint(Color c) => QualitySettings.activeColorSpace == ColorSpace.Linear ? c.linear : c;
@@ -77,13 +121,14 @@ namespace RobAndRepeat
         {
             Box(-w,-h,2*w,2*h,Dark);
             GUI.DrawTexture(new Rect(-37,-115,74,9),stripes);
-            Text(new Rect(-350,-80,700,32),home ? "R E T U R N I N G   T O" : "H E A D I N G   T O",bold,18,Yellow,true);
+            Text(new Rect(-350,-80,700,32),load == null ? "L O A D I N G" : home ? "R E T U R N I N G   T O" : "H E A D I N G   T O",bold,18,Yellow,true);
             Text(new Rect(-500,-43,1000,112),home ? "GARAGE" : "CORNER SHOP",display,94,Paper,true);
             Box(-96,105,192,2,Slate);
             Box(-102,100,12,12,Paper,6);
             Box(90,100,12,12,Yellow,6);
             Box(-90+180*Progress,102,8,8,Yellow,4);
-            Box(-w,h-5,2*w*Mathf.Min(Progress,load.progress/.9f),5,Yellow);
+            float fraction = load == null ? .95f : Mathf.Min(.95f * Progress, load.progress);
+            Box(-w,h-5,2*w*fraction,5,Yellow);
         }
 
         internal void DrawArrival(bool garage,float w,float h)

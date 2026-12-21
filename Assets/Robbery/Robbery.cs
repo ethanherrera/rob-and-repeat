@@ -10,15 +10,17 @@ namespace RobAndRepeat
         bool targetingSafe => office == Store.OfficeTarget.Cash;
         bool targetingPile;
         float LootDuration => targetingPile ? .15f : .75f;
-        const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
         const float CrouchFov = 62f, WalkFov = 64f, SprintFov = 74f;
         Camera view;
         WeaponView weapons;
-        // The counter is 1.09 m tall. Leave 11 cm of clearance at the apex.
-        const float JumpHeight = 1.2f, Gravity = 24f;
         const float StandingHeight = 1.8f, CrouchHeight = 1.2f, CrouchSpeed = 1.7f;
-        const float JumpBuffer = .1f, GroundGrace = .08f;
-        float verticalSpeed, jumpRemaining, graceRemaining;
+        internal bool TryStandForJump()
+        {
+            SetCrouch(false);
+            return !crouched;
+        }
+
+        PlayerMotion motion;
         bool sprinting, crouched;
         Backpack bag = new();
         DroppedItem pickup;
@@ -111,7 +113,7 @@ namespace RobAndRepeat
             else if (!backdrop && !capturing) StartCoroutine(CaptureBackdrop());
             mode = next;
             noticeUntil = 0;
-            jumpRemaining = 0;
+            motion.ClearJump();
             sprinting = false;
             Time.timeScale = mode == ScreenMode.Playing ? 1 : 0;
             elapsed = warning = 0;
@@ -123,7 +125,7 @@ namespace RobAndRepeat
         {
             hasFocus = active;
             pressedButton = null;
-            if (!active) { sprinting = false; jumpRemaining = 0; }
+            if (!active) { sprinting = false; motion.ClearJump(); }
             if (player == null) return;
             elapsed = 0;
             dragging = pendingDiscard = -1;
@@ -177,7 +179,7 @@ namespace RobAndRepeat
         {
             duffleIcon = Resources.Load<Texture2D>("JobUI/Duffle");
             bag.DuffleFilled += PlayDuffleFull;
-            travel ??= new JobTravel();
+            travel = new JobTravel(GetComponent<Camera>(), false);
             if (shopMusic) MusicLevel = PlayerPrefs.GetFloat(MusicKey, .5f);
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;
@@ -201,6 +203,7 @@ namespace RobAndRepeat
 
         void LateUpdate()
         {
+            if (travel.Loading) return;
             float eye = player.height - .18f;
             transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
             if (mode == ScreenMode.Playing && hasFocus)
@@ -289,9 +292,9 @@ namespace RobAndRepeat
             else if (key.cKey.wasPressedThisFrame) SetCrouch(!crouched);
             if (move.z <= 0 || crouched) sprinting = false;
             else if (toggleSprint) sprinting = !sprinting;
-            float speed = crouched ? CrouchSpeed : sprinting ? SprintSpeed : WalkSpeed;
-            MovePlayer(player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
-                key.spaceKey.wasPressedThisFrame, Time.deltaTime);
+            float speed = crouched ? CrouchSpeed : sprinting ? PlayerMotion.SprintSpeed : PlayerMotion.WalkSpeed;
+            motion.Move(player, player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
+                key.spaceKey.wasPressedThisFrame, Time.deltaTime, this);
 
             // A click used to resume or finish a drag must not fire a held weapon.
             if (waitForMouseRelease)
@@ -333,31 +336,6 @@ namespace RobAndRepeat
             crouched = low;
             player.height = low ? CrouchHeight : StandingHeight;
             player.center = Vector3.up * (player.height * .5f + .01f);
-        }
-
-        void MovePlayer(Vector3 horizontal, bool jumpPressed, float dt)
-        {
-            if (jumpPressed) jumpRemaining = JumpBuffer;
-            if (player.isGrounded && verticalSpeed <= 0)
-                graceRemaining = GroundGrace;
-            if (jumpRemaining > 0 && graceRemaining > 0)
-            {
-                SetCrouch(false);
-                if (!crouched)
-                {
-                    verticalSpeed = Mathf.Sqrt(2 * Gravity * JumpHeight);
-                    graceRemaining = jumpRemaining = 0;
-                }
-            }
-            graceRemaining = Mathf.Max(0, graceRemaining - dt);
-            jumpRemaining = Mathf.Max(0, jumpRemaining - dt);
-
-            // Integrate displacement with the average velocity for this frame.
-            float rise = (verticalSpeed - .5f * Gravity * dt) * dt;
-            verticalSpeed -= Gravity * dt;
-            var hits = player.Move(horizontal * dt + Vector3.up * rise);
-            if ((hits & CollisionFlags.Above) != 0 && verticalSpeed > 0) verticalSpeed = 0;
-            if ((hits & CollisionFlags.Below) != 0 && verticalSpeed < 0) verticalSpeed = -2f;
         }
 
         internal void Tick(float dt, bool pressed, bool held, bool threaten = false)
