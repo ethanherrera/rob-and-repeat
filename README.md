@@ -20,6 +20,14 @@ playable game yet.
 The repository root is the project folder to add in Hub. No Unity Cloud link
 or project credentials are required. The desktop quality profile uses URP.
 
+## Optional art tools on macOS
+
+Run `WITH_ART=1 brew bundle install` to include Blender LTS on Apple silicon.
+Check the installation with `blender --version`.
+Keep editable Blender files outside `Assets` and export FBX models into
+`Assets` so Unity can import them without Blender installed. Git LFS tracks
+both formats.
+
 ## Check the project
 
 With the editor closed, `make verify` imports the project in batch mode and
