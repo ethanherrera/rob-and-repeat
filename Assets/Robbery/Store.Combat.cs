@@ -72,8 +72,7 @@ namespace RobAndRepeat
             FlashHit();
             if (kind == StrikeKind.Swing || kind == StrikeKind.Stab)
             {
-                bool backstabKill = kind == StrikeKind.Stab && rear && Health.Dead;
-                PlayImpact(aim.GetPoint(distance), backstabKill ? "Audio/BackstabKill" : "Audio/KnifeHit");
+                PlayImpact(aim.GetPoint(distance), Health.Dead ? "Audio/BackstabKill" : "Audio/KnifeHit");
             }
             if (!Health.Dead)
             {
