@@ -222,13 +222,8 @@ namespace RobAndRepeat
             warning -= dt;
             if (player.transform.position.z < -4.86f)
             {
-                if (bag.Count > 0)
-                {
-                    SetMode(ScreenMode.Results);
-                    return;
-                }
-                player.Move(Vector3.forward * .42f);
-                Notify("Take some cash first");
+                SetMode(ScreenMode.Results);
+                return;
             }
             var ray = new Ray(transform.position, transform.forward);
             focused = store.Register.bounds.Contains(ray.origin)

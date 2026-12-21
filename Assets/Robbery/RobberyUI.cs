@@ -52,7 +52,7 @@ namespace RobAndRepeat
                     return;
                 }
                 Panel(-230,-125,460,250,Dark);
-                Text(-225,-108,450,42,"ROBBERY COMPLETE",24,Paper);
+                Text(-225,-108,450,42,bag.Count == 0 ? "ESCAPED EMPTY-HANDED" : "ROBBERY COMPLETE",24,Paper);
                 Text(-220,-68,440,98,"$"+bag.Value,68,Mint);
                 if (Button(new Rect(-145,53,290,49),"ENTER","Play again")) Restart();
                 return;
@@ -67,8 +67,8 @@ namespace RobAndRepeat
             float left = -Screen.width/(2*scale)+26, top = -Screen.height/(2*scale)+24;
             Panel(left,top,104,44,Dark);
             Text(left,top,104,44,"$"+bag.Value,22,Mint);
-            string objective = bag.Count > 0 ? "Leave through the front door" :
-                !opened ? "Open the register" : taken < 8 ? "Take cash" : "Register empty";
+            string objective = bag.Count > 0 || taken == 8 ? "Leave through the front door" :
+                !opened ? "Open the register" : "Take cash";
             Panel(-left-306,top,306,44,Dark);
             Text(-left-296,top,280,44,objective,17,Paper,TextAnchor.MiddleRight);
             if (warning <= 0 && !focused) return;
