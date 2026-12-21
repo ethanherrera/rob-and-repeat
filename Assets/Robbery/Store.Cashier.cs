@@ -24,6 +24,7 @@ namespace RobAndRepeat
         public bool Ready => pile != null && mover != null;
 
         ActorVision cashierVision;
+        AudioSource playerAlert;
         Transform head, leftEye, rightEye;
         public ActorVision CashierVision => cashierVision ??= new ActorVision();
         public Vector3 AlertAnchor => head.position + Vector3.up * .40f;
@@ -85,6 +86,12 @@ namespace RobAndRepeat
         void OnEnable()
         {
             ApplySignMaterial();
+            if (!playerAlert)
+            {
+                playerAlert = SpatialSound.Attach(gameObject, "Audio/PlayerAlert");
+                playerAlert.spatialBlend = 0f;
+            }
+            CashierVision.Alerted += playerAlert.Play;
             if (!Cashier) return;
             Cashier.DrawerOpened += OpenTill;
             Cashier.ItemPickedUp += PickUp;
@@ -93,6 +100,7 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
+            if (playerAlert) CashierVision.Alerted -= playerAlert.Play;
             if (!Cashier) return;
             Cashier.DrawerOpened -= OpenTill;
             Cashier.ItemPickedUp -= PickUp;

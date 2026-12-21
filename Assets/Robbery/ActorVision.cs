@@ -10,6 +10,7 @@ namespace RobAndRepeat
         const float NoticeSeconds = 1.5f, ForgetSeconds = 1f, AlertSeconds = 1f;
         static readonly float MinDot = Mathf.Cos(HalfAngle * Mathf.Deg2Rad);
         public float Suspicion { get; private set; }
+        public event System.Action Alerted;
         public bool Confirmed { get; private set; }
         public float AlertRemaining { get; private set; }
 
@@ -46,6 +47,7 @@ namespace RobAndRepeat
             Confirmed = true;
             Suspicion = 0;
             AlertRemaining = AlertSeconds;
+            Alerted?.Invoke();
         }
     }
 }
