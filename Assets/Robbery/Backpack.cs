@@ -10,34 +10,76 @@ namespace RobAndRepeat
         [SerializeField] List<RectInt> slots = new();
         public int Count => slots.Count;
         public const int DuffleCapacity = 1000;
-        [SerializeField] int duffleIndex = -1, stored;
-        public int Stored => stored;
-        public int Value => stored + (Count - (duffleIndex >= 0 ? 1 : 0)) * StackValue;
-        public bool IsDuffle(int index) => index >= 0 && index == duffleIndex;
-        bool CanStow => duffleIndex >= 0 && stored + StackValue <= DuffleCapacity;
-        public bool CanPack => CanStow || FindSpace(out _);
+        [System.Serializable]
+        sealed class Duffle
+        {
+            public int slot, cash;
+            public int Free => DuffleCapacity - cash;
+        }
+
+        [SerializeField] List<Duffle> duffles = new();
+        public int Value
+        {
+            get
+            {
+                int total = (Count - duffles.Count) * StackValue;
+                foreach (var bag in duffles) total += bag.cash;
+                return total;
+            }
+        }
+
+        Duffle At(int index)
+        {
+            foreach (var bag in duffles)
+                if (bag.slot == index) return bag;
+            return null;
+        }
+
+        public bool IsDuffle(int index) => At(index) != null;
+        public int StoredAt(int index) => At(index)?.cash ?? 0;
+        public bool HasDuffle => duffles.Count > 0;
+        public bool CanPack => MostSpace() != null || FindSpace(out _);
+
+        Duffle MostSpace()
+        {
+            Duffle best = null;
+            foreach (var bag in duffles)
+                if (bag.Free >= StackValue && (best == null || bag.Free > best.Free))
+                    best = bag;
+            return best;
+        }
+
+        public bool MoveToDuffle(int source, int? destination = null)
+        {
+            if (source < 0 || source >= Count || IsDuffle(source)) return false;
+            var target = destination.HasValue ? At(destination.Value) : MostSpace();
+            if (target == null || target.Free < StackValue) return false;
+            target.cash += StackValue;
+            Discard(source);
+            return true;
+        }
 
         public bool AddDuffle(int cash)
         {
-            if (duffleIndex >= 0 || cash < 0 || cash > DuffleCapacity || cash % StackValue != 0)
+            if (cash < 0 || cash > DuffleCapacity || cash % StackValue != 0)
                 return false;
             for (int y = 0; y <= Rows - 2; y++)
                 for (int x = 0; x <= Columns - 2; x++)
                 {
                     var area = new RectInt(x,y,2,2);
                     if (!Fits(area)) continue;
-                    duffleIndex = Count;
+                    duffles.Add(new Duffle { slot = Count, cash = cash });
                     slots.Add(area);
-                    stored = cash;
                     return true;
                 }
             return false;
         }
 
-        public bool Withdraw()
+        public bool Withdraw(int index)
         {
-            if (stored < StackValue || !PackLoose()) return false;
-            stored -= StackValue;
+            var bag = At(index);
+            if (bag == null || bag.cash < StackValue || !PackLoose()) return false;
+            bag.cash -= StackValue;
             return true;
         }
 
@@ -67,8 +109,9 @@ namespace RobAndRepeat
 
         public bool Pack()
         {
-            if (!CanStow) return PackLoose();
-            stored += StackValue;
+            var bag = MostSpace();
+            if (bag == null) return PackLoose();
+            bag.cash += StackValue;
             return true;
         }
 
@@ -77,7 +120,7 @@ namespace RobAndRepeat
             // Plan around existing stacks so this pickup won't strand free cells.
             // Keep just the first placement, even when several stacks would fit.
             int before = Count;
-            for (int count = Columns * Rows / 2 - before - (duffleIndex >= 0 ? 1 : 0); count > 0; count--)
+            for (int count = Columns * Rows / 2 - before - duffles.Count; count > 0; count--)
             {
                 if (!TryPack(count, 0)) continue;
                 slots.RemoveRange(before + 1, count - 1);
@@ -114,12 +157,11 @@ namespace RobAndRepeat
         public void Discard(int index)
         {
             slots.RemoveAt(index);
-            if (index == duffleIndex)
+            for (int i = duffles.Count - 1; i >= 0; i--)
             {
-                duffleIndex = -1;
-                stored = 0;
+                if (duffles[i].slot == index) duffles.RemoveAt(i);
+                else if (duffles[i].slot > index) duffles[i].slot--;
             }
-            else if (index < duffleIndex) duffleIndex--;
         }
     }
 }

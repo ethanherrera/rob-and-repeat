@@ -6,6 +6,54 @@ namespace RobAndRepeat.Tests
     public sealed class BackpackTests
     {
         [Test]
+        public void ShortcutUsesMostFreeSpaceAndDragUsesChosenDuffle()
+        {
+            var bag = new Backpack();
+            bag.AddDuffle(800);
+            bag.AddDuffle(300);
+            Assert.IsTrue(bag.Withdraw(0));
+            Assert.IsTrue(bag.MoveToDuffle(2));
+            Assert.AreEqual(700,bag.StoredAt(0));
+            Assert.AreEqual(400,bag.StoredAt(1));
+            Assert.IsTrue(bag.Withdraw(1));
+            Assert.IsTrue(bag.MoveToDuffle(2,0));
+            Assert.AreEqual(800,bag.StoredAt(0));
+            Assert.AreEqual(300,bag.StoredAt(1));
+            Assert.AreEqual(1100,bag.Value);
+            Assert.AreEqual(2,bag.Count);
+        }
+
+        [Test]
+        public void FullOrInvalidTargetLeavesLooseCashInPlace()
+        {
+            var bag = new Backpack();
+            bag.AddDuffle(1000);
+            bag.AddDuffle(100);
+            bag.Withdraw(1);
+            var original = bag[2];
+            Assert.IsFalse(bag.MoveToDuffle(2,0));
+            Assert.IsFalse(bag.MoveToDuffle(2,2));
+            Assert.IsFalse(bag.MoveToDuffle(0,1));
+            Assert.AreEqual(original,bag[2]);
+            Assert.AreEqual(1100,bag.Value);
+            Assert.AreEqual(0,bag.StoredAt(1));
+        }
+
+        [Test]
+        public void RemovingEarlierCashKeepsTheTargetBalanceWithItsBag()
+        {
+            var bag = new Backpack();
+            bag.Pack();
+            Assert.IsFalse(bag.MoveToDuffle(0));
+            bag.AddDuffle(900);
+            Assert.IsTrue(bag.MoveToDuffle(0,1));
+            Assert.AreEqual(1000,bag.StoredAt(0));
+            bag.Pack();
+            Assert.IsFalse(bag.MoveToDuffle(1));
+            Assert.AreEqual(1100,bag.Value);
+        }
+
+        [Test]
         public void DuffleFillsBeforeLooseCashAndUsesFourCells()
         {
             var bag = new Backpack();
@@ -14,13 +62,13 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(0,bag.Value);
             for (int i=0; i<10; i++) Assert.IsTrue(bag.Pack());
             Assert.AreEqual(1,bag.Count);
-            Assert.AreEqual(1000,bag.Stored);
+            Assert.AreEqual(1000,bag.StoredAt(0));
             for (int i=0; i<4; i++) Assert.IsTrue(bag.Pack());
             Assert.IsFalse(bag.CanPack);
             Assert.IsFalse(bag.Pack());
-            Assert.IsFalse(bag.Withdraw());
+            Assert.IsFalse(bag.Withdraw(0));
             Assert.AreEqual(1400,bag.Value);
-            Assert.AreEqual(1000,bag.Stored);
+            Assert.AreEqual(1000,bag.StoredAt(0));
         }
 
         [Test]
@@ -28,14 +76,14 @@ namespace RobAndRepeat.Tests
         {
             var bag = new Backpack();
             bag.AddDuffle(0);
-            Assert.IsFalse(bag.Withdraw());
+            Assert.IsFalse(bag.Withdraw(0));
             bag.Pack();
-            Assert.IsTrue(bag.Withdraw());
+            Assert.IsTrue(bag.Withdraw(0));
             Assert.AreEqual(100,bag.Value);
-            Assert.AreEqual(0,bag.Stored);
+            Assert.AreEqual(0,bag.StoredAt(0));
             for (int i=0; i<13; i++) Assert.IsTrue(bag.Pack());
             bag.Discard(1);
-            Assert.IsTrue(bag.Withdraw());
+            Assert.IsTrue(bag.Withdraw(0));
             Assert.IsFalse(bag.FindSpace(out _));
             Assert.IsTrue(bag.CanPack);
             Assert.IsTrue(bag.Pack());

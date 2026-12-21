@@ -139,7 +139,11 @@ namespace RobAndRepeat
         {
             if (!hasFocus || Mouse.current == null || UiScale <= 0) return -1;
             var mouse = Mouse.current.position.ReadValue();
-            var point = new Vector2(mouse.x - Screen.width*.5f, Screen.height*.5f - mouse.y) / UiScale;
+            return StackAt(new Vector2(mouse.x - Screen.width*.5f, Screen.height*.5f - mouse.y) / UiScale);
+        }
+
+        int StackAt(Vector2 point)
+        {
             for (int i=0;i<bag.Count;i++)
                 if (ScreenSlot(bag[i]).Contains(point)) return i;
             return -1;
@@ -170,9 +174,9 @@ namespace RobAndRepeat
                 Panel(x+78,y+102,62,5,strap);
                 Panel(x+96,y+117,26,10,leather);
                 if (selected) Panel(x+2,y+2,w-4,h-4,new Color(accent.r,accent.g,accent.b,.16f));
-                Text(x,y+162,w,32,"$"+bag.Stored+" / $"+Backpack.DuffleCapacity,19,Paper);
+                Text(x,y+162,w,32,"$"+bag.StoredAt(index)+" / $"+Backpack.DuffleCapacity,19,Paper);
                 Panel(x+24,y+198,w-48,5,strap);
-                if (bag.Stored > 0) Panel(x+24,y+198,(w-48)*bag.Stored/Backpack.DuffleCapacity,5,Mint);
+                if (bag.StoredAt(index) > 0) Panel(x+24,y+198,(w-48)*bag.StoredAt(index)/Backpack.DuffleCapacity,5,Mint);
                 return;
             }
             Panel(x+15,y+15,w-30,h-26,new Color32(99,115,70,255));
@@ -193,16 +197,19 @@ namespace RobAndRepeat
             for (int i=0;i<12;i++)
                 Panel(-231+i%4*Cell,-164+i/4*Cell,Cell-2,Cell-2,new Color(1,1,1,.09f));
             int hover = dragging < 0 ? HoveredStack() : -1;
-            int selected = pendingDiscard >= 0 ? pendingDiscard : hover;
+            int target = dragging >= 0 && !bag.IsDuffle(dragging) ? StackAt(e.mousePosition) : -1;
+            bool overDuffle = bag.IsDuffle(target);
+            bool hasRoom = overDuffle && bag.StoredAt(target) + Backpack.StackValue <= Backpack.DuffleCapacity;
+            int selected = pendingDiscard >= 0 ? pendingDiscard : overDuffle ? target : hover;
             for (int i=0;i<bag.Count;i++)
-                if (dragging != i) Stack(i,ScreenSlot(bag[i]),i == selected);
+                if (dragging != i) Stack(i,ScreenSlot(bag[i]),i == selected,!overDuffle || i != target || hasRoom);
 
             if (pendingDiscard >= 0)
             {
                 Panel(-278,-260,556,524,new Color(0,0,0,.66f));
                 Panel(-221,-103,442,206,Dark);
                 bool duffle = bag.IsDuffle(pendingDiscard);
-                Text(-210,-85,420,45,duffle ? "Discard duffle and $"+bag.Stored+"?" :
+                Text(-210,-85,420,45,duffle ? "Discard duffle and $"+bag.StoredAt(pendingDiscard)+"?" :
                     "Discard $"+Backpack.StackValue+"?",26,Paper);
                 Text(-210,-41,420,45,"This cannot be recovered.",18,Paper);
                 Hint(-149,47,"ESC","Cancel");
@@ -228,19 +235,25 @@ namespace RobAndRepeat
                 if (rotated) area.size = new Vector2Int(area.height,area.width);
                 var pos = e.mousePosition - grab + new Vector2(232,165);
                 area.position = Vector2Int.RoundToInt(pos/Cell);
-                Stack(dragging,ScreenSlot(area),true,bag.Fits(area,dragging));
+                Stack(dragging,ScreenSlot(area),true,overDuffle ? hasRoom : bag.Fits(area,dragging));
                 if (e.type == EventType.MouseUp && e.button == 0)
                 {
-                    bag.Move(dragging,area.position,rotated);
+                    if (overDuffle)
+                    {
+                        if (!bag.MoveToDuffle(dragging,target)) InventoryNotice("Duffle full");
+                    }
+                    else bag.Move(dragging,area.position,rotated);
                     dragging = -1;
                     e.Use();
                 }
             }
             if (Time.unscaledTime < noticeUntil)
                 Text(-232,185,464,35,inventoryNotice,17,Paper);
+            else if (hover >= 0 && !bag.IsDuffle(hover) && bag.HasDuffle)
+                Hint(-83,202,"W","Move to duffle");
             else if (bag.IsDuffle(hover))
             {
-                if (bag.Stored > 0) Hint(-83,202,"E","Withdraw $100");
+                if (bag.StoredAt(hover) > 0) Hint(-83,202,"E","Withdraw $100");
                 else Text(-232,185,464,35,"Empty · Cash goes here first",16,Mint);
             }
             Hint(-255,235,"LMB","Drag");

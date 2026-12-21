@@ -34,7 +34,7 @@ namespace RobAndRepeat
         void DropItem(int index)
         {
             bool duffle = bag.IsDuffle(index);
-            if (store.Drop(player,duffle,duffle ? bag.Stored : Backpack.StackValue))
+            if (store.Drop(player,duffle,duffle ? bag.StoredAt(index) : Backpack.StackValue))
                 bag.Discard(index);
             else InventoryNotice("No room to drop here");
         }
@@ -192,13 +192,20 @@ namespace RobAndRepeat
                     }
                     return;
                 }
+                if (dragging < 0 && key.wKey.wasPressedThisFrame)
+                {
+                    int cash = HoveredStack();
+                    if (cash >= 0 && !bag.IsDuffle(cash) && bag.HasDuffle && !bag.MoveToDuffle(cash))
+                        InventoryNotice("Duffle full");
+                    return;
+                }
                 if (dragging < 0 && (key.gKey.wasPressedThisFrame || key.eKey.wasPressedThisFrame))
                 {
                     int index = HoveredStack();
                     if (index < 0) return;
                     if (key.gKey.wasPressedThisFrame) DropItem(index);
-                    else if (bag.IsDuffle(index) && !bag.Withdraw())
-                        InventoryNotice(bag.Stored == 0 ? "Duffle empty" : "No space in inventory");
+                    else if (bag.IsDuffle(index) && !bag.Withdraw(index))
+                        InventoryNotice(bag.StoredAt(index) == 0 ? "Duffle empty" : "No space in inventory");
                     return;
                 }
                 if (dragging < 0 && (key.qKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
