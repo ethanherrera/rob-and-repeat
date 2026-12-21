@@ -57,7 +57,9 @@ namespace RobAndRepeat
             var vision = CashierVision;
             if (Cashier.IsPanicked) vision.Confirm();
             bool seen = gunVisible && !vision.Confirmed && CanSeeWeapon(gunPosition);
+            bool wasCalm = vision.Suspicion == 0;
             if (vision.Advance(seen, dt)) Cashier.Threaten();
+            else if (wasCalm && vision.Suspicion > 0) Cashier.PlaySuspicion();
         }
 
         bool CanSeeWeapon(Vector3 position)

@@ -7,7 +7,7 @@ namespace RobAndRepeat
     public sealed class CashierReactions : MonoBehaviour
     {
         Animator actor;
-        AudioSource hitGrunt, gasp;
+        AudioSource hitGrunt, gasp, suspicion;
         int remaining;
         bool holding, opening, arming, hiding;
         public bool IsPanicked { get; private set; }
@@ -20,6 +20,7 @@ namespace RobAndRepeat
             var head = transform.Find("Torso/Head").gameObject;
             hitGrunt = SpatialSound.Attach(head, "Audio/HitGrunt");
             gasp = SpatialSound.Attach(head, "Audio/NpcGasp");
+            suspicion = SpatialSound.Attach(head, "Audio/NpcSuspicion");
             CarryPoint = transform.Find("Torso/HandR/CarryPoint");
             if (!CarryPoint)
                 foreach (var part in GetComponentsInChildren<Transform>())
@@ -48,15 +49,22 @@ namespace RobAndRepeat
             actor.CrossFadeInFixedTime("Base Layer.Happy", .12f, 0, 0f);
         }
 
+        public void PlaySuspicion()
+        {
+            if (suspicion.clip && !suspicion.isPlaying) suspicion.Play();
+        }
+
         public void Threaten(bool direct = false)
         {
             if (!IsPanicked) PlayReaction("Gasp", .08f);
             else if (!direct) return;
+            suspicion.Stop();
             if (gasp.clip) gasp.Play();
         }
 
         public void PlayHitGrunt()
         {
+            suspicion.Stop();
             if (!hitGrunt.clip) return;
             hitGrunt.Stop();
             hitGrunt.Play();
