@@ -57,6 +57,7 @@ namespace RobAndRepeat
             var skull = Cashier.transform.Find("Torso/Head");
             bool rear = ActorHealth.FromBehind(-mover.forward, aim.origin - mover.position);
             Health.Hit(kind, rear, closest.IsChildOf(skull));
+            Cashier.PlayHitGrunt();
             FlashHit();
             if (!Health.Dead)
             {
