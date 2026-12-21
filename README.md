@@ -14,8 +14,9 @@ Press Space to jump onto the counter. Tap C to toggle crouch. Crouching
 slows movement and cancels sprint. With room overhead, tap Shift while moving
 forward to stand and sprint, or press Space to stand and jump.
 
-Approach the register and press E to open it. Hold E to take one $100 stack every 0.75 seconds. Release E or look
-away to stop. Six of the eight stacks fill the backpack.
+Aim at the front of the register and press E to open it. Once the drawer
+is fully out, aim down at the cash or the top of the tray and hold E to
+take one $100 stack every 0.75 seconds. Release E or look away to stop. Six of the eight stacks fill the backpack.
 
 Press Tab to pause and manage the bag. Drag a stack to move it, press R while
 dragging to rotate it. Hover over a stack and press Q or right-click to

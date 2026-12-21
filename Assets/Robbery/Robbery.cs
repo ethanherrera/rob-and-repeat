@@ -87,7 +87,7 @@ namespace RobAndRepeat
         {
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;
-            if (store == null)
+            if (store == null || !store.HasRegister)
             {
                 enabled = false;
                 Restart();
@@ -226,11 +226,10 @@ namespace RobAndRepeat
                 return;
             }
             var ray = new Ray(transform.position, transform.forward);
-            focused = store.Register.bounds.Contains(ray.origin)
-                || (Physics.Raycast(ray, out var hit, 1.8f) && hit.collider == store.Register);
-            if (!held || !focused) { elapsed = 0; blocked = false; }
-            if (focused && pressed) opened = true;
+            if (!opened && pressed && store.CanInteract(ray, false)) opened = true;
             store.UpdateDrawer(opened, taken, dt);
+            focused = store.CanInteract(ray, opened);
+            if (!held || !focused) { elapsed = 0; blocked = false; }
             if (!opened || !focused || !held || taken >= 8 || blocked) return;
             if (!bag.FindSpace(out _))
             {
