@@ -396,7 +396,7 @@ namespace RobAndRepeat
                 opened = true;
                 store.AlarmCashier();
             }
-            if (opened && !wasOpen) registerSound.Play();
+            if (opened && !wasOpen) registerSound.PlayOneShot(registerSound.clip, .9f);
             store.UpdateDrawer(opened, taken, dt);
             if (pickup)
             {
