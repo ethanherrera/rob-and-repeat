@@ -48,8 +48,26 @@ namespace RobAndRepeat
         bool enteredShop, opened, focused, blocked, hasFocus;
         string message;
 
+        AudioSource pickupSound, registerSound;
+
+        AudioSource CreateSound(string path)
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.clip = Resources.Load<AudioClip>(path);
+            return source;
+        }
+
+        void PlayPickup()
+        {
+            pickupSound.Stop();
+            pickupSound.Play();
+        }
+
         void Start()
         {
+            pickupSound = CreateSound("Audio/ItemPickup");
+            registerSound = CreateSound("Audio/RegisterOpen");
             bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();
             var body = new GameObject("Player");
@@ -341,6 +359,7 @@ namespace RobAndRepeat
             bool targetingCashier = office == Store.OfficeTarget.None && store.IsAimingAtCashier(ray);
             canCompliment = targetingCashier && store.Cashier.CanCompliment;
             canThreaten = targetingCashier && weapons.HasGunEquipped;
+            bool wasOpen = opened;
             opened |= store.DrawerOpened;
             if (threaten && canThreaten)
             {
@@ -358,6 +377,7 @@ namespace RobAndRepeat
                 opened = true;
                 store.AlarmCashier();
             }
+            if (opened && !wasOpen) registerSound.Play();
             store.UpdateDrawer(opened, taken, dt);
             if (pickup)
             {
@@ -367,6 +387,7 @@ namespace RobAndRepeat
                 if (!pressed) return;
                 if (pickup.IsDuffle ? bag.AddDuffle(pickup.Cash) : bag.Pack())
                 {
+                    PlayPickup();
                     pickup.gameObject.SetActive(false);
                     Destroy(pickup.gameObject);
                     pickup = null;
@@ -394,6 +415,7 @@ namespace RobAndRepeat
             if (elapsed < LootDuration) return;
             elapsed -= LootDuration;
             if (!bag.Pack()) return;
+            PlayPickup();
             if (targetingSafe)
             {
                 store.TakeSafeStack();
