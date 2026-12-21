@@ -48,10 +48,10 @@ namespace RobAndRepeat
             actor.CrossFadeInFixedTime("Base Layer.Happy", .12f, 0, 0f);
         }
 
-        public void Threaten()
+        public void Threaten(bool direct = false)
         {
-            if (IsPanicked) return;
-            PlayReaction("Gasp", .08f);
+            if (!IsPanicked) PlayReaction("Gasp", .08f);
+            else if (!direct) return;
             if (gasp.clip) gasp.Play();
         }
 

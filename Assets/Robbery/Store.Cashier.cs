@@ -105,7 +105,7 @@ namespace RobAndRepeat
             if (Health.Dead || Directed) return;
             task = Task.Threatened;
             placed = collected = taken;
-            Cashier.Threaten();
+            Cashier.Threaten(direct: true);
         }
 
         void OpenTill() { if (!Health.Dead) DrawerOpened = true; }
