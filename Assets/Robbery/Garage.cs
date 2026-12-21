@@ -16,9 +16,9 @@ namespace RobAndRepeat
         {
             if (!chest)
             {
-                var anchor = new GameObject("Robme storage chest");
+                var anchor = new GameObject("Hard Co. storage chest");
                 anchor.transform.SetPositionAndRotation(new Vector3(-2.72f,0,.61f), Quaternion.Euler(0,-90,0));
-                Instantiate(Resources.Load<GameObject>("RobmeStash"),anchor.transform,false);
+                Instantiate(Resources.Load<GameObject>("HardCoStash"),anchor.transform,false);
                 chest = anchor.AddComponent<BoxCollider>();
                 chest.center = new Vector3(0,.382f,-.02f);
                 chest.size = new Vector3(1.46f,.764f,.75f);

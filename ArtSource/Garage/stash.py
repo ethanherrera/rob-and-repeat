@@ -2,6 +2,10 @@
 from pathlib import Path
 from math import pi
 import bpy
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import hardco
 from mathutils import Matrix
 
 root = Path(__file__).resolve().parents[2]
@@ -72,17 +76,9 @@ for s in [-1,1]:
     for z in [.206,.25,.294]:box(x,-.332,z,.142,.013,.018,ink)
 # Inset brand plate and safety tape.
 box(0,-.337,.375,.498,.028,.22,ink,.012)
-box(0,-.355,.375,.405,.018,.151,'DA622C',.007)
-for x in [-.229,.229]:stud(x,-.354,.375)
-bpy.ops.object.text_add(location=(0,-.366,.375),rotation=(pi/2,0,0))
-o=bpy.context.object
-o.data.font=bpy.data.fonts.load(str(root/'Assets/Resources/JobUI/Barlow-ExtraBold.ttf'))
-o.data.body='Robme'
-o.data.align_x=o.data.align_y='CENTER'
-o.data.size=.133
-o.data.resolution_u=3
-bpy.ops.object.convert(target='MESH')
-finish('FFF4D8')
+box(0,-.355,.375,.438,.018,.143,hardco.navy,.007)
+for x in [-.232,.232]:stud(x,-.354,.375)
+hardco.badge(.41,-.365,.375,lambda obj,color: finish(color))
 box(0,-.337,.172,.506,.016,.048,ink)
 for j in range(-4,5):
     box(j*.052,-.347,.172,.031,.005,.041,gold,.001)
@@ -93,8 +89,8 @@ bpy.ops.object.join()
 o=bpy.context.object
 bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
 bpy.ops.object.transform_apply(location=False,rotation=True,scale=True)
-o.name=o.data.name='RobmeStash'
-bpy.ops.wm.save_as_mainfile(filepath=str(root/'ArtSource/Garage/RobmeStash.blend'),compress=True)
+o.name=o.data.name='HardCoStash'
+bpy.ops.wm.save_as_mainfile(filepath=str(root/'ArtSource/Garage/HardCoStash.blend'),compress=True)
 o.matrix_world=Matrix.Rotation(pi,4,'Z')@o.matrix_world
 bpy.context.view_layer.update()
-bpy.ops.export_scene.fbx(filepath=str(root/'Assets/Resources/RobmeStash.fbx'),object_types={'MESH'},axis_forward='-Z',axis_up='Y',apply_scale_options='FBX_SCALE_UNITS',use_triangles=True,bake_anim=False)
+bpy.ops.export_scene.fbx(filepath=str(root/'Assets/Resources/HardCoStash.fbx'),object_types={'MESH'},axis_forward='-Z',axis_up='Y',apply_scale_options='FBX_SCALE_UNITS',use_triangles=True,bake_anim=False)
