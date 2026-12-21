@@ -1,0 +1,351 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace RobAndRepeat
+{
+    // A camera-relative display model. The glove is the common origin for both slots.
+    public sealed class WeaponView : MonoBehaviour
+    {
+        [SerializeField] Vector3 gripPosition = new(.19f, -.143f, .32f);
+        [SerializeField] Vector3 gripAngles = new(0, 30, -15);
+        const float ViewScale = .25f;
+        Material[] finishes;
+        Transform sleeve;
+        GameObject knife, pistol;
+        Transform pistolGlove;
+        int modelVersion;
+        const int CurrentModel = 2; // Bump when the runtime grip hierarchy changes.
+        Transform leftHand, leftSleeve, magazine, gunGrip;
+        GameObject gunModel;
+        AnimationClip reloadClip;
+        Vector3 gripRest;
+        Quaternion gripRestRotation;
+        float reloadTime;
+        bool reloading;
+        const float ReloadDuration = 1.35f;
+        enum Slot { Knife, R19 }
+        Slot equipped, selected;
+        const float Holster = .12f, Draw = .34f;
+        float switchTime;
+        bool switching;
+        Vector3 fromPosition;
+        Quaternion fromRotation;
+        static readonly Quaternion GunInHand = Quaternion.LookRotation(Vector3.back, Vector3.left);
+        static readonly Quaternion GunPose = Quaternion.Euler(0, -102, 6) * Quaternion.Inverse(GunInHand);
+        static readonly Vector3 GunPosition = new(.143f, -.155f, .37f);
+        enum Motion { Idle, Forehand, Backhand, Stab }
+        Motion motion, queued;
+        bool nextBackhand;
+        float time;
+        float Duration => motion == Motion.Stab ? .72f : .46f;
+        static readonly Vector3 GunOffset = new(-.065f,-.036f,0);
+        static readonly Vector3 GunWrist = GunOffset + GunInHand * new Vector3(-.096f,-.07f,-.007f);
+        static readonly Vector3 Wrist = new(.062f, -.015f, .022f);
+        static readonly Vector3 SleeveAxis = new(.158f, -.061f, .012f);
+
+        void OnEnable()
+        {
+            // A Play Mode script reload can leave an older model hierarchy alive.
+            if (modelVersion != CurrentModel || knife == null || pistol == null || pistolGlove == null)
+            {
+                foreach (Transform child in transform)
+                {
+                    child.gameObject.SetActive(false);
+                    Destroy(child.gameObject);
+                }
+                ReleaseMaterials();
+                BuildModels();
+                modelVersion = CurrentModel;
+            }
+            switching = false;
+            EndReload();
+            Begin(Motion.Idle);
+            Equip();
+        }
+
+        void BuildModels()
+        {
+            knife = new GameObject("Knife mount");
+            knife.transform.SetParent(transform, false);
+            var palette = new Dictionary<string, Material>();
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            sleeve = new GameObject("Wrist pivot").transform;
+            sleeve.SetParent(transform, false);
+            foreach (string model in new[] { "RightGrip", "KitchenKnife", "RobmeR19" })
+            {
+                var part = Instantiate(Resources.Load<GameObject>(model), transform, false);
+                if (model != "RobmeR19") part.transform.SetParent(knife.transform, false);
+                if (model == "RobmeR19")
+                {
+                    pistol = new GameObject("R-19 mount");
+                    pistol.transform.SetParent(transform, false);
+                    part.transform.SetParent(pistol.transform, false);
+                    gunModel = part;
+                    gunGrip = part.transform.Find("Grip");
+                    gripRest = gunGrip.localPosition;
+                    gripRestRotation = gunGrip.localRotation;
+                    magazine = gunGrip.Find("FreshMagazine");
+                    foreach (var clip in Resources.LoadAll<AnimationClip>(model))
+                        if (clip.name == "ReloadPartial") reloadClip = clip;
+                    leftHand.SetParent(pistol.transform, true);
+                    pistolGlove.SetParent(pistol.transform, true);
+                    pistol.transform.SetLocalPositionAndRotation(GunOffset, GunInHand);
+                    if (part.TryGetComponent<Animator>(out var animator)) animator.enabled = false;
+                    foreach (var child in part.GetComponentsInChildren<Transform>(true))
+                        if (child.name is "FreshMagazine" or "MuzzleFlash" or "ProjectileFX" or "CasingFX")
+                            child.gameObject.SetActive(false);
+                    pistol.SetActive(false);
+                }
+                foreach (var mesh in part.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (mesh.name == "ReloadGlove")
+                    {
+                        leftHand = new GameObject("Support hand").transform;
+                        leftHand.SetParent(transform, false);
+                        mesh.transform.SetParent(leftHand, true);
+                    }
+                    if (mesh.name == "PistolGrip") pistolGlove = mesh.transform;
+                    if (mesh.name == "Sleeve") mesh.transform.SetParent(sleeve, true);
+                    mesh.shadowCastingMode = ShadowCastingMode.Off;
+                    mesh.receiveShadows = false;
+                    var slots = mesh.sharedMaterials;
+                    for (int i = 0; i < slots.Length; i++)
+                    {
+                        string swatch = slots[i].name;
+                        if (!palette.TryGetValue(swatch, out var finish))
+                        {
+                            ColorUtility.TryParseHtmlString("#" + swatch.Replace("Swatch_", ""), out var color);
+                            finish = new Material(shader) { color = color };
+                            finish.SetFloat("_Smoothness", model == "KitchenKnife" ? .48f : .13f);
+                            finish.EnableKeyword("_EMISSION");
+                            finish.SetColor("_EmissionColor", color.linear * .25f);
+                            palette.Add(swatch, finish);
+                        }
+                        slots[i] = finish;
+                    }
+                    mesh.sharedMaterials = slots;
+                }
+            }
+            leftSleeve = Instantiate(sleeve, transform, false);
+            leftSleeve.name = "Support sleeve";
+            finishes = new Material[palette.Count];
+            palette.Values.CopyTo(finishes, 0);
+            // Compress depth uniformly to stay inside the player collider near walls.
+            transform.localScale = Vector3.one * ViewScale;
+
+        }
+
+        public void Select(bool usePistol)
+        {
+            Slot next = usePistol ? Slot.R19 : Slot.Knife;
+            if (selected == next) return;
+            if (reloading) EndReload();
+            selected = next;
+            Begin(Motion.Idle);
+            fromPosition = transform.localPosition / ViewScale;
+            fromRotation = transform.localRotation;
+            switchTime = 0;
+            switching = true;
+        }
+
+        void Equip()
+        {
+            equipped = selected;
+            var visible = equipped == Slot.Knife ? knife : pistol;
+            var hidden = equipped == Slot.Knife ? pistol : knife;
+            hidden.SetActive(false);
+            visible.SetActive(true);
+        }
+
+        public void Reload()
+        {
+            if (switching || reloading || equipped != Slot.R19) return;
+            reloadTime = 0;
+            reloading = true;
+            magazine.gameObject.SetActive(true);
+        }
+
+        void SampleMagazine(float phase)
+        {
+            reloadClip.SampleAnimation(gunModel, phase * reloadClip.length);
+            // The view animates both the glove and pistol, so only borrow the magazine tracks.
+            gunGrip.SetLocalPositionAndRotation(gripRest, gripRestRotation);
+        }
+
+        void EndReload()
+        {
+            if (reloading) SampleMagazine(0);
+            reloading = false;
+            magazine.gameObject.SetActive(false);
+            leftHand.gameObject.SetActive(false);
+            leftSleeve.gameObject.SetActive(false);
+        }
+
+        void ReloadPose(ref Vector3 position, ref Quaternion rotation)
+        {
+            reloadTime += Time.deltaTime;
+            float u = Mathf.Clamp01(reloadTime / ReloadDuration);
+            if (u >= 1) { EndReload(); return; }
+            SampleMagazine(u);
+            float lift = Mathf.SmoothStep(0,1,u/.24f) * (1 - Mathf.SmoothStep(0,1,(u-.73f)/.27f));
+            float tap = Mathf.Max(0,1 - Mathf.Abs(u-.68f)/.055f);
+            position = Vector3.Lerp(position,new(.16f,-.055f,.35f),lift) + Vector3.up * (.012f*tap);
+            rotation = Quaternion.Euler(-14*lift,-20*lift,-32*lift) * GunPose;
+
+            // Follow the incoming magazine without inheriting its animated scale.
+            bool visible = u >= .33f && u < .91f;
+            leftHand.gameObject.SetActive(visible);
+            leftSleeve.gameObject.SetActive(visible);
+            if (!visible) return;
+            var hand = pistol.transform.InverseTransformPoint(magazine.position);
+            float away = Mathf.SmoothStep(0,1,(u-.69f)/.22f);
+            hand += new Vector3(.035f,-.24f,.19f) * away;
+            leftHand.SetLocalPositionAndRotation(hand, Quaternion.Euler(0,0,-16*away));
+            Vector3 wrist = GunOffset + GunInHand * (hand + new Vector3(-.03f,-.043f,.065f));
+            var axis = Quaternion.Inverse(rotation) * (new Vector3(-.32f,-.33f,.04f) - position) - wrist;
+            var bend = Quaternion.FromToRotation(SleeveAxis, axis);
+            leftSleeve.SetLocalPositionAndRotation(wrist - bend * Wrist, bend);
+        }
+
+        public void Attack(bool stab)
+        {
+            if (switching)
+            {
+                Equip();
+                switching = false;
+            }
+            if (equipped == Slot.R19) return;
+
+            Motion next = stab ? Motion.Stab : nextBackhand ? Motion.Backhand : Motion.Forehand;
+            if (motion == Motion.Idle) Begin(next);
+            else if (Duration - time <= .14f) queued = next;
+        }
+
+        void Begin(Motion next)
+        {
+            motion = next;
+            time = 0;
+            queued = Motion.Idle;
+            if (next == Motion.Forehand || next == Motion.Backhand)
+                nextBackhand = next == Motion.Forehand;
+        }
+
+        void LateUpdate()
+        {
+            if (motion != Motion.Idle)
+            {
+                time += Time.deltaTime;
+                if (time >= Duration) Begin(queued);
+            }
+            Vector3 position = gripPosition, angles = gripAngles;
+            switch (motion)
+            {
+                case Motion.Forehand:
+                    Strike(ref position, ref angles, new(.27f,-.06f,.30f), new(-22,66,-24),
+                        new(-.13f,-.12f,.39f), new(-36,16,6), .10f,.24f);
+                    break;
+                case Motion.Backhand:
+                    Strike(ref position, ref angles, new(-.08f,-.115f,.345f), new(18,42,5),
+                        new(.22f,-.025f,.38f), new(14,142,-20), .15f,.29f);
+                    break;
+                case Motion.Stab:
+                    Strike(ref position, ref angles, new(.21f,-.12f,.24f), new(-8,66,-9),
+                        new(.103f,-.067f,.55f), new(-18,62,-16), .16f,.30f);
+                    break;
+            }
+            var rotation = Quaternion.Euler(angles);
+            if (switching)
+            {
+                switchTime += Time.deltaTime;
+                if (switchTime >= Holster && equipped != selected) Equip();
+            }
+            if (equipped == Slot.R19)
+            {
+                position = GunPosition;
+                rotation = GunPose;
+            }
+            if (reloading) ReloadPose(ref position, ref rotation);
+            if (switching) SwitchPose(ref position, ref rotation);
+            transform.SetLocalPositionAndRotation(position * ViewScale, rotation);
+            // Keep the arm connected to a point below the right edge as the wrist turns.
+            var elbow = new Vector3(.34f,-.32f,.04f);
+            var wrist = equipped == Slot.R19 ? GunWrist : Wrist;
+            var axis = Quaternion.Inverse(rotation) * (elbow - position) - wrist;
+            var bend = Quaternion.FromToRotation(SleeveAxis, axis);
+            sleeve.SetLocalPositionAndRotation(wrist - bend * Wrist, bend);
+        }
+
+        void SwitchPose(ref Vector3 position, ref Quaternion rotation)
+        {
+            // Swap below the frame. Retarget from the current pose on rapid key presses.
+            if (switchTime < Holster)
+            {
+                float t = switchTime / Holster;
+                position = Vector3.Lerp(fromPosition, new(.24f,-.54f,.28f), t*t);
+                rotation = fromRotation * Quaternion.AngleAxis(48*t*t, Vector3.forward);
+                return;
+            }
+            float u = Mathf.Clamp01((switchTime - Holster) / Draw);
+            bool gun = equipped == Slot.R19;
+            if (gun)
+            {
+                // Sweep up across the body, turn the slide into view, then settle.
+                float raise = 1 - Mathf.Pow(1 - Mathf.Clamp01(u / .57f), 2);
+                float align = Mathf.SmoothStep(0, 1, (u - .38f) / .48f);
+                float settle = Mathf.SmoothStep(0, 1, (u - .80f) / .20f);
+                var high = new Vector3(.185f,-.095f,.32f);
+                var ready = position + new Vector3(-.008f,.012f,.025f);
+                position = Vector3.Lerp(Vector3.Lerp(new(.25f,-.52f,.26f), high, raise),
+                    Vector3.Lerp(ready, position, settle), align);
+                var reveal = Quaternion.Euler(-32, -32, -24) * GunPose;
+                var liftPose = Quaternion.Slerp(Quaternion.Euler(40, 24, -58) * GunPose, reveal, raise);
+                rotation = Quaternion.Slerp(liftPose,
+                    Quaternion.Slerp(Quaternion.Euler(-3, 2, 5) * GunPose, GunPose, settle), align);
+                if (u >= 1) switching = false;
+                return;
+            }
+            float lift = 1 - Mathf.Pow(1-u, 3);
+            float arc = Mathf.Sin(Mathf.PI * u);
+            position = Vector3.Lerp(new Vector3(.09f,-.54f,.28f), position, lift)
+                + new Vector3(.085f, .048f, .035f) * arc;
+            float turn = 1 - Mathf.SmoothStep(0, 1, u);
+            rotation = Quaternion.Euler(-18*arc, 55*turn,
+                20*turn - 59*arc) * rotation;
+            if (u >= 1) switching = false;
+        }
+
+        void Strike(ref Vector3 position, ref Vector3 angles, Vector3 windup, Vector3 windupAngles,
+            Vector3 reach, Vector3 reachAngles, float start, float end)
+        {
+            if (time < start)
+            {
+                float t = Mathf.SmoothStep(0, 1, time / start);
+                position = Vector3.Lerp(position, windup, t);
+                angles = Vector3.Lerp(angles, windupAngles, t);
+            }
+            else if (time < end)
+            {
+                float t = Mathf.SmoothStep(0, 1, (time - start) / (end - start));
+                position = Vector3.Lerp(windup, reach, t);
+                // Bow the wrist path outward across the screen.
+                if (motion != Motion.Stab) position += new Vector3(0,.065f,.10f) * (4 * t * (1 - t));
+                angles = Vector3.Lerp(windupAngles, reachAngles, t);
+            }
+            else
+            {
+                float t = Mathf.SmoothStep(0, 1, (time - end) / (Duration - end));
+                position = Vector3.Lerp(reach, position, t);
+                angles = Vector3.Lerp(reachAngles, angles, t);
+            }
+        }
+
+        void OnDestroy() => ReleaseMaterials();
+
+        void ReleaseMaterials()
+        {
+            if (finishes == null) return;
+            foreach (var finish in finishes) Destroy(finish);
+        }
+    }
+}

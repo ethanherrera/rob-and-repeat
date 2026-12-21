@@ -132,7 +132,7 @@ for x in [-3.55,-1.46]:
                         box(a+side*.135,y+h*.32+t*.018,b-.045,.012,.009,.056-.012*t,white)
         box(x,.8,z-.929,.93,1.55,.034,pine)
         for j in range(3):box(x,1.27-j*.155,z-.953,.69-j*.12,.083,.02,[orange,white,cream][j])
-# Counter and register facing entry
+# Counter and staff-facing register
 box(2.71,.515,.25,4.06,1.03,.83,pine)
 for i in range(49):box(.73+i*.082,.51,-.18,.022,.93,.022,'306662')
 box(2.71,.08,.25,4.09,.16,.89,ink)
@@ -143,6 +143,7 @@ for x in [3.18,3.67,4.16]:
     for i in range(5):
         box(x+(i-2)*.081,1.31,.22,.072,.18,.22,colors[i],-.15)
         box(x+(i-2)*.081,1.34,.095,.059,.028,.012,cream)
+group='Till'
 x=1.53
 box(x,1.185,.17,.85,.185,.62,ink)
 box(x,1.33,.18,.81,.13,.58,'D6BB93')
@@ -167,7 +168,7 @@ for i in range(8):
     box(a,1.18,b,.16,.069,.05,'F6DF9F')
 # Clerk
 group='Clerk'
-x=2.72;z=1.04
+x=2.62;z=1.17
 skin='A96545'; hair='30242A'
 for s in [-1,1]:
     box(x+s*.113,.51,z,.2,1.01,.23,ink)

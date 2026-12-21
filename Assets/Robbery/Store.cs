@@ -6,10 +6,11 @@ namespace RobAndRepeat
 {
     public sealed class Store : MonoBehaviour
     {
-        Transform drawer;
+        Transform drawer, till;
+        Renderer digits;
         const float DrawerTravel = .56f;
         BoxCollider registerBase, registerBody, cashTray, drawerFront;
-        public bool HasRegister => registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
+        public bool HasRegister => digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
         Transform[] bundles = new Transform[8];
         Material[] materialsToRelease;
         Transform root;
@@ -46,9 +47,18 @@ namespace RobAndRepeat
             }
             materialsToRelease = new Material[paints.Count];
             paints.Values.CopyTo(materialsToRelease,0);
+            // The FBX parts share the shop origin. Turn the whole station around
+            // the counter centre, keeping interaction surfaces in the same frame.
+            till = new GameObject("Checkout").transform;
+            till.SetParent(root, false);
+            root.Find("Till").SetParent(till, true);
             drawer = root.Find("Drawer");
+            drawer.SetParent(till, true);
             for (int i = 0; i < bundles.Length; i++)
+            {
                 bundles[i] = root.Find("Bundle" + i);
+                bundles[i].SetParent(drawer, true);
+            }
 
             Block("Floor", 0,-.1f,0,12,.2f,14);
             Block("Ceiling", 0,3.36f,0,9.7f,.12f,9.7f);
@@ -62,16 +72,16 @@ namespace RobAndRepeat
             foreach (var x in new[]{-3.55f,-1.46f})
                 Block("Shelves",x,.8f,.62f,.96f,1.6f,3.78f);
             Block("Counter",2.71f,.54f,.25f,4.19f,1.09f,.99f);
-            Block("Clerk",2.72f,.97f,1.04f,.71f,1.94f,.45f);
+            Block("Clerk",2.62f,.97f,1.17f,.71f,1.94f,.45f);
             // Match the stepped profile so a ray above the drawer hits the keypad,
             // not an invisible front face extending up to the display.
-            registerBase = Block("Till base",1.53f,1.185f,.17f,.85f,.185f,.62f);
-            registerBody = Block("Till body",1.53f,1.33f,.18f,.81f,.13f,.58f);
-            Block("Keypad",1.53f,1.46f,.24f,.79f,.13f,.48f).transform.rotation = Quaternion.Euler(-17,0,0);
-            Block("Display",1.53f,1.56f,.414f,.78f,.31f,.17f);
+            registerBase = TillBlock("Till base",1.53f,1.185f,.17f,.85f,.185f,.62f);
+            registerBody = TillBlock("Till body",1.53f,1.33f,.18f,.81f,.13f,.58f);
+            TillBlock("Keypad",1.53f,1.46f,.24f,.79f,.13f,.48f).transform.rotation = Quaternion.Euler(-17,0,0);
+            TillBlock("Display",1.53f,1.56f,.414f,.78f,.31f,.17f);
             // The moving drawer must not push a player standing against the counter.
-            cashTray = Block("Cash tray",1.53f,1.161f,.15f-DrawerTravel,.798f,.107f,.536f);
-            drawerFront = Block("Drawer front",1.53f,1.174f,-.135f-DrawerTravel,.82f,.144f,.036f);
+            cashTray = TillBlock("Cash tray",1.53f,1.161f,.15f-DrawerTravel,.798f,.107f,.536f);
+            drawerFront = TillBlock("Drawer front",1.53f,1.174f,-.135f-DrawerTravel,.82f,.144f,.036f);
             cashTray.isTrigger = drawerFront.isTrigger = true;
             cashTray.enabled = drawerFront.enabled = false;
 
@@ -93,10 +103,20 @@ namespace RobAndRepeat
                     lamp.color = new Color(1,.97f,.9f);
                 }
             Sign("COLD DRINKS", -.6f,2.97f,4.73f,.059f,new Color(.06f,.23f,.21f));
-            Sign("0.00",1.62f,1.614f,.30f,.011f,new Color(.65f,1,.43f));
+            var display = Sign("0.00",1.62f,1.614f,.30f,.011f,new Color(.65f,1,.43f));
+            display.SetParent(till, true);
+            digits = display.GetComponent<Renderer>();
+            till.SetPositionAndRotation(new Vector3(3.06f,0,.50f), Quaternion.Euler(0,180,0));
         }
 
-        void Sign(string text, float x, float y, float z, float size, Color color)
+        void LateUpdate()
+        {
+            // TextMesh draws through the casing unless hidden on the customer side.
+            if (digits == null) return;
+            digits.enabled = Vector3.Dot(transform.position - digits.transform.position, till.forward) < 0;
+        }
+
+        Transform Sign(string text, float x, float y, float z, float size, Color color)
         {
             var sign = new GameObject(text).AddComponent<TextMesh>();
             sign.transform.SetParent(root);
@@ -107,7 +127,14 @@ namespace RobAndRepeat
             sign.characterSize = size;
             sign.anchor = TextAnchor.MiddleCenter;
             sign.color = color;
+            return sign.transform;
+        }
 
+        BoxCollider TillBlock(string name,float x,float y,float z,float w,float h,float d)
+        {
+            var box = Block(name,x,y,z,w,h,d);
+            box.transform.SetParent(till, true);
+            return box;
         }
 
         BoxCollider Block(string name,float x,float y,float z,float w,float h,float d)
@@ -126,16 +153,15 @@ namespace RobAndRepeat
                 QueryTriggerInteraction.Collide)) return false;
             if (open) return hit.collider == cashTray && hit.normal.y > .99f;
             return (hit.collider == registerBase || hit.collider == registerBody)
-                && hit.normal.z < -.99f;
+                && Vector3.Dot(hit.normal, till.forward) < -.99f;
         }
 
         public void UpdateDrawer(bool open, int taken, float dt)
         {
             travel = Mathf.MoveTowards(travel, open ? DrawerTravel : 0, dt * 2.6f);
-            drawer.position = Vector3.back * travel;
+            drawer.localPosition = Vector3.back * travel;
             for (int i = 0; i < bundles.Length; i++)
             {
-                bundles[i].position = drawer.position;
                 bundles[i].gameObject.SetActive(i >= taken);
             }
             cashTray.enabled = drawerFront.enabled = travel >= DrawerTravel;

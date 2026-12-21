@@ -10,7 +10,7 @@ namespace RobAndRepeat
         const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
         const float CrouchFov = 62f, WalkFov = 64f, SprintFov = 74f;
         Camera view;
-        KnifeView knife;
+        WeaponView weapons;
         // The counter is 1.09 m tall. Leave 11 cm of clearance at the apex.
         const float JumpHeight = 1.2f, Gravity = 24f;
         const float StandingHeight = 1.8f, CrouchHeight = 1.2f, CrouchSpeed = 1.7f;
@@ -43,9 +43,9 @@ namespace RobAndRepeat
             view = GetComponent<Camera>();
             view.nearClipPlane = .03f;
             view.fieldOfView = WalkFov;
-            var hand = new GameObject("Knife View");
+            var hand = new GameObject("Weapon View");
             hand.transform.SetParent(transform, false);
-            knife = hand.AddComponent<KnifeView>();
+            weapons = hand.AddComponent<WeaponView>();
             hasFocus = Application.isFocused;
             SetMode(ScreenMode.Playing);
         }
@@ -91,7 +91,7 @@ namespace RobAndRepeat
         {
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;
-            if (store == null || !store.HasRegister || knife == null)
+            if (store == null || !store.HasRegister || weapons == null)
             {
                 enabled = false;
                 Restart();
@@ -162,8 +162,11 @@ namespace RobAndRepeat
                 return;
             }
 
-            if (mouse.rightButton.wasPressedThisFrame) knife.Attack(true);
-            else if (mouse.leftButton.wasPressedThisFrame) knife.Attack(false);
+            if (key.digit1Key.wasPressedThisFrame) weapons.Select(false);
+            else if (key.digit2Key.wasPressedThisFrame) weapons.Select(true);
+            if (key.rKey.wasPressedThisFrame) weapons.Reload();
+            if (mouse.rightButton.wasPressedThisFrame) weapons.Attack(true);
+            else if (mouse.leftButton.wasPressedThisFrame) weapons.Attack(false);
 
             var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : mouse.delta.ReadValue() * .105f;
             yaw += delta.x;
