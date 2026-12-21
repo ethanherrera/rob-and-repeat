@@ -18,6 +18,7 @@ namespace RobAndRepeat
         float verticalSpeed, jumpRemaining, graceRemaining;
         bool sprinting, crouched;
         Backpack bag = new();
+        bool facingCashier;
         Store store;
         CharacterController player;
         float pitch = 7, yaw = 12, elapsed, warning;
@@ -91,7 +92,7 @@ namespace RobAndRepeat
         {
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;
-            if (store == null || !store.HasRegister || weapons == null)
+            if (store == null || !store.HasRegister || store.Cashier == null || weapons == null)
             {
                 enabled = false;
                 Restart();
@@ -165,9 +166,8 @@ namespace RobAndRepeat
             if (key.digit1Key.wasPressedThisFrame) weapons.Select(false);
             else if (key.digit2Key.wasPressedThisFrame) weapons.Select(true);
             if (key.rKey.wasPressedThisFrame) weapons.Reload();
-            if (mouse.rightButton.wasPressedThisFrame) weapons.Attack(true);
-            else if (mouse.leftButton.wasPressedThisFrame) weapons.Attack(false);
-            else if (mouse.leftButton.isPressed) weapons.TryFire();
+            UpdateAttack(mouse.rightButton.wasPressedThisFrame, mouse.leftButton.wasPressedThisFrame,
+                mouse.leftButton.isPressed);
 
             var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : mouse.delta.ReadValue() * .105f;
             yaw += delta.x;
@@ -186,6 +186,14 @@ namespace RobAndRepeat
                 key.spaceKey.wasPressedThisFrame, Time.deltaTime);
 
             Tick(Time.deltaTime, key.eKey.wasPressedThisFrame, key.eKey.isPressed);
+        }
+
+        void UpdateAttack(bool secondary, bool primary, bool held)
+        {
+            bool attacked = secondary ? weapons.Attack(true)
+                : primary ? weapons.Attack(false)
+                : held && weapons.TryFire();
+            if (attacked) store.Cashier.Threaten();
         }
 
         void SetCrouch(bool low)
@@ -239,7 +247,13 @@ namespace RobAndRepeat
                 return;
             }
             var ray = new Ray(transform.position, transform.forward);
-            if (!opened && pressed && store.CanInteract(ray, false)) opened = true;
+            facingCashier = store.CanCompliment(ray);
+            if (pressed && facingCashier)
+            {
+                store.Cashier.Talk();
+                facingCashier = false;
+            }
+            else if (!opened && pressed && store.CanInteract(ray, false)) opened = true;
             store.UpdateDrawer(opened, taken, dt);
             focused = store.CanInteract(ray, opened);
             if (!held || !focused) { elapsed = 0; blocked = false; }

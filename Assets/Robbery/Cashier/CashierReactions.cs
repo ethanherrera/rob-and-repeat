@@ -12,10 +12,12 @@ namespace RobAndRepeat
 
         void Awake() => actor = GetComponent<Animator>();
 
+        public bool CanCompliment => !IsPanicked && !actor.IsInTransition(0) &&
+            actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Idle");
+
         public void Talk()
         {
-            if (IsPanicked || actor.IsInTransition(0) ||
-                actor.GetCurrentAnimatorStateInfo(0).fullPathHash == Happy) return;
+            if (!CanCompliment) return;
             actor.CrossFadeInFixedTime(Happy, .12f, 0, 0f);
         }
 

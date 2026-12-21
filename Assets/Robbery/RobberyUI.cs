@@ -71,9 +71,10 @@ namespace RobAndRepeat
                 !opened ? "Open the register" : "Take cash";
             Panel(-left-306,top,306,44,Dark);
             Text(-left-296,top,280,44,objective,17,Paper,TextAnchor.MiddleRight);
-            if (warning <= 0 && !focused) return;
+            if (warning <= 0 && !focused && !facingCashier) return;
             Panel(-134,173,268,46,Dark);
-            if (warning > 0 || taken == 8)
+            if (facingCashier) Hint(-75,196,"E","Compliment");
+            else if (warning > 0 || taken == 8)
                 Text(-134,173,268,46,warning > 0 ? message : "Register empty",18,Paper);
             else
             {

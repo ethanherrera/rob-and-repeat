@@ -16,10 +16,17 @@ namespace RobAndRepeat
         Transform root;
         float travel;
 
+        public CashierReactions Cashier { get; private set; }
+        BoxCollider cashierBody;
+
         void Awake()
         {
             var paints = new Dictionary<string, Material>();
             root = Object.Instantiate(Resources.Load<GameObject>("CornerShop")).transform;
+            root.Find("Clerk").gameObject.SetActive(false);
+            Cashier = Instantiate(Resources.Load<GameObject>("CashierActor"), root, false)
+                .GetComponent<CashierReactions>();
+            Cashier.transform.position = new Vector3(2.62f, 0, 1.17f);
             foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
             {
                 var materials = renderer.sharedMaterials;
@@ -72,7 +79,7 @@ namespace RobAndRepeat
             foreach (var x in new[]{-3.55f,-1.46f})
                 Block("Shelves",x,.8f,.62f,.96f,1.6f,3.78f);
             Block("Counter",2.71f,.54f,.25f,4.19f,1.09f,.99f);
-            Block("Clerk",2.62f,.97f,1.17f,.71f,1.94f,.45f);
+            cashierBody = Block("Cashier body",2.62f,.97f,1.17f,.71f,1.94f,.45f);
             // Match the stepped profile so a ray above the drawer hits the keypad,
             // not an invisible front face extending up to the display.
             registerBase = TillBlock("Till base",1.53f,1.185f,.17f,.85f,.185f,.62f);
@@ -145,6 +152,10 @@ namespace RobAndRepeat
             collider.size = new Vector3(w,h,d);
             return collider;
         }
+
+        public bool CanCompliment(Ray aim) =>
+            Cashier.CanCompliment && Physics.Raycast(aim, out var hit, 2.5f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide) && hit.collider == cashierBody;
 
         public bool CanInteract(Ray aim, bool open)
         {

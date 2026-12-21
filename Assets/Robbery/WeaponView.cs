@@ -239,15 +239,16 @@ namespace RobAndRepeat
             SetFireEffects(false);
         }
 
-        public void TryFire()
+        public bool TryFire()
         {
-            if (equipped != Slot.R19 || switching || reloading || Time.time < nextShot) return;
+            if (equipped != Slot.R19 || switching || reloading || Time.time < nextShot) return false;
             nextShot = Time.time + ShotInterval;
             firing = true;
             SetFireEffects(true);
+            return true;
         }
 
-        public void Attack(bool stab)
+        public bool Attack(bool stab)
         {
             if (switching)
             {
@@ -255,14 +256,13 @@ namespace RobAndRepeat
                 switching = false;
             }
             if (equipped == Slot.R19)
-            {
-                if (!stab) TryFire();
-                return;
-            }
+                return !stab && TryFire();
 
             Motion next = stab ? Motion.Stab : nextBackhand ? Motion.Backhand : Motion.Forehand;
             if (motion == Motion.Idle) Begin(next);
             else if (Duration - time <= .14f) queued = next;
+            else return false;
+            return true;
         }
 
         void Begin(Motion next)
