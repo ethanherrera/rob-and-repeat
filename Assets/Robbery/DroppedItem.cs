@@ -43,6 +43,11 @@ namespace RobAndRepeat
                 var drop = item.AddComponent<DroppedItem>();
                 if (!root) drop.ownedPaints = Store.ApplyPaints(model);
                 drop.Release(duffle,cash,player,cashierBody);
+                if (drop.IsDuffle)
+                {
+                    var zip = SpatialSound.Attach(drop.gameObject, "Audio/DuffleFull");
+                    if (zip.clip) zip.Play();
+                }
                 Physics.SyncTransforms();
                 return true;
             }

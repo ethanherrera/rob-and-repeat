@@ -368,7 +368,7 @@ namespace RobAndRepeat
             else if (toggleSprint) sprinting = !sprinting;
             float speed = crouched ? CrouchSpeed : sprinting ? PlayerMotion.SprintSpeed : PlayerMotion.WalkSpeed;
             motion.Move(player, player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
-                key.spaceKey.wasPressedThisFrame, Time.deltaTime, this);
+                key.spaceKey.wasPressedThisFrame, Time.deltaTime, this, crouched, sprinting);
 
             // A click used to resume or finish a drag must not fire a held weapon.
             if (waitForMouseRelease)

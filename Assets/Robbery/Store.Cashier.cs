@@ -207,6 +207,8 @@ namespace RobAndRepeat
             }
         }
 
+        Footsteps cashierSteps;
+
         bool WalkTo(Vector3 destination, float finalYaw, float dt)
         {
             Vector3 delta = destination - mover.position;
@@ -215,7 +217,12 @@ namespace RobAndRepeat
             var heading = arrived ? Quaternion.Euler(0, finalYaw, 0) : Quaternion.LookRotation(-delta);
             mover.rotation = Quaternion.RotateTowards(mover.rotation, heading, 540*dt);
             if (Quaternion.Angle(mover.rotation, heading) > 4) return false;
-            if (!arrived) mover.position = Vector3.MoveTowards(mover.position, destination, 1.44f*dt);
+            if (!arrived)
+            {
+                var before = mover.position;
+                mover.position = Vector3.MoveTowards(before, destination, 1.44f*dt);
+                cashierSteps.Advance(mover, mover.position - before, .6f);
+            }
             return arrived;
         }
     }
