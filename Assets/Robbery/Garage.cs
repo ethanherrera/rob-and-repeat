@@ -18,6 +18,11 @@ namespace RobAndRepeat
         JobTravel travel;
         int ignoreUntil;
 
+        void Start()
+        {
+            SceneMusic.PlayLoop(gameObject, "Audio/GarageMusic");
+        }
+
         void OnEnable()
         {
             travel = new JobTravel(eyes, true);

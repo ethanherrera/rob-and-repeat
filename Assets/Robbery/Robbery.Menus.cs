@@ -67,7 +67,7 @@ namespace RobAndRepeat
             if (track==MusicTrack && value!=MusicLevel)
             {
                 MusicLevel=value;
-                PlayerPrefs.SetFloat(MusicKey,value);
+                PlayerPrefs.SetFloat(SceneMusic.Key,value);
             }
             if (button.wasReleasedThisFrame) pressedButton=null;
         }

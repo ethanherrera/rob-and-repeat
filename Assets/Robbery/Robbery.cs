@@ -51,12 +51,10 @@ namespace RobAndRepeat
         bool enteredShop, opened, focused, blocked, hasFocus;
         string message;
 
-        const string MusicKey = "Audio.Music";
-        const float MusicGain = .1f;
         float MusicLevel
         {
-            get => shopMusic.volume / MusicGain;
-            set => shopMusic.volume = Mathf.Clamp01(value) * MusicGain;
+            get => shopMusic.volume / SceneMusic.Gain;
+            set => shopMusic.volume = Mathf.Clamp01(value) * SceneMusic.Gain;
         }
         AudioSource pickupSound, registerSound, shopMusic;
 
@@ -69,13 +67,7 @@ namespace RobAndRepeat
 
         void Start()
         {
-            shopMusic = gameObject.AddComponent<AudioSource>();
-            shopMusic.playOnAwake = false;
-            shopMusic.loop = true;
-            shopMusic.spatialBlend = 0f;
-            MusicLevel = PlayerPrefs.GetFloat(MusicKey, .5f);
-            shopMusic.clip = Resources.Load<AudioClip>("Audio/CornerStoreMusic");
-            if (shopMusic.clip) shopMusic.Play();
+            shopMusic = SceneMusic.PlayLoop(gameObject, "Audio/CornerStoreMusic");
             bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();
             pickupSound = SpatialSound.Attach(new GameObject("Pickup sound"), "Audio/ItemPickup");
@@ -180,7 +172,7 @@ namespace RobAndRepeat
             duffleIcon = Resources.Load<Texture2D>("JobUI/Duffle");
             bag.DuffleFilled += PlayDuffleFull;
             travel = new JobTravel(GetComponent<Camera>(), false);
-            if (shopMusic) MusicLevel = PlayerPrefs.GetFloat(MusicKey, .5f);
+            if (shopMusic) MusicLevel = SceneMusic.SavedLevel;
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;
             if (store == null || !store.HasRegister || !store.Ready || store.Cashier == null || weapons == null)
