@@ -65,6 +65,13 @@ namespace RobAndRepeat
                 Cashier.Attacked();
                 return true;
             }
+            if (kind == StrikeKind.Stab && rear)
+            {
+                var impact = SpatialSound.Attach(new GameObject("Backstab impact"), "Audio/BackstabKill");
+                impact.transform.position = aim.GetPoint(distance);
+                if (impact.clip) impact.Play();
+                Destroy(impact.gameObject, impact.clip ? impact.clip.length : 0f);
+            }
             if (carrying) bundles[placed].position = pickupFrom;
             carrying = false;
             cashierBody.enabled = false;
