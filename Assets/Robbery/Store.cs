@@ -61,6 +61,21 @@ namespace RobAndRepeat
             return owned;
         }
 
+        void PlaceSecurityCameras()
+        {
+            var model = Resources.Load<GameObject>("SecurityCamera");
+            void Mount(string name, Vector3 position, float wallYaw, float pan)
+            {
+                var prop = Instantiate(model,position,Quaternion.Euler(0,wallYaw,0),root);
+                prop.name = name;
+                // Turn only the head so the bracket stays flush against the wall.
+                prop.transform.Find("PanJoint").Rotate(Vector3.up,pan,Space.World);
+            }
+
+            Mount("Sales floor camera",new Vector3(4.8f,2.92f,1.9f),-90,-37);
+            Mount("Back office camera",new Vector3(5.44f,2.76f,8.5f),180,24);
+        }
+
         void Awake()
         {
             root = Object.Instantiate(Resources.Load<GameObject>("CornerShop")).transform;
@@ -69,6 +84,7 @@ namespace RobAndRepeat
                 .GetComponent<CashierReactions>();
             Cashier.transform.position = new Vector3(2.62f, 0, 1.17f);
             BuildOffice();
+            PlaceSecurityCameras();
             duffleModel = Instantiate(Resources.Load<GameObject>("CompactDuffle"),root,false).transform;
             materialsToRelease = ApplyPaints(root);
             duffleModel.gameObject.SetActive(false);
