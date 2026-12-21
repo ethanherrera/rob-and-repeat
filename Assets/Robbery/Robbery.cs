@@ -339,6 +339,9 @@ namespace RobAndRepeat
             if (store.AtExit(position))
             {
                 shopMusic.Pause();
+                var cue = SpatialSound.Attach(gameObject, bag.Value > 0 ? "Audio/ExitWithCash" : "Audio/ExitEmpty");
+                cue.spatialBlend = 0f;
+                if (cue.clip) cue.Play();
                 SetMode(ScreenMode.Results);
                 return;
             }
