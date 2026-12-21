@@ -14,14 +14,17 @@ namespace RobAndRepeat
         static Rect ScreenSlot(RectInt area) => new(GridOrigin+new Vector2(area.x,area.y)*Cell,
             new Vector2(area.width,area.height)*Cell);
 
-        static Vector2 GridPointer(Mouse mouse)
-        {
-            var point=mouse.position.ReadValue();
-            return new Vector2(point.x-Screen.width*.5f,Screen.height*.5f-point.y)/UiScale;
-        }
+        int HoveredStack() => hasFocus ? StackAt(menuPointer) : -1;
 
-        int HoveredStack() => hasFocus && Mouse.current!=null && UiScale>0
-            ? StackAt(GridPointer(Mouse.current)) : -1;
+        void TransferCash(int index)
+        {
+            if (bag.IsDuffle(index))
+            {
+                if (!bag.Withdraw(index))
+                    InventoryNotice(bag.StoredAt(index)==0 ? "Duffle empty" : "No space in inventory");
+            }
+            else if (bag.HasDuffle && !bag.MoveToDuffle(index)) InventoryNotice("Duffle full");
+        }
 
         int ActiveItem()
         {
@@ -102,7 +105,7 @@ namespace RobAndRepeat
             if (modal) { DrawDiscard(); return; }
             if (dragging>=0 && Mouse.current!=null)
             {
-                var area=DraggedArea(GridPointer(Mouse.current));
+                var area=DraggedArea(menuPointer);
                 Stack(dragging,ScreenSlot(area),true,overDuffle?hasRoom:bag.Fits(area,dragging));
             }
         }
@@ -119,7 +122,7 @@ namespace RobAndRepeat
         bool HandleDrag(Mouse mouse,Keyboard keyboard)
         {
             if (UiScale<=0) return false;
-            var point=GridPointer(mouse);
+            var point=menuPointer;
             int target=StackAt(point);
             if (dragging<0 && mouse.leftButton.wasPressedThisFrame && target>=0)
             {
@@ -176,16 +179,16 @@ namespace RobAndRepeat
                 if (value==0) Text(118,73,318,50,"Empty · Cash goes here first",18,Muted,Left);
                 else if (ActionButton(new Rect(118,73,318,53),"E","Withdraw "+Money(Backpack.StackValue),Slate))
                 {
-                    if (!bag.Withdraw(index)) InventoryNotice("No space in inventory");
+                    TransferCash(index);
                     return;
                 }
             }
             else
             {
                 Text(118,17,318,43,"Press R while dragging to rotate.",18,Muted,Left);
-                if (bag.HasDuffle && ActionButton(new Rect(118,73,318,53),"W","Move to duffle",Slate))
+                if (bag.HasDuffle && ActionButton(new Rect(118,73,318,53),"E","Move to duffle",Slate))
                 {
-                    if (!bag.MoveToDuffle(index)) InventoryNotice("Duffle full");
+                    TransferCash(index);
                     return;
                 }
             }

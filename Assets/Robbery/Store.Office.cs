@@ -91,7 +91,11 @@ namespace RobAndRepeat
                 return OfficeTarget.None;
             if (hit.collider == staffDoor)
             {
-                if (pressed) staffOpen = !staffOpen;
+                if (pressed)
+                {
+                    staffOpen = !staffOpen;
+                    if (staffOpen) AlarmCashier();
+                }
                 return staffOpen ? OfficeTarget.CloseDoor : OfficeTarget.OpenDoor;
             }
             if (hit.collider == safeDoor)

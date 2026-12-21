@@ -77,6 +77,8 @@ namespace RobAndRepeat
         {
             if (store) store.ReleasePile();
             controlsOpen = false;
+            menuPointer = Vector2.zero;
+            pressedButton = null;
             selectedItem = 0;
             if (next == ScreenMode.Playing) ReleaseBackdrop();
             else if (!backdrop && !capturing) StartCoroutine(CaptureBackdrop());
@@ -93,6 +95,7 @@ namespace RobAndRepeat
         void OnApplicationFocus(bool active)
         {
             hasFocus = active;
+            pressedButton = null;
             if (!active) { sprinting = false; jumpRemaining = 0; }
             if (player == null) return;
             elapsed = 0;
@@ -105,10 +108,11 @@ namespace RobAndRepeat
 
         void ApplyCursor()
         {
-            capturePending = hasFocus && mode == ScreenMode.Playing;
-            if (capturePending)
+            capturePending = hasFocus && mode != ScreenMode.Results && !PointerCaptured;
+            if (hasFocus && mode != ScreenMode.Results)
             {
-                // Finish the menu's IMGUI event before locking the Game view again.
+                ignoreLookUntil = Time.frameCount + 1;
+                // Keep the lock across menu transitions. Only recapture after focus loss.
                 Cursor.visible = false;
                 waitForMouseRelease = true;
                 return;
@@ -131,6 +135,7 @@ namespace RobAndRepeat
         void OnDisable()
         {
             ReleaseBackdrop();
+            if (pointerIcon) Destroy(pointerIcon);
             if (weapons) weapons.Impact -= ResolveImpact;
             Time.timeScale = 1;
             Cursor.lockState = CursorLockMode.None;
@@ -174,7 +179,7 @@ namespace RobAndRepeat
         void Update()
         {
             if (!hasFocus) return;
-            if (mode != ScreenMode.Playing && (Cursor.lockState != CursorLockMode.None || !Cursor.visible))
+            if (mode == ScreenMode.Results && (Cursor.lockState != CursorLockMode.None || !Cursor.visible))
                 ApplyCursor();
             var key = Keyboard.current;
             var mouse = Mouse.current;
@@ -184,6 +189,12 @@ namespace RobAndRepeat
                 if (key.enterKey.wasPressedThisFrame) Restart();
                 return;
             }
+            if (!PointerCaptured)
+            {
+                CapturePointer();
+                if (!key.escapeKey.wasPressedThisFrame && !key.tabKey.wasPressedThisFrame) return;
+            }
+            if (mode != ScreenMode.Playing) UpdateMenuPointer(mouse);
             if (mode == ScreenMode.Backpack)
             {
                 if (pendingDiscard >= 0)
@@ -198,20 +209,12 @@ namespace RobAndRepeat
                     return;
                 }
                 if (HandleDrag(mouse,key)) return;
-                if (key.wKey.wasPressedThisFrame)
-                {
-                    int cash = ActiveItem();
-                    if (cash >= 0 && !bag.IsDuffle(cash) && bag.HasDuffle && !bag.MoveToDuffle(cash))
-                        InventoryNotice("Duffle full");
-                    return;
-                }
                 if (key.gKey.wasPressedThisFrame || key.eKey.wasPressedThisFrame)
                 {
                     int index = ActiveItem();
                     if (index < 0) return;
                     if (key.gKey.wasPressedThisFrame) DropItem(index);
-                    else if (bag.IsDuffle(index) && !bag.Withdraw(index))
-                        InventoryNotice(bag.StoredAt(index) == 0 ? "Duffle empty" : "No space in inventory");
+                    else TransferCash(index);
                     return;
                 }
                 if (key.qKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
@@ -232,13 +235,6 @@ namespace RobAndRepeat
                 return;
             }
             if (mode != ScreenMode.Playing) return;
-            // The Editor can release the pointer independently of game input.
-            if (!PointerCaptured)
-            {
-                CapturePointer();
-                return;
-            }
-
             if (key.digit1Key.wasPressedThisFrame) weapons.Select(false);
             else if (key.digit2Key.wasPressedThisFrame) weapons.Select(true);
             if (key.rKey.wasPressedThisFrame) weapons.Reload();
@@ -353,7 +349,11 @@ namespace RobAndRepeat
                 store.Cashier.Talk();
                 canCompliment = false;
             }
-            else if (!opened && pressed && store.CanInteract(ray, false, out _)) opened = true;
+            else if (!opened && pressed && store.CanInteract(ray, false, out _))
+            {
+                opened = true;
+                store.AlarmCashier();
+            }
             store.UpdateDrawer(opened, taken, dt);
             if (pickup)
             {

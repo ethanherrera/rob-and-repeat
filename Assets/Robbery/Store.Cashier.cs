@@ -36,6 +36,13 @@ namespace RobAndRepeat
             rightEye = head.Find("EyeR");
         }
 
+        public void AlarmCashier()
+        {
+            if (Health.Dead || Cashier.IsPanicked) return;
+            Cashier.Threaten();
+            CashierVision.Confirm();
+        }
+
         public void ReactToAttack(bool gunshot, Vector3 weaponPosition)
         {
             if (Health.Dead || Cashier.IsPanicked) return;

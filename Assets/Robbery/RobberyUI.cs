@@ -1,5 +1,6 @@
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace RobAndRepeat
 {
@@ -77,14 +78,63 @@ namespace RobAndRepeat
             Text(x+KeyWidth(key)+12,y-19,250,38,title,size,danger ? Coral : Paper,Left);
         }
 
+        // Inventory and pause use one relative pointer so Tab never releases the OS cursor.
+        Vector2 menuPointer;
+        Rect? pressedButton;
+        Texture2D pointerIcon;
+
+        void UpdateMenuPointer(Mouse mouse)
+        {
+            if (UiScale<=0) return;
+            if (Time.frameCount>ignoreLookUntil)
+            {
+                Vector2 delta=mouse.delta.ReadValue();
+                menuPointer+=new Vector2(delta.x,-delta.y)/UiScale;
+            }
+            var limit=new Vector2(Screen.width,Screen.height)/(2*UiScale);
+            menuPointer=Vector2.Max(-limit,Vector2.Min(limit-Vector2.one,menuPointer));
+            if (!mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame)
+                pressedButton=null;
+        }
+
+        void DrawMenuPointer()
+        {
+            if (!hasFocus || !PointerCaptured || Event.current.type!=EventType.Repaint) return;
+            if (!pointerIcon)
+            {
+                pointerIcon=new Texture2D(20,26,TextureFormat.RGBA32,false)
+                    { hideFlags=HideFlags.HideAndDontSave, filterMode=FilterMode.Point };
+                for (int y=0;y<26;y++)
+                    for (int x=0;x<20;x++)
+                    {
+                        bool Inside(int i,int j) => i>=0 && j>=0 &&
+                            ((j<=18 && i<=j && (i<=5 || j<=14-i/3+2)) ||
+                             (j>=11 && j<=22 && i>=j/2-2 && i<=j/2+2));
+                        bool fill=Inside(x-2,y-2);
+                        bool edge=Inside(x-3,y-2)||Inside(x-1,y-2)||Inside(x-2,y-3)||Inside(x-2,y-1);
+                        pointerIcon.SetPixel(x,25-y,fill ? Paper : edge ? Dark : Color.clear);
+                    }
+                pointerIcon.Apply(false,true);
+            }
+            GUI.DrawTexture(new Rect(menuPointer.x-2,menuPointer.y-2,26,34),pointerIcon);
+        }
+
         bool ActionButton(Rect r,string key,string title,Color fill,bool light=false,bool danger=false)
         {
-            bool hover=r.Contains(Event.current.mousePosition);
+            bool native=mode==ScreenMode.Results;
+            bool hover=r.Contains(native ? Event.current.mousePosition : menuPointer);
             Panel(r.x,r.y,r.width,r.height,hover ? Color.Lerp(fill,Paper,.15f) : fill,6);
             float x=r.x+16;
             if (key!=null) { Key(x,r.center.y,key,light); x+=KeyWidth(key)+12; }
             Text(x,r.y,r.xMax-x,r.height,title,r.height<56?18:21,light?Dark:danger?Coral:Paper,Left);
-            return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            if (native) return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            if (!GUI.enabled || !hasFocus || !hover || Event.current.type!=EventType.Repaint) return false;
+            var mouse=Mouse.current;
+            if (mouse==null) return false;
+            if (mouse.leftButton.wasPressedThisFrame) pressedButton=r;
+            if (!mouse.leftButton.wasReleasedThisFrame || pressedButton!=r) return false;
+            pressedButton=null;
+            return true;
         }
 
         int UsedCells()
@@ -113,6 +163,7 @@ namespace RobAndRepeat
                 if (mode==ScreenMode.Backpack) DrawBag();
                 else if (mode==ScreenMode.Pause) DrawPause();
                 else DrawReceipt();
+                if (mode==ScreenMode.Backpack || mode==ScreenMode.Pause) DrawMenuPointer();
             }
             GUI.matrix=previous;
         }
