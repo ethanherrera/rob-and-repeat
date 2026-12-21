@@ -16,6 +16,10 @@ namespace RobAndRepeat
         float pitch;
         bool aiming, preview, focused;
         JobTravel travel;
+        StashScreen stash;
+        [SerializeField] BoxCollider chest;
+        bool targetingStash;
+        bool MenuOpen => preview || stash != null && stash.Open;
         int ignoreUntil;
 
         void Start()
@@ -26,6 +30,16 @@ namespace RobAndRepeat
         void OnEnable()
         {
             travel = new JobTravel(eyes, true);
+            stash = new StashScreen();
+            if (!chest)
+            {
+                var anchor = new GameObject("Robme storage chest");
+                anchor.transform.SetPositionAndRotation(new Vector3(-2.72f,0,.61f), Quaternion.Euler(0,-90,0));
+                Instantiate(Resources.Load<GameObject>("RobmeStash"),anchor.transform,false);
+                chest = anchor.AddComponent<BoxCollider>();
+                chest.center = new Vector3(0,.382f,-.02f);
+                chest.size = new Vector3(1.46f,.764f,.75f);
+            }
             body = GetComponent<CharacterController>();
             pitch = Mathf.DeltaAngle(0,eyes.transform.localEulerAngles.x);
             OnApplicationFocus(Application.isFocused);
@@ -34,14 +48,16 @@ namespace RobAndRepeat
         void OnApplicationFocus(bool active)
         {
             focused = active;
-            if (!active || preview) { sprinting = false; motion.ClearJump(); }
-            Cursor.lockState = active && !preview ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !active || preview;
+            if (!active || MenuOpen) { sprinting = false; motion.ClearJump(); }
+            Cursor.lockState = active && !MenuOpen ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !active || MenuOpen;
+            if (!active) stash?.CancelDrag();
             ignoreUntil = Time.frameCount + 2;
         }
 
         void OnDisable()
         {
+            stash?.Close();
             travel?.Release();
             OnApplicationFocus(false);
         }
@@ -63,6 +79,12 @@ namespace RobAndRepeat
                 return;
             }
             if (!focused || key == null || mouse == null) return;
+            if (stash.Open)
+            {
+                stash.Tick(key, mouse);
+                if (!stash.Open) OnApplicationFocus(focused);
+                return;
+            }
             if (preview)
             {
                 if (key.escapeKey.wasPressedThisFrame) Preview(false);
@@ -89,10 +111,19 @@ namespace RobAndRepeat
             float speed = sprinting ? PlayerMotion.SprintSpeed : PlayerMotion.WalkSpeed;
             motion.Move(body, transform.TransformDirection(Vector3.ClampMagnitude(direction,1)) * speed,
                 key.spaceKey.wasPressedThisFrame, Time.deltaTime);
-            aiming = Physics.Raycast(eyes.transform.position,eyes.transform.forward,out var hit,2.35f,
-                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) && hit.collider == exitDoor;
+            bool hitObject = Physics.Raycast(eyes.transform.position,eyes.transform.forward,out var hit,2.35f,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            targetingStash = hitObject && hit.collider == chest;
+            aiming = targetingStash || (hitObject && hit.collider == exitDoor);
             if (aiming && key.eKey.wasPressedThisFrame)
-                Preview(true);
+            {
+                if (targetingStash)
+                {
+                    stash.Show();
+                    OnApplicationFocus(focused);
+                }
+                else Preview(true);
+            }
         }
 
         void OnGUI()
@@ -104,6 +135,7 @@ namespace RobAndRepeat
             GUI.matrix = Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),Quaternion.identity,Vector3.one*scale);
             float w = Screen.width/(2*scale), h = Screen.height/(2*scale);
             if (travel.Loading) travel.DrawTravel(w,h);
+            else if (stash.Open) stash.Draw(w,h);
             else if (preview) travel.DrawBrief(w,h,CancelPreview);
             else if (Event.current.type == EventType.Repaint && focused && Cursor.lockState == CursorLockMode.Locked)
             {
@@ -131,7 +163,7 @@ namespace RobAndRepeat
                 GUI.Label(new Rect(-96,275,32,32),"E",label);
                 label.normal.textColor = paper;
                 label.fontSize = 22;
-                GUI.Label(new Rect(-56,270,155,42),"Leave garage",label);
+                GUI.Label(new Rect(-56,270,155,42),targetingStash ? "Open stash" : "Leave garage",label);
             }
         }
     }

@@ -114,7 +114,7 @@ namespace RobAndRepeat
             Text(-235,-150,470,26,"C O R N E R   S H O P",15,Muted,Left,heavy);
             Text(-235,-116,470,75,"PAUSED",64,Paper,Left,headline);
             Panel(-235,-14,470,1,Slate);
-            Text(-235,1,238,50,"Current haul",20,Paper,Left);
+            Text(-235,1,238,50,"Backpack value",20,Paper,Left);
             Text(0,1,235,50,Money(bag.Value),40,Mint,Right,headline);
             if (ActionButton(new Rect(-235,60,470,61),"ESC","Resume job",Yellow,true)) SetMode(ScreenMode.Playing);
             if (ActionButton(new Rect(-235,136,228,51),null,"View controls",Slate)) controlsOpen=true;
@@ -135,14 +135,16 @@ namespace RobAndRepeat
                 Panel(x,-186,6,2,Slate);
                 Panel(x,-2,6,2,Slate);
             }
-            Text(-211,-174,422,80,bag.Value==0?"ESCAPED EMPTY-HANDED":"ROBBERY COMPLETE",
-                bag.Value==0?38:54,Dark,Left,headline);
+            Text(-211,-174,422,80,JobHaul<=0?"NO NEW CASH":"ROBBERY COMPLETE",
+                JobHaul<=0?38:54,Dark,Left,headline);
             Text(-211,-89,290,34,"Loose cash × "+loose,20,Dark,Left);
             Text(-211,-49,290,34,"Cash in duffles",20,Dark,Left);
             Text(75,-89,136,34,Money(looseCash),21,Dark,Right,heavy);
             Text(75,-49,136,34,Money(bag.Value-looseCash),21,Dark,Right,heavy);
-            Text(-211,13,116,88,"H A U L",15,Slate,Left,heavy);
-            Text(-88,10,299,96,Money(bag.Value),77,Dark,Right,headline);
+            Text(-211,13,116,88,"N E T",15,Slate,Left,heavy);
+            Text(-88,10,299,96,Money(JobHaul),77,Dark,Right,headline);
+            if (startingCash > 0)
+                Text(-211,103,422,42,"Backpack total " + Money(bag.Value) + "   /   Started with " + Money(startingCash),19,Slate);
             if (ActionButton(new Rect(-220,188,440,59),"ENTER","Return to garage",Yellow,true)) travel.Begin(true);
             if (ActionButton(new Rect(-103,255,206,52),"R","Play again",new Color32(255,241,206,255),true)) travel.Begin(false);
         }

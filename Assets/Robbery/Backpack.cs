@@ -8,7 +8,12 @@ namespace RobAndRepeat
     {
         public const int Columns = 4, Rows = 3, StackValue = 100;
         [SerializeField] List<RectInt> slots = new();
+        [SerializeField] bool large;
+        public int Width => large ? 8 : Columns;
+        public int Height => large ? 6 : Rows;
+        public int Used => 2 * (Count + duffles.Count);
         public int Count => slots.Count;
+        public static Backpack Stash() => new() { large = true };
         public const int DuffleCapacity = 1000;
         public event System.Action DuffleFilled;
 
@@ -71,8 +76,8 @@ namespace RobAndRepeat
         {
             if (cash < 0 || cash > DuffleCapacity || cash % StackValue != 0)
                 return false;
-            for (int y = 0; y <= Rows - 2; y++)
-                for (int x = 0; x <= Columns - 2; x++)
+            for (int y = 0; y <= Height - 2; y++)
+                for (int x = 0; x <= Width - 2; x++)
                 {
                     var area = new RectInt(x,y,2,2);
                     if (!Fits(area)) continue;
@@ -95,7 +100,7 @@ namespace RobAndRepeat
 
         public bool Fits(RectInt area, int ignore = -1)
         {
-            if (area.x < 0 || area.y < 0 || area.xMax > Columns || area.yMax > Rows)
+            if (area.x < 0 || area.y < 0 || area.width <= 0 || area.height <= 0 || area.xMax > Width || area.yMax > Height)
                 return false;
             for (int i = 0; i < Count; i++)
                 if (i != ignore && slots[i].Overlaps(area)) return false;
@@ -104,8 +109,8 @@ namespace RobAndRepeat
 
         public bool FindSpace(out RectInt area)
         {
-            for (int y = 0; y < Rows; y++)
-                for (int x = 0; x < Columns; x++)
+            for (int y = 0; y < Height; y++)
+                for (int x = 0; x < Width; x++)
                     for (int w = 2; w >= 1; w--)
                     {
                         area = new RectInt(x, y, w, 3 - w);
@@ -125,6 +130,12 @@ namespace RobAndRepeat
 
         bool PackLoose()
         {
+            if (large)
+            {
+                if (!FindSpace(out var area)) return false;
+                slots.Add(area);
+                return true;
+            }
             // Plan around existing stacks so this pickup won't strand free cells.
             // Keep just the first placement, even when several stacks would fit.
             int before = Count;
@@ -159,6 +170,59 @@ namespace RobAndRepeat
             if (rotate) area.size = new Vector2Int(area.height, area.width);
             if (!Fits(area, index)) return false;
             slots[index] = area;
+            return true;
+        }
+
+        public bool Transfer(int index, Backpack target, Vector2Int cell, bool rotate)
+        {
+            if (index < 0 || index >= Count || target == null) return false;
+            if (target == this) return Move(index, cell, rotate);
+            var area = slots[index];
+            area.position = cell;
+            if (rotate) area.size = new Vector2Int(area.height, area.width);
+            if (!target.Fits(area)) return false;
+
+            var duffle = At(index);
+            if (duffle != null)
+                target.duffles.Add(new Duffle { slot = target.Count, cash = duffle.cash });
+            target.slots.Add(area);
+            Discard(index);
+            return true;
+        }
+
+        public bool QuickTransfer(int index, Backpack target)
+        {
+            if (target == null || target == this || index < 0 || index >= Count) return false;
+            for (int turn = 0; turn < (IsDuffle(index) ? 1 : 2); turn++)
+                for (int y = 0; y < target.Height; y++)
+                    for (int x = 0; x < target.Width; x++)
+                        if (Transfer(index, target, new Vector2Int(x,y), turn == 1)) return true;
+            return false;
+        }
+
+        public int StashAll(Backpack target)
+        {
+            int before = Count;
+            // Give the larger footprints first choice. Failed transfers stay in place.
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = Count - 1; i >= 0; i--)
+                    if (IsDuffle(i) == (pass == 0)) QuickTransfer(i, target);
+            return before - Count;
+        }
+
+        internal bool Valid(bool stash)
+        {
+            if (large != stash || slots == null || duffles == null || Count > Width * Height / 2) return false;
+            var seen = new HashSet<int>();
+            foreach (var d in duffles)
+                if (d == null || d.slot < 0 || d.slot >= Count || !seen.Add(d.slot) ||
+                    d.cash < 0 || d.cash > DuffleCapacity || d.cash % StackValue != 0) return false;
+            for (int i = 0; i < Count; i++)
+            {
+                var r = slots[i];
+                if (!Fits(r, i) || (IsDuffle(i) ? r.width != 2 || r.height != 2 :
+                    !((r.width == 2 && r.height == 1) || (r.width == 1 && r.height == 2)))) return false;
+            }
             return true;
         }
 

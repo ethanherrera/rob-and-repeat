@@ -184,5 +184,69 @@ namespace RobAndRepeat.Tests
             Assert.IsTrue(bag.Pack());
             Assert.AreEqual(new RectInt(2,1,1,2), bag[5]);
         }
+
+        [Test]
+        public void StashTransfersPreserveDuffleContentsAndNeighbourIndices()
+        {
+            var bag = new Backpack();
+            var stash = Backpack.Stash();
+            bag.AddDuffle(700);
+            bag.AddDuffle(400);
+            Assert.IsTrue(bag.Transfer(0, stash, new Vector2Int(6,4), false));
+            Assert.AreEqual(400,bag.StoredAt(0));
+            Assert.AreEqual(700,stash.StoredAt(0));
+            Assert.IsTrue(stash.QuickTransfer(0,bag));
+            Assert.AreEqual(1100,bag.Value);
+            Assert.AreEqual(700,bag.StoredAt(1));
+            Assert.AreEqual(0,stash.Count);
+        }
+
+        [Test]
+        public void RejectedTransferKeepsOriginalAndSuccessfulTransferRotates()
+        {
+            var bag = new Backpack();
+            var stash = Backpack.Stash();
+            bag.Pack();
+            stash.AddDuffle(600);
+            var original = bag[0];
+            Assert.IsFalse(bag.Transfer(0,stash,Vector2Int.zero,false));
+            Assert.IsFalse(bag.Transfer(0,stash,new Vector2Int(7,5),false));
+            Assert.AreEqual(original,bag[0]);
+            Assert.AreEqual(600,stash.Value);
+            Assert.IsTrue(bag.Transfer(0,stash,new Vector2Int(7,4),true));
+            Assert.AreEqual(new RectInt(7,4,1,2),stash[1]);
+            Assert.AreEqual(700,stash.Value);
+            Assert.AreEqual(0,bag.Count);
+        }
+
+        [Test]
+        public void StashAllKeepsOverflowAndDoesNotMergeMoney()
+        {
+            var bag = new Backpack();
+            var stash = Backpack.Stash();
+            for (int i=0;i<11;i++) Assert.IsTrue(stash.AddDuffle(0));
+            bag.AddDuffle(800);
+            bag.Withdraw(0);
+            Assert.AreEqual(1,bag.StashAll(stash));
+            Assert.AreEqual(48,stash.Used);
+            Assert.AreEqual(100,bag.Value);
+            Assert.AreEqual(700,stash.Value);
+            Assert.AreEqual(0,bag.StashAll(stash));
+            Assert.AreEqual(1,bag.Count);
+        }
+
+        [Test]
+        public void SnapshotKeepsBothGridSizesAndRotatedPositions()
+        {
+            var state = new GarageInventory();
+            state.pack.AddDuffle(1000);
+            state.pack.Withdraw(0);
+            Assert.IsTrue(state.pack.Transfer(1,state.stash,new Vector2Int(7,4),true));
+            var loaded = JsonUtility.FromJson<GarageInventory>(JsonUtility.ToJson(state));
+            Assert.AreEqual(900,loaded.pack.StoredAt(0));
+            Assert.AreEqual(8,loaded.stash.Width);
+            Assert.AreEqual(6,loaded.stash.Height);
+            Assert.AreEqual(new RectInt(7,4,1,2),loaded.stash[0]);
+        }
     }
 }

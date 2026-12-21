@@ -23,6 +23,8 @@ namespace RobAndRepeat
         PlayerMotion motion;
         bool sprinting, crouched;
         Backpack bag = new();
+        int startingCash;
+        int JobHaul => bag.Value - startingCash;
         DroppedItem pickup;
         string inventoryNotice;
         float noticeUntil;
@@ -91,7 +93,6 @@ namespace RobAndRepeat
         void Start()
         {
             shopMusic = SceneMusic.PlayLoop(gameObject, "Audio/CornerStoreMusic");
-            bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();
             menuClick = SpatialSound.Attach(gameObject, "Audio/MenuClick");
             menuClick.spatialBlend = 0f;
@@ -197,6 +198,11 @@ namespace RobAndRepeat
         void OnEnable()
         {
             duffleIcon = Resources.Load<Texture2D>("JobUI/Duffle");
+            if (player == null)
+            {
+                bag = GarageInventory.Load().pack;
+                startingCash = bag.Value;
+            }
             bag.DuffleFilled += PlayDuffleFull;
             travel = new JobTravel(GetComponent<Camera>(), false);
             if (shopMusic) MusicLevel = SceneMusic.SavedLevel;
@@ -365,7 +371,10 @@ namespace RobAndRepeat
             if (Mathf.Abs(position.x) < 4.8f && Mathf.Abs(position.z) < 4.8f) enteredShop = true;
             if (store.AtExit(position))
             {
-                StartCoroutine(PlayExitMusic(bag.Value > 0));
+                var inventory = GarageInventory.Load();
+                inventory.pack = bag;
+                inventory.Save();
+                StartCoroutine(PlayExitMusic(JobHaul > 0));
                 SetMode(ScreenMode.Results);
                 return;
             }

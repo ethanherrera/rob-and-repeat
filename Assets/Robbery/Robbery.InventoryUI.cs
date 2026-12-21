@@ -160,7 +160,7 @@ namespace RobAndRepeat
             Panel(-449,-288,6,17,Yellow);
             Text(-432,-296,320,32,"J O B   P A U S E D",15,Yellow,Left,heavy);
             Text(-460,-267,480,74,"BACKPACK",64,Paper,Left,headline);
-            Text(176,-285,284,28,"T O T A L   H A U L",15,Muted,Right,heavy);
+            Text(176,-285,284,28,"P A C K   V A L U E",15,Muted,Right,heavy);
             Text(124,-261,336,66,Money(bag.Value),52,Mint,Right,headline);
             for (int i=0;i<Backpack.Columns*Backpack.Rows;i++)
             {

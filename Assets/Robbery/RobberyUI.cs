@@ -6,17 +6,17 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery
     {
-        static readonly Color Paper = new Color32(255,245,222,255);
-        static readonly Color Mint = new Color32(148,237,188,255);
-        static readonly Color Dark = new Color32(19,34,36,255);
-        static readonly Color Chip = new Color32(16,30,32,253);
-        static readonly Color Yellow = new Color32(255,202,72,255);
-        static readonly Color Coral = new Color32(255,136,109,255);
-        static readonly Color Muted = new Color32(180,195,188,255);
-        static readonly Color Slate = new Color32(43,60,62,255);
+        internal static readonly Color Paper = new Color32(255,245,222,255);
+        internal static readonly Color Mint = new Color32(148,237,188,255);
+        internal static readonly Color Dark = new Color32(19,34,36,255);
+        internal static readonly Color Chip = new Color32(16,30,32,253);
+        internal static readonly Color Yellow = new Color32(255,202,72,255);
+        internal static readonly Color Coral = new Color32(255,136,109,255);
+        internal static readonly Color Muted = new Color32(180,195,188,255);
+        internal static readonly Color Slate = new Color32(43,60,62,255);
         const TextAnchor Left = TextAnchor.MiddleLeft, Right = TextAnchor.MiddleRight;
         static float UiScale => Mathf.Min(Screen.width/1440f, Screen.height/810f);
-        static string Money(int value) => "$"+value.ToString("N0",CultureInfo.InvariantCulture);
+        internal static string Money(int value) => "$"+value.ToString("N0",CultureInfo.InvariantCulture);
 
         Font body, heavy, headline;
         Texture2D flagIcon, bagIcon, duffleIcon, billIcon, receipt, stripes, rings;
@@ -40,15 +40,15 @@ namespace RobAndRepeat
         }
 
         // The style tokens are authored in sRGB. The URP camera composites in linear space.
-        static Color Tint(Color c) => QualitySettings.activeColorSpace==ColorSpace.Linear ? c.linear : c;
+        internal static Color Tint(Color c) => QualitySettings.activeColorSpace==ColorSpace.Linear ? c.linear : c;
 
-        static void Panel(float x,float y,float w,float h,Color color,float radius=0)
+        internal static void Panel(float x,float y,float w,float h,Color color,float radius=0)
         {
             if (w<=0 || h<=0) return;
             GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,Tint(color),0,radius);
         }
 
-        static void Card(float x,float y,float w,float h)
+        internal static void Card(float x,float y,float w,float h)
         {
             Panel(x,y+7,w,h,new Color(0,0,0,.23f),10);
             Panel(x,y,w,h,Dark,9);
@@ -193,7 +193,7 @@ namespace RobAndRepeat
             bool outdoors=Mathf.Abs(pos.x)>4.9f || Mathf.Abs(pos.z)>4.9f;
             if (pos.x>=2.18f && pos.x<=5.98f && pos.z>=4.8f && pos.z<=8.6f) outdoors=false;
             string objective=!enteredShop ? "Enter the corner shop" :
-                outdoors || bag.Value>0 || taken==8 ? "Reach the exit in front of the shop" :
+                outdoors || JobHaul>0 || taken==8 ? "Reach the exit in front of the shop" :
                 targetingSafe ? "Take cash" : store.Directed && !store.CashAvailable ?
                 "Wait for the cashier" : !opened ? "Open the register" : "Take cash";
             float x=40-halfW,y=36-halfH;
