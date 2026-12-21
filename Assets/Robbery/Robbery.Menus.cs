@@ -126,7 +126,7 @@ namespace RobAndRepeat
             int loose=0;
             for (int i=0;i<bag.Count;i++) if (!bag.IsDuffle(i)) loose++;
             int looseCash=loose*Backpack.StackValue;
-            GUI.DrawTexture(new Rect(-255,-293,510,586),receipt,ScaleMode.StretchToFill,true,0,
+            GUI.DrawTexture(new Rect(-270,-331,540,662),receipt,ScaleMode.StretchToFill,true,0,
                 Tint(new Color32(255,247,225,255)),0,0);
             Text(-211,-252,246,39,"ROB & REPEAT",29,Dark,Left,headline);
             Text(29,-252,182,39,"C O R N E R   S H O P",15,Dark,Right,heavy);
@@ -143,7 +143,8 @@ namespace RobAndRepeat
             Text(75,-49,136,34,Money(bag.Value-looseCash),21,Dark,Right,heavy);
             Text(-211,13,116,88,"H A U L",15,Slate,Left,heavy);
             Text(-88,10,299,96,Money(bag.Value),77,Dark,Right,headline);
-            if (ActionButton(new Rect(-211,185,422,62),"ENTER","Play again",Dark)) Restart();
+            if (ActionButton(new Rect(-220,188,440,59),"ENTER","Return to garage",Yellow,true)) travel.Begin(true);
+            if (ActionButton(new Rect(-103,255,206,52),"R","Play again",new Color32(255,241,206,255),true)) travel.Begin(false);
         }
     }
 }

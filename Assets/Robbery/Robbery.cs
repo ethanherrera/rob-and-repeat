@@ -45,6 +45,7 @@ namespace RobAndRepeat
         int taken, ignoreLookUntil;
         enum ScreenMode { Playing, Backpack, Pause, Results }
         ScreenMode mode;
+        JobTravel travel;
         bool enteredShop, opened, focused, blocked, hasFocus;
         string message;
 
@@ -161,6 +162,7 @@ namespace RobAndRepeat
         void OnDisable()
         {
             bag.DuffleFilled -= PlayDuffleFull;
+            travel?.Release();
             ReleaseBackdrop();
             if (pointerIcon) Destroy(pointerIcon);
             if (heldFill) Destroy(heldFill);
@@ -174,6 +176,7 @@ namespace RobAndRepeat
         void OnEnable()
         {
             bag.DuffleFilled += PlayDuffleFull;
+            travel ??= new JobTravel();
             if (shopMusic) MusicLevel = PlayerPrefs.GetFloat(MusicKey, .5f);
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;
@@ -209,6 +212,7 @@ namespace RobAndRepeat
 
         void Update()
         {
+            if (travel.Loading) { travel.Tick(); return; }
             if (!hasFocus) return;
             if (mode == ScreenMode.Results && (Cursor.lockState != CursorLockMode.None || !Cursor.visible))
                 ApplyCursor();
@@ -217,7 +221,8 @@ namespace RobAndRepeat
             if (key == null || mouse == null) return;
             if (mode == ScreenMode.Results)
             {
-                if (key.enterKey.wasPressedThisFrame) Restart();
+                if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) travel.Begin(true);
+                else if (key.rKey.wasPressedThisFrame) travel.Begin(false);
                 return;
             }
             if (!PointerCaptured)

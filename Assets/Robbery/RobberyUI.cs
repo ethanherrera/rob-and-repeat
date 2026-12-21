@@ -128,6 +128,12 @@ namespace RobAndRepeat
                 mode==ScreenMode.Backpack ? BagPointer : menuPointer);
             Panel(r.x,r.y,r.width,r.height,hover ? Color.Lerp(fill,Paper,.15f) : fill,6);
             float x=r.x+16;
+            if (native && key!=null)
+            {
+                label.font=body;
+                label.fontSize=r.height<56?18:21;
+                x=r.center.x-(KeyWidth(key)+12+label.CalcSize(new GUIContent(title)).x)/2;
+            }
             if (key!=null) { Key(x,r.center.y,key,light); x+=KeyWidth(key)+12; }
             Text(x,r.y,r.xMax-x,r.height,title,r.height<56?18:21,light?Dark:danger?Coral:Paper,Left);
             if (native) return GUI.Button(r,GUIContent.none,GUIStyle.none);
@@ -156,9 +162,14 @@ namespace RobAndRepeat
             GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
                 Quaternion.identity,Vector3.one*scale);
             float halfW=Screen.width/(2*scale), halfH=Screen.height/(2*scale);
-            if (mode==ScreenMode.Playing)
+            if (travel.Loading) travel.DrawTravel(halfW,halfH);
+            else if (mode==ScreenMode.Playing)
             {
-                if (Event.current.type==EventType.Repaint) DrawHud(halfW,halfH,scale);
+                if (Event.current.type==EventType.Repaint)
+                {
+                    DrawHud(halfW,halfH,scale);
+                    travel.DrawArrival(false,halfW,halfH);
+                }
             }
             else
             {
