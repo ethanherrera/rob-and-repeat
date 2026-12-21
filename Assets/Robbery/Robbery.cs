@@ -175,6 +175,7 @@ namespace RobAndRepeat
 
         void OnEnable()
         {
+            duffleIcon = Resources.Load<Texture2D>("JobUI/Duffle");
             bag.DuffleFilled += PlayDuffleFull;
             travel ??= new JobTravel();
             if (shopMusic) MusicLevel = PlayerPrefs.GetFloat(MusicKey, .5f);

@@ -20,6 +20,8 @@ namespace RobAndRepeat
 
         void PlayDuffleFull()
         {
+            string capacity = Money(Backpack.DuffleCapacity);
+            ShowToast(duffleIcon, "DUFFLE BAG FULL", capacity + " / " + capacity);
             if (!duffleFullSound) duffleFullSound=SpatialSound.Attach(gameObject,"Audio/DuffleFull");
             duffleFullSound.Play();
         }
@@ -103,6 +105,7 @@ namespace RobAndRepeat
             var previous=GUI.matrix;
             GUI.matrix=previous*Matrix4x4.Translate(Vector3.right*BackpackOffset);
             DrawBag();
+            if (pendingDiscard < 0) DrawToast(-ToastWidth/2, -274);
             GUI.matrix=previous;
         }
 

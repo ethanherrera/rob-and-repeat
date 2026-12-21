@@ -23,6 +23,8 @@ namespace RobAndRepeat
             if (overhead && point.y < -halfHeight + 156 &&
                 (point.x < -halfWidth + 470 || point.x > halfWidth - 390))
                 overhead = false;
+            if (overhead && ToastVisible && point.y < -halfHeight + 250 &&
+                point.x > halfWidth - ToastWidth - 77) overhead = false;
             bool alert = vision.Confirmed;
             Color previous = GUI.color;
             float opacity = alert ? Mathf.Clamp01(vision.AlertRemaining / .22f) : 1;

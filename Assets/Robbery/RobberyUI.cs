@@ -32,7 +32,6 @@ namespace RobAndRepeat
             pistolIcon = Resources.Load<Texture2D>("JobUI/R19");
             flagIcon = Resources.Load<Texture2D>("JobUI/Flag");
             bagIcon = Resources.Load<Texture2D>("JobUI/Bag");
-            duffleIcon = Resources.Load<Texture2D>("JobUI/Duffle");
             billIcon = Resources.Load<Texture2D>("JobUI/Bill");
             receipt = Resources.Load<Texture2D>("JobUI/Receipt");
             stripes = Resources.Load<Texture2D>("JobUI/Stripes");
@@ -214,6 +213,7 @@ namespace RobAndRepeat
             Panel(x-150,y+21,1,32,Slate);
             Text(x-145,y,78,74,UsedCells()+" / "+Backpack.Columns*Backpack.Rows,20,Paper);
             Key(x-63,y+36,"TAB");
+            DrawToast(x-ToastWidth,y+88);
             DrawPrompt(halfH-112);
         }
 

@@ -6,6 +6,25 @@ namespace RobAndRepeat.Tests
     public sealed class BackpackTests
     {
         [Test]
+        public void DuffleNotificationFiresOnlyWhenCashReachesCapacity()
+        {
+            var bag = new Backpack();
+            int notifications = 0;
+            bag.DuffleFilled += () => notifications++;
+            bag.AddDuffle(Backpack.DuffleCapacity - 2 * Backpack.StackValue);
+            Assert.IsTrue(bag.Pack());
+            Assert.AreEqual(0, notifications);
+            Assert.IsTrue(bag.Pack());
+            Assert.AreEqual(1, notifications);
+            Assert.IsTrue(bag.Pack()); // Additional cash goes into the grid.
+            Assert.IsFalse(bag.MoveToDuffle(1, 0));
+            Assert.AreEqual(1, notifications);
+            Assert.IsTrue(bag.Withdraw(0));
+            Assert.IsTrue(bag.MoveToDuffle(1, 0));
+            Assert.AreEqual(2, notifications);
+        }
+
+        [Test]
         public void ShortcutUsesMostFreeSpaceAndDragUsesChosenDuffle()
         {
             var bag = new Backpack();
