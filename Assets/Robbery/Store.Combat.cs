@@ -6,23 +6,40 @@ namespace RobAndRepeat
     {
         ActorHealth health;
         MeshRenderer[] hitParts;
-        readonly RaycastHit[] obstacles = new RaycastHit[16];
+        RaycastHit[] obstacles = new RaycastHit[16];
         MaterialPropertyBlock hitTint;
         float flashRemaining;
         public ActorHealth Health => health ??= new ActorHealth();
 
+        float FirstSurface(Ray aim, StrikeKind kind)
+        {
+            bool bullet = kind == StrikeKind.Bullet;
+            float limit = bullet ? Mathf.Infinity : 1.85f;
+            // A full NonAlloc result is unordered and can omit the nearest surface.
+            // Retry with room to spare, then reuse the buffer for subsequent shots.
+            int count;
+            while ((count = Physics.RaycastNonAlloc(aim, obstacles, limit,
+                Physics.DefaultRaycastLayers, bullet ? QueryTriggerInteraction.Collide :
+                QueryTriggerInteraction.Ignore)) == obstacles.Length)
+                System.Array.Resize(ref obstacles, obstacles.Length * 2);
+
+            for (int i = 0; i < count; i++)
+            {
+                var hit = obstacles[i];
+                // The actor's movement box is replaced by its animated parts below.
+                // Only the drawer triggers represent solid geometry.
+                if (hit.collider == cashierBody) continue;
+                if (hit.collider.isTrigger && hit.collider != drawerFront && hit.collider != cashTray) continue;
+                limit = Mathf.Min(limit, hit.distance);
+            }
+            return limit;
+        }
+
         public bool Strike(Ray aim, StrikeKind kind)
         {
             if (Health.Dead) return false;
-            float distance = kind == StrikeKind.Bullet ? 25f : 1.85f;
-            // Ignore the broad movement collider. Check the animated pieces against
-            // the nearest solid surface, including cover between the arms and torso.
-            int count = Physics.RaycastNonAlloc(aim, obstacles, distance,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-                if (obstacles[i].collider != cashierBody)
-                    distance = Mathf.Min(distance, obstacles[i].distance);
-
+            // Resolve one center-ray impact synchronously. ProjectileFX is visual only.
+            float distance = FirstSurface(aim, kind);
             hitParts ??= Cashier.GetComponentsInChildren<MeshRenderer>();
             Transform closest = null;
             foreach (var part in hitParts)
@@ -32,7 +49,7 @@ namespace RobAndRepeat
                 var local = new Ray(inverse.MultiplyPoint3x4(aim.origin), inverse.MultiplyVector(aim.direction));
                 if (!part.localBounds.IntersectRay(local, out float entry)) continue;
                 float depth = Vector3.Distance(aim.origin, part.transform.TransformPoint(local.GetPoint(entry)));
-                if (depth > distance) continue;
+                if (depth >= distance) continue;
                 closest = part.transform;
                 distance = depth;
             }
