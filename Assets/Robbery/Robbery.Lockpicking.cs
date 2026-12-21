@@ -52,7 +52,11 @@ namespace RobAndRepeat
                 pickTurn.spatialBlend=0f;
                 pickTurn.loop=true;
             }
-            if (pickTurn.clip && !pickTurn.isPlaying) pickTurn.Play();
+            if (pickTurn.clip && !pickTurn.isPlaying)
+            {
+                pickTurn.pitch=1.5f;
+                pickTurn.Play();
+            }
         }
 
         void LockClick(float pitch)
