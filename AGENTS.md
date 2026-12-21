@@ -18,3 +18,11 @@ Unity Input System. Keep one project for macOS and Windows.
   Console and report anything that still needs interactive verification.
 - Never commit license files, tokens, signing material or local environment
   settings. Keep credentials out of the Unity project and player builds.
+
+## Career persistence
+
+- Read PERSISTENCE.md before changing game state. Classify new state as persistent,
+  session-only, job-only, settings or derived and update the ownership table.
+- Persistent features need capture, restoration, validation, a migration decision
+  and a round-trip test. Preserve existing item UUIDs across every ownership change.
+  Only the garage typewriter commits a career. Use isolated paths for tests.

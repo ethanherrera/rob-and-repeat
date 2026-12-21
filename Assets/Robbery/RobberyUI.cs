@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -5,185 +6,357 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery
     {
-        static readonly Color Paper = new Color32(250,241,216,255);
-        static readonly Color Mint = new Color32(159,228,174,255);
-        static readonly Color Dark = new Color32(19,27,28,239);
-        int dragging = -1, pendingDiscard = -1;
-        static float UiScale => Mathf.Min(Screen.width/1080f, Screen.height/650f);
-        bool rotated;
-        Vector2 grab;
-        GUIStyle label;
+        internal static readonly Color Paper = new Color32(255,245,222,255);
+        internal static readonly Color Mint = new Color32(148,237,188,255);
+        internal static readonly Color Dark = new Color32(19,34,36,255);
+        internal static readonly Color Chip = new Color32(16,30,32,253);
+        internal static readonly Color Yellow = new Color32(255,202,72,255);
+        internal static readonly Color Coral = new Color32(255,136,109,255);
+        internal static readonly Color Muted = new Color32(180,195,188,255);
+        internal static readonly Color Slate = new Color32(43,60,62,255);
+        const TextAnchor Left = TextAnchor.MiddleLeft, Right = TextAnchor.MiddleRight;
+        static float UiScale => Mathf.Min(Screen.width/1440f, Screen.height/810f);
+        internal static string Money(int value) => "$"+value.ToString("N0",CultureInfo.InvariantCulture);
 
-        static void Panel(float x,float y,float w,float h, Color color)
+        Font body, heavy, headline;
+        Texture2D weaponHudFill;
+        Texture2D flagIcon, bagIcon, duffleIcon, billIcon, receipt, stripes, rings, callIcon, surrenderIcon, restrainedIcon, tieIcon, bundleIcon;
+        GUIStyle label;
+        bool controlsOpen;
+
+        void LoadStyle()
         {
-            GUI.color = color;
-            GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);
-            GUI.color = Color.white;
+            controls = new InteractionUI();
+            body = Resources.Load<Font>("JobUI/Barlow-SemiBold");
+            heavy = Resources.Load<Font>("JobUI/Barlow-ExtraBold");
+            headline = Resources.Load<Font>("JobUI/BarlowCondensed-ExtraBoldItalic");
+            flagIcon = Resources.Load<Texture2D>("JobUI/Flag");
+            bagIcon = Resources.Load<Texture2D>("JobUI/Bag");
+            tieIcon=Resources.Load<Texture2D>("JobUI/ZipTie");
+            bundleIcon=Resources.Load<Texture2D>("JobUI/TieBundle");
+            restrainedIcon=Resources.Load<Texture2D>("JobUI/Restrained");
+            billIcon = Resources.Load<Texture2D>("JobUI/Bill");
+            receipt = Resources.Load<Texture2D>("JobUI/Receipt");
+            stripes = Resources.Load<Texture2D>("JobUI/Stripes");
+            rings = Resources.Load<Texture2D>("JobUI/Rings");
+            callIcon = Resources.Load<Texture2D>("JobUI/CallReceiver");
+            surrenderIcon = Resources.Load<Texture2D>("JobUI/Surrender");
+            label = new GUIStyle { clipping = TextClipping.Clip };
+        }
+
+        // The style tokens are authored in sRGB. The URP camera composites in linear space.
+        internal static Color Tint(Color c) => QualitySettings.activeColorSpace==ColorSpace.Linear ? c.linear : c;
+
+        internal static void Panel(float x,float y,float w,float h,Color color,float radius=0)
+        {
+            if (w<=0 || h<=0) return;
+            GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,Tint(color),0,radius);
+        }
+
+        internal static void Card(float x,float y,float w,float h)
+        {
+            Panel(x,y+7,w,h,new Color(0,0,0,.23f),10);
+            Panel(x,y,w,h,Dark,9);
         }
 
         void Text(float x,float y,float w,float h,string text,int size,Color color,
-            TextAnchor alignment = TextAnchor.MiddleCenter)
+            TextAnchor alignment=TextAnchor.MiddleCenter, Font face=null)
         {
-            label ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
-            label.fontSize = size;
-            label.alignment = alignment;
-            label.normal.textColor = color;
-            label.hover.textColor = color;
-            label.active.textColor = color;
-            label.focused.textColor = color;
+            label.font=face ? face : body;
+            label.fontSize=size;
+            label.alignment=alignment;
+            label.normal.textColor=label.hover.textColor=Tint(color);
             GUI.Label(new Rect(x,y,w,h),text,label);
+        }
+
+        InteractionUI controls;
+        void Key(float x,float y,string key) => controls.Key(x,y,key);
+        void Hint(float x,float y,string key,string title,bool danger=false,int size=21) =>
+            controls.Hint(x,y,key,title,danger,size);
+
+        // Inventory and pause use one relative pointer so Tab never releases the OS cursor.
+        Vector2 menuPointer;
+        Rect? pressedButton;
+        Texture2D pointerIcon;
+
+        void UpdateMenuPointer(Mouse mouse)
+        {
+            if (UiScale<=0) return;
+            InteractionUI.UpdatePointer(ref menuPointer,mouse,UiScale,Time.frameCount>ignoreLookUntil,
+                MenuSpeed);
+            if (!mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame)
+                pressedButton=null;
+        }
+
+        void DrawMenuPointer()
+        {
+            if (!hasFocus || !PointerCaptured || Event.current.type!=EventType.Repaint) return;
+            InteractionUI.Pointer(menuPointer,ref pointerIcon);
+        }
+
+        internal bool ActionButton(Rect r,string key,string title,Color fill,bool light=false,bool danger=false)
+        {
+            bool hover=r.Contains(mode==ScreenMode.Backpack ? BagPointer : menuPointer);
+            controls.Button(r,key,title,fill,hover,light,danger,center:mode!=ScreenMode.Backpack);
+            if (!GUI.enabled || !hasFocus || !hover || Event.current.type!=EventType.Repaint) return false;
+            var mouse=Mouse.current;
+            if (mouse==null) return false;
+            if (mouse.leftButton.wasPressedThisFrame) pressedButton=r;
+            if (!mouse.leftButton.wasReleasedThisFrame || pressedButton!=r) return false;
+            pressedButton=null;
+            return true;
+        }
+
+        int UsedCells()
+        {
+            int cells=0;
+            for (int i=0;i<bag.Count;i++) cells+=bag[i].width*bag[i].height;
+            return cells;
         }
 
         void OnGUI()
         {
-            float scale = UiScale;
-            if (scale <= 0) return;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
-                Quaternion.identity, Vector3.one * scale);
-            if (mode != ScreenMode.Playing)
+            float scale=UiScale;
+            if (scale<=0 || (!titleScreen && !store && !garage) || backdrop.Capturing) return;
+            if (label==null || controls==null) LoadStyle();
+            var previous=GUI.matrix;
+            GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
+                Quaternion.identity,Vector3.one*scale);
+            float halfW=Screen.width/(2*scale), halfH=Screen.height/(2*scale);
+            if (titleScreen)
             {
-                Panel(-2000,-2000,4000,4000,new Color(0,.025f,.035f,.68f));
-                if (mode == ScreenMode.Backpack) { DrawBag(); return; }
-                if (mode == ScreenMode.Pause)
+                DrawTitle(halfW,halfH);
+                DrawMenuPointer();
+            }
+            else if (travel.Loading) travel.DrawTravel(halfW,halfH);
+            else if (mode==ScreenMode.Playing)
+            {
+                if (Event.current.type==EventType.Repaint)
                 {
-                    Panel(-200,-100,400,200,Dark);
-                    Text(-200,-78,400,68,"Paused",36,Paper);
-                    if (Button(new Rect(-145,15,290,49),"ESC","Resume")) SetMode(ScreenMode.Playing);
-                    return;
+                    DrawHud(halfW,halfH,scale);
+                    if (!garage || garagePrompt == null && !pickup) travel.DrawArrival(garage != null,halfW,halfH);
                 }
-                Panel(-230,-125,460,250,Dark);
-                Text(-225,-108,450,42,bag.Count == 0 ? "ESCAPED EMPTY-HANDED" : "ROBBERY COMPLETE",24,Paper);
-                Text(-220,-68,440,98,"$"+bag.Value,68,Mint);
-                if (Button(new Rect(-145,53,290,49),"ENTER","Play again")) Restart();
-                return;
             }
-            if (hasFocus)
-            {
-                GUI.DrawTexture(new Rect(-3,-3,6,6),Texture2D.whiteTexture,
-                    ScaleMode.StretchToFill,true,0,Dark,0,3);
-                GUI.DrawTexture(new Rect(-2,-2,4,4),Texture2D.whiteTexture,
-                    ScaleMode.StretchToFill,true,0,Paper,0,2);
-            }
-            float left = -Screen.width/(2*scale)+26, top = -Screen.height/(2*scale)+24;
-            Panel(left,top,104,44,Dark);
-            Text(left,top,104,44,"$"+bag.Value,22,Mint);
-            string objective = bag.Count > 0 || taken == 8 ? "Leave through the front door" :
-                !opened ? "Open the register" : "Take cash";
-            Panel(-left-306,top,306,44,Dark);
-            Text(-left-296,top,280,44,objective,17,Paper,TextAnchor.MiddleRight);
-            if (warning <= 0 && !focused) return;
-            Panel(-134,173,268,46,Dark);
-            if (warning > 0 || taken == 8)
-                Text(-134,173,268,46,warning > 0 ? message : "Register empty",18,Paper);
             else
             {
-                if (opened) Text(-90,173,48,46,"Hold",17,Paper);
-                Hint(opened ? -34 : -83,196,"E",opened ? "Take cash" : "Open register");
+                backdrop.Draw(halfW,halfH);
+                if (mode==ScreenMode.Brief) travel.DrawBrief(this,halfW,halfH,ResumeGarage,RequestExit);
+                else if (mode==ScreenMode.ConfirmExit)
+                    travel.DrawExitWarning(this,garage != null,CancelExit,ConfirmExit);
+                else if (mode==ScreenMode.Stash)
+                {
+                    stash.Draw(menuPointer);
+                    DrawToast(-ToastWidth/2,-302);
+                }
+                else if (mode==ScreenMode.Backpack) DrawInventory();
+                else if (mode==ScreenMode.Pause) DrawPause();
+                else if (mode==ScreenMode.SaveGame) DrawSaveGame();
+                else if (mode==ScreenMode.Robme) DrawRobme(halfW,halfH);
+                else DrawReceipt();
+                DrawMenuPointer();
             }
-            if (elapsed > 0) Panel(-134,219,268*elapsed/SecondsPerStack,4,Mint);
+            GUI.matrix=previous;
         }
 
-        void Hint(float x,float y,string key,string action)
+        void DrawHud(float halfW,float halfH,float scale)
         {
-            float width = key.Length == 1 ? 30 : key.Length*10+16;
-            Panel(x,y-13,width,29,new Color32(155,156,141,255));
-            Panel(x,y-13,width,26,Paper);
-            Text(x,y-13,width,26,key,14,Dark);
-            Text(x+width+7,y-15,130,30,action,16,Paper,TextAnchor.MiddleLeft);
+            if (hasFocus && PointerCaptured) InteractionUI.Crosshair();
+            if (store) DrawJobObjective(halfW,halfH,scale);
+            DrawBagHud(halfW-40,36-halfH);
+            DrawWeaponHud(40-halfW,halfH-118);
+            DrawPrompt(InteractionUI.PromptY(halfH));
         }
 
-        bool Button(Rect r,string key,string title)
+        void DrawWeaponHud(float x,float y)
         {
-            Panel(r.x,r.y,r.width,r.height,r.Contains(Event.current.mousePosition) ?
-                new Color32(47,90,72,255) : new Color32(43,58,56,255));
-            Hint(r.center.x-(key.Length == 3 ? 62 : 82),r.center.y,key,title);
-            return GUI.Button(r,GUIContent.none,GUIStyle.none);
-        }
-
-        const int Cell = 116;
-        static Rect ScreenSlot(RectInt area) => new Rect(-232+area.x*Cell,-165+area.y*Cell,
-            area.width*Cell,area.height*Cell);
-
-        int HoveredStack()
-        {
-            if (!hasFocus || Mouse.current == null || UiScale <= 0) return -1;
-            var mouse = Mouse.current.position.ReadValue();
-            var point = new Vector2(mouse.x - Screen.width*.5f, Screen.height*.5f - mouse.y) / UiScale;
-            for (int i=0;i<bag.Count;i++)
-                if (ScreenSlot(bag[i]).Contains(point)) return i;
-            return -1;
-        }
-
-        void Stack(Rect r, bool selected, bool valid = true)
-        {
-            float x=r.x+7,y=r.y+7,w=r.width-14,h=r.height-14;
-            Color accent = valid ? Mint : new Color(1,.4f,.3f);
-            if (selected) Panel(x-4,y-4,w+8,h+8,accent);
-            Panel(x,y,w,h,selected ? accent : new Color32(85,109,94,255));
-            Panel(x+2,y+2,w-4,h-4,new Color32(47,67,58,255));
-            Panel(x+15,y+15,w-30,h-26,new Color32(99,115,70,255));
-            Panel(x+15,y+11,w-30,h-26,new Color32(171,188,122,255));
-            Panel(x+20,y+16,w-40,h-36,new Color32(66,94,63,255));
-            if (selected) Panel(x+2,y+2,w-4,h-4,new Color(accent.r,accent.g,accent.b,.32f));
-            if (w>h) Panel(x+w/2-36,y+10,72,h-20,Paper);
-            else Panel(x+12,y+h/2-22,w-24,44,Paper);
-            Text(x,y-18+h/2,w,36,"$"+Backpack.StackValue,17,Dark);
-        }
-
-        void DrawBag()
-        {
-            var e = Event.current;
-            Panel(-266,-260,532,520,Dark);
-            Text(-232,-245,320,62,"Backpack",36,Paper,TextAnchor.MiddleLeft);
-            Text(50,-245,182,62,"$"+bag.Value,30,Mint,TextAnchor.MiddleRight);
-            for (int i=0;i<12;i++)
-                Panel(-231+i%4*Cell,-164+i/4*Cell,Cell-2,Cell-2,new Color(1,1,1,.09f));
-            int hover = dragging < 0 ? HoveredStack() : -1;
-            int selected = pendingDiscard >= 0 ? pendingDiscard : hover;
-            for (int i=0;i<bag.Count;i++)
-                if (dragging != i) Stack(ScreenSlot(bag[i]),i == selected);
-
-            if (pendingDiscard >= 0)
+            if (!weaponHudFill)
+                weaponHudFill=SlotGradient(new Color32(75,74,51,255),new Color32(27,41,38,255),new Vector2(46,27));
+            var items=weapons.Loadout.Items;
+            for (int i=0;i<items.Count;i++)
             {
-                Panel(-266,-260,532,520,new Color(0,0,0,.66f));
-                Panel(-221,-103,442,206,Dark);
-                Text(-210,-85,420,45,"Discard $"+Backpack.StackValue+"?",28,Paper);
-                Text(-210,-41,420,45,"This cash cannot be recovered.",18,Paper);
-                Hint(-149,47,"ESC","Cancel");
-                Hint(20,47,"Q","Confirm discard");
+                var item=items[i];
+                DrawHudSlot(x,y,item,weapons.SelectedSlot==item.Type);
+                x+=132;
+            }
+        }
+
+        void DrawHudSlot(float x,float y,WeaponLoadout.Item item,bool active)
+        {
+            var icon=item.Icon;
+            float width=item.Width;
+            Color ink=active ? Yellow : Paper;
+            Panel(x,y+3,124,82,new Color(0,0,0,.2f),9);
+            Panel(x,y,124,82,active ? Yellow : new Color32(67,82,83,255),9);
+            if (active)
+                GUI.DrawTexture(new Rect(x+2,y+2,120,78),weaponHudFill,ScaleMode.StretchToFill,true,0,Color.white,0,7);
+            else Panel(x+2,y+2,120,78,new Color32(16,30,32,255),7);
+
+            var previous=GUI.matrix;
+            var center=new Vector3(x+79,y+30,0);
+            if (item.Type!=WeaponType.Fists)
+                GUI.matrix=previous*Matrix4x4.Translate(center)*Matrix4x4.Rotate(Quaternion.Euler(0,0,-7))*Matrix4x4.Translate(-center);
+            var rect=new Rect(center.x-width/2,y+8,width,52);
+            GUI.DrawTexture(rect,icon,ScaleMode.ScaleToFit,true,0,new Color(0,0,0,.38f),0,0);
+            rect.y-=4;
+            GUI.DrawTexture(rect,icon,ScaleMode.ScaleToFit);
+            GUI.matrix=previous;
+            controls.Keycap(new Rect(x+12,y+12,29,29),item.Binding,ink,Dark,18);
+            Text(x+12,y+52,110,25,item.Label,18,ink,Left,headline);
+        }
+
+        int displayedSecond = -1;
+        string timerText;
+        string RobberyTime
+        {
+            get
+            {
+                int seconds = (int)robberySeconds;
+                if (seconds != displayedSecond || timerText == null)
+                {
+                    displayedSecond = seconds;
+                    timerText = string.Format(CultureInfo.InvariantCulture,"{0:00}:{1:00}",seconds/60,seconds%60);
+                }
+                return timerText;
+            }
+        }
+
+        const float TimerHalfWidth = 86;
+
+        static void StopwatchIcon(float x,float y,float scale,Color ink,Color face)
+        {
+            var prior = GUI.matrix;
+            GUI.matrix = prior * Matrix4x4.TRS(new Vector3(x,y,0),Quaternion.identity,Vector3.one*scale);
+            Panel(-2,-14,4,6,ink,1);
+            Panel(-5,-16,10,3,ink,1.5f);
+            Panel(-13,-11,26,26,ink,13);
+            Panel(-10,-8,20,20,face,10);
+            GUI.matrix *= Matrix4x4.TRS(new Vector3(0,2,0),Quaternion.Euler(0,0,36),Vector3.one);
+            Panel(-1.6f,-8,3.2f,10,ink,1.6f);
+            GUI.matrix = prior;
+        }
+
+        void DrawJobObjective(float halfW,float halfH,float scale)
+        {
+            markerCount=0;
+            for (int i=0;i<store.Witnesses.Length;i++) DrawAwareness(scale,store.Witnesses[i],i);
+            var pos=player.transform.position;
+            bool outdoors=Mathf.Abs(pos.x)>4.9f || Mathf.Abs(pos.z)>4.9f;
+            if (pos.x>=2.18f && pos.x<=5.98f && pos.z>=4.8f && pos.z<=8.6f) outdoors=false;
+            string objective=!enteredShop ? "Enter the corner shop" :
+                outdoors || JobHaul>0 || taken==store.RegisterStacks ? "Reach the exit in front of the shop" :
+                targetingSafe ? "Take cash" : store.Directed && !store.CashAvailable ?
+                "Wait for the cashier" : !opened ? "Open the register" : "Take cash";
+            float x=40-halfW,y=36-halfH;
+            Panel(-TimerHalfWidth,y,TimerHalfWidth*2,74,Chip,9);
+            StopwatchIcon(-51,y+37,1.1f,Yellow,Chip);
+            Text(-30,y,105,74,RobberyTime,RobberyTime.Length>5 ? 34 : 41,Paper,TextAnchor.MiddleCenter,headline);
+            label.font=body;
+            label.fontSize=24;
+            float width=96+label.CalcSize(new GUIContent(objective)).x;
+            Panel(x,y,width,85,Chip,9);
+            Panel(x,y,6,85,Yellow,3);
+            GUI.DrawTexture(new Rect(x+25,y+26,33,33),flagIcon,ScaleMode.ScaleToFit,true,0,Tint(Yellow),0,0);
+            Text(x+73,y+11,200,24,"C O R N E R   S H O P",14,Yellow,Left,heavy);
+            Text(x+73,y+32,width-75,40,objective,24,Paper,Left);
+        }
+
+        void DrawBagHud(float x,float y)
+        {
+            int extra=bag.Value>=1000 ? 75 : bag.Value>=100 ? 42 : 0;
+            Panel(x-258-extra,y,258+extra,74,Chip,9);
+            GUI.DrawTexture(new Rect(x-238-extra,y+23,28,28),bagIcon,ScaleMode.ScaleToFit,true,0,Tint(Paper),0,0);
+            Text(x-194-extra,y,42+extra,73,Money(bag.Value),35,Mint,Left,headline);
+            Panel(x-150,y+21,1,32,Slate);
+            Text(x-145,y,78,74,UsedCells()+" / "+Backpack.Columns*Backpack.Rows,20,Paper);
+            Key(x-63,y+36,"TAB");
+            if (garage)
+            {
+                DrawStashCash(x,y+84,career.inventory.stash.Value);
+                y+=84;
+            }
+            DrawToast(x-ToastWidth,y+88);
+        }
+
+        void DrawStashCash(float right,float y,int value)
+        {
+            string amount=Money(value);
+            label.font=headline;
+            label.fontSize=35;
+            float width=Mathf.Max(93,Mathf.Ceil(label.CalcSize(new GUIContent(amount)).x));
+            float x=right-width-82;
+            Panel(x,y,width+82,74,Chip,9);
+            // Chest outline, lid and latch.
+            Panel(x+19,y+24,32,26,Yellow,4);
+            Panel(x+22,y+27,26,20,Chip,1);
+            Panel(x+20,y+33,30,3,Yellow);
+            Panel(x+31,y+32,8,8,Yellow,1);
+            Text(x+63,y,width,73,amount,35,Mint,Right,headline);
+        }
+
+        void DrawPrompt(float y)
+        {
+            if (warning>0)
+            {
+                Panel(-236,y-36,472,72,Chip,9);
+                Text(-220,y-20,250,40,message,21,Coral,Left);
+                Hint(40,y,"TAB","Backpack",false,19);
                 return;
             }
-            if (hover >= 0 && e.type == EventType.MouseDown && e.button == 0)
+            if (pickup)
             {
-                dragging = hover;
-                rotated = false;
-                grab = e.mousePosition - ScreenSlot(bag[hover]).position;
-                e.Use();
+                Panel(-180,y-36,360,72,Chip,9);
+                if (pickup.Content.IsZipTie) { Hint(-156,y,"E","Pick up "+pickup.Content.TieLabel.ToLowerInvariant()); return; }
+                Hint(-156,y,"E",pickup.IsDuffle?"Pick up duffle":"Pick up cash");
+                Text(60,y-20,100,40,Money(pickup.Cash),22,Mint,Right,heavy);
+                return;
             }
-            if (dragging >= 0)
+            if (garage)
             {
-                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.R)
-                {
-                    rotated = !rotated;
-                    grab = new Vector2(grab.y,grab.x);
-                    e.Use();
-                }
-                var area = bag[dragging];
-                if (rotated) area.size = new Vector2Int(area.height,area.width);
-                var pos = e.mousePosition - grab + new Vector2(232,165);
-                area.position = Vector2Int.RoundToInt(pos/Cell);
-                Stack(ScreenSlot(area),true,bag.Fits(area,dragging));
-                if (e.type == EventType.MouseUp && e.button == 0)
-                {
-                    bag.Move(dragging,area.position,rotated);
-                    dragging = -1;
-                    e.Use();
-                }
+                if (garagePrompt != null) controls.Prompt(y,garagePrompt);
+                return;
             }
-            Hint(-234,220,"LMB","Drag");
-            Hint(-126,220,"R","Rotate");
-            Hint(-15,220,"Q","Discard");
-            Hint(103,220,"TAB","Resume");
+            if (tieTarget!=null)
+            {
+                float tieWidth=canThreaten ? 442 : 262;
+                Panel(-tieWidth/2,y-36,tieWidth,72,Chip,9);
+                if (bag.ZipTieIndex>=0) Hint(20-tieWidth/2,y,"E","Hold to restrain",false,22);
+                else Text(20-tieWidth/2,y-20,218,40,"Zip tie required",21,Paper,Left);
+                if (canThreaten) Hint(40,y,"F","Threaten",true,22);
+                if (tieElapsed>0) Panel(12-tieWidth/2,y+26,(tieWidth-24)*Mathf.Clamp01(tieElapsed/TieDuration),5,Yellow,2);
+                return;
+            }
+            if (canCompliment || canThreaten)
+            {
+                bool both=canCompliment && canThreaten;
+                float w=both?400:212;
+                Panel(-w/2,y-36,w,72,Chip,9);
+                if (both) Panel(8,y-16,1,32,Slate);
+                if (canCompliment) Hint(24-w/2,y,"E","Compliment",false,23);
+                if (canThreaten) Hint(both?32:-82,y,"F","Threaten",true,23);
+                return;
+            }
+            if (office!=Store.OfficeTarget.None && !targetingSafe)
+            {
+                string action=office switch
+                {
+                    Store.OfficeTarget.OpenDoor=>"Open door", Store.OfficeTarget.CloseDoor=>"Close door",
+                    Store.OfficeTarget.OpenSafe=>"Open safe", _=>"Close safe"
+                };
+                controls.Prompt(y,action);
+                return;
+            }
+            if (!focused) return;
+            bool collect=opened || targetingSafe;
+            if (!collect && !LootEmpty) { controls.Prompt(y,"Open register"); return; }
+            float width=collect && !LootEmpty ? 354 : 248;
+            Panel(-width/2,y-36,width,72,Chip,9);
+            if (LootEmpty) Text(-124,y-25,248,50,targetingSafe?"Safe empty":"Register empty",22,Paper);
+            else
+            {
+                Hint(-154,y,"E","Hold to take cash",false,22);
+                Text(74,y-20,82,40,"+"+Money(Backpack.StackValue),22,Mint,Right,heavy);
+                Panel(-174,y+30,348*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
+            }
         }
     }
 }

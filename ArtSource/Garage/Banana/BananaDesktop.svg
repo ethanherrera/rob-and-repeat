@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="810" viewBox="0 0 1440 810">
+<defs><radialGradient id="teal"><stop stop-color="#215448"/><stop offset="1" stop-color="#0e302d"/></radialGradient>
+<linearGradient id="gold" x2="0.3" y2="1"><stop stop-color="#ffda38"/><stop offset="1" stop-color="#ffb708"/></linearGradient></defs>
+<rect width="1440" height="810" fill="url(#teal)"/>
+<path transform="translate(518 245) scale(4)" fill="url(#gold)" d="M3 55 Q6 48 10 52 C39 65 80 41 87 12 L85 4 Q86 1 89 1 L96 3 Q99 4 96 10 L95 14 C99 65 41 96 5 60 Z"/>
+</svg>

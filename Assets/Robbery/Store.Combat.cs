@@ -1,0 +1,132 @@
+using UnityEngine;
+
+namespace RobAndRepeat
+{
+    public sealed partial class Store
+    {
+        RaycastHit[] obstacles = new RaycastHit[16];
+        MaterialPropertyBlock hitTint;
+        public ActorHealth Health => Witnesses[0].Health;
+
+        float FirstSurface(Ray aim, StrikeKind kind, out bool hitSurface)
+        {
+            hitSurface = false;
+            bool bullet = kind == StrikeKind.Bullet;
+            float limit = bullet ? Mathf.Infinity : 1.85f;
+            // A full NonAlloc result is unordered and can omit the nearest surface.
+            // Retry with room to spare, then reuse the buffer for subsequent shots.
+            int count;
+            while ((count = Physics.RaycastNonAlloc(aim, obstacles, limit,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide)) == obstacles.Length)
+                System.Array.Resize(ref obstacles, obstacles.Length * 2);
+
+            for (int i = 0; i < count; i++)
+            {
+                var hit = obstacles[i];
+                // The actor's movement box is replaced by its animated parts below.
+                // Only the drawer triggers represent solid geometry.
+                if (BodyOwner(hit.collider)!=null) continue;
+                if (hit.collider.isTrigger && hit.collider != drawerFront && hit.collider != cashTray) continue;
+                hitSurface = true;
+                limit = Mathf.Min(limit, hit.distance);
+            }
+            return limit;
+        }
+
+        public bool Strike(Ray aim, StrikeKind kind, out bool hitSurface)
+        {
+            // Resolve one center-ray impact synchronously. ProjectileFX is visual only.
+            float distance = FirstSurface(aim, kind, out hitSurface);
+            bool melee = kind != StrikeKind.Bullet;
+            Transform closest = null;
+            Witness victim = null;
+            foreach (var candidate in Witnesses)
+            {
+                if (candidate.Health.Dead && !melee) continue;
+                foreach (var part in candidate.Parts)
+                {
+                    if (!part.enabled || !part.bounds.IntersectRay(aim)) continue;
+                    var inverse = part.transform.worldToLocalMatrix;
+                    var local = new Ray(inverse.MultiplyPoint3x4(aim.origin), inverse.MultiplyVector(aim.direction));
+                    if (!part.localBounds.IntersectRay(local, out float entry)) continue;
+                    float depth = Vector3.Distance(aim.origin, part.transform.TransformPoint(local.GetPoint(entry)));
+                    if (depth >= distance) continue;
+                    victim = candidate;
+                    closest = part.transform;
+                    distance = depth;
+                }
+            }
+            if (melee && !closest && hitSurface)
+                PlayImpact(aim.GetPoint(distance), "Audio/MeleeContact");
+            if (!closest) return false;
+
+            // The ragdoll still drives the visible parts. Contact is audio-only after death.
+            if (victim.Health.Dead)
+            {
+                PlayImpact(aim.GetPoint(distance), "Audio/KnifeHit");
+                return true;
+            }
+            var skull = victim.Head;
+            bool rear = ActorHealth.FromBehind(-victim.Pivot.forward, aim.origin - victim.Pivot.position);
+            victim.Health.Hit(kind, rear, closest.IsChildOf(skull));
+            victim.Actor.PlayHitGrunt();
+            WitnessEvent(victim.Head.position);
+            FlashHit(victim);
+            if (kind == StrikeKind.Swing || kind == StrikeKind.Stab)
+            {
+                PlayImpact(aim.GetPoint(distance), victim.Health.Dead ? "Audio/BackstabKill" : "Audio/KnifeHit");
+            }
+            if (!victim.Health.Dead)
+            {
+                // Taking damage is itself a stimulus, even outside the sight cone.
+                victim.Alarm();
+                return true;
+            }
+            if (kind == StrikeKind.Bullet)
+            {
+                var cue = SpatialSound.Attach(gameObject, "Audio/GunKill");
+                cue.spatialBlend = 0f;
+                if (cue.clip) cue.Play();
+                Destroy(cue, cue.clip ? cue.clip.length : 0f);
+            }
+            if (victim.Actor==Cashier)
+            {
+                if (carrying) bundles[placed].position = pickupFrom;
+                carrying = false;
+            }
+            victim.Body.enabled = false;
+            var ragdoll = victim.Pivot.gameObject.AddComponent<CashierRagdoll>();
+            var controller = transform.GetComponentInParent<CharacterController>();
+            ragdoll.Fall(victim.Actor.transform, controller, aim.direction * 1.6f);
+            return true;
+        }
+
+        static void PlayImpact(Vector3 point, string path)
+        {
+            var impact = SpatialSound.Attach(new GameObject("Melee impact"), path);
+            impact.transform.position = point;
+            if (impact.clip) impact.Play();
+            Destroy(impact.gameObject, impact.clip ? impact.clip.length : 0f);
+        }
+
+        void FlashHit(Witness victim)
+        {
+            hitTint ??= new MaterialPropertyBlock();
+            hitTint.SetColor("_BaseColor", new Color(1, .055f, .035f));
+            hitTint.SetColor("_EmissionColor", new Color(.62f, .012f, .006f));
+            foreach (var part in victim.Parts) part.SetPropertyBlock(hitTint);
+            victim.Flash = .12f;
+        }
+
+        void UpdateFlash()
+        {
+            foreach (var victim in Witnesses)
+            {
+                if (victim.Flash<=0) continue;
+                victim.Flash-=Time.deltaTime;
+                if (victim.Flash<=0)
+                    foreach (var part in victim.Parts) part.SetPropertyBlock(null);
+            }
+        }
+    }
+}
