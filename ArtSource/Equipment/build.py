@@ -66,9 +66,27 @@ def wallet():
     for side in [-1,1]:
         for j in range(19):box(-50+j*5.55,-5+side*32,19.52 if side<0 else 17.65,3.2,.58,.28,thread)
         for j in range(9):box(side*59,-29+j*5.55,19.5,.55,3.2,.27,thread)
-    rounded(-25,-16,19.95,45,16,1.3,2.4,lip)
-    rounded(-25,-16,20.65,43,14,.9,2,flame)
-    label('Robme',-25,-16,21.16,12,khaki)
+    # Scale the Royale typewriter's enamel badge and crown to the leather pocket.
+    brass='D39C4B';foil='FFE09A'
+    rounded(-23,-15,20,56,17,1.3,2.4,brass)
+    rounded(-23,-15,20.65,54,15,.9,2,'381528')
+    bpy.ops.object.text_add(location=(-17,-15,21.18))
+    o=bpy.context.object
+    o.data.font=bpy.data.fonts.load('/System/Library/Fonts/Supplemental/Brush Script.ttf')
+    o.data.body='Royale';o.data.resolution_u=4
+    bpy.ops.object.convert(target='MESH')
+    for axis,size in enumerate((32,11)):
+        values=[v.co[axis] for v in o.data.vertices]
+        lo,hi=min(values),max(values)
+        for v in o.data.vertices:v.co[axis]=((v.co[axis]-lo)/(hi-lo)-.5)*size
+    finish(o,foil)
+    tips=[(-27,14),(0,23),(27,14)]
+    outline=[tips[0],(-12,3),tips[1],(12,3),tips[2],(21,-12),(-21,-12)]
+    def badge(x,y):return (-40.5+x*.18,-15+y*.18)
+    slab([badge(*p) for p in reversed(outline)],21.2,.15,foil)
+    box(-40.5,-18.24,21.2,7.74,.9,.15,foil)
+    for tip in tips:cylinder(*badge(*tip),21.2,.65,.18,foil,12)
+    for x in [-48,2]:cylinder(x,-15,21.2,.56,.18,brass,12)
     group('WalletFront',(-58,0,10))
     rounded(44,0,21,47,25,3.7,8,lip)
     rounded(44,0,23,46,23,1.7,8,leather)
