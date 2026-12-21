@@ -57,10 +57,8 @@ namespace RobAndRepeat
                 if (Button(new Rect(-145,53,290,49),"ENTER","Play again")) Restart();
                 return;
             }
-            if (hasFocus)
+            if (hasFocus && PointerCaptured)
             {
-                GUI.DrawTexture(new Rect(-3,-3,6,6),Texture2D.whiteTexture,
-                    ScaleMode.StretchToFill,true,0,Dark,0,3);
                 GUI.DrawTexture(new Rect(-2,-2,4,4),Texture2D.whiteTexture,
                     ScaleMode.StretchToFill,true,0,Paper,0,2);
             }

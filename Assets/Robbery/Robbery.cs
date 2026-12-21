@@ -77,13 +77,32 @@ namespace RobAndRepeat
             ApplyCursor();
         }
 
+        bool capturePending, waitForMouseRelease;
+        bool PointerCaptured => !capturePending && Cursor.lockState == CursorLockMode.Locked && !Cursor.visible;
+
         void ApplyCursor()
         {
-            bool capture = hasFocus && mode == ScreenMode.Playing;
-            Cursor.lockState = capture ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !capture;
+            capturePending = hasFocus && mode == ScreenMode.Playing;
+            if (capturePending)
+            {
+                // Finish the menu's IMGUI event before locking the Game view again.
+                Cursor.visible = false;
+                waitForMouseRelease = true;
+                return;
+            }
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        void CapturePointer()
+        {
+            Cursor.visible = false;
+            Cursor.lockState = CursorLockMode.Locked;
+            capturePending = false;
+            waitForMouseRelease = true;
+            elapsed = 0;
             // Ignore synthetic deltas from recentering the macOS cursor.
-            if (capture) ignoreLookUntil = Time.frameCount + 2;
+            ignoreLookUntil = Time.frameCount + 2;
         }
 
         void OnDisable()
@@ -131,6 +150,8 @@ namespace RobAndRepeat
         void Update()
         {
             if (!hasFocus) return;
+            if (mode != ScreenMode.Playing && (Cursor.lockState != CursorLockMode.None || !Cursor.visible))
+                ApplyCursor();
             var key = Keyboard.current;
             var mouse = Mouse.current;
             if (key == null || mouse == null) return;
@@ -170,10 +191,9 @@ namespace RobAndRepeat
             }
             if (mode != ScreenMode.Playing) return;
             // The Editor can release the pointer independently of game input.
-            if (Cursor.lockState != CursorLockMode.Locked || Cursor.visible)
+            if (!PointerCaptured)
             {
-                elapsed = 0;
-                ApplyCursor();
+                CapturePointer();
                 return;
             }
 
@@ -196,8 +216,12 @@ namespace RobAndRepeat
             MovePlayer(player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
                 key.spaceKey.wasPressedThisFrame, Time.deltaTime);
 
-            UpdateAttack(mouse.rightButton.wasPressedThisFrame, mouse.leftButton.wasPressedThisFrame,
-                mouse.leftButton.isPressed);
+            // A click used to resume or finish a drag must not fire a held weapon.
+            if (waitForMouseRelease)
+                waitForMouseRelease = mouse.leftButton.isPressed || mouse.rightButton.isPressed;
+            else
+                UpdateAttack(mouse.rightButton.wasPressedThisFrame, mouse.leftButton.wasPressedThisFrame,
+                    mouse.leftButton.isPressed);
             Tick(Time.deltaTime, key.eKey.wasPressedThisFrame, key.eKey.isPressed, key.fKey.wasPressedThisFrame);
         }
 
