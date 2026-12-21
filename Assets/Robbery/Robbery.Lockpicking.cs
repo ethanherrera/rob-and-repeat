@@ -114,9 +114,9 @@ namespace RobAndRepeat
                 if (result==LockPuzzle.Result.Miss || (result==LockPuzzle.Result.Empty && picksBefore>0))
                     PlayBrokenPick();
                 if (enteringDigit) PlayDigit(result==LockPuzzle.Result.Unlocked);
-                bool yellowHit=puzzle.Kind==LockPuzzle.Game.Timing &&
+                bool pinSet=puzzle.Kind!=LockPuzzle.Game.Memory &&
                     result is LockPuzzle.Result.Set or LockPuzzle.Result.Unlocked;
-                if (yellowHit)
+                if (pinSet)
                 {
                     if (!pinSound)
                     {
@@ -151,8 +151,6 @@ namespace RobAndRepeat
                 if (result!=LockPuzzle.Result.None)
                 {
                     missUntil=result==LockPuzzle.Result.Miss ? Time.time+.85f : 0;
-                    if (result==LockPuzzle.Result.Set && !yellowHit && !enteringDigit)
-                        LockClick(1.15f+puzzle.Step*.18f);
                     nextTick=Time.time+.24f;
                 }
             }
