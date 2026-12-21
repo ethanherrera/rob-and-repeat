@@ -55,7 +55,7 @@ namespace RobAndRepeat
                 closest = part.transform;
                 distance = depth;
             }
-            if (melee && (closest || hitSurface))
+            if (melee && !closest && hitSurface)
                 PlayImpact(aim.GetPoint(distance), "Audio/MeleeContact");
             if (!closest) return false;
 
