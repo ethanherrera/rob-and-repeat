@@ -64,7 +64,7 @@ namespace RobAndRepeat
                 jumped = false;
                 steps.ResetStride();
                 if (!landing) landing = SpatialSound.Attach(player.gameObject, "Audio/JumpLanding");
-                if (landing.clip) landing.Play();
+                if (landing.clip) landing.PlayOneShot(landing.clip, .8f);
             }
             else if (!crouched && grounded && player.isGrounded && horizontal.sqrMagnitude > 0)
                 steps.Advance(player.transform, player.transform.position - before, sprinting ? 1.55f : 1.2f, sprinting);
