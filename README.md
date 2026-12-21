@@ -7,7 +7,9 @@ Rob and Repeat is a first-person extraction roguelite prototype. Open
 
 Click the Game view to focus it. Gameplay locks the mouse to the center dot.
 Esc pauses and releases the pointer. Press Esc again or click Resume to return.
-Walk with WASD and aim with the mouse. Approach the register and press E to
+Walk with WASD and aim with the mouse. Tap either Shift key to toggle sprint.
+Only W alone gets the speed boost. Other directions keep walking speed.
+Approach the register and press E to
 open it. Hold E to take one $100 stack every 0.75 seconds. Release E or look
 away to stop. Six of the eight stacks fill the backpack.
 

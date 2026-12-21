@@ -7,6 +7,8 @@ namespace RobAndRepeat
     public sealed partial class Robbery : MonoBehaviour
     {
         const float SecondsPerStack = .75f;
+        const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
+        bool sprinting;
         Backpack bag = new();
         Store store;
         CharacterController player;
@@ -132,6 +134,8 @@ namespace RobAndRepeat
                 return;
             }
 
+            if (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame)
+                sprinting = !sprinting;
             var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : mouse.delta.ReadValue() * .105f;
             yaw += delta.x;
             pitch = Mathf.Clamp(pitch - delta.y, -82, 82);
@@ -139,7 +143,9 @@ namespace RobAndRepeat
             transform.localRotation = Quaternion.Euler(pitch,0,0);
             Vector3 move = new Vector3((key.dKey.isPressed?1:0)-(key.aKey.isPressed?1:0),0,
                 (key.wKey.isPressed?1:0)-(key.sKey.isPressed?1:0));
-            player.Move((player.transform.rotation * Vector3.ClampMagnitude(move,1)*3.1f
+            bool forwardOnly = key.wKey.isPressed && !key.aKey.isPressed && !key.sKey.isPressed && !key.dKey.isPressed;
+            float speed = sprinting && forwardOnly ? SprintSpeed : WalkSpeed;
+            player.Move((player.transform.rotation * Vector3.ClampMagnitude(move,1)*speed
                 + Vector3.down*2) * Time.deltaTime);
 
             Tick(Time.deltaTime, key.eKey.wasPressedThisFrame, key.eKey.isPressed);
