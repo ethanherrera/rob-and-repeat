@@ -169,6 +169,7 @@ namespace RobAndRepeat
                 menuClick.Play();
             if (store) store.ReleasePile();
             if (store && next!=ScreenMode.Playing) store.StopDial();
+            SetPickTurning(false);
             activeLock=null;
             if (settingsOpen) CloseSettings();
             controlsOpen = false;
@@ -191,6 +192,7 @@ namespace RobAndRepeat
 
         void OnApplicationFocus(bool active)
         {
+            if (!active) SetPickTurning(false);
             hasFocus = active;
             ResetTie();
             if (!active && store) store.StopDial();
@@ -234,6 +236,7 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
+            SetPickTurning(false);
             if (store) store.StopDial();
             if (bustedPolice) bustedPolice.Stop();
             if (titleShade) Destroy(titleShade);

@@ -14,6 +14,24 @@ namespace RobAndRepeat
         float nextTick;
         int lastLight=-1;
 
+        AudioSource pickTurn;
+
+        void SetPickTurning(bool moving)
+        {
+            if (!moving)
+            {
+                if (pickTurn && pickTurn.isPlaying) pickTurn.Stop();
+                return;
+            }
+            if (!pickTurn)
+            {
+                pickTurn=SpatialSound.Attach(gameObject,"Audio/LockpickTurn");
+                pickTurn.spatialBlend=0f;
+                pickTurn.loop=true;
+            }
+            if (pickTurn.clip && !pickTurn.isPlaying) pickTurn.Play();
+        }
+
         void LockClick(float pitch)
         {
             if (!lockSound)
@@ -38,6 +56,7 @@ namespace RobAndRepeat
 
         void EndLock()
         {
+            SetPickTurning(false);
             activeLock=null;
             waitForMouseRelease=true;
             motion.ClearJump();
@@ -51,6 +70,7 @@ namespace RobAndRepeat
             Tick(dt,false,false);
             var puzzle=activeLock;
             if (puzzle==null) return;
+            float previousAngle=puzzle.Angle;
             if (key.escapeKey.wasPressedThisFrame || office is not (Store.OfficeTarget.PickDoor or Store.OfficeTarget.PickSafe)
                 || store.Puzzle(office)!=puzzle)
             {
@@ -93,6 +113,8 @@ namespace RobAndRepeat
                 }
             }
             puzzle.Advance(dt);
+            SetPickTurning(puzzle.Kind==LockPuzzle.Game.SweetSpot && puzzle.Angle!=previousAngle &&
+                key.aKey.isPressed!=key.dKey.isPressed);
             coreRotation=Mathf.MoveTowards(coreRotation,90f*puzzle.Step/puzzle.Length,dt*140);
             if (puzzle.Kind==LockPuzzle.Game.SweetSpot && Time.time>=nextTick)
             {
