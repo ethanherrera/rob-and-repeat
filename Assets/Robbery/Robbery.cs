@@ -6,7 +6,7 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery : MonoBehaviour
     {
-        const float SecondsPerStack = .75f;
+        float LootDuration => store.Directed ? .30f : .75f;
         const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
         const float CrouchFov = 62f, WalkFov = 64f, SprintFov = 74f;
         Camera view;
@@ -275,8 +275,21 @@ namespace RobAndRepeat
                 return;
             }
             elapsed += dt;
-            if (elapsed < SecondsPerStack) return;
-            elapsed -= SecondsPerStack;
+            if (elapsed < LootDuration) return;
+            if (store.Directed)
+            {
+                elapsed = 0;
+                taken += bag.PackUpTo(store.CounterStacks);
+                store.UpdateDrawer(true, taken, 0);
+                focused = store.CashAvailable;
+                if (focused)
+                {
+                    Notify("No space in inventory");
+                    blocked = true;
+                }
+                return;
+            }
+            elapsed -= LootDuration;
             if (bag.Pack()) taken++;
             store.UpdateDrawer(true, taken, 0);
             if (taken == 8) elapsed = 0;

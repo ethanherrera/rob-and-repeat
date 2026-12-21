@@ -19,7 +19,8 @@ namespace RobAndRepeat
         static readonly Vector3 PileCenter = new(2.23f, 1.09f, .45f);
         public bool Directed => task != Task.Waiting;
         public bool DrawerOpened { get; private set; }
-        public bool CashAvailable => placed > collected;
+        public int CounterStacks => placed - collected;
+        public bool CashAvailable => CounterStacks > 0;
         public bool Ready => pile != null && mover != null;
 
         void SetUpCashier()

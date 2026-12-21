@@ -6,6 +6,31 @@ namespace RobAndRepeat.Tests
     public sealed class BackpackTests
     {
         [Test]
+        public void CounterPickupTakesOnlyAvailableStacksAndRespectsCapacity()
+        {
+            var bag = new Backpack();
+            Assert.AreEqual(0, bag.PackUpTo(0));
+            Assert.AreEqual(3, bag.PackUpTo(3));
+            Assert.AreEqual(3, bag.PackUpTo(5));
+            Assert.AreEqual(0, bag.PackUpTo(2));
+            Assert.AreEqual(600, bag.Value);
+            bag.Discard(1);
+            Assert.AreEqual(1, bag.PackUpTo(2));
+        }
+
+        [Test]
+        public void CounterPickupFillsAroundAnExistingStackWithoutMovingIt()
+        {
+            var bag = new Backpack();
+            bag.Pack();
+            Assert.IsTrue(bag.Move(0, new Vector2Int(1, 2), false));
+            var original = bag[0];
+            Assert.AreEqual(5, bag.PackUpTo(7));
+            Assert.AreEqual(original, bag[0]);
+            for (int i = 0; i < bag.Count; i++) Assert.IsTrue(bag.Fits(bag[i], i));
+        }
+
+        [Test]
         public void SeventhStackDoesNotChangeTheHaul()
         {
             var bag = new Backpack();

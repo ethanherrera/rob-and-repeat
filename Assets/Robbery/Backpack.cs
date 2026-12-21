@@ -41,6 +41,31 @@ namespace RobAndRepeat
             return true;
         }
 
+        public int PackUpTo(int available)
+        {
+            // A first-fit placement can strand two separate cells. Try both orientations
+            // without moving existing items. The 4x3 bag bounds the search to six stacks.
+            int limit = Mathf.Min(available, Columns * Rows / 2 - Count);
+            for (int count = limit; count > 0; count--)
+                if (TryPack(count, 0)) return count;
+            return 0;
+        }
+
+        bool TryPack(int remaining, int start)
+        {
+            if (remaining == 0) return true;
+            for (int cell = start; cell < Columns * Rows; cell++)
+                for (int w = 2; w >= 1; w--)
+                {
+                    var area = new RectInt(cell % Columns, cell / Columns, w, 3 - w);
+                    if (!Fits(area)) continue;
+                    slots.Add(area);
+                    if (TryPack(remaining - 1, cell + 1)) return true;
+                    slots.RemoveAt(Count - 1);
+                }
+            return false;
+        }
+
         public bool Move(int index, Vector2Int cell, bool rotate)
         {
             var area = slots[index];

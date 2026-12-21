@@ -88,9 +88,10 @@ namespace RobAndRepeat
             else
             {
                 if (opened) Text(-90,173,48,46,"Hold",17,Paper);
-                Hint(opened ? -34 : -83,196,"E",opened ? "Take cash" : "Open register");
+                string action = store.Directed ? "Take pile" : opened ? "Take cash" : "Open register";
+                Hint(opened ? -34 : -83,196,"E",action);
             }
-            if (elapsed > 0) Panel(-134,219,268*elapsed/SecondsPerStack,4,Mint);
+            if (elapsed > 0) Panel(-134,219,268*Mathf.Clamp01(elapsed/LootDuration),4,Mint);
         }
 
         void Hint(float x,float y,string key,string action)
