@@ -35,17 +35,30 @@ namespace RobAndRepeat
             if (scale <= 0) return;
             GUI.matrix = Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
                 Quaternion.identity, Vector3.one * scale);
-            if (paused)
+            if (mode != ScreenMode.Playing)
             {
                 Panel(-2000,-2000,4000,4000,new Color(0,.025f,.035f,.68f));
-                if (!finished) { DrawBag(); return; }
+                if (mode == ScreenMode.Backpack) { DrawBag(); return; }
+                if (mode == ScreenMode.Pause)
+                {
+                    Panel(-200,-100,400,200,Dark);
+                    Text(-200,-78,400,68,"Paused",36,Paper);
+                    if (Button(new Rect(-145,15,290,49),"ESC    Resume")) SetMode(ScreenMode.Playing);
+                    return;
+                }
                 Panel(-230,-125,460,250,Dark);
                 Text(-225,-108,450,42,"ROBBERY COMPLETE",24,Paper);
                 Text(-220,-68,440,98,"$"+bag.Value,68,Mint);
                 if (Button(new Rect(-145,53,290,49),"ENTER    Play again")) Restart();
                 return;
             }
-            Panel(-2,-2,4,4,Paper);
+            if (hasFocus)
+            {
+                GUI.DrawTexture(new Rect(-3,-3,6,6),Texture2D.whiteTexture,
+                    ScaleMode.StretchToFill,true,0,Dark,0,3);
+                GUI.DrawTexture(new Rect(-2,-2,4,4),Texture2D.whiteTexture,
+                    ScaleMode.StretchToFill,true,0,Paper,0,2);
+            }
             float left = -Screen.width/(2*scale)+26, top = -Screen.height/(2*scale)+24;
             Panel(left,top,211,44,Dark);
             Text(left+12,top,84,44,"$"+bag.Value,22,Mint,TextAnchor.MiddleLeft);

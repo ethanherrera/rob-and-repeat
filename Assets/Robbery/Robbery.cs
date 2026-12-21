@@ -12,7 +12,9 @@ namespace RobAndRepeat
         CharacterController player;
         float pitch = 7, yaw = 12, elapsed, warning;
         int taken, ignoreLookUntil;
-        bool opened, focused, paused, finished, blocked;
+        enum ScreenMode { Playing, Backpack, Pause, Results }
+        ScreenMode mode;
+        bool opened, focused, blocked, hasFocus;
         string message;
 
         void Start()
@@ -29,50 +31,73 @@ namespace RobAndRepeat
             transform.localPosition = Vector3.up * 1.62f;
             transform.localRotation = Quaternion.Euler(pitch,0,0);
             GetComponent<Camera>().fieldOfView = 64;
-            SetMenu(false);
+            hasFocus = Application.isFocused;
+            SetMode(ScreenMode.Playing);
         }
 
-        void SetMenu(bool show)
+        void SetMode(ScreenMode next)
         {
-            paused = show;
-            Time.timeScale = show ? 0 : 1;
-            Cursor.lockState = show ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = show;
-            // Locking the cursor can report a warp as a mouse delta on macOS.
-            if (!show) ignoreLookUntil = Time.frameCount + 2;
-            elapsed = 0;
-            warning = 0;
+            mode = next;
+            Time.timeScale = mode == ScreenMode.Playing ? 1 : 0;
+            elapsed = warning = 0;
             dragging = -1;
+            ApplyCursor();
         }
 
-        void OnDestroy()
+        void OnApplicationFocus(bool active)
+        {
+            hasFocus = active;
+            if (player == null) return;
+            elapsed = 0;
+            dragging = -1;
+            ApplyCursor();
+        }
+
+        void ApplyCursor()
+        {
+            bool capture = hasFocus && mode == ScreenMode.Playing;
+            Cursor.lockState = capture ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !capture;
+            // Ignore synthetic deltas from recentering the macOS cursor.
+            if (capture) ignoreLookUntil = Time.frameCount + 2;
+        }
+
+        void OnDisable()
         {
             Time.timeScale = 1;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
-            store?.Dispose();
         }
+
+        void OnDestroy() => store?.Dispose();
 
         void Update()
         {
+            if (!hasFocus) return;
             var key = Keyboard.current;
             var mouse = Mouse.current;
             if (key == null || mouse == null) return;
-            if (finished)
+            if (mode == ScreenMode.Results)
             {
                 if (key.enterKey.wasPressedThisFrame) Restart();
                 return;
             }
-            if (key.tabKey.wasPressedThisFrame || (paused && key.escapeKey.wasPressedThisFrame))
+            if (key.escapeKey.wasPressedThisFrame)
             {
-                SetMenu(!paused);
+                SetMode(mode == ScreenMode.Playing ? ScreenMode.Pause : ScreenMode.Playing);
                 return;
             }
-            if (paused) return;
-            if (Cursor.lockState != CursorLockMode.Locked)
+            if (key.tabKey.wasPressedThisFrame && mode != ScreenMode.Pause)
+            {
+                SetMode(mode == ScreenMode.Backpack ? ScreenMode.Playing : ScreenMode.Backpack);
+                return;
+            }
+            if (mode != ScreenMode.Playing) return;
+            // The Editor can release the pointer independently of game input.
+            if (Cursor.lockState != CursorLockMode.Locked || Cursor.visible)
             {
                 elapsed = 0;
-                if (mouse.leftButton.wasPressedThisFrame) SetMenu(false);
+                ApplyCursor();
                 return;
             }
 
@@ -91,14 +116,13 @@ namespace RobAndRepeat
 
         internal void Tick(float dt, bool pressed, bool held)
         {
-            if (paused || finished) return;
+            if (mode != ScreenMode.Playing) return;
             warning -= dt;
             if (player.transform.position.z < -4.86f)
             {
                 if (bag.Count > 0)
                 {
-                    finished = true;
-                    SetMenu(true);
+                    SetMode(ScreenMode.Results);
                     return;
                 }
                 player.Move(Vector3.forward * .42f);
