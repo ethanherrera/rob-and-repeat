@@ -10,7 +10,20 @@ namespace RobAndRepeat
         float coreRotation;
         float missUntil;
         AudioSource lockSound, unlockSound, pinSound;
-        AudioClip lockTone;
+        AudioClip lockTone, codeSuccess;
+        AudioSource digitSound;
+
+        void PlayDigit(bool completed)
+        {
+            if (!digitSound)
+            {
+                digitSound=SpatialSound.Attach(gameObject,"Audio/LockDigit");
+                digitSound.spatialBlend=0f;
+                codeSuccess=Resources.Load<AudioClip>("Audio/LockCodeSuccess");
+            }
+            if (digitSound.clip) digitSound.Play();
+            if (completed && codeSuccess) digitSound.PlayOneShot(codeSuccess);
+        }
         float nextTick;
         int lastLight=-1;
 
@@ -81,7 +94,9 @@ namespace RobAndRepeat
             // Judge the marker the player saw before advancing the dial.
             if (key.spaceKey.wasPressedThisFrame || (!waitForMouseRelease && mouse.leftButton.wasPressedThisFrame))
             {
+                bool enteringDigit=puzzle.Kind==LockPuzzle.Game.Memory && puzzle.Ready && bag.PickCount>0;
                 var result=puzzle.Press(bag);
+                if (enteringDigit) PlayDigit(result==LockPuzzle.Result.Unlocked);
                 bool yellowHit=puzzle.Kind==LockPuzzle.Game.Timing &&
                     result is LockPuzzle.Result.Set or LockPuzzle.Result.Unlocked;
                 if (yellowHit)
@@ -119,7 +134,8 @@ namespace RobAndRepeat
                 if (result!=LockPuzzle.Result.None)
                 {
                     missUntil=result==LockPuzzle.Result.Miss ? Time.time+.85f : 0;
-                    if (!yellowHit) LockClick(result==LockPuzzle.Result.Miss ? .29f : 1.15f+puzzle.Step*.18f);
+                    if (!yellowHit && (!enteringDigit || result==LockPuzzle.Result.Miss))
+                        LockClick(result==LockPuzzle.Result.Miss ? .29f : 1.15f+puzzle.Step*.18f);
                     nextTick=Time.time+.24f;
                 }
             }
