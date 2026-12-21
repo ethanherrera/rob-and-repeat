@@ -18,3 +18,12 @@
 *.unitypackage
 .env
 .env.*
+*.ulf
+*.p12
+*.pfx
+*.keystore
+*.jks
+*.mobileprovision
+*.log
+*.blend[0-9]*
+.vscode/
