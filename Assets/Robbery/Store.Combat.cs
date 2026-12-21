@@ -20,8 +20,7 @@ namespace RobAndRepeat
             // Retry with room to spare, then reuse the buffer for subsequent shots.
             int count;
             while ((count = Physics.RaycastNonAlloc(aim, obstacles, limit,
-                Physics.DefaultRaycastLayers, bullet ? QueryTriggerInteraction.Collide :
-                QueryTriggerInteraction.Ignore)) == obstacles.Length)
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide)) == obstacles.Length)
                 System.Array.Resize(ref obstacles, obstacles.Length * 2);
 
             for (int i = 0; i < count; i++)
@@ -41,7 +40,8 @@ namespace RobAndRepeat
         {
             // Resolve one center-ray impact synchronously. ProjectileFX is visual only.
             float distance = FirstSurface(aim, kind, out hitSurface);
-            if (Health.Dead) return false;
+            bool melee = kind != StrikeKind.Bullet;
+            if (Health.Dead && !melee) return false;
             hitParts ??= Cashier.GetComponentsInChildren<MeshRenderer>();
             Transform closest = null;
             foreach (var part in hitParts)
@@ -55,7 +55,16 @@ namespace RobAndRepeat
                 closest = part.transform;
                 distance = depth;
             }
+            if (melee && (closest || hitSurface))
+                PlayImpact(aim.GetPoint(distance), "Audio/MeleeContact");
             if (!closest) return false;
+
+            // The ragdoll still drives the visible parts. Contact is audio-only after death.
+            if (Health.Dead)
+            {
+                PlayImpact(aim.GetPoint(distance), "Audio/KnifeHit");
+                return true;
+            }
             var skull = Cashier.transform.Find("Torso/Head");
             bool rear = ActorHealth.FromBehind(-mover.forward, aim.origin - mover.position);
             Health.Hit(kind, rear, closest.IsChildOf(skull));
@@ -64,11 +73,7 @@ namespace RobAndRepeat
             if (kind == StrikeKind.Swing || kind == StrikeKind.Stab)
             {
                 bool backstabKill = kind == StrikeKind.Stab && rear && Health.Dead;
-                var impact = SpatialSound.Attach(new GameObject("Knife impact"),
-                    backstabKill ? "Audio/BackstabKill" : "Audio/KnifeHit");
-                impact.transform.position = aim.GetPoint(distance);
-                if (impact.clip) impact.Play();
-                Destroy(impact.gameObject, impact.clip ? impact.clip.length : 0f);
+                PlayImpact(aim.GetPoint(distance), backstabKill ? "Audio/BackstabKill" : "Audio/KnifeHit");
             }
             if (!Health.Dead)
             {
@@ -83,6 +88,14 @@ namespace RobAndRepeat
             var controller = transform.GetComponentInParent<CharacterController>();
             ragdoll.Fall(Cashier.transform, controller, aim.direction * 1.6f);
             return true;
+        }
+
+        static void PlayImpact(Vector3 point, string path)
+        {
+            var impact = SpatialSound.Attach(new GameObject("Melee impact"), path);
+            impact.transform.position = point;
+            if (impact.clip) impact.Play();
+            Destroy(impact.gameObject, impact.clip ? impact.clip.length : 0f);
         }
 
         void FlashHit()
