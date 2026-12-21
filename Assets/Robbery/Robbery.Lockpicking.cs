@@ -11,7 +11,17 @@ namespace RobAndRepeat
         float missUntil;
         AudioSource lockSound, unlockSound, pinSound;
         AudioClip lockTone, codeSuccess;
-        AudioSource digitSound;
+        AudioSource digitSound, breakSound;
+
+        void PlayBrokenPick()
+        {
+            if (!breakSound)
+            {
+                breakSound=SpatialSound.Attach(gameObject,"Audio/LockpickBreak");
+                breakSound.spatialBlend=0f;
+            }
+            if (breakSound.clip) breakSound.PlayOneShot(breakSound.clip,.35f);
+        }
 
         void PlayDigit(bool completed)
         {
@@ -94,8 +104,11 @@ namespace RobAndRepeat
             // Judge the marker the player saw before advancing the dial.
             if (key.spaceKey.wasPressedThisFrame || (!waitForMouseRelease && mouse.leftButton.wasPressedThisFrame))
             {
-                bool enteringDigit=puzzle.Kind==LockPuzzle.Game.Memory && puzzle.Ready && bag.PickCount>0;
+                int picksBefore=bag.PickCount;
+                bool enteringDigit=puzzle.Kind==LockPuzzle.Game.Memory && puzzle.Ready && picksBefore>0;
                 var result=puzzle.Press(bag);
+                if (result==LockPuzzle.Result.Miss || (result==LockPuzzle.Result.Empty && picksBefore>0))
+                    PlayBrokenPick();
                 if (enteringDigit) PlayDigit(result==LockPuzzle.Result.Unlocked);
                 bool yellowHit=puzzle.Kind==LockPuzzle.Game.Timing &&
                     result is LockPuzzle.Result.Set or LockPuzzle.Result.Unlocked;
@@ -127,15 +140,15 @@ namespace RobAndRepeat
                     else
                     {
                         Notify("Out of lockpicks");
-                        LockClick(.29f);
+                        if (picksBefore==0) LockClick(.29f);
                     }
                     return;
                 }
                 if (result!=LockPuzzle.Result.None)
                 {
                     missUntil=result==LockPuzzle.Result.Miss ? Time.time+.85f : 0;
-                    if (!yellowHit && (!enteringDigit || result==LockPuzzle.Result.Miss))
-                        LockClick(result==LockPuzzle.Result.Miss ? .29f : 1.15f+puzzle.Step*.18f);
+                    if (result==LockPuzzle.Result.Set && !yellowHit && !enteringDigit)
+                        LockClick(1.15f+puzzle.Step*.18f);
                     nextTick=Time.time+.24f;
                 }
             }
