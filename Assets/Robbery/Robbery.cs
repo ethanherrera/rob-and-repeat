@@ -76,6 +76,10 @@ namespace RobAndRepeat
         void SetMode(ScreenMode next)
         {
             if (store) store.ReleasePile();
+            controlsOpen = false;
+            selectedItem = 0;
+            if (next == ScreenMode.Playing) ReleaseBackdrop();
+            else if (!backdrop && !capturing) StartCoroutine(CaptureBackdrop());
             mode = next;
             noticeUntil = 0;
             jumpRemaining = 0;
@@ -126,6 +130,7 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
+            ReleaseBackdrop();
             if (weapons) weapons.Impact -= ResolveImpact;
             Time.timeScale = 1;
             Cursor.lockState = CursorLockMode.None;
@@ -192,30 +197,32 @@ namespace RobAndRepeat
                     }
                     return;
                 }
-                if (dragging < 0 && key.wKey.wasPressedThisFrame)
+                if (HandleDrag(mouse,key)) return;
+                if (key.wKey.wasPressedThisFrame)
                 {
-                    int cash = HoveredStack();
+                    int cash = ActiveItem();
                     if (cash >= 0 && !bag.IsDuffle(cash) && bag.HasDuffle && !bag.MoveToDuffle(cash))
                         InventoryNotice("Duffle full");
                     return;
                 }
-                if (dragging < 0 && (key.gKey.wasPressedThisFrame || key.eKey.wasPressedThisFrame))
+                if (key.gKey.wasPressedThisFrame || key.eKey.wasPressedThisFrame)
                 {
-                    int index = HoveredStack();
+                    int index = ActiveItem();
                     if (index < 0) return;
                     if (key.gKey.wasPressedThisFrame) DropItem(index);
                     else if (bag.IsDuffle(index) && !bag.Withdraw(index))
                         InventoryNotice(bag.StoredAt(index) == 0 ? "Duffle empty" : "No space in inventory");
                     return;
                 }
-                if (dragging < 0 && (key.qKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
+                if (key.qKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
                 {
-                    pendingDiscard = HoveredStack();
+                    pendingDiscard = mouse.rightButton.wasPressedThisFrame ? HoveredStack() : ActiveItem();
                     return;
                 }
             }
             if (key.escapeKey.wasPressedThisFrame)
             {
+                if (controlsOpen) { controlsOpen = false; return; }
                 SetMode(mode == ScreenMode.Playing ? ScreenMode.Pause : ScreenMode.Playing);
                 return;
             }
