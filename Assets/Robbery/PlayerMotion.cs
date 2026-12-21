@@ -18,7 +18,7 @@ namespace RobAndRepeat
             if (progress < 1f) return;
             progress %= 1f;
             if (!source) source = SpatialSound.Attach(feet.gameObject, "Audio/Footstep");
-            if (source.clip) source.PlayOneShot(source.clip, sprint ? .44f : .4f);
+            if (source.clip) source.PlayOneShot(source.clip, sprint ? .22f : .2f);
         }
     }
 
