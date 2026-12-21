@@ -8,6 +8,8 @@ namespace RobAndRepeat
     {
         const float SecondsPerStack = .75f;
         const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
+        const float WalkFov = 64f, SprintFov = 74f;
+        Camera view;
         bool sprinting;
         Backpack bag = new();
         Store store;
@@ -32,7 +34,9 @@ namespace RobAndRepeat
             transform.SetParent(player.transform);
             transform.localPosition = Vector3.up * 1.62f;
             transform.localRotation = Quaternion.Euler(pitch,0,0);
-            GetComponent<Camera>().fieldOfView = 64;
+            view = GetComponent<Camera>();
+            view.nearClipPlane = .03f;
+            view.fieldOfView = WalkFov;
             hasFocus = Application.isFocused;
             SetMode(ScreenMode.Playing);
         }
@@ -40,6 +44,7 @@ namespace RobAndRepeat
         void SetMode(ScreenMode next)
         {
             mode = next;
+            sprinting = false;
             Time.timeScale = mode == ScreenMode.Playing ? 1 : 0;
             elapsed = warning = 0;
             dragging = pendingDiscard = -1;
@@ -49,6 +54,7 @@ namespace RobAndRepeat
         void OnApplicationFocus(bool active)
         {
             hasFocus = active;
+            if (!active) sprinting = false;
             if (player == null) return;
             elapsed = 0;
             dragging = pendingDiscard = -1;
@@ -82,7 +88,15 @@ namespace RobAndRepeat
                 return;
             }
             hasFocus = Application.isFocused;
+            view = GetComponent<Camera>();
+            view.nearClipPlane = .03f;
             SetMode(mode);
+        }
+
+        void LateUpdate()
+        {
+            float target = sprinting ? SprintFov : WalkFov;
+            view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, target, 45f * Time.unscaledDeltaTime);
         }
 
         void Update()
@@ -134,8 +148,6 @@ namespace RobAndRepeat
                 return;
             }
 
-            if (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame)
-                sprinting = !sprinting;
             var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : mouse.delta.ReadValue() * .105f;
             yaw += delta.x;
             pitch = Mathf.Clamp(pitch - delta.y, -82, 82);
@@ -143,8 +155,10 @@ namespace RobAndRepeat
             transform.localRotation = Quaternion.Euler(pitch,0,0);
             Vector3 move = new Vector3((key.dKey.isPressed?1:0)-(key.aKey.isPressed?1:0),0,
                 (key.wKey.isPressed?1:0)-(key.sKey.isPressed?1:0));
-            bool forwardOnly = key.wKey.isPressed && !key.aKey.isPressed && !key.sKey.isPressed && !key.dKey.isPressed;
-            float speed = sprinting && forwardOnly ? SprintSpeed : WalkSpeed;
+            if (move.z <= 0) sprinting = false;
+            else if (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame)
+                sprinting = !sprinting;
+            float speed = sprinting ? SprintSpeed : WalkSpeed;
             player.Move((player.transform.rotation * Vector3.ClampMagnitude(move,1)*speed
                 + Vector3.down*2) * Time.deltaTime);
 
