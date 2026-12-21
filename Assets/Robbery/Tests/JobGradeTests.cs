@@ -4,9 +4,11 @@ namespace RobAndRepeat.Tests
 {
     public sealed class JobGradeTests
     {
-        [TestCase(-100, 1600, "F", 0)]
-        [TestCase(0, 0, "F", 0)]
-        [TestCase(499, 1000, "F", 50)]
+        [TestCase(-100, 1600, "D", 0)]
+        [TestCase(0, 0, "D", 0)]
+        [TestCase(0, 1600, "D", 0)]
+        [TestCase(700, 1600, "D", 44)]
+        [TestCase(499, 1000, "D", 50)]
         [TestCase(800, 1600, "D", 50)]
         [TestCase(1000, 1600, "D", 63)]
         [TestCase(699, 1000, "D", 70)]
@@ -23,6 +25,15 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(letter,grade.Letter);
             Assert.AreEqual(letter!="F",grade.Passed);
             Assert.AreEqual(percent,grade.Percent);
+        }
+
+        [TestCase(JobOutcome.Died)]
+        [TestCase(JobOutcome.Busted)]
+        public void FailedOutcomeOverridesEvenAFullHaul(JobOutcome outcome)
+        {
+            var grade = new JobGrade(1600,1600,outcome);
+            Assert.AreEqual("F",grade.Letter);
+            Assert.IsFalse(grade.Passed);
         }
 
         [Test]
