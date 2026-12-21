@@ -52,13 +52,14 @@ namespace RobAndRepeat
         static readonly Vector3 SleeveAxis = new(.158f, -.061f, .012f);
 
         readonly List<AudioSource> shotSounds = new();
-        AudioSource switchSound;
+        AudioSource switchSound, reloadSound;
         AudioClip knifeSwitch, pistolSwitch, knifeMiss;
         AudioClip pistolShot;
         AudioClip casingDrop;
 
         void OnEnable()
         {
+            if (!reloadSound) reloadSound = SpatialSound.Attach(gameObject, "Audio/PistolReload");
             if (!switchSound) switchSound = SpatialSound.Attach(gameObject);
             if (!knifeMiss) knifeMiss = Resources.Load<AudioClip>("Audio/KnifeMiss");
             if (!knifeSwitch) knifeSwitch = Resources.Load<AudioClip>("Audio/KnifeSwitch");
@@ -199,6 +200,11 @@ namespace RobAndRepeat
             if (switching || firing || reloading || equipped != Slot.R19) return;
             reloadTime = 0;
             reloading = true;
+            if (reloadSound.clip)
+            {
+                reloadSound.pitch = reloadSound.clip.length / ReloadDuration;
+                reloadSound.Play();
+            }
             magazine.gameObject.SetActive(true);
         }
 
@@ -211,6 +217,7 @@ namespace RobAndRepeat
 
         void EndReload()
         {
+            reloadSound.Stop();
             if (reloading) SampleMagazine(0);
             reloading = false;
             magazine.gameObject.SetActive(false);
@@ -220,6 +227,8 @@ namespace RobAndRepeat
 
         void ReloadPose(ref Vector3 position, ref Quaternion rotation)
         {
+            if (Time.timeScale == 0f) reloadSound.Pause();
+            else reloadSound.UnPause();
             reloadTime += Time.deltaTime;
             float u = Mathf.Clamp01(reloadTime / ReloadDuration);
             if (u >= 1) { EndReload(); return; }
