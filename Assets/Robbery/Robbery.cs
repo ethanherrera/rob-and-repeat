@@ -56,7 +56,7 @@ namespace RobAndRepeat
             get => shopMusic.volume / SceneMusic.Gain;
             set => shopMusic.volume = Mathf.Clamp01(value) * SceneMusic.Gain;
         }
-        AudioSource pickupSound, registerSound, shopMusic;
+        AudioSource pickupSound, registerSound, shopMusic, menuClick;
 
         void PlayPickup(Vector3 position)
         {
@@ -70,6 +70,8 @@ namespace RobAndRepeat
             shopMusic = SceneMusic.PlayLoop(gameObject, "Audio/CornerStoreMusic");
             bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();
+            menuClick = SpatialSound.Attach(gameObject, "Audio/MenuClick");
+            menuClick.spatialBlend = 0f;
             pickupSound = SpatialSound.Attach(new GameObject("Pickup sound"), "Audio/ItemPickup");
             registerSound = SpatialSound.Attach(store.RegisterSpeaker, "Audio/RegisterOpen");
             var body = new GameObject("Player");
@@ -95,6 +97,8 @@ namespace RobAndRepeat
 
         void SetMode(ScreenMode next)
         {
+            if (mode != next && mode != ScreenMode.Results && next != ScreenMode.Results && menuClick)
+                menuClick.Play();
             if (store) store.ReleasePile();
             if (settingsOpen) CloseSettings();
             controlsOpen = false;
