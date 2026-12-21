@@ -52,11 +52,16 @@ namespace RobAndRepeat
         static readonly Vector3 SleeveAxis = new(.158f, -.061f, .012f);
 
         readonly List<AudioSource> shotSounds = new();
+        AudioSource switchSound;
+        AudioClip knifeSwitch, pistolSwitch;
         AudioClip pistolShot;
         AudioClip casingDrop;
 
         void OnEnable()
         {
+            if (!switchSound) switchSound = SpatialSound.Attach(gameObject);
+            if (!knifeSwitch) knifeSwitch = Resources.Load<AudioClip>("Audio/KnifeSwitch");
+            if (!pistolSwitch) pistolSwitch = Resources.Load<AudioClip>("Audio/PistolSwitch");
             if (!casingDrop) casingDrop = Resources.Load<AudioClip>("Audio/CasingDrop");
             if (!pistolShot) pistolShot = Resources.Load<AudioClip>("Audio/PistolShot");
 
@@ -174,6 +179,9 @@ namespace RobAndRepeat
             fromRotation = transform.localRotation;
             switchTime = 0;
             switching = true;
+            switchSound.Stop();
+            switchSound.clip = usePistol ? pistolSwitch : knifeSwitch;
+            if (switchSound.clip) switchSound.Play();
         }
 
         void Equip()
