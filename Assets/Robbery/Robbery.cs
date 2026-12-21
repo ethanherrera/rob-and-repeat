@@ -49,7 +49,7 @@ namespace RobAndRepeat
         string message;
 
         const string MusicKey = "Audio.Music";
-        const float MusicGain = .5f;
+        const float MusicGain = .125f;
         float MusicLevel
         {
             get => shopMusic.volume / MusicGain;
@@ -185,6 +185,7 @@ namespace RobAndRepeat
 
         void OnEnable()
         {
+            if (shopMusic) MusicLevel = PlayerPrefs.GetFloat(MusicKey, .5f);
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;
             if (store == null || !store.HasRegister || !store.Ready || store.Cashier == null || weapons == null)
