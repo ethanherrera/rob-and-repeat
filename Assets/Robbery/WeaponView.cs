@@ -283,7 +283,7 @@ namespace RobAndRepeat
         public void PlayKnifeMiss()
         {
             var eye = transform.parent.position;
-            if (knifeMiss) PlayAt(knifeMiss, eye + (transform.position - eye) / ViewScale, 1f);
+            if (knifeMiss) PlayAt(knifeMiss, eye + (transform.position - eye) / ViewScale, .9f);
         }
 
         public bool TryFire()

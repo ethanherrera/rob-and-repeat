@@ -106,7 +106,11 @@ namespace RobAndRepeat
                 if (pressed)
                 {
                     safeOpen = !safeOpen;
-                    if (safeDoorSound.clip) safeDoorSound.Play();
+                    if (safeDoorSound.clip)
+                    {
+                        safeDoorSound.Stop();
+                        safeDoorSound.PlayOneShot(safeDoorSound.clip, .75f);
+                    }
                 }
                 return safeOpen ? OfficeTarget.CloseSafe : OfficeTarget.OpenSafe;
             }
