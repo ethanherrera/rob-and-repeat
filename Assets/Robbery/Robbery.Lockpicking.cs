@@ -9,7 +9,7 @@ namespace RobAndRepeat
         Texture2D lockFace,lockCore;
         float coreRotation;
         float missUntil;
-        AudioSource lockSound, unlockSound;
+        AudioSource lockSound, unlockSound, pinSound;
         AudioClip lockTone;
         float nextTick;
         int lastLight=-1;
@@ -82,6 +82,17 @@ namespace RobAndRepeat
             if (key.spaceKey.wasPressedThisFrame || (!waitForMouseRelease && mouse.leftButton.wasPressedThisFrame))
             {
                 var result=puzzle.Press(bag);
+                bool yellowHit=puzzle.Kind==LockPuzzle.Game.Timing &&
+                    result is LockPuzzle.Result.Set or LockPuzzle.Result.Unlocked;
+                if (yellowHit)
+                {
+                    if (!pinSound)
+                    {
+                        pinSound=SpatialSound.Attach(gameObject,"Audio/LockpickPin");
+                        pinSound.spatialBlend=0f;
+                    }
+                    if (pinSound.clip) pinSound.Play();
+                }
                 if (result is LockPuzzle.Result.Empty or LockPuzzle.Result.Unlocked)
                 {
                     bool won=result==LockPuzzle.Result.Unlocked;
@@ -108,7 +119,7 @@ namespace RobAndRepeat
                 if (result!=LockPuzzle.Result.None)
                 {
                     missUntil=result==LockPuzzle.Result.Miss ? Time.time+.85f : 0;
-                    LockClick(result==LockPuzzle.Result.Miss ? .29f : 1.15f+puzzle.Step*.18f);
+                    if (!yellowHit) LockClick(result==LockPuzzle.Result.Miss ? .29f : 1.15f+puzzle.Step*.18f);
                     nextTick=Time.time+.24f;
                 }
             }
