@@ -80,6 +80,13 @@ namespace RobAndRepeat
                 Cashier.Attacked();
                 return true;
             }
+            if (kind == StrikeKind.Bullet)
+            {
+                var cue = SpatialSound.Attach(gameObject, "Audio/GunKill");
+                cue.spatialBlend = 0f;
+                if (cue.clip) cue.Play();
+                Destroy(cue, cue.clip ? cue.clip.length : 0f);
+            }
             if (carrying) bundles[placed].position = pickupFrom;
             carrying = false;
             cashierBody.enabled = false;
