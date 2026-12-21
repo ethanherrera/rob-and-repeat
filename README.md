@@ -1,9 +1,18 @@
 # Rob & Repeat
 
-Rob and Repeat is a first-person extraction roguelite project for macOS and
-Windows. This repository contains the Unity Universal 3D starter project.
-The scene has a camera, a directional light and a global volume. There is no
-playable game yet.
+Rob and Repeat is a first-person extraction roguelite prototype. Open
+`Assets/Scenes/Prototype.unity` and press Play. The store appears in Play Mode.
+
+## Play the first job
+
+Walk with WASD and aim with the mouse. Approach the register and press E to
+open it. Hold E to take one $100 stack every 0.75 seconds. Release E or look
+away to stop. Six of the eight stacks fill the backpack.
+
+Press Tab to pause and manage the bag. Drag a stack to move it, press R while
+dragging to rotate it, or right-click to discard it permanently for this run.
+Press Tab again to resume. Take any amount of cash through the front doorway
+behind the starting position, then press Enter to play again.
 
 ## Open on macOS
 
@@ -26,7 +35,8 @@ Run `WITH_ART=1 brew bundle install` to include Blender LTS on Apple silicon.
 Check the installation with `blender --version`.
 Keep editable Blender files outside `Assets` and export FBX models into
 `Assets` so Unity can import them without Blender installed. Git LFS tracks
-both formats.
+both formats. To regenerate the store model from the repository root, run
+`blender -b -t 2 -P ArtSource/store.py`. This replaces the exported FBX.
 
 ## Check the project
 
