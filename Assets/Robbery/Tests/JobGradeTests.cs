@@ -4,9 +4,11 @@ namespace RobAndRepeat.Tests
 {
     public sealed class JobGradeTests
     {
-        [TestCase(-100, 1600, "D", 0)]
-        [TestCase(0, 0, "D", 0)]
-        [TestCase(0, 1600, "D", 0)]
+        [TestCase(-100, 1600, "F", 0)]
+        [TestCase(0, 0, "F", 0)]
+        [TestCase(0, 1600, "F", 0)]
+        [TestCase(1, 1600, "D", 0)]
+        [TestCase(100, 1600, "D", 6)]
         [TestCase(700, 1600, "D", 44)]
         [TestCase(499, 1000, "D", 50)]
         [TestCase(800, 1600, "D", 50)]
