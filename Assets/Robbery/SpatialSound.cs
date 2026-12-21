@@ -22,7 +22,7 @@ namespace RobAndRepeat
             }
             if (!playerAlert.clip) return;
             playerAlert.Stop();
-            playerAlert.Play();
+            playerAlert.PlayOneShot(playerAlert.clip, .85f);
             nextAlertTime = now + 3d;
         }
 
