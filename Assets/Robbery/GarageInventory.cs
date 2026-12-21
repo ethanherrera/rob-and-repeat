@@ -9,6 +9,19 @@ namespace RobAndRepeat
         public Backpack pack = new();
         public Backpack stash = Backpack.Stash();
 
+        [SerializeField] bool spareIssued;
+
+        // Older snapshots have no flag. Retry on the next load if the stash is full.
+        GarageInventory WithSpare()
+        {
+            if (!spareIssued && stash.AddDuffle(0))
+            {
+                spareIssued = true;
+                Save();
+            }
+            return this;
+        }
+
         public static GarageInventory Load()
         {
             if (PlayerPrefs.HasKey(Key))
@@ -16,7 +29,7 @@ namespace RobAndRepeat
                 try
                 {
                     var data = JsonUtility.FromJson<GarageInventory>(PlayerPrefs.GetString(Key));
-                    if (data?.pack?.Valid(false) == true && data.stash?.Valid(true) == true) return data;
+                    if (data?.pack?.Valid(false) == true && data.stash?.Valid(true) == true) return data.WithSpare();
                 }
                 catch (System.ArgumentException) { }
                 Debug.LogWarning("Invalid garage inventory. Keeping a backup and restoring the starter bag.");
@@ -24,7 +37,7 @@ namespace RobAndRepeat
             }
             var fresh = new GarageInventory();
             fresh.pack.AddDuffle(0);
-            return fresh;
+            return fresh.WithSpare();
         }
 
         // One snapshot keeps both sides of every transfer together.

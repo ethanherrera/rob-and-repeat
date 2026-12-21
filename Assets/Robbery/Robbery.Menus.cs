@@ -107,15 +107,22 @@ namespace RobAndRepeat
                 Panel(x,-223,6,2,Slate);
                 Panel(x,5,6,2,Slate);
             }
-            Text(-211,-218,422,74,JobHaul<=0?"NO NEW CASH":"ROBBERY COMPLETE",
-                JobHaul<=0?38:54,Dark,Left,headline);
-            Text(-211,-143,290,34,"Loose cash × "+loose,20,Dark,Left);
-            Text(-211,-106,290,34,"Cash in duffles",20,Dark,Left);
-            Text(75,-143,136,34,Money(looseCash),21,Dark,Right,heavy);
-            Text(75,-106,136,34,Money(bag.Value-looseCash),21,Dark,Right,heavy);
-            StopwatchIcon(-199,-40,.8f,Dark,new Color32(255,240,204,255));
-            Text(-176,-60,240,40,"Robbery time",20,Dark,Left);
-            Text(55,-67,156,54,RobberyTime,36,Dark,Right,headline);
+            var grade = ResultGrade;
+            Color stamp = !grade.Passed ? new Color32(164,54,39,255) : Dark;
+            Panel(119,-208,92,90,stamp,7);
+            Text(119,-205,92,23,"G R A D E",13,Paper,TextAnchor.MiddleCenter,heavy);
+            Text(119,-188,92,69,grade.Letter,63,grade.Letter=="S" ? Yellow : Paper,TextAnchor.MiddleCenter,headline);
+            Text(-211,-212,323,55,grade.Passed ? "ROBBERY COMPLETE" : "ROBBERY FAILED",39,Dark,Left,headline);
+            string loot = Money(System.Math.Max(0,JobHaul))+" / "+Money(store.PotentialLoot);
+            Text(-211,-162,319,36,grade.Passed ? "Loot taken   "+loot+"   ·   "+grade.Percent+"%" : "Loot taken   "+loot,
+                19,Dark,Left,heavy);
+            Text(-211,-116,290,31,"Loose cash × "+loose,19,Dark,Left);
+            Text(-211,-84,290,31,"Cash in duffles",19,Dark,Left);
+            Text(75,-116,136,31,Money(looseCash),20,Dark,Right,heavy);
+            Text(75,-84,136,31,Money(bag.Value-looseCash),20,Dark,Right,heavy);
+            StopwatchIcon(-199,-28,.8f,Dark,new Color32(255,240,204,255));
+            Text(-176,-48,240,40,"Robbery time",20,Dark,Left);
+            Text(55,-55,156,54,RobberyTime,36,Dark,Right,headline);
             Text(-211,13,116,88,"N E T",15,Slate,Left,heavy);
             Text(-88,10,299,96,Money(JobHaul),77,Dark,Right,headline);
             if (startingCash > 0)

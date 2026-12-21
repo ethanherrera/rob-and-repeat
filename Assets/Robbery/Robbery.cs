@@ -27,6 +27,7 @@ namespace RobAndRepeat
         // Tick runs only during active shop play. The receipt retains this scene's final time.
         double robberySeconds;
         int JobHaul => bag.Value - startingCash;
+        JobGrade ResultGrade => new(JobHaul,store.PotentialLoot);
         DroppedItem pickup;
         string inventoryNotice;
         float noticeUntil;
@@ -69,14 +70,15 @@ namespace RobAndRepeat
         }
         AudioSource pickupSound, registerSound, shopMusic, menuClick;
 
-        System.Collections.IEnumerator PlayExitMusic(bool withCash)
+        System.Collections.IEnumerator PlayExitMusic()
         {
+            bool passed = ResultGrade.Passed;
             shopMusic.Stop();
             shopMusic.loop = false;
-            shopMusic.clip = Resources.Load<AudioClip>(withCash ? "Audio/ExitWithCash" : "Audio/ExitEmpty");
+            shopMusic.clip = Resources.Load<AudioClip>(passed ? "Audio/ExitWithCash" : "Audio/ExitEmpty");
             if (!shopMusic.clip) yield break;
 
-            float level = shopMusic.volume * (withCash ? 1.2f : .9f);
+            float level = shopMusic.volume * (passed ? 1.2f : .9f);
             shopMusic.volume = level;
             shopMusic.Play();
             // Results freeze game time. Fade before scene unload even on an early replay.
@@ -478,7 +480,7 @@ namespace RobAndRepeat
                 var inventory = GarageInventory.Load();
                 inventory.pack = bag;
                 inventory.Save();
-                StartCoroutine(PlayExitMusic(JobHaul > 0));
+                StartCoroutine(PlayExitMusic());
                 SetMode(ScreenMode.Results);
                 return;
             }
@@ -553,7 +555,7 @@ namespace RobAndRepeat
             if (!focused || LootEmpty) elapsed = 0;
         }
 
-        bool LootEmpty => targetingSafe ? store.SafeEmpty : !targetingPile && taken + store.CounterStacks >= 8;
+        bool LootEmpty => targetingSafe ? store.SafeEmpty : !targetingPile && taken + store.CounterStacks >= store.RegisterStacks;
 
         void Notify(string text) { message = text; warning = 1.75f; }
         void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);

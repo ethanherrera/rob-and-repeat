@@ -18,6 +18,9 @@ namespace RobAndRepeat
         BoxCollider registerBase, registerBody, cashTray, drawerFront;
         public bool HasRegister => exitBadge != null && duffleModel != null && staffDoor != null && digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
         Transform[] bundles = new Transform[8];
+        public int RegisterStacks => bundles.Length;
+        // Counter piles reuse the register bundles. Count each source only once.
+        public int PotentialLoot => (RegisterStacks + safeBundles.Length) * Backpack.StackValue;
         Material[] materialsToRelease;
         Transform root, duffleModel;
         float travel;

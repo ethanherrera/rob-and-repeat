@@ -1,0 +1,22 @@
+namespace RobAndRepeat
+{
+    public readonly struct JobGrade
+    {
+        public readonly string Letter;
+        public readonly int Percent;
+        public bool Passed => Letter != "F";
+
+        public JobGrade(int haul, int available)
+        {
+            // Grade the exact ratio. Rounding is only for the printed receipt.
+            long scaled = 100L * System.Math.Clamp(haul, 0, System.Math.Max(0, available));
+            Percent = available > 0 ? (int)((scaled + available / 2L) / available) : 0;
+            Letter = available <= 0 ? "F" :
+                scaled >= 100L * available ? "S" :
+                scaled >= 90L * available ? "A" :
+                scaled >= 80L * available ? "B" :
+                scaled >= 70L * available ? "C" :
+                scaled >= 50L * available ? "D" : "F";
+        }
+    }
+}
