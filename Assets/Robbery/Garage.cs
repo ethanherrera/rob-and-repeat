@@ -17,6 +17,20 @@ namespace RobAndRepeat
         internal bool IsChest(Collider target) => target == chest;
         internal bool IsExit(Collider target) => target == exitDoor;
 
+        AudioSource typewriterReturn;
+
+        internal void PlaySaveSound()
+        {
+            if (!typewriterReturn)
+            {
+                var origin = new GameObject("Typewriter return");
+                origin.transform.SetParent(typewriter.transform, false);
+                origin.transform.position = (carriage ? carriage : typewriter).bounds.center;
+                typewriterReturn = SpatialSound.Attach(origin, "Audio/TypewriterReturn");
+            }
+            if (typewriterReturn.clip) typewriterReturn.Play();
+        }
+
         void OnEnable()
         {
             if (!chest)
