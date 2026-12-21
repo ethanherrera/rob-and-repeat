@@ -69,6 +69,7 @@ namespace RobAndRepeat
             Panel(left,top,104,44,Dark);
             Text(left,top,104,44,"$"+bag.Value,22,Mint);
             string objective = bag.Count > 0 || taken == 8 ? "Leave through the front door" :
+                targetingSafe ? "Take cash" :
                 store.Directed && !store.CashAvailable ? "Wait for the cashier" :
                 !opened ? "Open the register" : "Take cash";
             Panel(-left-306,top,306,44,Dark);
@@ -82,15 +83,28 @@ namespace RobAndRepeat
                 if (canThreaten) Hint(both ? 20 : -64,196,"F","Threaten");
                 return;
             }
+            if (office != Store.OfficeTarget.None && !targetingSafe)
+            {
+                string label = office switch
+                {
+                    Store.OfficeTarget.OpenDoor => "Open door",
+                    Store.OfficeTarget.CloseDoor => "Close door",
+                    Store.OfficeTarget.OpenSafe => "Open safe",
+                    _ => "Close safe"
+                };
+                Panel(-100,173,200,46,Dark);
+                Hint(-70,196,"E",label);
+                return;
+            }
             if (warning <= 0 && !focused) return;
             Panel(-134,173,268,46,Dark);
             if (warning > 0 || LootEmpty)
-                Text(-134,173,268,46,warning > 0 ? message : "Register empty",18,Paper);
+                Text(-134,173,268,46,warning > 0 ? message : targetingSafe ? "Safe empty" : "Register empty",18,Paper);
             else
             {
-                if (opened) Text(-90,173,48,46,"Hold",17,Paper);
-                string action = opened ? "Take cash" : "Open register";
-                Hint(opened ? -34 : -83,196,"E",action);
+                if (opened || targetingSafe) Text(-90,173,48,46,"Hold",17,Paper);
+                string action = opened || targetingSafe ? "Take cash" : "Open register";
+                Hint(opened || targetingSafe ? -34 : -83,196,"E",action);
             }
             if (elapsed > 0) Panel(-134,219,268*Mathf.Clamp01(elapsed/LootDuration),4,Mint);
         }

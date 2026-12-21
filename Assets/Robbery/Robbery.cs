@@ -6,6 +6,8 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery : MonoBehaviour
     {
+        Store.OfficeTarget office;
+        bool targetingSafe => office == Store.OfficeTarget.Cash;
         bool targetingPile;
         float LootDuration => targetingPile ? .15f : .75f;
         const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
@@ -265,7 +267,9 @@ namespace RobAndRepeat
                 return;
             }
             var ray = new Ray(transform.position, transform.forward);
-            bool targetingCashier = store.IsAimingAtCashier(ray);
+            var previousOffice = office;
+            office = store.UpdateOffice(ray,pressed,dt,player);
+            bool targetingCashier = office == Store.OfficeTarget.None && store.IsAimingAtCashier(ray);
             canCompliment = targetingCashier && store.Cashier.CanCompliment;
             canThreaten = targetingCashier && weapons.HasGunEquipped;
             opened |= store.DrawerOpened;
@@ -283,11 +287,13 @@ namespace RobAndRepeat
             else if (!opened && pressed && store.CanInteract(ray, false, out _)) opened = true;
             store.UpdateDrawer(opened, taken, dt);
             bool previousPile = targetingPile;
-            focused = store.CanInteract(ray, opened, out targetingPile);
+            targetingPile = false;
+            focused = targetingSafe || (office == Store.OfficeTarget.None && store.CanInteract(ray, opened, out targetingPile));
+            if (office != previousOffice) { elapsed = warning = 0; blocked = false; }
             if (targetingPile != previousPile) { elapsed = 0; blocked = false; }
             if (!held || !focused || !targetingPile) store.ReleasePile();
             if (!held || !focused) { elapsed = 0; blocked = false; }
-            if (!opened || !focused || !held || LootEmpty || blocked) return;
+            if ((!opened && !targetingSafe) || !focused || !held || LootEmpty || blocked) return;
             if (!bag.FindSpace(out _))
             {
                 Notify("No space in inventory");
@@ -299,6 +305,12 @@ namespace RobAndRepeat
             if (elapsed < LootDuration) return;
             elapsed -= LootDuration;
             if (!bag.Pack()) return;
+            if (targetingSafe)
+            {
+                store.TakeSafeStack();
+                if (store.SafeEmpty) elapsed = 0;
+                return;
+            }
             taken++;
             if (targetingPile) store.CollectCounterStack();
             store.UpdateDrawer(true, taken, 0);
@@ -306,7 +318,7 @@ namespace RobAndRepeat
             if (!focused || LootEmpty) elapsed = 0;
         }
 
-        bool LootEmpty => !targetingPile && taken + store.CounterStacks >= 8;
+        bool LootEmpty => targetingSafe ? store.SafeEmpty : !targetingPile && taken + store.CounterStacks >= 8;
 
         void Notify(string text) { message = text; warning = 1.75f; }
         void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);

@@ -11,7 +11,7 @@ namespace RobAndRepeat
         Material worldText;
         const float DrawerTravel = .56f;
         BoxCollider registerBase, registerBody, cashTray, drawerFront;
-        public bool HasRegister => digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
+        public bool HasRegister => staffDoor != null && digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
         Transform[] bundles = new Transform[8];
         Material[] materialsToRelease;
         Transform root;
@@ -28,6 +28,7 @@ namespace RobAndRepeat
             Cashier = Instantiate(Resources.Load<GameObject>("CashierActor"), root, false)
                 .GetComponent<CashierReactions>();
             Cashier.transform.position = new Vector3(2.62f, 0, 1.17f);
+            BuildOffice();
             foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
             {
                 var materials = renderer.sharedMaterials;
@@ -75,11 +76,11 @@ namespace RobAndRepeat
 
             Block("Floor", 0,-.1f,0,12,.2f,14);
             Block("Ceiling", 0,3.36f,0,9.7f,.12f,9.7f);
-            Block("Back", 0,1.5f,4.65f,10,3,.3f);
+            FillSafe();
             Block("Coolers", -.58f,1.1f,4.13f,8,2.2f,1.31f);
             foreach (int side in new[]{-1,1})
             {
-                Block("Wall", side*4.85f,1.6f,0,.1f,3.2f,10);
+                Block("Wall", side*4.85f,1.6f,0,.1f,3.2f,9.7f);
                 Block("Window", side*2.85f,1.5f,-4.8f,3.9f,3,.12f);
             }
             foreach (var x in new[]{-3.55f,-1.46f})

@@ -66,12 +66,14 @@ for i,col in enumerate(['LFE995F','LE67B6E','LC96178','L984E72','L70486D','L5946
     box(0,1.24+i*.53,-16,35,.53,.15,col)
 box(14.2,10,0,.2,12,32,'L453B65')
 box(0,10,-16.2,35,12,.2,'L453B65')
-box(0,1.65,4.85,9.6,3.3,.1,cream)
+# BackOfficeLarge supplies the rest of the wall and the staff doorway.
+box(-1.31,1.65,4.85,6.98,3.3,.1,cream)
 for y,h,col in [(.42,.84,pine),(2.67,.22,pine),(2.49,.06,orange),(.08,.15,ink)]:
     # Project the kick plate beyond the wall panels to avoid coplanar faces.
     thickness = .06 if col == ink else .025
     for x in [-4.79,4.79]:box(x,y,0,thickness,h,9.6,col)
-    box(0,y,4.785,9.6,h,thickness,col)
+    spans = [(-1.31,6.98),(2.86,1.36),(4.71,.18)] if y < 2.3 else [(0,9.6)]
+    for x,w in spans:box(x,y,4.77,w,h,thickness,col)
 box(0,3.36,0,9.7,.12,9.7,'D8CFBD')
 for i in range(-3,4):
     box(i*1.2,3.291,0,.019,.02,9.6,'908979')
