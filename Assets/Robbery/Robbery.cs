@@ -136,6 +136,8 @@ namespace RobAndRepeat
         {
             ReleaseBackdrop();
             if (pointerIcon) Destroy(pointerIcon);
+            if (heldFill) Destroy(heldFill);
+            if (spareFill) Destroy(spareFill);
             if (weapons) weapons.Impact -= ResolveImpact;
             Time.timeScale = 1;
             Cursor.lockState = CursorLockMode.None;

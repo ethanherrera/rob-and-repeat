@@ -28,6 +28,8 @@ namespace RobAndRepeat
             body = Resources.Load<Font>("JobUI/Barlow-SemiBold");
             heavy = Resources.Load<Font>("JobUI/Barlow-ExtraBold");
             headline = Resources.Load<Font>("JobUI/BarlowCondensed-ExtraBoldItalic");
+            knifeIcon = Resources.Load<Texture2D>("JobUI/KitchenKnife");
+            pistolIcon = Resources.Load<Texture2D>("JobUI/R19");
             flagIcon = Resources.Load<Texture2D>("JobUI/Flag");
             bagIcon = Resources.Load<Texture2D>("JobUI/Bag");
             duffleIcon = Resources.Load<Texture2D>("JobUI/Duffle");
@@ -122,7 +124,8 @@ namespace RobAndRepeat
         bool ActionButton(Rect r,string key,string title,Color fill,bool light=false,bool danger=false)
         {
             bool native=mode==ScreenMode.Results;
-            bool hover=r.Contains(native ? Event.current.mousePosition : menuPointer);
+            bool hover=r.Contains(native ? Event.current.mousePosition :
+                mode==ScreenMode.Backpack ? BagPointer : menuPointer);
             Panel(r.x,r.y,r.width,r.height,hover ? Color.Lerp(fill,Paper,.15f) : fill,6);
             float x=r.x+16;
             if (key!=null) { Key(x,r.center.y,key,light); x+=KeyWidth(key)+12; }
@@ -160,7 +163,7 @@ namespace RobAndRepeat
             else
             {
                 DrawBackdrop(halfW,halfH);
-                if (mode==ScreenMode.Backpack) DrawBag();
+                if (mode==ScreenMode.Backpack) DrawInventory();
                 else if (mode==ScreenMode.Pause) DrawPause();
                 else DrawReceipt();
                 if (mode==ScreenMode.Backpack || mode==ScreenMode.Pause) DrawMenuPointer();

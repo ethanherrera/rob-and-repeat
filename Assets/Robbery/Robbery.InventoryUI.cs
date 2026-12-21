@@ -14,7 +14,7 @@ namespace RobAndRepeat
         static Rect ScreenSlot(RectInt area) => new(GridOrigin+new Vector2(area.x,area.y)*Cell,
             new Vector2(area.width,area.height)*Cell);
 
-        int HoveredStack() => hasFocus ? StackAt(menuPointer) : -1;
+        int HoveredStack() => hasFocus ? StackAt(BagPointer) : -1;
 
         void TransferCash(int index)
         {
@@ -63,6 +63,73 @@ namespace RobAndRepeat
                 Money(duffle?bag.StoredAt(index):Backpack.StackValue),18,Mint,TextAnchor.MiddleCenter,heavy);
         }
 
+        const float BackpackOffset = 155;
+        Vector2 BagPointer => menuPointer - Vector2.right * BackpackOffset;
+        Texture2D knifeIcon, pistolIcon, heldFill, spareFill;
+
+        void DrawInventory()
+        {
+            if (Event.current.type==EventType.Repaint)
+            {
+                Card(-652,-333,286,666);
+                Text(-626,-301,150,24,"E Q U I P P E D",14,Muted,Left,heavy);
+                GUI.DrawTexture(new Rect(-467,-294,74,9),stripes,ScaleMode.StretchToFill,true,0,Tint(Yellow),0,0);
+                Text(-626,-278,240,51,"WEAPONS",43,Paper,Left,headline);
+                DrawWeaponSlot(-207,false);
+                DrawWeaponSlot(57,true);
+            }
+
+            // Keep the grid, details, and confirmation overlay in backpack-local coordinates.
+            var previous=GUI.matrix;
+            GUI.matrix=previous*Matrix4x4.Translate(Vector3.right*BackpackOffset);
+            DrawBag();
+            GUI.matrix=previous;
+        }
+
+        static Texture2D SlotFill(bool held)
+        {
+            var center=held ? new Color32(96,101,78,255) : new Color32(57,76,78,255);
+            var edge=held ? new Color32(46,57,48,255) : new Color32(26,42,45,255);
+            var texture=new Texture2D(64,64,TextureFormat.RGBA32,false)
+                { wrapMode=TextureWrapMode.Clamp, hideFlags=HideFlags.HideAndDontSave };
+            for (int y=0;y<64;y++)
+                for (int x=0;x<64;x++)
+                {
+                    var distance=new Vector2(x-34,y-38).magnitude/41f;
+                    texture.SetPixel(x,y,Tint(Color.Lerp(center,edge,distance)));
+                }
+            texture.Apply(false,true);
+            return texture;
+        }
+
+        void DrawWeaponSlot(float y,bool pistol)
+        {
+            bool held=weapons.PistolInHand==pistol;
+            if (!heldFill) heldFill=SlotFill(true);
+            if (!spareFill) spareFill=SlotFill(false);
+            const float x=-629;
+            Panel(x,y,240,247,held ? Yellow : new Color32(57,76,77,255),8);
+            GUI.DrawTexture(new Rect(x+2,y+2,236,243),held ? heldFill : spareFill,
+                ScaleMode.StretchToFill,true,0,Color.white,0,6);
+            if (held)
+            {
+                Panel(x+17,y+27,8,8,Yellow,4);
+                Text(x+33,y+18,180,25,"I N  H A N D",14,Yellow,Left,heavy);
+            }
+            var icon=pistol ? pistolIcon : knifeIcon;
+            var rect=pistol ? new Rect(x+22,y+42,199,143) : new Rect(x+12,y+41,216,145);
+            for (int i=-1;i<=1;i++)
+            {
+                var shadow=rect;
+                shadow.y+=9+i*3;
+                GUI.DrawTexture(shadow,icon,ScaleMode.ScaleToFit,true,0,new Color(0,0,0,.14f),0,0);
+            }
+            GUI.DrawTexture(rect,icon,ScaleMode.ScaleToFit,true,0,Tint(new Color(.90f,.90f,.90f)),0,0);
+            Panel(x+2,y+194,236,51,new Color32(7,21,22,133),5);
+            Text(x+16,y+194,211,51,pistol ? "ROBME R19" : "KITCHEN KNIFE",26,
+                held ? Yellow : Paper,Left,headline);
+        }
+
         void DrawBag()
         {
             Card(-497,-333,994,666);
@@ -105,7 +172,7 @@ namespace RobAndRepeat
             if (modal) { DrawDiscard(); return; }
             if (dragging>=0 && Mouse.current!=null)
             {
-                var area=DraggedArea(menuPointer);
+                var area=DraggedArea(BagPointer);
                 Stack(dragging,ScreenSlot(area),true,overDuffle?hasRoom:bag.Fits(area,dragging));
             }
         }
@@ -122,7 +189,7 @@ namespace RobAndRepeat
         bool HandleDrag(Mouse mouse,Keyboard keyboard)
         {
             if (UiScale<=0) return false;
-            var point=menuPointer;
+            var point=BagPointer;
             int target=StackAt(point);
             if (dragging<0 && mouse.leftButton.wasPressedThisFrame && target>=0)
             {
