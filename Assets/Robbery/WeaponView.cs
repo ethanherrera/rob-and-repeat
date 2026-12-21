@@ -211,9 +211,9 @@ namespace RobAndRepeat
             gunGrip.SetLocalPositionAndRotation(gripRest, gripRestRotation);
         }
 
-        void EndReload()
+        void EndReload(bool interrupted = true)
         {
-            reloadSound.Stop();
+            if (interrupted) reloadSound.Stop();
             if (reloading) SampleMagazine(0);
             reloading = false;
             magazine.gameObject.SetActive(false);
@@ -227,7 +227,7 @@ namespace RobAndRepeat
             else reloadSound.UnPause();
             reloadTime += Time.deltaTime;
             float u = Mathf.Clamp01(reloadTime / ReloadDuration);
-            if (u >= 1) { EndReload(); return; }
+            if (u >= 1) { EndReload(interrupted: false); return; }
             SampleMagazine(u);
             float lift = Mathf.SmoothStep(0,1,u/.24f) * (1 - Mathf.SmoothStep(0,1,(u-.73f)/.27f));
             float tap = Mathf.Max(0,1 - Mathf.Abs(u-.68f)/.055f);
