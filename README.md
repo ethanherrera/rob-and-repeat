@@ -11,8 +11,8 @@ Walk with WASD and aim with the mouse. While moving forward, tap either Shift
 key to toggle sprint. Forward diagonals keep sprint speed. Releasing W,
 moving backward, pausing, or opening the backpack cancels sprint.
 Press Space to jump onto the counter. Tap C to toggle crouch. Crouching
-slows movement and cancels sprint. Space stands you up and jumps if there
-is room overhead.
+slows movement and cancels sprint. With room overhead, tap Shift while moving
+forward to stand and sprint, or press Space to stand and jump.
 
 Approach the register and press E to open it. Hold E to take one $100 stack every 0.75 seconds. Release E or look
 away to stop. Six of the eight stacks fill the backpack.

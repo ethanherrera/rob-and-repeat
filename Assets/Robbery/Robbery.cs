@@ -163,10 +163,11 @@ namespace RobAndRepeat
             transform.localRotation = Quaternion.Euler(pitch,0,0);
             Vector3 move = new Vector3((key.dKey.isPressed?1:0)-(key.aKey.isPressed?1:0),0,
                 (key.wKey.isPressed?1:0)-(key.sKey.isPressed?1:0));
-            if (key.cKey.wasPressedThisFrame) SetCrouch(!crouched);
+            bool toggleSprint = key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame;
+            if (toggleSprint && move.z > 0) SetCrouch(false);
+            else if (key.cKey.wasPressedThisFrame) SetCrouch(!crouched);
             if (move.z <= 0 || crouched) sprinting = false;
-            else if (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame)
-                sprinting = !sprinting;
+            else if (toggleSprint) sprinting = !sprinting;
             float speed = crouched ? CrouchSpeed : sprinting ? SprintSpeed : WalkSpeed;
             MovePlayer(player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
                 key.spaceKey.wasPressedThisFrame, Time.deltaTime);
