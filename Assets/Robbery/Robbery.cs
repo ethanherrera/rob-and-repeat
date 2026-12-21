@@ -160,6 +160,7 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
+            bag.DuffleFilled -= PlayDuffleFull;
             ReleaseBackdrop();
             if (pointerIcon) Destroy(pointerIcon);
             if (heldFill) Destroy(heldFill);
@@ -172,6 +173,7 @@ namespace RobAndRepeat
 
         void OnEnable()
         {
+            bag.DuffleFilled += PlayDuffleFull;
             if (shopMusic) MusicLevel = PlayerPrefs.GetFloat(MusicKey, .5f);
             // Start runs only once. Restore input and pause state after a script reload.
             if (player == null) return;

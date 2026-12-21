@@ -10,6 +10,14 @@ namespace RobAndRepeat
         [SerializeField] List<RectInt> slots = new();
         public int Count => slots.Count;
         public const int DuffleCapacity = 1000;
+        public event System.Action DuffleFilled;
+
+        void Deposit(Duffle target)
+        {
+            target.cash += StackValue;
+            if (target.Free == 0) DuffleFilled?.Invoke();
+        }
+
         [System.Serializable]
         sealed class Duffle
         {
@@ -54,8 +62,8 @@ namespace RobAndRepeat
             if (source < 0 || source >= Count || IsDuffle(source)) return false;
             var target = destination.HasValue ? At(destination.Value) : MostSpace();
             if (target == null || target.Free < StackValue) return false;
-            target.cash += StackValue;
             Discard(source);
+            Deposit(target);
             return true;
         }
 
@@ -111,7 +119,7 @@ namespace RobAndRepeat
         {
             var bag = MostSpace();
             if (bag == null) return PackLoose();
-            bag.cash += StackValue;
+            Deposit(bag);
             return true;
         }
 

@@ -16,14 +16,34 @@ namespace RobAndRepeat
 
         int HoveredStack() => hasFocus ? StackAt(BagPointer) : -1;
 
+        AudioSource duffleFullSound;
+
+        void PlayDuffleFull()
+        {
+            if (!duffleFullSound) duffleFullSound=SpatialSound.Attach(gameObject,"Audio/DuffleFull");
+            duffleFullSound.Play();
+        }
+
+        bool DepositCash(int source, int? target=null)
+        {
+            if (!bag.MoveToDuffle(source,target))
+            {
+                InventoryNotice("Duffle full");
+                return false;
+            }
+            PlayPickup(transform.position);
+            return true;
+        }
+
         void TransferCash(int index)
         {
             if (bag.IsDuffle(index))
             {
                 if (!bag.Withdraw(index))
                     InventoryNotice(bag.StoredAt(index)==0 ? "Duffle empty" : "No space in inventory");
+                else PlayPickup(transform.position);
             }
-            else if (bag.HasDuffle && !bag.MoveToDuffle(index)) InventoryNotice("Duffle full");
+            else if (bag.HasDuffle) DepositCash(index);
         }
 
         int ActiveItem()
@@ -212,8 +232,7 @@ namespace RobAndRepeat
             {
                 if (!bag.IsDuffle(dragging) && bag.IsDuffle(target))
                 {
-                    if (!bag.MoveToDuffle(dragging,target)) InventoryNotice("Duffle full");
-                    else selectedItem=target-(dragging<target?1:0);
+                    if (DepositCash(dragging,target)) selectedItem=target-(dragging<target?1:0);
                 }
                 else if (!bag.Move(dragging,DraggedArea(point).position,rotated))
                     InventoryNotice("That space is blocked");
