@@ -8,7 +8,7 @@ namespace RobAndRepeat
     {
         const float SecondsPerStack = .75f;
         const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
-        const float WalkFov = 64f, SprintFov = 74f;
+        const float CrouchFov = 62f, WalkFov = 64f, SprintFov = 74f;
         Camera view;
         // The counter is 1.09 m tall. Leave 11 cm of clearance at the apex.
         const float JumpHeight = 1.2f, Gravity = 24f;
@@ -103,7 +103,9 @@ namespace RobAndRepeat
         {
             float eye = player.height - .18f;
             transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
-            float target = sprinting ? SprintFov : WalkFov;
+            // Match the subtle zoom to the camera's vertical crouch transition.
+            float stance = Mathf.InverseLerp(CrouchHeight, StandingHeight, transform.localPosition.y + .18f);
+            float target = sprinting ? SprintFov : Mathf.Lerp(CrouchFov, WalkFov, stance);
             view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, target, 45f * Time.unscaledDeltaTime);
         }
 
