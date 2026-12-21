@@ -24,6 +24,8 @@ namespace RobAndRepeat
         bool sprinting, crouched;
         Backpack bag = new();
         int startingCash;
+        // Tick runs only during active shop play. The receipt retains this scene's final time.
+        double robberySeconds;
         int JobHaul => bag.Value - startingCash;
         DroppedItem pickup;
         string inventoryNotice;
@@ -467,6 +469,7 @@ namespace RobAndRepeat
         internal void Tick(float dt, bool pressed, bool held, bool threaten = false)
         {
             if (mode != ScreenMode.Playing) return;
+            robberySeconds += dt;
             warning -= dt;
             var position = player.transform.position;
             if (Mathf.Abs(position.x) < 4.8f && Mathf.Abs(position.z) < 4.8f) enteredShop = true;

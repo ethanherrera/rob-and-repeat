@@ -155,6 +155,37 @@ namespace RobAndRepeat
             DrawPrompt(InteractionUI.PromptY(halfH));
         }
 
+        int displayedSecond = -1;
+        string timerText;
+        string RobberyTime
+        {
+            get
+            {
+                int seconds = (int)robberySeconds;
+                if (seconds != displayedSecond || timerText == null)
+                {
+                    displayedSecond = seconds;
+                    timerText = string.Format(CultureInfo.InvariantCulture,"{0:00}:{1:00}",seconds/60,seconds%60);
+                }
+                return timerText;
+            }
+        }
+
+        const float TimerHalfWidth = 86;
+
+        static void StopwatchIcon(float x,float y,float scale,Color ink,Color face)
+        {
+            var prior = GUI.matrix;
+            GUI.matrix = prior * Matrix4x4.TRS(new Vector3(x,y,0),Quaternion.identity,Vector3.one*scale);
+            Panel(-2,-14,4,6,ink,1);
+            Panel(-5,-16,10,3,ink,1.5f);
+            Panel(-13,-11,26,26,ink,13);
+            Panel(-10,-8,20,20,face,10);
+            GUI.matrix *= Matrix4x4.TRS(new Vector3(0,2,0),Quaternion.Euler(0,0,36),Vector3.one);
+            Panel(-1.6f,-8,3.2f,10,ink,1.6f);
+            GUI.matrix = prior;
+        }
+
         void DrawJobObjective(float halfW,float halfH,float scale)
         {
             if (!store.Health.Dead) DrawAwareness(scale);
@@ -166,6 +197,9 @@ namespace RobAndRepeat
                 targetingSafe ? "Take cash" : store.Directed && !store.CashAvailable ?
                 "Wait for the cashier" : !opened ? "Open the register" : "Take cash";
             float x=40-halfW,y=36-halfH;
+            Panel(-TimerHalfWidth,y,TimerHalfWidth*2,74,Chip,9);
+            StopwatchIcon(-51,y+37,1.1f,Yellow,Chip);
+            Text(-30,y,105,74,RobberyTime,RobberyTime.Length>5 ? 34 : 41,Paper,TextAnchor.MiddleCenter,headline);
             label.font=body;
             label.fontSize=24;
             float width=96+label.CalcSize(new GUIContent(objective)).x;

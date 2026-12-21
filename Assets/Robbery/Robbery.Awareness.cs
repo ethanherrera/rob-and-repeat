@@ -21,7 +21,7 @@ namespace RobAndRepeat
             bool overhead = pixel.z > view.nearClipPlane &&
                 Mathf.Abs(point.x) < halfWidth - 38 && Mathf.Abs(point.y) < halfHeight - 35;
             if (overhead && point.y < -halfHeight + 156 &&
-                (point.x < -halfWidth + 470 || point.x > halfWidth - 390))
+                (point.x < -halfWidth + 470 || point.x > halfWidth - 390 || Mathf.Abs(point.x) < TimerHalfWidth + 38))
                 overhead = false;
             if (overhead && ToastVisible && point.y < -halfHeight + 250 &&
                 point.x > halfWidth - ToastWidth - 77) overhead = false;

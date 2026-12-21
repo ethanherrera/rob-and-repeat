@@ -100,19 +100,22 @@ namespace RobAndRepeat
             int looseCash=loose*Backpack.StackValue;
             GUI.DrawTexture(new Rect(-270,-331,540,662),receipt,ScaleMode.StretchToFill,true,0,
                 Tint(new Color32(255,247,225,255)),0,0);
-            Text(-211,-252,246,39,"ROB & REPEAT",29,Dark,Left,headline);
-            Text(29,-252,182,39,"C O R N E R   S H O P",15,Dark,Right,heavy);
+            Text(-211,-284,246,39,"ROB & REPEAT",29,Dark,Left,headline);
+            Text(29,-284,182,39,"C O R N E R   S H O P",15,Dark,Right,heavy);
             for (int x=-211;x<208;x+=10)
             {
-                Panel(x,-186,6,2,Slate);
-                Panel(x,-2,6,2,Slate);
+                Panel(x,-223,6,2,Slate);
+                Panel(x,5,6,2,Slate);
             }
-            Text(-211,-174,422,80,JobHaul<=0?"NO NEW CASH":"ROBBERY COMPLETE",
+            Text(-211,-218,422,74,JobHaul<=0?"NO NEW CASH":"ROBBERY COMPLETE",
                 JobHaul<=0?38:54,Dark,Left,headline);
-            Text(-211,-89,290,34,"Loose cash × "+loose,20,Dark,Left);
-            Text(-211,-49,290,34,"Cash in duffles",20,Dark,Left);
-            Text(75,-89,136,34,Money(looseCash),21,Dark,Right,heavy);
-            Text(75,-49,136,34,Money(bag.Value-looseCash),21,Dark,Right,heavy);
+            Text(-211,-143,290,34,"Loose cash × "+loose,20,Dark,Left);
+            Text(-211,-106,290,34,"Cash in duffles",20,Dark,Left);
+            Text(75,-143,136,34,Money(looseCash),21,Dark,Right,heavy);
+            Text(75,-106,136,34,Money(bag.Value-looseCash),21,Dark,Right,heavy);
+            StopwatchIcon(-199,-40,.8f,Dark,new Color32(255,240,204,255));
+            Text(-176,-60,240,40,"Robbery time",20,Dark,Left);
+            Text(55,-67,156,54,RobberyTime,36,Dark,Right,headline);
             Text(-211,13,116,88,"N E T",15,Slate,Left,heavy);
             Text(-88,10,299,96,Money(JobHaul),77,Dark,Right,headline);
             if (startingCash > 0)
