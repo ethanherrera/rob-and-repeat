@@ -160,10 +160,6 @@ namespace RobAndRepeat
             return collider;
         }
 
-        public bool CanCompliment(Ray aim) =>
-            Cashier.CanCompliment && Physics.Raycast(aim, out var hit, 2.5f,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide) && hit.collider == cashierBody;
-
         public bool CanInteract(Ray aim, bool open)
         {
             if (Directed) return CashAvailable && Physics.Raycast(aim, out var cashHit, 2.2f,

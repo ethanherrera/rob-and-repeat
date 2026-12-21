@@ -18,7 +18,7 @@ namespace RobAndRepeat
         float verticalSpeed, jumpRemaining, graceRemaining;
         bool sprinting, crouched;
         Backpack bag = new();
-        bool facingCashier, canThreaten;
+        bool canCompliment, canThreaten;
         Store store;
         CharacterController player;
         float pitch = 7, yaw = 12, elapsed, warning;
@@ -247,19 +247,20 @@ namespace RobAndRepeat
                 return;
             }
             var ray = new Ray(transform.position, transform.forward);
-            facingCashier = store.CanCompliment(ray);
-            canThreaten = store.CanThreaten(ray);
+            bool targetingCashier = store.IsAimingAtCashier(ray);
+            canCompliment = targetingCashier && store.Cashier.CanCompliment;
+            canThreaten = targetingCashier && weapons.HasGunEquipped;
             opened |= store.DrawerOpened;
             if (threaten && canThreaten)
             {
                 store.Threaten(taken);
-                canThreaten = facingCashier = false;
+                canThreaten = canCompliment = false;
                 elapsed = 0;
             }
-            else if (pressed && facingCashier)
+            else if (pressed && canCompliment)
             {
                 store.Cashier.Talk();
-                facingCashier = false;
+                canCompliment = false;
             }
             else if (!opened && pressed && store.CanInteract(ray, false)) opened = true;
             store.UpdateDrawer(opened, taken, dt);

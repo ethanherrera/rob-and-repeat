@@ -72,12 +72,13 @@ namespace RobAndRepeat
                 !opened ? "Open the register" : "Take cash";
             Panel(-left-306,top,306,44,Dark);
             Text(-left-296,top,280,44,objective,17,Paper,TextAnchor.MiddleRight);
-            if (canThreaten)
+            if (canCompliment || canThreaten)
             {
-                float width = facingCashier ? 328 : 164;
+                bool both = canCompliment && canThreaten;
+                float width = both ? 328 : 164;
                 Panel(-width/2,173,width,46,Dark);
-                if (facingCashier) Hint(-148,196,"E","Compliment");
-                Hint(facingCashier ? 20 : -64,196,"F","Threaten");
+                if (canCompliment) Hint(both ? -148 : -68,196,"E","Compliment");
+                if (canThreaten) Hint(both ? 20 : -64,196,"F","Threaten");
                 return;
             }
             if (warning <= 0 && !focused) return;

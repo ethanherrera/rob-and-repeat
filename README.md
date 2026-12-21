@@ -21,8 +21,8 @@ for a two-handed reload. Shots have no damage or ammo cost.
 
 Aim at the cashier up close and press E to compliment him. He smiles for
 about a second. Shooting, swinging or stabbing makes him gasp and panic
-in place, even if you miss. Aim at him and press F to threaten him, including
-while he is panicking. He opens the register and puts the remaining stacks on
+in place, even if you miss. With a gun equipped, press F at the same range to
+threaten him, even while he is panicking. He opens the register and puts the remaining stacks on
 the counter one at a time. Aim at the pile and hold E to collect them while he
 works. Once the drawer is empty he panics briefly, then hides in the back corner.
 

@@ -50,7 +50,7 @@ namespace RobAndRepeat
             Cashier.ItemPlaced -= Place;
         }
 
-        public bool CanThreaten(Ray aim) => !Directed && Physics.Raycast(aim, out var hit, 3.5f,
+        public bool IsAimingAtCashier(Ray aim) => !Directed && Physics.Raycast(aim, out var hit, 2.5f,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide) && hit.collider == cashierBody;
 
         public void Threaten(int taken)

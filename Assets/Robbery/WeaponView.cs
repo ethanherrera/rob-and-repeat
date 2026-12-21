@@ -34,6 +34,7 @@ namespace RobAndRepeat
         const float Holster = .12f, Draw = .34f;
         float switchTime;
         bool switching;
+        public bool HasGunEquipped => !switching && equipped == Slot.R19;
         Vector3 fromPosition;
         Quaternion fromRotation;
         static readonly Quaternion GunInHand = Quaternion.LookRotation(Vector3.back, Vector3.left);
