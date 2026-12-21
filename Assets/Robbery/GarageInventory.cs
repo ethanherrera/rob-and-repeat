@@ -64,13 +64,16 @@ namespace RobAndRepeat
             return true;
         }
 
-        public const int ZipTiePrice=50;
+        public const int ToolPrice=50;
 
-        public PurchaseStatus QuoteZipTie(out RectInt delivery,out int payment)
+        public PurchaseStatus QuoteZipTie(out RectInt delivery,out int payment) =>
+            QuoteTool(false,out delivery,out payment);
+
+        public PurchaseStatus QuoteTool(bool pick,out RectInt delivery,out int payment)
         {
             delivery=default;
             payment=-1;
-            if (stash.Value<ZipTiePrice) return PurchaseStatus.InsufficientCash;
+            if (stash.Value<ToolPrice) return PurchaseStatus.InsufficientCash;
             // Prefer exact change. Splitting a loose $100 stack also frees a cell.
             for (int i=0;i<stash.Count;i++)
             {
@@ -85,7 +88,7 @@ namespace RobAndRepeat
             }
             for (int i=0;i<stash.Count;i++)
                 if (stash.StoredAt(i)>0 && (payment<0 || stash.StoredAt(i)<stash.StoredAt(payment))) payment=i;
-            int stack=stash.ZipTieIndex;
+            int stack=stash.SmallestStack(pick ? ItemDefinition.Lockpick : ItemDefinition.ZipTie);
             if (stack>=0 && stash.ItemAt(stack).Quantity<ItemInstance.StackLimit)
             {
                 delivery=stash[stack];
@@ -100,14 +103,17 @@ namespace RobAndRepeat
             return PurchaseStatus.NoSpace;
         }
 
-        public bool BuyZipTie()
+        public bool BuyZipTie() => BuyTool(false);
+        public bool BuyLockpick() => BuyTool(true);
+
+        bool BuyTool(bool pick)
         {
-            if (QuoteZipTie(out _,out int i)!=PurchaseStatus.Ready) return false;
+            if (QuoteTool(pick,out _,out int i)!=PurchaseStatus.Ready) return false;
             var item=stash.ItemAt(i);
-            if (item.IsDuffle) item.Spend(ZipTiePrice);
+            if (item.IsDuffle) item.Spend(ToolPrice);
             else if (item.IsChange) stash.Discard(i);
             else stash.GiveChange(i,stash[i].max-Vector2Int.one);
-            return stash.Receive(ItemInstance.Create(ItemDefinition.ZipTie));
+            return stash.Receive(ItemInstance.Create(pick ? ItemDefinition.Lockpick : ItemDefinition.ZipTie));
         }
     }
 }

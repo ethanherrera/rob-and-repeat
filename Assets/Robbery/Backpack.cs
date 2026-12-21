@@ -29,19 +29,29 @@ namespace RobAndRepeat
         public ItemInstance ItemAt(int index) => items[index];
         public bool IsCash(int i) => i>=0 && i<Count && items[i].IsCash;
         public bool IsZipTie(int i) => i>=0 && i<Count && items[i].IsZipTie;
-        public int ZipTieIndex
+        public int ZipTieIndex => SmallestStack(ItemDefinition.ZipTie);
+        public bool IsTool(int i) => i>=0 && i<Count && items[i].IsTool;
+        public int PickCount
         {
             get
             {
-                int best=-1;
-                for (int i=0;i<Count;i++)
-                    if (IsZipTie(i) && (best<0 || items[i].Quantity<items[best].Quantity)) best=i;
-                return best;
+                int total=0;
+                foreach (var item in items) if (item.IsLockpick) total+=item.Quantity;
+                return total;
             }
         }
-        public bool UseZipTie()
+
+        internal int SmallestStack(string definition)
         {
-            int i=ZipTieIndex;
+            int best=-1;
+            for (int i=0;i<Count;i++)
+                if (items[i].definitionId==definition && (best<0 || items[i].Quantity<items[best].Quantity)) best=i;
+            return best;
+        }
+        public bool UseZipTie() => UseTool(ZipTieIndex);
+        public bool UsePick() => UseTool(SmallestStack(ItemDefinition.Lockpick));
+        bool UseTool(int i)
+        {
             if (i<0) return false;
             if (items[i].Quantity==1) Discard(i);
             else items[i].extraIds.RemoveAt(items[i].Quantity-2);
@@ -304,7 +314,7 @@ namespace RobAndRepeat
                 if (items[i] == null || !items[i].Valid(seen)) return false;
                 var r = slots[i];
                 if (!Fits(r, i) || (IsDuffle(i) ? r.width != 2 || r.height != 2 :
-                    items[i].IsZipTie || items[i].IsChange ? r.width!=1 || r.height!=1 :
+                    items[i].IsTool || items[i].IsChange ? r.width!=1 || r.height!=1 :
                     !((r.width == 2 && r.height == 1) || (r.width == 1 && r.height == 2)))) return false;
             }
             return true;

@@ -20,7 +20,7 @@ namespace RobAndRepeat
 
         Font body, heavy, headline;
         Texture2D weaponHudFill;
-        Texture2D flagIcon, bagIcon, duffleIcon, billIcon, receipt, stripes, rings, callIcon, surrenderIcon, restrainedIcon, tieIcon, bundleIcon;
+        Texture2D flagIcon, bagIcon, duffleIcon, billIcon, receipt, stripes, rings, callIcon, surrenderIcon, restrainedIcon, tieIcon, bundleIcon, pickIcon, picksIcon, cylinderIcon;
         GUIStyle label;
         bool controlsOpen;
 
@@ -32,6 +32,9 @@ namespace RobAndRepeat
             headline = Resources.Load<Font>("JobUI/BarlowCondensed-ExtraBoldItalic");
             flagIcon = Resources.Load<Texture2D>("JobUI/Flag");
             bagIcon = Resources.Load<Texture2D>("JobUI/Bag");
+            pickIcon=Resources.Load<Texture2D>("JobUI/HookPick");
+            picksIcon=Resources.Load<Texture2D>("JobUI/Lockpicks");
+            cylinderIcon=Resources.Load<Texture2D>("JobUI/LockCylinder");
             tieIcon=Resources.Load<Texture2D>("JobUI/ZipTie");
             bundleIcon=Resources.Load<Texture2D>("JobUI/TieBundle");
             restrainedIcon=Resources.Load<Texture2D>("JobUI/Restrained");
@@ -160,6 +163,7 @@ namespace RobAndRepeat
 
         void DrawHud(float halfW,float halfH,float scale)
         {
+            if (activeLock!=null) { DrawLock(halfW,halfH); return; }
             if (hasFocus && PointerCaptured) InteractionUI.Crosshair();
             if (store) DrawJobObjective(halfW,halfH,scale);
             DrawBagHud(halfW-40,36-halfH);
@@ -305,7 +309,7 @@ namespace RobAndRepeat
             if (pickup)
             {
                 Panel(-180,y-36,360,72,Chip,9);
-                if (pickup.Content.IsZipTie) { Hint(-156,y,"E","Pick up "+pickup.Content.TieLabel.ToLowerInvariant()); return; }
+                if (pickup.Content.IsTool) { Hint(-156,y,"E","Pick up "+pickup.Content.ToolLabel.ToLowerInvariant()); return; }
                 Hint(-156,y,"E",pickup.IsDuffle?"Pick up duffle":"Pick up cash");
                 Text(60,y-20,100,40,Money(pickup.Cash),22,Mint,Right,heavy);
                 return;
@@ -339,6 +343,8 @@ namespace RobAndRepeat
             {
                 string action=office switch
                 {
+                    Store.OfficeTarget.PickDoor=>bag.PickCount>0?"Pick staff door":"Lockpick required",
+                    Store.OfficeTarget.PickSafe=>bag.PickCount>0?"Pick safe":"Lockpick required",
                     Store.OfficeTarget.OpenDoor=>"Open door", Store.OfficeTarget.CloseDoor=>"Close door",
                     Store.OfficeTarget.OpenSafe=>"Open safe", _=>"Close safe"
                 };

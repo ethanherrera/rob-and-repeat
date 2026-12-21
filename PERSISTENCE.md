@@ -31,7 +31,9 @@ session in memory. There is no mid-job resume.
 | Menu selection, notifications, animation and physics velocity | Session-only | Scene controllers reset these on scene load |
 | Audio, mouse sensitivity and notification visibility | Settings | PlayerPrefs independent of the typewriter |
 | Zip ties | Persistent | One UUID per tie. Each 1 × 1 stack holds the first UUID and up to nine extraIds. A completed restraint consumes one tie from the job backpack. Restraints end with the job. |
-| Robme purchases | Session-only until manual save | GarageInventory pays from stash cash and delivers duffles or $50 zip ties to the stash. No purchase history. |
+| Lockpicks | Persistent | Each 1 × 1 stack stores up to ten unique IDs using the existing item format. Older saves have no picks and need no migration. One pick is spent per mistake and per unlock. |
+| Staff door and safe locks | Job-only | The shop rolls each puzzle and its layout on load. Backing out keeps the lock and completed steps. A solved lock stays openable without another pick. |
+| Robme purchases | Session-only until manual save | GarageInventory pays from stash cash and delivers duffles, $50 zip ties or $50 lockpicks to the stash. No purchase history. |
 | Cash on person and hideout value | Derived | Backpack.Value for each grid. Floor items do not count toward either |
 
 ## Storage and compatibility

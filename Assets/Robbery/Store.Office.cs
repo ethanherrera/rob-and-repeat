@@ -4,7 +4,9 @@ namespace RobAndRepeat
 {
     public sealed partial class Store
     {
-        public enum OfficeTarget { None, OpenDoor, CloseDoor, OpenSafe, CloseSafe, Cash }
+        public enum OfficeTarget { None, OpenDoor, CloseDoor, OpenSafe, CloseSafe, Cash, PickDoor, PickSafe }
+        LockPuzzle doorLock, safeLock;
+        internal LockPuzzle Puzzle(OfficeTarget target) => target==OfficeTarget.PickSafe ? safeLock : doorLock;
         BoxCollider staffDoor, safeDoor, safeCash;
         Transform[] safeBundles;
         int safeRemaining;
@@ -14,6 +16,8 @@ namespace RobAndRepeat
 
         void BuildOffice()
         {
+            doorLock=LockPuzzle.Roll();
+            safeLock=LockPuzzle.Roll();
             var room = Instantiate(Resources.Load<GameObject>("BackOffice"), root, false).transform;
             room.position = new Vector3(4.08f,0,4.9f);
             var safe = Instantiate(Resources.Load<GameObject>("SafeSmall"), room, false).transform;
@@ -92,6 +96,7 @@ namespace RobAndRepeat
                 return OfficeTarget.None;
             if (hit.collider == staffDoor)
             {
+                if (!doorLock.Solved) return OfficeTarget.PickDoor;
                 if (pressed)
                 {
                     staffOpen = !staffOpen;
@@ -106,6 +111,7 @@ namespace RobAndRepeat
             }
             if (hit.collider == safeDoor)
             {
+                if (!safeLock.Solved) return OfficeTarget.PickSafe;
                 if (pressed)
                 {
                     safeOpen = !safeOpen;
