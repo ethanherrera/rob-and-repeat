@@ -11,7 +11,7 @@ namespace RobAndRepeat
         internal readonly Officer[] patrol=new Officer[2];
         internal string DispatchNotice { get; private set; }
         internal float NoticeRemaining { get; private set; }
-        AudioSource radio, heatSiren;
+        AudioSource radio, heatSiren, heatCleared;
         AudioClip chirp;
 
         void SetUpPolice()
@@ -21,6 +21,8 @@ namespace RobAndRepeat
             for(int i=0;i<patrol.Length;i++) patrol[i]=new Officer(root,prefab,i);
             heatSiren=SpatialSound.Attach(gameObject,"Audio/HeatSiren");
             heatSiren.spatialBlend=0;
+            heatCleared=SpatialSound.Attach(gameObject,"Audio/HeatCleared");
+            heatCleared.spatialBlend=0;
             radio=SpatialSound.Attach(gameObject);
             radio.spatialBlend=0;
             var samples=new float[9600];
@@ -35,10 +37,10 @@ namespace RobAndRepeat
             radio.pitch=.82f;
         }
 
-        void Announce(string message,AudioSource sound)
+        void Announce(string message,AudioSource sound,float duration=1.8f)
         {
             DispatchNotice=message;
-            NoticeRemaining=1.8f;
+            NoticeRemaining=duration;
             if (sound.clip) sound.Play();
         }
 
@@ -97,8 +99,7 @@ namespace RobAndRepeat
             if (Dispatch.UpdatePursuit(confirmed,visible,close>0,dt))
             {
                 leadTime=0;
-                DispatchNotice="HEAT CLEARED";
-                NoticeRemaining=4f;
+                Announce("HEAT CLEARED",heatCleared,4f);
                 RetireResponse();
                 return;
             }
