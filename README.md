@@ -19,6 +19,12 @@ the switch. With the knife, the same click swings (left) or stabs (right).
 With the R-19, tap left click for one shot or hold to fire every 0.2 seconds. Press R
 for a two-handed reload. Shots have no damage or ammo cost.
 
+A visible gun raises suspicion in the cashier's 110-degree forward cone.
+The question mark fills orange over 1.5 seconds. Break sight with cover or
+switch to the knife to drain it. Turning away alone does not hide the gun.
+When the cashier is off screen, a chevron around the crosshair points toward
+him. A brief exclamation mark means he has panicked for the rest of the run.
+
 Aim at the cashier up close and press E to compliment him. He smiles for
 about a second. Shooting, swinging or stabbing makes him gasp and panic
 in place, even if you miss. With a gun equipped, press F at the same range to

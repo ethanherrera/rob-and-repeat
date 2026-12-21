@@ -23,6 +23,29 @@ namespace RobAndRepeat
         public bool CashAvailable => CounterStacks > 0;
         public bool Ready => pile != null && mover != null;
 
+        ActorVision cashierVision;
+        Transform head, leftEye, rightEye;
+        public ActorVision CashierVision => cashierVision ??= new ActorVision();
+        public Vector3 AlertAnchor => head.position + Vector3.up * .40f;
+
+        public void ObserveWeapon(bool gunVisible, Vector3 gunPosition, float dt)
+        {
+            if (!head)
+            {
+                head = Cashier.transform.Find("Torso/Head");
+                leftEye = head.Find("EyeL");
+                rightEye = head.Find("EyeR");
+            }
+            var vision = CashierVision;
+            if (Cashier.IsPanicked) vision.Confirm();
+            Vector3 eyes = (leftEye.position + rightEye.position) * .5f;
+            // Use the animated face direction without relying on the FBX's local axes.
+            Vector3 forward = Vector3.ProjectOnPlane(eyes - head.position, Vector3.up);
+            bool seen = gunVisible && !vision.Confirmed &&
+                ActorVision.CanSee(eyes, forward, gunPosition, cashierBody);
+            if (vision.Advance(seen, dt)) Cashier.Threaten();
+        }
+
         void SetUpCashier()
         {
             mover = new GameObject("Cashier pivot").transform;

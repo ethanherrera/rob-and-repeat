@@ -108,6 +108,14 @@ namespace RobAndRepeat
         {
             float eye = player.height - .18f;
             transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
+            if (mode == ScreenMode.Playing && hasFocus)
+            {
+                // The first-person mesh is scaled into the camera for rendering. Use a
+                // stable weapon point inside the player radius for cover and crouching.
+                var gun = transform.position + transform.right * .10f +
+                    transform.forward * .18f - Vector3.up * .23f;
+                store.ObserveWeapon(weapons.HasGunEquipped, gun, Time.deltaTime);
+            }
             // Match the subtle zoom to the camera's vertical crouch transition.
             float stance = Mathf.InverseLerp(CrouchHeight, StandingHeight, transform.localPosition.y + .18f);
             float target = sprinting ? SprintFov : Mathf.Lerp(CrouchFov, WalkFov, stance);

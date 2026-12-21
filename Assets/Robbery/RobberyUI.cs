@@ -64,6 +64,7 @@ namespace RobAndRepeat
                 GUI.DrawTexture(new Rect(-2,-2,4,4),Texture2D.whiteTexture,
                     ScaleMode.StretchToFill,true,0,Paper,0,2);
             }
+            DrawAwareness(scale);
             float left = -Screen.width/(2*scale)+26, top = -Screen.height/(2*scale)+24;
             Panel(left,top,104,44,Dark);
             Text(left,top,104,44,"$"+bag.Value,22,Mint);
