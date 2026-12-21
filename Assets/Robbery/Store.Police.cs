@@ -11,7 +11,7 @@ namespace RobAndRepeat
         internal readonly Officer[] patrol=new Officer[2];
         internal string DispatchNotice { get; private set; }
         internal float NoticeRemaining { get; private set; }
-        AudioSource radio;
+        AudioSource radio, heatSiren;
         AudioClip chirp;
 
         void SetUpPolice()
@@ -19,6 +19,8 @@ namespace RobAndRepeat
             tactics=new CopTactics(layout);
             var prefab=Resources.Load<GameObject>("PatrolOfficer");
             for(int i=0;i<patrol.Length;i++) patrol[i]=new Officer(root,prefab,i);
+            heatSiren=SpatialSound.Attach(gameObject,"Audio/HeatSiren");
+            heatSiren.spatialBlend=0;
             radio=SpatialSound.Attach(gameObject);
             radio.spatialBlend=0;
             var samples=new float[9600];
@@ -29,14 +31,15 @@ namespace RobAndRepeat
             }
             chirp=AudioClip.Create("Dispatch",samples.Length,1,48000,false);
             chirp.SetData(samples,0);
+            radio.clip=chirp;
+            radio.pitch=.82f;
         }
 
-        void Announce(string message,float pitch)
+        void Announce(string message,AudioSource sound)
         {
             DispatchNotice=message;
             NoticeRemaining=1.8f;
-            radio.pitch=pitch;
-            radio.PlayOneShot(chirp);
+            if (sound.clip) sound.Play();
         }
 
         internal bool ExitBlocked => Dispatch.Pursued || Arrest.Progress>0;
@@ -45,7 +48,7 @@ namespace RobAndRepeat
         {
             bool first=Dispatch.Heat==Crime.None;
             if (!Dispatch.Report(crime)) return;
-            Announce(first?"COPS DISPATCHED":"HEAT INCREASED",first?1:1.2f);
+            Announce(first?"COPS DISPATCHED":"HEAT INCREASED",heatSiren);
             foreach(var w in Witnesses) w.Call.Acknowledge(crime);
         }
 
@@ -67,7 +70,7 @@ namespace RobAndRepeat
             bool arrived=Dispatch.OnScene;
             float previous=Dispatch.Remaining;
             Dispatch.Advance(dt);
-            if (!arrived && Dispatch.OnScene) Announce("COPS ON SCENE",.82f);
+            if (!arrived && Dispatch.OnScene) Announce("COPS ON SCENE",radio);
             if (Dispatch.Remaining>Officer.ApproachSeconds || Dispatch.Requested==0) return;
             float step=dt-Mathf.Max(0,previous-Officer.ApproachSeconds);
             map??=new PursuitMap(layout.Grid,root,staffDoor,safeDoor,Witnesses);
