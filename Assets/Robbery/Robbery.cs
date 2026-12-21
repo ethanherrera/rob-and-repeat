@@ -21,6 +21,23 @@ namespace RobAndRepeat
         float verticalSpeed, jumpRemaining, graceRemaining;
         bool sprinting, crouched;
         Backpack bag = new();
+        DroppedItem pickup;
+        string inventoryNotice;
+        float noticeUntil;
+
+        void InventoryNotice(string text)
+        {
+            inventoryNotice = text;
+            noticeUntil = Time.unscaledTime + 1.5f;
+        }
+
+        void DropItem(int index)
+        {
+            bool duffle = bag.IsDuffle(index);
+            if (store.Drop(player,duffle,duffle ? bag.Stored : Backpack.StackValue))
+                bag.Discard(index);
+            else InventoryNotice("No room to drop here");
+        }
         bool canCompliment, canThreaten;
         Store store;
         CharacterController player;
@@ -33,6 +50,7 @@ namespace RobAndRepeat
 
         void Start()
         {
+            bag.AddDuffle(0);
             store = gameObject.AddComponent<Store>();
             var body = new GameObject("Player");
             body.transform.SetPositionAndRotation(new Vector3(.53f,.01f,-3.45f), Quaternion.Euler(0,yaw,0));
@@ -59,6 +77,7 @@ namespace RobAndRepeat
         {
             if (store) store.ReleasePile();
             mode = next;
+            noticeUntil = 0;
             jumpRemaining = 0;
             sprinting = false;
             Time.timeScale = mode == ScreenMode.Playing ? 1 : 0;
@@ -171,6 +190,15 @@ namespace RobAndRepeat
                         bag.Discard(pendingDiscard);
                         pendingDiscard = -1;
                     }
+                    return;
+                }
+                if (dragging < 0 && (key.gKey.wasPressedThisFrame || key.eKey.wasPressedThisFrame))
+                {
+                    int index = HoveredStack();
+                    if (index < 0) return;
+                    if (key.gKey.wasPressedThisFrame) DropItem(index);
+                    else if (bag.IsDuffle(index) && !bag.Withdraw())
+                        InventoryNotice(bag.Stored == 0 ? "Duffle empty" : "No space in inventory");
                     return;
                 }
                 if (dragging < 0 && (key.qKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
@@ -291,6 +319,9 @@ namespace RobAndRepeat
                 return;
             }
             var ray = new Ray(transform.position, transform.forward);
+            pickup = null;
+            if (Physics.Raycast(ray,out var hit,2.35f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))
+                hit.collider.TryGetComponent(out pickup);
             var previousOffice = office;
             office = store.UpdateOffice(ray,pressed,dt,player);
             bool targetingCashier = office == Store.OfficeTarget.None && store.IsAimingAtCashier(ray);
@@ -310,6 +341,22 @@ namespace RobAndRepeat
             }
             else if (!opened && pressed && store.CanInteract(ray, false, out _)) opened = true;
             store.UpdateDrawer(opened, taken, dt);
+            if (pickup)
+            {
+                focused = targetingPile = canCompliment = canThreaten = blocked = false;
+                elapsed = 0;
+                store.ReleasePile();
+                if (!pressed) return;
+                if (pickup.IsDuffle ? bag.AddDuffle(pickup.Cash) : bag.Pack())
+                {
+                    pickup.gameObject.SetActive(false);
+                    Destroy(pickup.gameObject);
+                    pickup = null;
+                    warning = 0;
+                }
+                else Notify("No space in inventory");
+                return;
+            }
             bool previousPile = targetingPile;
             targetingPile = false;
             focused = targetingSafe || (office == Store.OfficeTarget.None && store.CanInteract(ray, opened, out targetingPile));
@@ -318,7 +365,7 @@ namespace RobAndRepeat
             if (!held || !focused || !targetingPile) store.ReleasePile();
             if (!held || !focused) { elapsed = 0; blocked = false; }
             if ((!opened && !targetingSafe) || !focused || !held || LootEmpty || blocked) return;
-            if (!bag.FindSpace(out _))
+            if (!bag.CanPack)
             {
                 Notify("No space in inventory");
                 blocked = true;
