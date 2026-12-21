@@ -52,9 +52,11 @@ namespace RobAndRepeat
         static readonly Vector3 SleeveAxis = new(.158f, -.061f, .012f);
 
         AudioSource pistolSound;
+        AudioClip casingDrop;
 
         void OnEnable()
         {
+            if (!casingDrop) casingDrop = Resources.Load<AudioClip>("Audio/CasingDrop");
             if (!pistolSound)
             {
                 pistolSound = gameObject.AddComponent<AudioSource>();
@@ -251,6 +253,14 @@ namespace RobAndRepeat
             SetFireEffects(false);
         }
 
+        System.Collections.IEnumerator PlayCasingDrop()
+        {
+            // CasingFX is animated in camera space. Estimate the fall to the shop floor at y = 0.
+            float height = Mathf.Max(0f, transform.position.y + gripPosition.y);
+            yield return new WaitForSeconds(Mathf.Sqrt(2f * height / 9.81f));
+            pistolSound.PlayOneShot(casingDrop, .45f);
+        }
+
         public bool TryFire()
         {
             if (equipped != Slot.R19 || switching || reloading || Time.time < nextShot) return false;
@@ -258,6 +268,7 @@ namespace RobAndRepeat
             firing = true;
             SetFireEffects(true);
             if (pistolSound.clip) pistolSound.PlayOneShot(pistolSound.clip);
+            if (casingDrop) StartCoroutine(PlayCasingDrop());
             Impact?.Invoke(StrikeKind.Bullet);
             return true;
         }
