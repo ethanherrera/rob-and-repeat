@@ -237,6 +237,14 @@ namespace RobAndRepeat
             SetFireEffects(false);
         }
 
+        public void TryFire()
+        {
+            if (equipped != Slot.R19 || switching || reloading || Time.time < nextShot) return;
+            nextShot = Time.time + ShotInterval;
+            firing = true;
+            SetFireEffects(true);
+        }
+
         public void Attack(bool stab)
         {
             if (switching)
@@ -246,10 +254,7 @@ namespace RobAndRepeat
             }
             if (equipped == Slot.R19)
             {
-                if (stab || reloading || Time.time < nextShot) return;
-                nextShot = Time.time + ShotInterval;
-                firing = true;
-                SetFireEffects(true);
+                if (!stab) TryFire();
                 return;
             }
 

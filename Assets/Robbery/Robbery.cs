@@ -167,6 +167,7 @@ namespace RobAndRepeat
             if (key.rKey.wasPressedThisFrame) weapons.Reload();
             if (mouse.rightButton.wasPressedThisFrame) weapons.Attack(true);
             else if (mouse.leftButton.wasPressedThisFrame) weapons.Attack(false);
+            else if (mouse.leftButton.isPressed) weapons.TryFire();
 
             var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : mouse.delta.ReadValue() * .105f;
             yaw += delta.x;

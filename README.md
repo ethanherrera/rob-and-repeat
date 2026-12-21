@@ -16,7 +16,7 @@ forward to stand and sprint, or press Space to stand and jump.
 
 Press 1 for the kitchen knife or 2 for the R-19. Either mouse button skips
 the switch. With the knife, the same click swings (left) or stabs (right).
-With the R-19, left-click once per shot (0.2-second cooldown) and press R
+With the R-19, tap left click for one shot or hold to fire every 0.2 seconds. Press R
 for a two-handed reload. Both are visual only. Inventory controls are unchanged.
 
 Go behind the counter and aim at the drawer front and press E to open it. Once the drawer
