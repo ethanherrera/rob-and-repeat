@@ -82,7 +82,9 @@ namespace RobAndRepeat
             root.Find("Clerk").gameObject.SetActive(false);
             Cashier = Instantiate(Resources.Load<GameObject>("CashierActor"), root, false)
                 .GetComponent<CashierReactions>();
-            Cashier.transform.position = new Vector3(2.62f, 0, 1.17f);
+            Cashier.transform.position = CounterStart;
+            for (int i=0;i<shoppers.Length;i++)
+                shoppers[i]=Instantiate(Resources.Load<GameObject>("CashierActor"),root,false).GetComponent<CashierReactions>();
             BuildOffice();
             PlaceSecurityCameras();
             duffleModel = Instantiate(Resources.Load<GameObject>("CompactDuffle"),root,false).transform;
@@ -118,8 +120,9 @@ namespace RobAndRepeat
             foreach (var x in new[]{-3.55f,-1.46f})
                 Block("Shelves",x,.8f,.62f,.96f,1.6f,3.78f);
             Block("Counter",2.71f,.54f,.25f,4.19f,1.09f,.99f);
-            cashierBody = Block("Cashier body",2.62f,.97f,1.17f,.71f,1.94f,.45f);
+            cashierBody = Block("Cashier body",CounterStart.x,.97f,CounterStart.z,.71f,1.94f,.45f);
             SetUpCashier();
+            SetUpWitnesses();
             // Match the stepped profile so a ray above the drawer hits the keypad,
             // not an invisible front face extending up to the display.
             registerBase = TillBlock("Till base",1.53f,1.185f,.17f,.85f,.185f,.62f);
@@ -263,8 +266,8 @@ namespace RobAndRepeat
             cashTray.enabled = drawerFront.enabled = travel >= DrawerTravel;
         }
 
-        public bool Drop(CharacterController player, bool duffle, int cash) =>
-            DroppedItem.TryDrop(player,duffle,cash,duffle ? duffleModel : safeBundles[0],root,cashierBody);
+        public bool Drop(CharacterController player, ItemInstance item) =>
+            DroppedItem.TryDrop(player,item,item.IsDuffle ? duffleModel : safeBundles[0],root,cashierBody);
 
         void OnDestroy()
         {

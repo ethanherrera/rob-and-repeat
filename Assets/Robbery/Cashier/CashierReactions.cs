@@ -75,6 +75,44 @@ namespace RobAndRepeat
         public bool InPanic => !actor.IsInTransition(0) &&
             actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Panic");
 
+        // The register walk was baked from Panic. Preserve the prefab's neutral
+        // facial features for calm walks without overriding head motion or idle blinks.
+        (Transform part, Vector3 position, Quaternion rotation, Vector3 scale)[] neutralFace;
+        bool shoppingWalk, returningToIdle;
+
+        public void PrepareNeutralWalk()
+        {
+            var head = transform.Find("Torso/Head");
+            var parts = head.GetComponentsInChildren<Transform>(true);
+            neutralFace = Array.ConvertAll(parts, part =>
+                (part, part.localPosition, part.localRotation, part.localScale));
+        }
+
+        void LateUpdate()
+        {
+            if (!shoppingWalk || IsPanicked || !actor.enabled) return;
+            // Walk can be requested after Animator evaluation, while Idle is still current.
+            if (returningToIdle && !actor.IsInTransition(0) && actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Idle"))
+            {
+                shoppingWalk = false;
+                return;
+            }
+            foreach (var feature in neutralFace)
+            {
+                if (feature.part == neutralFace[0].part) continue;
+                feature.part.SetLocalPositionAndRotation(feature.position, feature.rotation);
+                feature.part.localScale = feature.scale;
+            }
+        }
+
+        public void ShopWalk(bool moving)
+        {
+            if (IsPanicked) return;
+            shoppingWalk = true;
+            returningToIdle = !moving;
+            actor.CrossFadeInFixedTime(moving ? "Base Layer.Walk" : "Base Layer.Idle",.15f,0,0f);
+        }
+
         public void Walk() => PlayReaction("Walk");
 
         public void Comply(int count)
@@ -98,16 +136,21 @@ namespace RobAndRepeat
             arming = true;
         }
 
+        public bool Recovering { get; private set; }
+
         public void TakeCover()
         {
             if (hiding) return;
+            Recovering = false;
             hiding = true;
             PlayReaction("TakeCover");
         }
 
         public void Recover()
         {
-            if (!hiding || !actor.GetCurrentAnimatorStateInfo(0).IsName("Hide")) return;
+            if (!hiding) return;
+            hiding = false;
+            Recovering = true;
             PlayReaction("Recover");
         }
 
@@ -143,8 +186,10 @@ namespace RobAndRepeat
 
         void OnRecovered()
         {
-            hiding = false;
-            IsPanicked = false;
+            // A renewed threat can interrupt the stand-up clip.
+            if (!Recovering) return;
+            Recovering = false;
+            PlayReaction("Panic");
         }
     }
 }

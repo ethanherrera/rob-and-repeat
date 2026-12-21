@@ -4,7 +4,7 @@ namespace RobAndRepeat
 {
     public sealed partial class Store
     {
-        enum Task { Waiting, Threatened, ToRegister, Emptying, AfterTransfer, ToCorner, Hiding }
+        enum Task { Waiting, Threatened, ToRegister, Emptying, AfterTransfer, ToCover, Hiding }
         Task task;
         Transform mover;
         BoxCollider pile;
@@ -14,60 +14,23 @@ namespace RobAndRepeat
         Vector3 pickupFrom, releaseFrom;
         float releaseTime;
         Transform sliding;
+        static readonly Vector3 CounterStart = new(2.62f, 0, 1.32f);
         static readonly Vector3 WorkPoint = new(1.70f, 0, 1.47f);
-        static readonly Vector3 Corner = new(4.12f, 0, 3.92f);
+        // Against the coolers, leaving the staff-door approach and cross aisle open.
+        static readonly Vector3 CoverPoint = new(2.42f, 0, 2.84f);
         static readonly Vector3 PileCenter = new(2.23f, 1.09f, .45f);
         public bool Directed => !Health.Dead && task != Task.Waiting;
         public bool DrawerOpened { get; private set; }
         public int CounterStacks => placed - collected;
         public bool CashAvailable => CounterStacks > 0;
-        public bool Ready => pile != null && mover != null;
+        public bool Ready => pile != null && mover != null && Witnesses[0]!=null;
 
-        ActorVision cashierVision;
-        Transform head, leftEye, rightEye;
-        public ActorVision CashierVision => cashierVision ??= new ActorVision();
-        public Vector3 AlertAnchor => head.position + Vector3.up * .40f;
+        void AlarmCashier() => Witnesses[0].Alarm();
 
-        void BindEyes()
+        internal void RegisterOpened()
         {
-            if (head) return;
-            head = Cashier.transform.Find("Torso/Head");
-            leftEye = head.Find("EyeL");
-            rightEye = head.Find("EyeR");
-        }
-
-        public void AlarmCashier()
-        {
-            if (Health.Dead || Cashier.IsPanicked) return;
-            Cashier.Threaten();
-            CashierVision.Confirm();
-        }
-
-        public void ReactToAttack(bool gunshot, Vector3 weaponPosition)
-        {
-            if (Health.Dead || Cashier.IsPanicked) return;
-            BindEyes();
-            if (gunshot || CanSeeWeapon(weaponPosition)) Cashier.Attacked();
-        }
-
-        public void ObserveWeapon(bool gunVisible, Vector3 gunPosition, float dt)
-        {
-            if (Health.Dead) return;
-            BindEyes();
-            var vision = CashierVision;
-            if (Cashier.IsPanicked) vision.Confirm();
-            bool seen = gunVisible && !vision.Confirmed && CanSeeWeapon(gunPosition);
-            bool wasCalm = vision.Suspicion == 0;
-            if (vision.Advance(seen, dt)) Cashier.Threaten();
-            else if (wasCalm && vision.Suspicion > 0) Cashier.PlaySuspicion();
-        }
-
-        bool CanSeeWeapon(Vector3 position)
-        {
-            Vector3 eyes = (leftEye.position + rightEye.position) * .5f;
-            // Use the animated face direction without relying on the FBX's local axes.
-            Vector3 forward = Vector3.ProjectOnPlane(eyes - head.position, Vector3.up);
-            return ActorVision.CanSee(eyes, forward, position, cashierBody);
+            AlarmCashier();
+            WitnessEvent(registerBody.bounds.center+Vector3.up*.25f);
         }
 
         void SetUpCashier()
@@ -85,7 +48,6 @@ namespace RobAndRepeat
         void OnEnable()
         {
             ApplySignMaterial();
-            CashierVision.Alerted += SpatialSound.PlayAlert;
             if (!Cashier) return;
             Cashier.DrawerOpened += OpenTill;
             Cashier.ItemPickedUp += PickUp;
@@ -94,22 +56,17 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
-            CashierVision.Alerted -= SpatialSound.PlayAlert;
+            StopDial();
             if (!Cashier) return;
             Cashier.DrawerOpened -= OpenTill;
             Cashier.ItemPickedUp -= PickUp;
             Cashier.ItemPlaced -= Place;
         }
 
-        public bool IsAimingAtCashier(Ray aim) => !Health.Dead && !Directed && Physics.Raycast(aim, out var hit, 2.5f,
-            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide) && hit.collider == cashierBody;
-
-        public void Threaten(int taken)
+        void StartRegisterOrder(int taken)
         {
-            if (Health.Dead || Directed) return;
             task = Task.Threatened;
             placed = collected = taken;
-            Cashier.Threaten(direct: true);
         }
 
         void OpenTill() { if (!Health.Dead) DrawerOpened = true; }
@@ -133,7 +90,11 @@ namespace RobAndRepeat
             releaseTime = Time.time;
             placed++;
             ArrangeCash();
-            if (placed == bundles.Length) task = Task.AfterTransfer;
+            if (placed == bundles.Length)
+            {
+                Witnesses[0].SetHandlingCash(false);
+                task = Task.AfterTransfer;
+            }
         }
 
         public void CollectCounterStack()
@@ -193,20 +154,19 @@ namespace RobAndRepeat
                     panicTime += dt;
                     if (panicTime < .55f) return;
                     panicTime = 0;
-                    task = placed < bundles.Length ? Task.ToRegister : Task.ToCorner;
+                    task = placed < bundles.Length ? Task.ToRegister : Task.ToCover;
                     Cashier.Walk();
                     break;
                 case Task.ToRegister:
                     if (!WalkTo(WorkPoint, 0, dt)) return;
                     task = Task.Emptying;
+                    Witnesses[0].SetHandlingCash(true);
                     Cashier.Comply(bundles.Length - placed);
                     break;
-                case Task.ToCorner:
-                    if (!WalkTo(Corner, 35, dt)) return;
+                case Task.ToCover:
+                    if (!WalkTo(CoverPoint, 12, dt)) return;
                     task = Task.Hiding;
-                    cashierBody.size = new Vector3(.7f,1.05f,.72f);
-                    cashierBody.center = Vector3.down*.445f;
-                    Cashier.TakeCover();
+                    Witnesses[0].TakeCover();
                     break;
             }
         }

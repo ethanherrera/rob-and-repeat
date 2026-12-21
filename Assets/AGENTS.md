@@ -37,3 +37,12 @@ The garage and shop use one player controller and the same backpack, weapon
 handling, pause/settings UI and audio. Keep job objectives and encounters local
 to the shop. The chest adds a second grid to inventory management. Avoid a
 separate hideout implementation of standard player controls.
+
+## Save coverage
+
+Follow PERSISTENCE.md for gameplay changes. Update CareerTests when the serialized
+field list changes. Test old saves, new saves and rejected data before shipping a
+schema change. Keep PlayerPrefs for settings and read-only legacy migration.
+Never test writes against a player's live career.
+
+Use “Discard” for permanent item removal in player-facing text. Reserve “Drop” for placing gear on the ground where it can still be picked up.

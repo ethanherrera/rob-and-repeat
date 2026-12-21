@@ -1,0 +1,7 @@
+{
+  "starter": ["kitchen_knife", "r19"],
+  "weapons": [
+    { "id": "kitchen_knife", "key": 1, "type": "Knife", "name": "Kitchen Knife", "icon": "JobUI/KitchenKnife", "model": "KitchenKnife", "width": 97 },
+    { "id": "r19", "key": 2, "type": "Pistol", "name": "R19", "fullName": "Robme R19", "icon": "JobUI/R19", "model": "RobmeR19", "width": 80 }
+  ]
+}

@@ -1,11 +1,15 @@
 # Rob & Repeat
 
-Rob and Repeat is a first-person extraction roguelite prototype. Open
-`Assets/Scenes/Prototype.unity` and press Play. The store appears in Play Mode.
+Rob & Repeat is a first-person extraction roguelite prototype. Press Play to
+open the main menu. New Game starts in the garage with one empty duffle on
+you, another in the stash and no cash. Load Game appears when a valid save
+exists. The Royale typewriter saves to one of three slots. Returning to the
+main menu discards progress since the last manual save.
 
 ## Play the first job
 
-Click the Game view to focus it. Gameplay locks the mouse to the center dot.
+Click the Game view to focus it. In the garage, face the orange door and
+press E, then Enter to start the job. Gameplay locks the mouse to the center dot.
 Esc pauses and releases the pointer. Press Esc again or click Resume to return.
 Walk with WASD and aim with the mouse. While moving forward, tap either Shift
 key to toggle sprint. Forward diagonals keep sprint speed. Releasing W,
@@ -59,8 +63,8 @@ position at any time, even with $0. Press Enter to play again.
    optional for local editing.
 3. Run `make setup` to check the tools and license, then `make open`. Review
    Unity's editor terms on first launch. Allow the package import to finish.
-4. Open [Prototype](Assets/Scenes/Prototype.unity) if the editor starts on
-   a different scene. Check the Console for errors.
+4. Press Play and verify [Main Menu](Assets/Scenes/MainMenu.unity) opens.
+   Check the Console for errors.
 
 The repository root is the project folder to add in Hub. No Unity Cloud link
 or project credentials are required. The desktop quality profile uses URP.

@@ -15,7 +15,7 @@ namespace RobAndRepeat
         GameObject knife, pistol;
         Transform pistolGlove;
         int modelVersion;
-        const int CurrentModel = 4; // Bump when the runtime grip hierarchy changes.
+        const int CurrentModel = 5; // Bump when the runtime grip hierarchy changes.
         Transform leftHand, leftSleeve, magazine, gunGrip;
         GameObject gunModel;
         AnimationClip reloadClip, fireClip;
@@ -29,13 +29,14 @@ namespace RobAndRepeat
         float reloadTime;
         bool reloading;
         const float ReloadDuration = 1.35f;
-        enum Slot { Knife, R19, Empty }
-        Slot equipped, selected;
+        internal WeaponLoadout Loadout { get; private set; }
+        internal WeaponType SelectedSlot => selected;
+        WeaponType equipped = WeaponType.Fists, selected = WeaponType.Fists;
         const float Holster = .12f, Draw = .34f;
         float switchTime;
         bool switching;
-        public bool Unarmed => selected == Slot.Empty;
-        public bool PistolInHand => equipped == Slot.R19;
+        public bool Unarmed => selected == WeaponType.Fists;
+        public bool PistolInHand => equipped == WeaponType.Pistol;
         public bool HasGunEquipped => !switching && PistolInHand;
         Vector3 fromPosition;
         Quaternion fromRotation;
@@ -69,7 +70,7 @@ namespace RobAndRepeat
             if (!pistolShot) pistolShot = Resources.Load<AudioClip>("Audio/PistolShot");
 
             // A Play Mode script reload can leave an older model hierarchy alive.
-            if (modelVersion != CurrentModel || knife == null || pistol == null || pistolGlove == null)
+            if (Loadout == null || modelVersion != CurrentModel || knife == null)
             {
                 foreach (Transform child in transform)
                 {
@@ -77,6 +78,8 @@ namespace RobAndRepeat
                     Destroy(child.gameObject);
                 }
                 ReleaseMaterials();
+                Loadout = WeaponLoadout.Load(GameSession.Current);
+                selected = WeaponType.Fists;
                 BuildModels();
                 modelVersion = CurrentModel;
             }
@@ -96,15 +99,18 @@ namespace RobAndRepeat
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             sleeve = new GameObject("Wrist pivot").transform;
             sleeve.SetParent(transform, false);
-            foreach (string model in new[] { "RightGrip", "KitchenKnife", "RobmeR19" })
+            var blade = Loadout.Find(WeaponType.Knife);
+            var gun = Loadout.Find(WeaponType.Pistol);
+            foreach (string model in new[] { "RightGrip", blade?.Model, gun?.Model })
             {
+                if (model == null) continue;
                 var part = Instantiate(Resources.Load<GameObject>(model), transform, false);
                 // Capture only this asset’s meshes before attaching the already shaded glove.
                 var meshes = part.GetComponentsInChildren<MeshRenderer>(true);
-                if (model != "RobmeR19") part.transform.SetParent(knife.transform, false);
-                if (model == "RobmeR19")
+                if (model != gun?.Model) part.transform.SetParent(knife.transform, false);
+                if (model == gun?.Model)
                 {
-                    pistol = new GameObject("R-19 mount");
+                    pistol = new GameObject(gun.Name+" mount");
                     pistol.transform.SetParent(transform, false);
                     part.transform.SetParent(pistol.transform, false);
                     gunModel = part;
@@ -151,7 +157,7 @@ namespace RobAndRepeat
                         {
                             ColorUtility.TryParseHtmlString("#" + swatch.Replace("Swatch_", ""), out var color);
                             finish = new Material(shader) { color = color };
-                            finish.SetFloat("_Smoothness", model == "KitchenKnife" ? .48f : .13f);
+                            finish.SetFloat("_Smoothness", model == blade?.Model ? .48f : .13f);
                             finish.EnableKeyword("_EMISSION");
                             finish.SetColor("_EmissionColor", color.linear * (mesh.name == "MuzzleFlash" ? 3f : .25f));
                             palette.Add(swatch, finish);
@@ -170,10 +176,20 @@ namespace RobAndRepeat
 
         }
 
-        public void Select(bool usePistol) => Select(usePistol ? Slot.R19 : Slot.Knife);
-        public void PutAway() => Select(Slot.Empty);
+        internal void ReadSelection(UnityEngine.InputSystem.Keyboard keyboard)
+        {
+            var items=Loadout.Items;
+            for (int i=0;i<items.Count;i++)
+            {
+                var item=items[i];
+                var key = (UnityEngine.InputSystem.Key)((int)UnityEngine.InputSystem.Key.Digit1 + item.Key - 1);
+                if (!keyboard[key].wasPressedThisFrame) continue;
+                Select(item.Type);
+                break;
+            }
+        }
 
-        void Select(Slot next)
+        void Select(WeaponType next)
         {
             if (selected == next) return;
             if (firing) EndFire();
@@ -186,22 +202,22 @@ namespace RobAndRepeat
             switching = true;
             switchSound.Stop();
             if (Unarmed) return;
-            switchSound.clip = next == Slot.R19 ? pistolSwitch : knifeSwitch;
+            switchSound.clip = next == WeaponType.Pistol ? pistolSwitch : knifeSwitch;
             if (switchSound.clip) switchSound.Play();
         }
 
         void Equip()
         {
             equipped = selected;
-            knife.SetActive(equipped == Slot.Knife);
-            pistol.SetActive(equipped == Slot.R19);
-            sleeve.gameObject.SetActive(equipped != Slot.Empty);
-            if (equipped == Slot.Empty) switching = false;
+            knife.SetActive(equipped == WeaponType.Knife);
+            if (pistol) pistol.SetActive(equipped == WeaponType.Pistol);
+            sleeve.gameObject.SetActive(equipped != WeaponType.Fists);
+            if (equipped == WeaponType.Fists) switching = false;
         }
 
         public void Reload()
         {
-            if (switching || firing || reloading || equipped != Slot.R19) return;
+            if (switching || firing || reloading || equipped != WeaponType.Pistol) return;
             reloadTime = 0;
             reloading = true;
             if (reloadSound.clip) reloadSound.Play();
@@ -220,7 +236,7 @@ namespace RobAndRepeat
             if (interrupted) reloadSound.Stop();
             if (reloading) SampleMagazine(0);
             reloading = false;
-            magazine.gameObject.SetActive(false);
+            if (magazine) magazine.gameObject.SetActive(false);
             leftHand.gameObject.SetActive(false);
             leftSleeve.gameObject.SetActive(false);
         }
@@ -255,6 +271,7 @@ namespace RobAndRepeat
 
         void SetFireEffects(bool active)
         {
+            if (!flash) return;
             flash.SetActive(active);
             casing.SetActive(active);
             projectile.SetActive(active);
@@ -297,7 +314,7 @@ namespace RobAndRepeat
 
         public bool TryFire()
         {
-            if (equipped != Slot.R19 || switching || reloading || Time.time < nextShot) return false;
+            if (equipped != WeaponType.Pistol || switching || reloading || Time.time < nextShot) return false;
             nextShot = Time.time + ShotInterval;
             firing = true;
             SetFireEffects(true);
@@ -317,7 +334,7 @@ namespace RobAndRepeat
                 Equip();
                 switching = false;
             }
-            if (equipped == Slot.R19)
+            if (equipped == WeaponType.Pistol)
                 return !stab && TryFire();
 
             Motion next = stab ? Motion.Stab : nextBackhand ? Motion.Backhand : Motion.Forehand;
@@ -338,7 +355,7 @@ namespace RobAndRepeat
 
         void LateUpdate()
         {
-            if (equipped == Slot.Empty && !switching) return;
+            if (equipped == WeaponType.Fists && !switching) return;
             if (motion != Motion.Idle)
             {
                 float contact = motion == Motion.Stab ? .30f : motion == Motion.Forehand ? .20f : .25f;
@@ -370,7 +387,7 @@ namespace RobAndRepeat
                 switchTime += Time.deltaTime;
                 if (switchTime >= Holster && equipped != selected) Equip();
             }
-            if (equipped == Slot.R19)
+            if (equipped == WeaponType.Pistol)
             {
                 if (firing)
                 {
@@ -387,7 +404,7 @@ namespace RobAndRepeat
             transform.SetLocalPositionAndRotation(position * ViewScale, rotation);
             // Keep the arm connected to a point below the right edge as the wrist turns.
             var elbow = new Vector3(.34f,-.32f,.04f);
-            var wrist = equipped == Slot.R19 ? transform.InverseTransformPoint(gunWrist.position) : Wrist;
+            var wrist = equipped == WeaponType.Pistol ? transform.InverseTransformPoint(gunWrist.position) : Wrist;
             var axis = Quaternion.Inverse(rotation) * (elbow - position) - wrist;
             var bend = Quaternion.FromToRotation(SleeveAxis, axis);
             sleeve.SetLocalPositionAndRotation(wrist - bend * Wrist, bend);
@@ -404,7 +421,7 @@ namespace RobAndRepeat
                 return;
             }
             float u = Mathf.Clamp01((switchTime - Holster) / Draw);
-            bool gun = equipped == Slot.R19;
+            bool gun = equipped == WeaponType.Pistol;
             if (gun)
             {
                 // Sweep up across the body, turn the slide into view, then settle.

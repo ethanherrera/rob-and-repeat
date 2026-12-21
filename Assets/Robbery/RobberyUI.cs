@@ -19,7 +19,8 @@ namespace RobAndRepeat
         internal static string Money(int value) => "$"+value.ToString("N0",CultureInfo.InvariantCulture);
 
         Font body, heavy, headline;
-        Texture2D flagIcon, bagIcon, duffleIcon, billIcon, receipt, stripes, rings;
+        Texture2D weaponHudFill;
+        Texture2D flagIcon, bagIcon, duffleIcon, billIcon, receipt, stripes, rings, callIcon, surrenderIcon, restrainedIcon, tieIcon, bundleIcon;
         GUIStyle label;
         bool controlsOpen;
 
@@ -29,14 +30,17 @@ namespace RobAndRepeat
             body = Resources.Load<Font>("JobUI/Barlow-SemiBold");
             heavy = Resources.Load<Font>("JobUI/Barlow-ExtraBold");
             headline = Resources.Load<Font>("JobUI/BarlowCondensed-ExtraBoldItalic");
-            knifeIcon = Resources.Load<Texture2D>("JobUI/KitchenKnife");
-            pistolIcon = Resources.Load<Texture2D>("JobUI/R19");
             flagIcon = Resources.Load<Texture2D>("JobUI/Flag");
             bagIcon = Resources.Load<Texture2D>("JobUI/Bag");
+            tieIcon=Resources.Load<Texture2D>("JobUI/ZipTie");
+            bundleIcon=Resources.Load<Texture2D>("JobUI/TieBundle");
+            restrainedIcon=Resources.Load<Texture2D>("JobUI/Restrained");
             billIcon = Resources.Load<Texture2D>("JobUI/Bill");
             receipt = Resources.Load<Texture2D>("JobUI/Receipt");
             stripes = Resources.Load<Texture2D>("JobUI/Stripes");
             rings = Resources.Load<Texture2D>("JobUI/Rings");
+            callIcon = Resources.Load<Texture2D>("JobUI/CallReceiver");
+            surrenderIcon = Resources.Load<Texture2D>("JobUI/Surrender");
             label = new GUIStyle { clipping = TextClipping.Clip };
         }
 
@@ -78,7 +82,8 @@ namespace RobAndRepeat
         void UpdateMenuPointer(Mouse mouse)
         {
             if (UiScale<=0) return;
-            InteractionUI.UpdatePointer(ref menuPointer,mouse,UiScale,Time.frameCount>ignoreLookUntil);
+            InteractionUI.UpdatePointer(ref menuPointer,mouse,UiScale,Time.frameCount>ignoreLookUntil,
+                MenuSpeed);
             if (!mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame)
                 pressedButton=null;
         }
@@ -89,13 +94,10 @@ namespace RobAndRepeat
             InteractionUI.Pointer(menuPointer,ref pointerIcon);
         }
 
-        bool ActionButton(Rect r,string key,string title,Color fill,bool light=false,bool danger=false)
+        internal bool ActionButton(Rect r,string key,string title,Color fill,bool light=false,bool danger=false)
         {
-            bool native=mode==ScreenMode.Results;
-            bool hover=r.Contains(native ? Event.current.mousePosition :
-                mode==ScreenMode.Backpack ? BagPointer : menuPointer);
-            controls.Button(r,key,title,fill,hover,light,danger,native && key!=null);
-            if (native) return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            bool hover=r.Contains(mode==ScreenMode.Backpack ? BagPointer : menuPointer);
+            controls.Button(r,key,title,fill,hover,light,danger,center:mode!=ScreenMode.Backpack);
             if (!GUI.enabled || !hasFocus || !hover || Event.current.type!=EventType.Repaint) return false;
             var mouse=Mouse.current;
             if (mouse==null) return false;
@@ -115,13 +117,18 @@ namespace RobAndRepeat
         void OnGUI()
         {
             float scale=UiScale;
-            if (scale<=0 || (!store && !garage) || backdrop.Capturing) return;
+            if (scale<=0 || (!titleScreen && !store && !garage) || backdrop.Capturing) return;
             if (label==null || controls==null) LoadStyle();
             var previous=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
                 Quaternion.identity,Vector3.one*scale);
             float halfW=Screen.width/(2*scale), halfH=Screen.height/(2*scale);
-            if (travel.Loading) travel.DrawTravel(halfW,halfH);
+            if (titleScreen)
+            {
+                DrawTitle(halfW,halfH);
+                DrawMenuPointer();
+            }
+            else if (travel.Loading) travel.DrawTravel(halfW,halfH);
             else if (mode==ScreenMode.Playing)
             {
                 if (Event.current.type==EventType.Repaint)
@@ -133,16 +140,20 @@ namespace RobAndRepeat
             else
             {
                 backdrop.Draw(halfW,halfH);
-                if (mode==ScreenMode.Brief) travel.DrawBrief(halfW,halfH,ResumeGarage);
+                if (mode==ScreenMode.Brief) travel.DrawBrief(this,halfW,halfH,ResumeGarage,RequestExit);
+                else if (mode==ScreenMode.ConfirmExit)
+                    travel.DrawExitWarning(this,garage != null,CancelExit,ConfirmExit);
                 else if (mode==ScreenMode.Stash)
                 {
-                    stash.Draw(hasFocus && PointerCaptured);
+                    stash.Draw(menuPointer);
                     DrawToast(-ToastWidth/2,-302);
                 }
                 else if (mode==ScreenMode.Backpack) DrawInventory();
                 else if (mode==ScreenMode.Pause) DrawPause();
+                else if (mode==ScreenMode.SaveGame) DrawSaveGame();
+                else if (mode==ScreenMode.Robme) DrawRobme(halfW,halfH);
                 else DrawReceipt();
-                if (mode==ScreenMode.Backpack || mode==ScreenMode.Pause) DrawMenuPointer();
+                DrawMenuPointer();
             }
             GUI.matrix=previous;
         }
@@ -152,7 +163,45 @@ namespace RobAndRepeat
             if (hasFocus && PointerCaptured) InteractionUI.Crosshair();
             if (store) DrawJobObjective(halfW,halfH,scale);
             DrawBagHud(halfW-40,36-halfH);
+            DrawWeaponHud(40-halfW,halfH-118);
             DrawPrompt(InteractionUI.PromptY(halfH));
+        }
+
+        void DrawWeaponHud(float x,float y)
+        {
+            if (!weaponHudFill)
+                weaponHudFill=SlotGradient(new Color32(75,74,51,255),new Color32(27,41,38,255),new Vector2(46,27));
+            var items=weapons.Loadout.Items;
+            for (int i=0;i<items.Count;i++)
+            {
+                var item=items[i];
+                DrawHudSlot(x,y,item,weapons.SelectedSlot==item.Type);
+                x+=132;
+            }
+        }
+
+        void DrawHudSlot(float x,float y,WeaponLoadout.Item item,bool active)
+        {
+            var icon=item.Icon;
+            float width=item.Width;
+            Color ink=active ? Yellow : Paper;
+            Panel(x,y+3,124,82,new Color(0,0,0,.2f),9);
+            Panel(x,y,124,82,active ? Yellow : new Color32(67,82,83,255),9);
+            if (active)
+                GUI.DrawTexture(new Rect(x+2,y+2,120,78),weaponHudFill,ScaleMode.StretchToFill,true,0,Color.white,0,7);
+            else Panel(x+2,y+2,120,78,new Color32(16,30,32,255),7);
+
+            var previous=GUI.matrix;
+            var center=new Vector3(x+79,y+30,0);
+            if (item.Type!=WeaponType.Fists)
+                GUI.matrix=previous*Matrix4x4.Translate(center)*Matrix4x4.Rotate(Quaternion.Euler(0,0,-7))*Matrix4x4.Translate(-center);
+            var rect=new Rect(center.x-width/2,y+8,width,52);
+            GUI.DrawTexture(rect,icon,ScaleMode.ScaleToFit,true,0,new Color(0,0,0,.38f),0,0);
+            rect.y-=4;
+            GUI.DrawTexture(rect,icon,ScaleMode.ScaleToFit);
+            GUI.matrix=previous;
+            controls.Keycap(new Rect(x+12,y+12,29,29),item.Binding,ink,Dark,18);
+            Text(x+12,y+52,110,25,item.Label,18,ink,Left,headline);
         }
 
         int displayedSecond = -1;
@@ -188,7 +237,8 @@ namespace RobAndRepeat
 
         void DrawJobObjective(float halfW,float halfH,float scale)
         {
-            if (!store.Health.Dead) DrawAwareness(scale);
+            markerCount=0;
+            for (int i=0;i<store.Witnesses.Length;i++) DrawAwareness(scale,store.Witnesses[i],i);
             var pos=player.transform.position;
             bool outdoors=Mathf.Abs(pos.x)>4.9f || Mathf.Abs(pos.z)>4.9f;
             if (pos.x>=2.18f && pos.x<=5.98f && pos.z>=4.8f && pos.z<=8.6f) outdoors=false;
@@ -219,7 +269,28 @@ namespace RobAndRepeat
             Panel(x-150,y+21,1,32,Slate);
             Text(x-145,y,78,74,UsedCells()+" / "+Backpack.Columns*Backpack.Rows,20,Paper);
             Key(x-63,y+36,"TAB");
+            if (garage)
+            {
+                DrawStashCash(x,y+84,career.inventory.stash.Value);
+                y+=84;
+            }
             DrawToast(x-ToastWidth,y+88);
+        }
+
+        void DrawStashCash(float right,float y,int value)
+        {
+            string amount=Money(value);
+            label.font=headline;
+            label.fontSize=35;
+            float width=Mathf.Max(93,Mathf.Ceil(label.CalcSize(new GUIContent(amount)).x));
+            float x=right-width-82;
+            Panel(x,y,width+82,74,Chip,9);
+            // Chest outline, lid and latch.
+            Panel(x+19,y+24,32,26,Yellow,4);
+            Panel(x+22,y+27,26,20,Chip,1);
+            Panel(x+20,y+33,30,3,Yellow);
+            Panel(x+31,y+32,8,8,Yellow,1);
+            Text(x+63,y,width,73,amount,35,Mint,Right,headline);
         }
 
         void DrawPrompt(float y)
@@ -234,6 +305,7 @@ namespace RobAndRepeat
             if (pickup)
             {
                 Panel(-180,y-36,360,72,Chip,9);
+                if (pickup.Content.IsZipTie) { Hint(-156,y,"E","Pick up "+pickup.Content.TieLabel.ToLowerInvariant()); return; }
                 Hint(-156,y,"E",pickup.IsDuffle?"Pick up duffle":"Pick up cash");
                 Text(60,y-20,100,40,Money(pickup.Cash),22,Mint,Right,heavy);
                 return;
@@ -241,6 +313,16 @@ namespace RobAndRepeat
             if (garage)
             {
                 if (garagePrompt != null) controls.Prompt(y,garagePrompt);
+                return;
+            }
+            if (tieTarget!=null)
+            {
+                float tieWidth=canThreaten ? 442 : 262;
+                Panel(-tieWidth/2,y-36,tieWidth,72,Chip,9);
+                if (bag.ZipTieIndex>=0) Hint(20-tieWidth/2,y,"E","Hold to restrain",false,22);
+                else Text(20-tieWidth/2,y-20,218,40,"Zip tie required",21,Paper,Left);
+                if (canThreaten) Hint(40,y,"F","Threaten",true,22);
+                if (tieElapsed>0) Panel(12-tieWidth/2,y+26,(tieWidth-24)*Mathf.Clamp01(tieElapsed/TieDuration),5,Yellow,2);
                 return;
             }
             if (canCompliment || canThreaten)

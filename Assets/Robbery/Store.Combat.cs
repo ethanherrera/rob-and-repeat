@@ -4,12 +4,9 @@ namespace RobAndRepeat
 {
     public sealed partial class Store
     {
-        ActorHealth health;
-        MeshRenderer[] hitParts;
         RaycastHit[] obstacles = new RaycastHit[16];
         MaterialPropertyBlock hitTint;
-        float flashRemaining;
-        public ActorHealth Health => health ??= new ActorHealth();
+        public ActorHealth Health => Witnesses[0].Health;
 
         float FirstSurface(Ray aim, StrikeKind kind, out bool hitSurface)
         {
@@ -28,7 +25,7 @@ namespace RobAndRepeat
                 var hit = obstacles[i];
                 // The actor's movement box is replaced by its animated parts below.
                 // Only the drawer triggers represent solid geometry.
-                if (hit.collider == cashierBody) continue;
+                if (BodyOwner(hit.collider)!=null) continue;
                 if (hit.collider.isTrigger && hit.collider != drawerFront && hit.collider != cashTray) continue;
                 hitSurface = true;
                 limit = Mathf.Min(limit, hit.distance);
@@ -41,43 +38,48 @@ namespace RobAndRepeat
             // Resolve one center-ray impact synchronously. ProjectileFX is visual only.
             float distance = FirstSurface(aim, kind, out hitSurface);
             bool melee = kind != StrikeKind.Bullet;
-            if (Health.Dead && !melee) return false;
-            hitParts ??= Cashier.GetComponentsInChildren<MeshRenderer>();
             Transform closest = null;
-            foreach (var part in hitParts)
+            Witness victim = null;
+            foreach (var candidate in Witnesses)
             {
-                if (!part.enabled || !part.bounds.IntersectRay(aim)) continue;
-                var inverse = part.transform.worldToLocalMatrix;
-                var local = new Ray(inverse.MultiplyPoint3x4(aim.origin), inverse.MultiplyVector(aim.direction));
-                if (!part.localBounds.IntersectRay(local, out float entry)) continue;
-                float depth = Vector3.Distance(aim.origin, part.transform.TransformPoint(local.GetPoint(entry)));
-                if (depth >= distance) continue;
-                closest = part.transform;
-                distance = depth;
+                if (candidate.Health.Dead && !melee) continue;
+                foreach (var part in candidate.Parts)
+                {
+                    if (!part.enabled || !part.bounds.IntersectRay(aim)) continue;
+                    var inverse = part.transform.worldToLocalMatrix;
+                    var local = new Ray(inverse.MultiplyPoint3x4(aim.origin), inverse.MultiplyVector(aim.direction));
+                    if (!part.localBounds.IntersectRay(local, out float entry)) continue;
+                    float depth = Vector3.Distance(aim.origin, part.transform.TransformPoint(local.GetPoint(entry)));
+                    if (depth >= distance) continue;
+                    victim = candidate;
+                    closest = part.transform;
+                    distance = depth;
+                }
             }
             if (melee && !closest && hitSurface)
                 PlayImpact(aim.GetPoint(distance), "Audio/MeleeContact");
             if (!closest) return false;
 
             // The ragdoll still drives the visible parts. Contact is audio-only after death.
-            if (Health.Dead)
+            if (victim.Health.Dead)
             {
                 PlayImpact(aim.GetPoint(distance), "Audio/KnifeHit");
                 return true;
             }
-            var skull = Cashier.transform.Find("Torso/Head");
-            bool rear = ActorHealth.FromBehind(-mover.forward, aim.origin - mover.position);
-            Health.Hit(kind, rear, closest.IsChildOf(skull));
-            Cashier.PlayHitGrunt();
-            FlashHit();
+            var skull = victim.Head;
+            bool rear = ActorHealth.FromBehind(-victim.Pivot.forward, aim.origin - victim.Pivot.position);
+            victim.Health.Hit(kind, rear, closest.IsChildOf(skull));
+            victim.Actor.PlayHitGrunt();
+            WitnessEvent(victim.Head.position);
+            FlashHit(victim);
             if (kind == StrikeKind.Swing || kind == StrikeKind.Stab)
             {
-                PlayImpact(aim.GetPoint(distance), Health.Dead ? "Audio/BackstabKill" : "Audio/KnifeHit");
+                PlayImpact(aim.GetPoint(distance), victim.Health.Dead ? "Audio/BackstabKill" : "Audio/KnifeHit");
             }
-            if (!Health.Dead)
+            if (!victim.Health.Dead)
             {
                 // Taking damage is itself a stimulus, even outside the sight cone.
-                Cashier.Attacked();
+                victim.Alarm();
                 return true;
             }
             if (kind == StrikeKind.Bullet)
@@ -87,12 +89,15 @@ namespace RobAndRepeat
                 if (cue.clip) cue.Play();
                 Destroy(cue, cue.clip ? cue.clip.length : 0f);
             }
-            if (carrying) bundles[placed].position = pickupFrom;
-            carrying = false;
-            cashierBody.enabled = false;
-            var ragdoll = mover.gameObject.AddComponent<CashierRagdoll>();
+            if (victim.Actor==Cashier)
+            {
+                if (carrying) bundles[placed].position = pickupFrom;
+                carrying = false;
+            }
+            victim.Body.enabled = false;
+            var ragdoll = victim.Pivot.gameObject.AddComponent<CashierRagdoll>();
             var controller = transform.GetComponentInParent<CharacterController>();
-            ragdoll.Fall(Cashier.transform, controller, aim.direction * 1.6f);
+            ragdoll.Fall(victim.Actor.transform, controller, aim.direction * 1.6f);
             return true;
         }
 
@@ -104,21 +109,24 @@ namespace RobAndRepeat
             Destroy(impact.gameObject, impact.clip ? impact.clip.length : 0f);
         }
 
-        void FlashHit()
+        void FlashHit(Witness victim)
         {
             hitTint ??= new MaterialPropertyBlock();
             hitTint.SetColor("_BaseColor", new Color(1, .055f, .035f));
             hitTint.SetColor("_EmissionColor", new Color(.62f, .012f, .006f));
-            foreach (var part in hitParts) part.SetPropertyBlock(hitTint);
-            flashRemaining = .12f;
+            foreach (var part in victim.Parts) part.SetPropertyBlock(hitTint);
+            victim.Flash = .12f;
         }
 
         void UpdateFlash()
         {
-            if (flashRemaining <= 0) return;
-            flashRemaining -= Time.deltaTime;
-            if (flashRemaining <= 0)
-                foreach (var part in hitParts) part.SetPropertyBlock(null);
+            foreach (var victim in Witnesses)
+            {
+                if (victim.Flash<=0) continue;
+                victim.Flash-=Time.deltaTime;
+                if (victim.Flash<=0)
+                    foreach (var part in victim.Parts) part.SetPropertyBlock(null);
+            }
         }
     }
 }

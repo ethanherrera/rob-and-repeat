@@ -25,7 +25,6 @@ namespace RobAndRepeat
         int readyFrames;
         int lastRenderFrame = -1;
         GUIStyle label;
-        readonly InteractionUI controls = new();
         AsyncOperation load;
         bool home;
         float departed;
@@ -66,15 +65,19 @@ namespace RobAndRepeat
             if (Loading) return;
             home = toGarage;
             departed = Time.unscaledTime;
-            string destination = home ? "Garage" : "Prototype";
+            load = LoadScene(home ? "Garage" : "Prototype");
+            if (load != null) load.allowSceneActivation = false;
+        }
+
+        internal static AsyncOperation LoadScene(string destination)
+        {
 #if UNITY_EDITOR
             // A running Editor can retain the old scene list after a workspace update.
-            load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+            return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
                 $"Assets/Scenes/{destination}.unity", new LoadSceneParameters(LoadSceneMode.Single));
 #else
-            load = SceneManager.LoadSceneAsync(destination);
+            return SceneManager.LoadSceneAsync(destination);
 #endif
-            if (load != null) load.allowSceneActivation = false;
         }
 
         internal void Tick()
@@ -139,8 +142,8 @@ namespace RobAndRepeat
             Color previous = GUI.color;
             float alpha = Mathf.SmoothStep(0,1,t/.32f)*Mathf.SmoothStep(0,1,(2.6f-t)/.46f);
             GUI.color = new Color(1,1,1,alpha);
-            float x = 49-w-18*(1-alpha), y = h-188;
-            GUI.DrawTexture(new Rect(-w,h-320,2*w,320),fade,ScaleMode.StretchToFill,true,0,
+            float x = 49-w-18*(1-alpha), y = h-282;
+            GUI.DrawTexture(new Rect(-w,h-414,2*w,414),fade,ScaleMode.StretchToFill,true,0,
                 Tint(new Color(.01f,.04f,.04f,.81f)),0,0);
             GUI.DrawTexture(new Rect(x,y,94,10),stripes);
             Text(new Rect(x,y+20,540,30),garage ? "B A C K   A T   T H E   H I D E O U T" : "J O B   S T A R T E D",bold,18,Yellow);
@@ -163,14 +166,19 @@ namespace RobAndRepeat
             Text(new Rect(-205,y+17,475,32),description,body,22,Paper);
         }
 
-        bool Button(Rect r,string key,string title,bool primary)
+        internal void DrawExitWarning(Robbery ui,bool garage, System.Action cancel, System.Action confirm)
         {
-            controls.Button(r,key,title,primary ? Yellow : Slate,r.Contains(Event.current.mousePosition),
-                light:primary,center:true);
-            return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            Box(-312,-177,624,354,Dark,10);
+            GUI.DrawTexture(new Rect(-277,-143,74,9),stripes);
+            Text(new Rect(-278,-126,556,77),garage ? "LEAVE THE GARAGE?" : "LEAVE THE JOB?",display,58,Paper);
+            Text(new Rect(-276,-42,552,38),"You left something on the ground.",bold,23,Robbery.Coral);
+            Text(new Rect(-276,3,552,38),"Anything you leave behind will be discarded.",body,22,Paper);
+            Box(-276,65,552,1,Slate);
+            if (ui.ActionButton(new Rect(-276,84,212,60),"ESC","Stay here",Slate)) cancel();
+            else if (ui.ActionButton(new Rect(-48,84,324,60),"ENTER","Discard and leave",Yellow,true)) confirm();
         }
 
-        internal void DrawBrief(float w,float h,System.Action cancel)
+        internal void DrawBrief(Robbery ui,float w,float h,System.Action cancel,System.Action start)
         {
             Box(-w,-h,2*w,2*h,new Color(.01f,.04f,.04f,.86f));
             Box(-299,-274,598,548,Dark,10);
@@ -184,8 +192,8 @@ namespace RobAndRepeat
             Box(-246,58,2,19,Slate);
             Step(82,"E S C A P E","Reach the yellow marker outside the shop.",true);
             Box(-267,153,534,1,Slate);
-            if (Button(new Rect(-267,179,190,62),"ESC","Stay here",false)) cancel();
-            if (Button(new Rect(-61,179,328,62),"ENTER","Start job",true)) Begin(false);
+            if (ui.ActionButton(new Rect(-267,179,190,62),"ESC","Stay here",Slate)) cancel();
+            if (ui.ActionButton(new Rect(-61,179,328,62),"ENTER","Start job",Yellow,true)) start();
         }
     }
 }

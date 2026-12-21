@@ -25,3 +25,17 @@ rsvg-convert ArtSource/Garage/Banana/BananaDesktop.svg -o ArtSource/Garage/Banan
 blender -b -t 4 --factory-startup --python-exit-code 1 -P ArtSource/Garage/Banana/build_banana.py
 blender -b -t 6 --factory-startup --python-exit-code 1 -P ArtSource/Garage/Banana/preview.py
 ```
+
+## In-game storefront
+
+The garage instantiates the FBX and its desktop texture from Assets/Resources.
+Aim at the monitor and press E to open the single Robme listing. Click Buy now
+or press Enter to deliver an empty duffle to the stash. Esc closes the page.
+The $500 price, free replacement, available cash and delivery checks are owned
+by GarageInventory. Save progress at the Royale typewriter.
+
+To refresh the static UI artwork from the reference page, run
+`python3 ArtSource/Garage/Banana/shop_ui.py /path/to/chromium` from the project
+root using Chromium or its headless shell. The generated RobmeShop.png under
+Assets/Resources/JobUI intentionally looks dark outside the linear Unity canvas.
+Leave space for the runtime balance, price, feedback and button.

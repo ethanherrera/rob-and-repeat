@@ -1,0 +1,278 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RobAndRepeat
+{
+    public sealed partial class Robbery
+    {
+        [SerializeField] bool titleScreen;
+        Texture2D titleArt, titleShade;
+        bool choosingSave, confirmingLeave, changingScene;
+        int menuIndex, optionIndex;
+        enum MenuChoice { NewGame, LoadGame, Settings, Controls, Quit, Resume, MainMenu }
+        MenuChoice[] titleChoices;
+        static readonly MenuChoice[] PauseChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.MainMenu};
+        static string MenuLabel(MenuChoice choice) => choice switch
+        {
+            MenuChoice.NewGame => "NEW GAME",
+            MenuChoice.LoadGame => "LOAD GAME",
+            MenuChoice.Quit => "QUIT GAME",
+            MenuChoice.MainMenu => "Main Menu",
+            MenuChoice.Resume => "Resume",
+            MenuChoice.Settings => "Settings",
+            _ => "Controls"
+        };
+        static readonly Rect CancelLeave = new(-262,45,214,60);
+        static readonly Rect AcceptLeave = new(-32,45,294,60);
+        static readonly Rect LoadBack = new(-334,213,668,60);
+        Rect OptionsBack => controlsOpen ? new Rect(-365,269,730,64) : new Rect(-235,270,470,61);
+
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+        static void SetPlayModeStart()
+        {
+            if (!Application.isBatchMode) UnityEditor.EditorApplication.update += ApplyPlayModeStart;
+        }
+
+        static void ApplyPlayModeStart()
+        {
+            if (UnityEditor.EditorApplication.isUpdating || UnityEditor.EditorApplication.isCompiling) return;
+            UnityEditor.EditorApplication.update -= ApplyPlayModeStart;
+            if (UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                UnityEditor.EditorApplication.playModeStateChanged += SetStartAfterPlay;
+                return;
+            }
+            var start = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.SceneAsset>("Assets/Scenes/MainMenu.unity");
+            if (start) UnityEditor.SceneManagement.EditorSceneManager.playModeStartScene = start;
+        }
+
+        static void SetStartAfterPlay(UnityEditor.PlayModeStateChange state)
+        {
+            if (state != UnityEditor.PlayModeStateChange.EnteredEditMode) return;
+            UnityEditor.EditorApplication.playModeStateChanged -= SetStartAfterPlay;
+            SetPlayModeStart();
+        }
+#endif
+
+        void OpenTitle()
+        {
+            Time.timeScale = 1;
+            hasFocus = Application.isFocused;
+            ApplyCursor();
+            changingScene = choosingSave = false;
+            ResetPauseMenu();
+            GameSession.Reattach(null);
+            RefreshSlots();
+            titleChoices = System.Array.Exists(slots,s => s.Data != null)
+                ? new[]{MenuChoice.NewGame,MenuChoice.LoadGame,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.Quit}
+                : new[]{MenuChoice.NewGame,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.Quit};
+            titleArt = Resources.Load<Texture2D>("JobUI/MainMenu");
+            titleShade = new Texture2D(128,1,TextureFormat.RGBA32,false) {wrapMode=TextureWrapMode.Clamp};
+            for (int x=0;x<128;x++)
+                titleShade.SetPixel(x,0,new Color(.008f,.014f,.016f,Mathf.Min(.988f,1-Mathf.Pow(Mathf.SmoothStep(0,1,(x-13)/74f),1.75f))));
+            titleShade.Apply(false,true);
+        }
+
+        void ResetPauseMenu()
+        {
+            menuIndex = optionIndex = 0;
+            settingsOpen = controlsOpen = confirmingLeave = false;
+            pressedButton = null;
+        }
+
+        static bool Enter(Keyboard key) => key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame;
+        static int StepMenu(Keyboard key,int index,int count)
+        {
+            if (key.upArrowKey.wasPressedThisFrame || key.tabKey.wasPressedThisFrame && key.shiftKey.isPressed)
+                return (index+count-1)%count;
+            if (key.downArrowKey.wasPressedThisFrame || key.tabKey.wasPressedThisFrame) return (index+1)%count;
+            return index;
+        }
+
+        bool MenuClick(Rect rect,Mouse mouse)
+        {
+            if (!rect.Contains(menuPointer)) return false;
+            if (mouse.leftButton.wasPressedThisFrame) pressedButton = rect;
+            return mouse.leftButton.wasReleasedThisFrame && pressedButton == rect;
+        }
+
+        Rect ChoiceArea(int i) => titleScreen
+            ? new Rect(-623,-30+i*62+(i==titleChoices.Length-1 ? 12 : 0),326,58)
+            : new Rect(-262,-68+i*70,524,58);
+
+        void UpdateTitle(Keyboard key,Mouse mouse)
+        {
+            if (!choosingSave) { UpdatePauseMenu(key,mouse); return; }
+            if (key.escapeKey.wasPressedThisFrame || MenuClick(LoadBack,mouse))
+            {
+                choosingSave=false;
+                return;
+            }
+            int next = StepMenu(key,slotIndex,slots.Length);
+            if (next != slotIndex)
+            {
+                for (int i=0;i<slots.Length && slots[next].Data==null;i++) next=StepMenu(key,next,slots.Length);
+                slotIndex=next;
+            }
+            for (int i=0;i<slots.Length;i++)
+            {
+                if (slots[i].Data==null) continue;
+                var rect=SlotArea(i);
+                if (rect.Contains(menuPointer) && mouse.delta.ReadValue()!=Vector2.zero) slotIndex=i;
+                if (MenuClick(rect,mouse) || (i==slotIndex && Enter(key)))
+                {
+                    if (GameSession.Saves.TryLoad(slots[i],out var loaded)) StartCareer(loaded);
+                    else
+                    {
+                        RefreshSlots();
+                        SlotFeedback("Save changed. Choose again.",true);
+                    }
+                    return;
+                }
+            }
+        }
+
+        void StartCareer(GameSaveData data)
+        {
+            GameSession.Reattach(data);
+            changingScene = JobTravel.LoadScene("Garage") != null;
+        }
+
+        void UpdatePauseMenu(Keyboard key,Mouse mouse)
+        {
+            if (confirmingLeave)
+            {
+                if (key.escapeKey.wasPressedThisFrame || MenuClick(CancelLeave,mouse)) confirmingLeave=false;
+                else if (Enter(key) || MenuClick(AcceptLeave,mouse))
+                {
+                    if (!titleScreen) changingScene = JobTravel.LoadScene("MainMenu") != null;
+                    else
+                    {
+#if UNITY_EDITOR
+                        UnityEditor.EditorApplication.isPlaying = false;
+#else
+                        Application.Quit();
+#endif
+                    }
+                }
+                return;
+            }
+            if (controlsOpen || settingsOpen)
+            {
+                if (settingsOpen) UpdateSettingsSliders(mouse);
+                if (key.escapeKey.wasPressedThisFrame || MenuClick(OptionsBack,mouse) || Enter(key))
+                {
+                    if (settingsOpen) CloseSettings();
+                    controlsOpen=false;
+                }
+                return;
+            }
+            if (!titleScreen && key.escapeKey.wasPressedThisFrame) { SetMode(ScreenMode.Playing); return; }
+            var choices = titleScreen ? titleChoices : PauseChoices;
+            menuIndex = StepMenu(key,menuIndex,choices.Length);
+            for (int i=0;i<choices.Length;i++)
+            {
+                var rect = ChoiceArea(i);
+                if (rect.Contains(menuPointer) && mouse.delta.ReadValue()!=Vector2.zero) menuIndex=i;
+                if (!MenuClick(rect,mouse) && !(i==menuIndex && Enter(key))) continue;
+                menuIndex=i;
+                pressedButton=null;
+                if (menuClick && choices[i]!=MenuChoice.Resume) menuClick.Play();
+                switch (choices[i])
+                {
+                    case MenuChoice.NewGame: StartCareer(GameSaveData.NewCareer()); break;
+                    case MenuChoice.LoadGame:
+                        RefreshSlots();
+                        slotIndex = Mathf.Max(0,System.Array.FindIndex(slots,s=>s.Data!=null));
+                        loadingSlots = choosingSave = true;
+                        saveNoticeUntil=0;
+                        break;
+                    case MenuChoice.Resume: SetMode(ScreenMode.Playing); break;
+                    case MenuChoice.Settings: settingsOpen=true; optionIndex=0; break;
+                    case MenuChoice.Controls: controlsOpen=true; break;
+                    case MenuChoice.Quit:
+                    case MenuChoice.MainMenu: confirmingLeave=true; break;
+                }
+                return;
+            }
+        }
+
+        void DrawTitle(float w,float h)
+        {
+            var tint = GUI.color;
+            GUI.color = new Color(.62f,.62f,.62f,1);
+            GUI.DrawTexture(new Rect(-w,-h,2*w,2*h),titleArt,ScaleMode.ScaleAndCrop);
+            GUI.color = tint;
+            GUI.DrawTexture(new Rect(-w,-h,2*w,2*h),titleShade);
+            var prior=GUI.matrix;
+            GUI.matrix=prior*Matrix4x4.Translate(new Vector3(-612,-301,0))*Matrix4x4.Rotate(Quaternion.Euler(0,0,-4));
+            Text(0,-32,247,165,"ROB",136,Paper,Left,headline);
+            Text(199,6,90,118,"&",91,Paper,Left,headline);
+            GUI.DrawTexture(new Rect(274,84,74,14),stripes);
+            Text(-15,76,510,165,"REPEAT",136,Yellow,Left,headline);
+            GUI.matrix=prior;
+            for (int i=0;i<titleChoices.Length;i++)
+            {
+                var rect=ChoiceArea(i);
+                bool active=menuIndex==i;
+                if(active)
+                {
+                    var skew=Matrix4x4.identity;
+                    skew.m01=-.17f;
+                    GUI.matrix=prior*Matrix4x4.Translate(new Vector3(rect.x+10,rect.y,0))*skew;
+                    Panel(0,0,rect.width-10,rect.height,Yellow);
+                    GUI.matrix=prior;
+                    Text(rect.xMax-56,rect.y-2,40,58,">",32,Dark,TextAnchor.MiddleCenter,heavy);
+                }
+                Text(rect.x+22,rect.y,270,rect.height,MenuLabel(titleChoices[i]).ToUpperInvariant(),33,active?Dark:Paper,Left,headline);
+            }
+            Key(-606,351,"↑"); Key(-567,351,"↓");
+            Text(-523,332,100,38,"Navigate",18,Paper,Left);
+            Key(-420,351,"ENTER");
+            Text(-337,332,110,38,"Select",18,Paper,Left);
+            if (choosingSave || settingsOpen || controlsOpen || confirmingLeave)
+                Panel(-w,-h,2*w,2*h,new Color(.02f,.06f,.07f,.83f));
+            if (choosingSave)
+            {
+                Card(-370,-307,740,614);
+                GUI.DrawTexture(new Rect(-334,-271,74,9),stripes);
+                Text(-334,-253,655,83,"LOAD GAME",62,Paper,Left,headline);
+                for(int i=0;i<slots.Length;i++) DrawSlotRow(i);
+                controls.Button(LoadBack,"ESC","Back",Slate,LoadBack.Contains(menuPointer),center:true);
+                if(Time.unscaledTime<saveNoticeUntil) Text(-310,310,620,45,slotNotice,21,Coral);
+            }
+            else if (settingsOpen || controlsOpen) DrawPause();
+            else if (confirmingLeave) DrawLeaveConfirmation();
+        }
+
+        void DrawOptionsBack() => controls.Button(OptionsBack,"ESC",titleScreen?"Back":"Back to pause",
+            Slate,OptionsBack.Contains(menuPointer),center:true);
+
+        void DrawPauseChoices()
+        {
+            Card(-300,-235,600,470);
+            float width=garage?100:162;
+            Panel(-262,-201,width,34,Yellow,4);
+            Text(-262,-201,width,34,garage?"GARAGE":"CORNER SHOP",17,Dark,TextAnchor.MiddleCenter,heavy);
+            Text(-262,-158,524,76,"PAUSED",62,Paper,Left,headline);
+            for(int i=0;i<PauseChoices.Length;i++)
+                controls.Button(ChoiceArea(i),i==0?"ESC":null,MenuLabel(PauseChoices[i]),menuIndex==i?Yellow:Slate,
+                    false,light:menuIndex==i,center:true);
+            if (!confirmingLeave) return;
+            Panel(-Screen.width/UiScale,-Screen.height/UiScale,2*Screen.width/UiScale,2*Screen.height/UiScale,new Color(.02f,.06f,.07f,.88f));
+            DrawLeaveConfirmation();
+        }
+
+        void DrawLeaveConfirmation()
+        {
+            Card(-300,-143,600,286);
+            GUI.DrawTexture(new Rect(-262,-108,74,9),stripes);
+            Text(-262,-93,532,72,titleScreen?"QUIT GAME?":"RETURN TO MAIN MENU?",55,Paper,Left,headline);
+            Text(-262,-15,524,40,titleScreen?"Are you sure you want to quit?":"You’ll lose any progress since your last save.",22,Paper,Left);
+            controls.Button(CancelLeave,"ESC","Cancel",Slate,CancelLeave.Contains(menuPointer),center:true);
+            controls.Button(AcceptLeave,"ENTER",titleScreen?"Quit Game":"Main Menu",Coral,
+                AcceptLeave.Contains(menuPointer),light:true,center:true);
+        }
+    }
+}

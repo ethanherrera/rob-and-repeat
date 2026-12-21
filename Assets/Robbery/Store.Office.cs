@@ -14,12 +14,12 @@ namespace RobAndRepeat
 
         void BuildOffice()
         {
-            var room = Instantiate(Resources.Load<GameObject>("BackOfficeLarge"), root, false).transform;
+            var room = Instantiate(Resources.Load<GameObject>("BackOffice"), root, false).transform;
             room.position = new Vector3(4.08f,0,4.9f);
-            var safe = Instantiate(Resources.Load<GameObject>("SafeLarge"), room, false).transform;
-            safe.position = new Vector3(5.1f,0,7.98f);
+            var safe = Instantiate(Resources.Load<GameObject>("SafeSmall"), room, false).transform;
+            safe.position = new Vector3(5.1f,.45f,7.98f);
             foreach (string part in new[]{"LeftWall","RightWall","BackWall","Desk","SwivelChair",
-                "FilingCabinet","StockRack","Radiator","WallShelves","CCTVMonitor","WindowBlinds"})
+                "FilingCabinet","StockRack","Radiator","WallShelves","CCTVMonitor","WindowBlinds","SafeStand"})
                 room.Find(part).gameObject.AddComponent<BoxCollider>();
 
             Block("Office ceiling",4.08f,3.35f,6.7f,3.8f,.1f,3.6f);
@@ -28,16 +28,15 @@ namespace RobAndRepeat
             Block("Lintel",4.08f,2.77f,4.85f,1,1.06f,.1f);
             staffDoor = Hinged(room.Find("StaffDoor"),4.08f,1.13f,4.86f,.976f,2.22f,.08f);
             staffDoorSound = SpatialSound.Attach(staffDoor.gameObject, "Audio/OfficeDoorOpen");
-            safeDoor = Hinged(safe.Find("Door"),5.12f,.47f,7.64f,.75f,.78f,.13f);
+            safeDoor = Hinged(safe.Find("Door"),5.12f,.764f,7.69f,.60f,.512f,.133f);
             safeDoorSound = SpatialSound.Attach(safeDoor.gameObject, "Audio/SafeDoorOpen");
-            Block("Safe back",5.1f,.45f,8.27f,.79f,.9f,.06f);
+            Block("Safe back",5.1f,.764f,8.212f,.62f,.572f,.066f);
             foreach (int side in new[]{-1,1})
             {
-                Block("Safe side",5.1f+side*.36f,.45f,7.98f,.07f,.9f,.64f);
-                Block("Safe panel",5.1f,.45f+side*.41f,7.98f,.79f,.08f,.64f);
+                Block("Safe side",5.1f+side*.28f,.764f,7.96f,.06f,.572f,.49f);
+                Block("Safe panel",5.1f,.764f+side*.253f,7.96f,.62f,.066f,.49f);
             }
-            safe.Find("Shelf").gameObject.AddComponent<BoxCollider>();
-            safeCash = Block("Safe cash",5.1f,.63f,7.805f,.4f,.28f,.21f);
+            safeCash = Block("Safe cash",5.1f,.685f,7.91f,.37f,.276f,.22f);
             safeCash.isTrigger = true;
             var lamp = new GameObject("Office light").AddComponent<Light>();
             lamp.transform.SetParent(room,false);
@@ -54,7 +53,7 @@ namespace RobAndRepeat
             for (int i=0; i<safeRemaining; i++)
             {
                 var stack = Instantiate(bundles[i], root, true);
-                stack.position = new Vector3(5.1f + (i%2 == 0 ? -.095f : .095f),.525f+.069f*(i/2),7.81f);
+                stack.position = new Vector3(5.1f + (i%2 == 0 ? -.095f : .095f),.582f+.069f*(i/2),7.91f);
                 safeBundles[i] = stack;
             }
         }
@@ -97,7 +96,11 @@ namespace RobAndRepeat
                 {
                     staffOpen = !staffOpen;
                     if (staffDoorSound.clip) staffDoorSound.Play();
-                    if (staffOpen) AlarmCashier();
+                    if (staffOpen)
+                    {
+                        AlarmCashier();
+                        WitnessEvent(staffDoor.bounds.center);
+                    }
                 }
                 return staffOpen ? OfficeTarget.CloseDoor : OfficeTarget.OpenDoor;
             }

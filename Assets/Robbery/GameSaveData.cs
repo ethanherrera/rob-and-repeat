@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace RobAndRepeat
+{
+    [Serializable]
+    public sealed class FloorItem
+    {
+        public ItemInstance item;
+        public Vector3 position;
+        public Quaternion rotation;
+    }
+
+    [Serializable]
+    public sealed class GameSaveData
+    {
+        public const int CurrentVersion = 1;
+        public int formatVersion;
+        public string careerId, gameVersion, savedUtc;
+        public GarageInventory inventory;
+        public List<FloorItem> garageDrops;
+        public ItemInstance slot1, slot2;
+        public bool spareIssued;
+
+        public static GameSaveData NewCareer()
+        {
+            var data = new GameSaveData {
+                formatVersion = CurrentVersion, careerId = Guid.NewGuid().ToString("D"),
+                inventory = new GarageInventory(), garageDrops = new List<FloorItem>(),
+                spareIssued = true
+            };
+            WeaponLoadout.Seed(data);
+            data.inventory.pack.AddDuffle(0);
+            data.inventory.stash.AddDuffle(0);
+            return data;
+        }
+
+        internal void IssueSpare()
+        {
+            if (!spareIssued) spareIssued = inventory.stash.AddDuffle(0);
+        }
+    }
+
+    public static class SaveValidator
+    {
+        public static bool Valid(GameSaveData data)
+        {
+            var seen = new HashSet<Guid>();
+            if (data == null || data.formatVersion != GameSaveData.CurrentVersion ||
+                !ItemInstance.Unique(data.careerId,seen) ||
+                !WeaponLoadout.ValidPair(data.slot1,data.slot2,seen) ||
+                data.inventory?.pack?.Valid(false,seen) != true ||
+                data.inventory.stash?.Valid(true,seen) != true || data.garageDrops == null) return false;
+            foreach (var drop in data.garageDrops)
+            {
+                if (drop?.item?.Valid(seen) != true) return false;
+                var p = drop.position;
+                if (!(Mathf.Abs(p.x) <= 3.2f && Mathf.Abs(p.z) <= 3.8f && p.y >= 0 && p.y <= 3.6f &&
+                    Mathf.Abs(Quaternion.Dot(drop.rotation,drop.rotation)-1) < .001f)) return false;
+            }
+            return true;
+        }
+    }
+}

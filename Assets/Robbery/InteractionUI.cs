@@ -31,10 +31,14 @@ namespace RobAndRepeat
 
         internal void Key(float x,float y,string key,bool dark=false,bool danger=false)
         {
-            int w=KeyWidth(key);
-            Panel(x,y-13,w,32,new Color(0,0,0,.4f),5);
-            Panel(x,y-16,w,32,dark ? Dark : danger ? Coral : Paper,5);
-            GUI.Label(new Rect(x,y-16,w,32),key,Style(heavy,17,dark ? Paper : Dark,TextAnchor.MiddleCenter));
+            Keycap(new Rect(x,y-16,KeyWidth(key),32),key,dark ? Dark : danger ? Coral : Paper,dark ? Paper : Dark,17);
+        }
+
+        internal void Keycap(Rect rect,string key,Color face,Color ink,int size)
+        {
+            Panel(rect.x,rect.y+3,rect.width,rect.height,new Color(0,0,0,.4f),5);
+            Panel(rect.x,rect.y,rect.width,rect.height,face,5);
+            GUI.Label(rect,key,Style(heavy,size,ink,TextAnchor.MiddleCenter));
         }
 
         internal void Hint(float x,float y,string key,string title,bool danger=false,int size=21)
@@ -102,12 +106,11 @@ namespace RobAndRepeat
             GUI.Label(new Rect(x,y,size,size),"+",Style(body,24,new Color(1,1,1,.18f),TextAnchor.MiddleCenter));
         }
 
-        internal static void UpdatePointer(ref Vector2 menuPointer,UnityEngine.InputSystem.Mouse mouse,float scale,bool allowMotion)
+        internal static void UpdatePointer(ref Vector2 menuPointer,UnityEngine.InputSystem.Mouse mouse,float scale,bool allowMotion,float sensitivity)
         {
             if (allowMotion)
             {
                 Vector2 delta=mouse.delta.ReadValue();
-                const float sensitivity = 1.5f;
                 menuPointer+=new Vector2(delta.x,-delta.y)*(sensitivity/scale);
             }
             var limit=new Vector2(Screen.width,Screen.height)/(2*scale);
