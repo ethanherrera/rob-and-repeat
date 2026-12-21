@@ -102,11 +102,8 @@ namespace RobAndRepeat
                 if (pressed)
                 {
                     staffOpen = !staffOpen;
-                    if (staffOpen)
-                    {
-                        if (staffDoorSound.clip) staffDoorSound.Play();
-                        AlarmCashier();
-                    }
+                    if (staffDoorSound.clip) staffDoorSound.Play();
+                    if (staffOpen) AlarmCashier();
                 }
                 return staffOpen ? OfficeTarget.CloseDoor : OfficeTarget.OpenDoor;
             }
@@ -115,7 +112,7 @@ namespace RobAndRepeat
                 if (pressed)
                 {
                     safeOpen = !safeOpen;
-                    if (safeOpen && safeDoorSound.clip) safeDoorSound.Play();
+                    if (safeDoorSound.clip) safeDoorSound.Play();
                 }
                 return safeOpen ? OfficeTarget.CloseSafe : OfficeTarget.OpenSafe;
             }
