@@ -59,18 +59,20 @@ namespace RobAndRepeat
             Health.Hit(kind, rear, closest.IsChildOf(skull));
             Cashier.PlayHitGrunt();
             FlashHit();
+            if (kind == StrikeKind.Swing || kind == StrikeKind.Stab)
+            {
+                bool backstabKill = kind == StrikeKind.Stab && rear && Health.Dead;
+                var impact = SpatialSound.Attach(new GameObject("Knife impact"),
+                    backstabKill ? "Audio/BackstabKill" : "Audio/KnifeHit");
+                impact.transform.position = aim.GetPoint(distance);
+                if (impact.clip) impact.Play();
+                Destroy(impact.gameObject, impact.clip ? impact.clip.length : 0f);
+            }
             if (!Health.Dead)
             {
                 // Taking damage is itself a stimulus, even outside the sight cone.
                 Cashier.Attacked();
                 return true;
-            }
-            if (kind == StrikeKind.Stab && rear)
-            {
-                var impact = SpatialSound.Attach(new GameObject("Backstab impact"), "Audio/BackstabKill");
-                impact.transform.position = aim.GetPoint(distance);
-                if (impact.clip) impact.Play();
-                Destroy(impact.gameObject, impact.clip ? impact.clip.length : 0f);
             }
             if (carrying) bundles[placed].position = pickupFrom;
             carrying = false;
