@@ -14,6 +14,9 @@ Press Space to jump onto the counter. Tap C to toggle crouch. Crouching
 slows movement and cancels sprint. With room overhead, tap Shift while moving
 forward to stand and sprint, or press Space to stand and jump.
 
+The kitchen knife is always equipped. Left-click for alternating swings or
+right-click for a stab. Both are visual only. Inventory controls are unchanged.
+
 Aim at the front of the register and press E to open it. Once the drawer
 is fully out, aim down at the cash or the top of the tray and hold E to
 take one $100 stack every 0.75 seconds. Release E or look away to stop. Six of the eight stacks fill the backpack.
@@ -47,6 +50,9 @@ Keep editable Blender files outside `Assets` and export FBX models into
 `Assets` so Unity can import them without Blender installed. Git LFS tracks
 both formats. To regenerate the store model from the repository root, run
 `blender -b -t 2 -P ArtSource/store.py`. This replaces the exported FBX.
+Run `blender -b -t 2 -P ArtSource/grip.py` to rebuild the right glove and sleeve.
+In Play Mode, select Knife View under the camera to adjust Grip Position
+and Grip Angles. Copy preferred values into KnifeView.cs to keep them.
 
 ## Check the project
 
