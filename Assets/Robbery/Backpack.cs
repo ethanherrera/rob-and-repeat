@@ -113,14 +113,17 @@ namespace RobAndRepeat
         ItemInstance At(int index) => index >= 0 && index < items.Count && items[index].IsDuffle ? items[index] : null;
         public bool IsDuffle(int index) => At(index) != null;
         public int StoredAt(int index) => At(index)?.Cash ?? 0;
+        public bool CanDeposit(int source,int target) =>
+            IsCash(source) && IsDuffle(target) && items[target].Free>=items[source].Cash;
+
         public bool HasDuffle => items.Exists(item => item.IsDuffle);
         public bool CanPack => PreferredDuffle() != null || FindSpace(out _);
 
-        ItemInstance PreferredDuffle(int amount=StackValue)
+        ItemInstance PreferredDuffle(int amount=StackValue, bool mostRoom=false)
         {
             ItemInstance best = null;
             foreach (var bag in items)
-                if (bag.IsDuffle && bag.Free >= amount && (best == null || bag.Cash > best.Cash))
+                if (bag.IsDuffle && bag.Free >= amount && (best == null || (mostRoom ? bag.Free > best.Free : bag.Cash > best.Cash)))
                     best = bag;
             return best;
         }
@@ -129,7 +132,7 @@ namespace RobAndRepeat
         {
             if (!IsCash(source)) return false;
             var stack=items[source];
-            var target = destination.HasValue ? At(destination.Value) : PreferredDuffle(stack.Cash);
+            var target = destination.HasValue ? At(destination.Value) : PreferredDuffle(stack.Cash,mostRoom:true);
             if (target == null || target.Free < stack.Cash) return false;
             Discard(source);
             Deposit(target,stack);

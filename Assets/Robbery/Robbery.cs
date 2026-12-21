@@ -27,9 +27,9 @@ namespace RobAndRepeat
         // Tick runs only during active shop play. The receipt retains this scene's final time.
         double robberySeconds;
         int JobHaul => bag.Value - startingCash;
-        bool busted;
         AudioSource bustedPolice;
-        JobGrade ResultGrade => new(JobHaul,store.PotentialLoot,busted ? JobOutcome.Busted : JobOutcome.Escaped);
+        bool Busted => store && store.Arrest.Busted;
+        JobGrade ResultGrade => new(JobHaul,store.PotentialLoot,Busted ? JobOutcome.Busted : JobOutcome.Escaped);
         DroppedItem pickup;
         string inventoryNotice;
         float noticeUntil;
@@ -310,16 +310,17 @@ namespace RobAndRepeat
             if (store && mode == ScreenMode.Playing && hasFocus)
             {
                 store.ObserveWeapon(weapons.HasGunEquipped, WeaponPosition, Time.deltaTime);
-                if (store.PoliceAlerted)
+                if (Busted)
                 {
-                    // A failed job never commits its working backpack to the career.
-                    busted = true;
-                    bag.DuffleFilled -= PlayDuffleFull;
-                    bag = career.inventory.pack;
-                    bag.DuffleFilled += PlayDuffleFull;
+                    bag.DuffleFilled-=PlayDuffleFull;
+                    bag=career.inventory.pack;
+                    bag.DuffleFilled+=PlayDuffleFull;
                     ShowResults();
                     return;
                 }
+                // Resolve extraction after this frame's detection and arrest checks.
+                if (!store.AtExit(player.transform.position)) waitForExitReentry=false;
+                else if (!waitForExitReentry && !store.ExitBlocked) RequestExit();
             }
             // Match the subtle zoom to the camera's vertical crouch transition.
             float stance = Mathf.InverseLerp(CrouchHeight, StandingHeight, transform.localPosition.y + .18f);
@@ -335,11 +336,19 @@ namespace RobAndRepeat
             var key = Keyboard.current;
             var mouse = Mouse.current;
             if (key == null || mouse == null) return;
+#if UNITY_EDITOR
+            if (store && key.f3Key.wasPressedThisFrame) showTactics=!showTactics;
+#endif
             if (!PointerCaptured)
             {
                 CapturePointer();
                 if (!key.escapeKey.wasPressedThisFrame && !key.tabKey.wasPressedThisFrame) return;
             }
+            HandleInput(key,mouse);
+        }
+
+        void HandleInput(Keyboard key,Mouse mouse)
+        {
             // Advance exactly once for every menu, including nested dialogs and the computer.
             if (titleScreen || mode != ScreenMode.Playing) UpdateMenuPointer(mouse);
             if (titleScreen) { UpdateTitle(key,mouse); return; }
@@ -382,32 +391,30 @@ namespace RobAndRepeat
             if (mode == ScreenMode.Pause) { UpdatePauseMenu(key,mouse); return; }
             if (mode == ScreenMode.Backpack)
             {
-                if (pendingDiscard >= 0)
+                var command=InventoryInput.Read(key,mouse,pendingDiscard>=0);
+                if (pendingDiscard>=0)
                 {
-                    if (key.escapeKey.wasPressedThisFrame || key.tabKey.wasPressedThisFrame)
-                        pendingDiscard = -1;
-                    else if (key.qKey.wasPressedThisFrame)
-                    {
-                        bag.Discard(pendingDiscard);
-                        pendingDiscard = -1;
-                    }
+                    if (command==InventoryCommand.Confirm) bag.Discard(pendingDiscard);
+                    if (command is InventoryCommand.Confirm or InventoryCommand.Close) pendingDiscard=-1;
                     return;
                 }
-                if (HandleDrag(mouse,key)) return;
-                if (key.rKey.wasPressedThisFrame) { RotateStack(ActiveItem()); return; }
-                if (key.gKey.wasPressedThisFrame || key.eKey.wasPressedThisFrame)
+                if (HandleDrag(mouse,command)) return;
+                switch (command)
                 {
-                    int index = ActiveItem();
-                    if (index < 0) return;
-                    if (key.gKey.wasPressedThisFrame) DropItem(index);
-                    else TransferCash(index);
-                    return;
+                    case InventoryCommand.Close: SetMode(ScreenMode.Playing); break;
+                    case InventoryCommand.Rotate: RotateStack(ActiveItem()); break;
+                    case InventoryCommand.Discard:
+                        pendingDiscard=mouse.rightButton.wasPressedThisFrame ? HoveredStack() : ActiveItem();
+                        break;
+                    case InventoryCommand.Drop:
+                    case InventoryCommand.Transfer:
+                        int index=ActiveItem();
+                        if (index<0) return;
+                        if (command==InventoryCommand.Drop) DropItem(index);
+                        else TransferCash(index);
+                        break;
                 }
-                if (key.qKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
-                {
-                    pendingDiscard = mouse.rightButton.wasPressedThisFrame ? HoveredStack() : ActiveItem();
-                    return;
-                }
+                return;
             }
             if (key.escapeKey.wasPressedThisFrame)
             {
@@ -416,7 +423,7 @@ namespace RobAndRepeat
             }
             if (key.tabKey.wasPressedThisFrame && mode != ScreenMode.Pause)
             {
-                SetMode(mode == ScreenMode.Backpack ? ScreenMode.Playing : ScreenMode.Backpack);
+                SetMode(ScreenMode.Backpack);
                 return;
             }
             if (mode != ScreenMode.Playing) return;
@@ -532,15 +539,13 @@ namespace RobAndRepeat
 
         void ShowResults()
         {
-            if (busted)
+            if (Busted)
             {
-                bustedPolice = SpatialSound.Attach(gameObject,"Audio/BustedPolice");
-                bustedPolice.spatialBlend = 0f;
-                bustedPolice.loop = false;
+                bustedPolice=SpatialSound.Attach(gameObject,"Audio/BustedPolice");
+                bustedPolice.spatialBlend=0;
+                if (bustedPolice.clip) bustedPolice.Play();
             }
-            // Both empty escapes and arrests use the same F-grade cue.
             StartCoroutine(PlayExitMusic());
-            if (bustedPolice) bustedPolice.Play();
             SetMode(ScreenMode.Results);
         }
 
@@ -617,12 +622,6 @@ namespace RobAndRepeat
             warning -= dt;
             var position = player.transform.position;
             if (Mathf.Abs(position.x) < 4.8f && Mathf.Abs(position.z) < 4.8f) enteredShop = true;
-            if (!store.AtExit(position)) waitForExitReentry = false;
-            else if (!waitForExitReentry)
-            {
-                RequestExit();
-                return;
-            }
             var ray = new Ray(transform.position, transform.forward);
             pickup = null;
             if (Physics.Raycast(ray,out var hit,2.35f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))

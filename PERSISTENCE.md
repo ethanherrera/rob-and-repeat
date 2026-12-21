@@ -1,7 +1,8 @@
 # Career persistence
 
 Launch opens the main menu. New Game creates a fresh garage session with a
-duffle in the backpack, a spare in the stash, no money, no drops and fists
+duffle, five lockpicks and five zip ties in the backpack, a spare duffle
+in the stash, no money, no drops and fists
 selected. It never writes a slot. Load Game only appears when a readable slot
 exists. It loads the chosen snapshot in the garage. Returning to the main menu
 requires confirmation and discards unsaved progress.
@@ -25,7 +26,8 @@ session in memory. There is no mid-job resume.
 | Active weapon | Session-only | WeaponLoadout.json maps saved IDs to models, HUD artwork and bindings. Each level starts unarmed in slot 3. Older format 1 saves may contain selectedSlot, which Unity ignores |
 | Garage drops | Persistent | FloorItem stores the item and world pose. Manual saves capture floor items. Confirming departure discards them from the session. Reloading the prior save still restores its snapshot |
 | Unsaved garage changes and successful extractions | Session-only | GameSession carries the current career across scene changes |
-| Shop backpack | Job-only working copy | Robbery copies the pack at entry and commits it to the session on extraction, including empty escapes. BUSTED restores the entry pack and discards all job changes |
+| Police response | Job-only | Only completed reports or direct police observations set Heat. The dispatch clock, witness knowledge, officers and Heat reset with the shop. Ignore the retired heat field in old saves. |
+| Shop backpack | Job-only working copy | Robbery copies the pack at entry and commits it to the session on extraction, including empty escapes. |
 | Exit warning and re-entry guard | Session-only | Cancel keeps all drops. Step off the exit and return to try again |
 | Shop drops, register, safe, civilian awareness, compliance, police calls, grades and timers | Job-only | Rebuilt by the shop scene |
 | Menu selection, notifications, animation and physics velocity | Session-only | Scene controllers reset these on scene load |

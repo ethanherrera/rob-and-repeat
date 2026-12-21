@@ -22,7 +22,6 @@ namespace RobAndRepeat
         public List<FloorItem> garageDrops;
         public ItemInstance slot1, slot2;
         public bool spareIssued;
-
         public static GameSaveData NewCareer()
         {
             var data = new GameSaveData {
@@ -32,6 +31,11 @@ namespace RobAndRepeat
             };
             WeaponLoadout.Seed(data);
             data.inventory.pack.AddDuffle(0);
+            for (int i=0;i<5;i++)
+            {
+                data.inventory.pack.Receive(ItemInstance.Create(ItemDefinition.Lockpick));
+                data.inventory.pack.Receive(ItemInstance.Create(ItemDefinition.ZipTie));
+            }
             data.inventory.stash.AddDuffle(0);
             return data;
         }

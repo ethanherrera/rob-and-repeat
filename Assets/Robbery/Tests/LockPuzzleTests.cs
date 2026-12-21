@@ -20,6 +20,8 @@ namespace RobAndRepeat.Tests
             for (int i=0;i<1000;i++)
             {
                 if (game.Ready && (game.Kind==LockPuzzle.Game.Memory ? game.Light==game.Target : game.Close)==match) return;
+                if (game.Ready && game.Kind!=LockPuzzle.Game.Timing)
+                    game.Move(!match || game.Kind==LockPuzzle.Game.Memory || game.Angle<game.Target?1:-1,.01f);
                 game.Advance(.01f);
             }
             Assert.Fail("Unreachable input window");
@@ -52,6 +54,48 @@ namespace RobAndRepeat.Tests
             Assert.IsTrue(game.Solved);
             Assert.AreEqual(LockPuzzle.Result.None,game.Press(bag));
             Assert.AreEqual(1,bag.PickCount);
+        }
+
+        [Test]
+        public void SweetSpotStaysPutWithoutInputAndClampsAtBothEnds()
+        {
+            var game=new LockPuzzle(LockPuzzle.Game.SweetSpot);
+            game.Advance(1);
+            Assert.AreEqual(0,game.Angle);
+            game.Move(-1,.5f);
+            game.Advance(2);
+            Assert.AreEqual(-55,game.Angle);
+            game.Move(1,3);
+            Assert.AreEqual(125,game.Angle);
+            game.Move(-1,3);
+            Assert.AreEqual(-125,game.Angle);
+        }
+
+        [Test]
+        public void TimingMovesAutomaticallyAndIgnoresSteering()
+        {
+            var game=new LockPuzzle(LockPuzzle.Game.Timing);
+            game.Move(1,1);
+            Assert.AreEqual(-117,game.Angle);
+            game.Advance(1);
+            Assert.Greater(game.Angle,-117);
+        }
+
+        [Test]
+        public void FourDigitMemoryWaitsForInputAndWrapsBothWays()
+        {
+            var game=new LockPuzzle(LockPuzzle.Game.Memory);
+            Assert.AreEqual(4,game.Length);
+            game.Move(1,1);
+            Assert.AreEqual(-1,game.Light);
+            game.Advance(4);
+            game.Advance(8);
+            Assert.AreEqual(0,game.Light);
+            game.Move(-1,.01f);
+            game.Advance(3);
+            Assert.AreEqual(3,game.Light);
+            game.Move(1,.01f);
+            Assert.AreEqual(0,game.Light);
         }
 
         [Test]

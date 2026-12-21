@@ -27,7 +27,7 @@ namespace RobAndRepeat
         static readonly Rect MenuTrack = new(-505,194,470,44);
         static readonly Rect[] Tracks = { MasterTrack, EffectsTrack, MusicTrack, CameraTrack, MenuTrack };
 
-        static readonly string[] NotificationNames={"Downed","Zip-tied","Suspicion & alert","Police calls","Handling cash"};
+        static readonly string[] NotificationNames={"Downed","Zip-tied","Suspicion & alert","Calls to cops","Handling cash"};
         static Rect NotificationRow(int index) => new(35,-234+index*82,470,64);
 
         void ChangeNotification(int index,int step)
@@ -170,15 +170,14 @@ namespace RobAndRepeat
 
         void DrawReceipt()
         {
-            if (busted)
+            if (Busted)
             {
-                Card(-310,-205,620,410);
-                Panel(-270,-163,74,8,Coral);
-                Text(-270,-147,540,104,"BUSTED",88,Coral,Left,headline);
-                Text(-270,-40,540,36,"A witness called the police.",25,Paper,Left,heavy);
-                Text(-270,0,540,36,"You lost this job’s haul.",21,Muted,Left);
-                if (ActionButton(new Rect(-270,94,328,66),"ENTER","Return to garage",Yellow,true)) LeaveResults(true);
-                else if (ActionButton(new Rect(73,94,197,66),"R","Play again",Slate)) LeaveResults(false);
+                Card(-310,-179,620,358);
+                Panel(-267,-139,78,8,Coral);
+                Text(-270,-128,540,106,"BUSTED",90,Coral,Left,headline);
+                Text(-267,-15,545,40,"You were arrested. You lost this job’s haul.",23,Paper,Left,heavy);
+                if (ActionButton(new Rect(-267,68,328,66),"ENTER","Return to garage",Yellow,true)) LeaveResults(true);
+                else if (ActionButton(new Rect(73,68,194,66),"R","Play again",Slate)) LeaveResults(false);
                 return;
             }
             int loose=0,looseCash=0;

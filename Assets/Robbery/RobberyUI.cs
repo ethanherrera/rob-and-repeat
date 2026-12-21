@@ -16,6 +16,10 @@ namespace RobAndRepeat
         internal static readonly Color Slate = new Color32(43,60,62,255);
         const TextAnchor Left = TextAnchor.MiddleLeft, Right = TextAnchor.MiddleRight;
         static float UiScale => Mathf.Min(Screen.width/1440f, Screen.height/810f);
+        internal static string DiscardName(Backpack bag,int index) =>
+            bag.IsTool(index) ? bag.ItemAt(index).ToolLabel.ToUpperInvariant() :
+            bag.IsDuffle(index) ? "DUFFLE AND "+Money(bag.StoredAt(index)) : Money(bag.ItemAt(index).Cash);
+
         internal static string Money(int value) => "$"+value.ToString("N0",CultureInfo.InvariantCulture);
 
         Font body, heavy, headline;
@@ -161,12 +165,42 @@ namespace RobAndRepeat
             GUI.matrix=previous;
         }
 
+#if UNITY_EDITOR
+        bool showTactics;
+        void DrawTactics(float x,float y)
+        {
+            Panel(x,y,405,156,Dark,8);
+            Text(x+12,y+4,380,26,"F3    COP TACTICS     "+store.TeamTarget,16,Yellow,Left,heavy);
+            foreach (var cop in store.patrol)
+            {
+                y+=30;
+                string state=cop.Health.Dead ? "Down" : !cop.Ready ? "Off duty" :
+                    $"{cop.Assignment}   /   sight {(cop.SeesPlayer?"yes":"no")}   /   suspicion {cop.Vision.Suspicion:P0}";
+                Text(x+12,y,380,28,state,17,Paper,Left,heavy);
+                y+=28;
+                if (!cop.Ready) continue;
+                var point=cop.Destination;
+                var p=cop.Profile;
+                string scores=cop.Assignment is Store.Duty.Chase or Store.Duty.Flank ?
+                    $"   Chase {p.chaseScore:F1}   Flank {(cop.Choice.Available?cop.Choice.FlankScore.ToString("F1"):"-")}   {cop.Choice.Remaining:F2}s" : "";
+                Text(x+12,y,380,25,$"Goal {point.x:F1}, {point.z:F1}"+scores,16,Muted,Left);
+            }
+        }
+#endif
         void DrawHud(float halfW,float halfH,float scale)
         {
             if (activeLock!=null) { DrawLock(halfW,halfH); return; }
             if (hasFocus && PointerCaptured) InteractionUI.Crosshair();
             if (store) DrawJobObjective(halfW,halfH,scale);
             DrawBagHud(halfW-40,36-halfH);
+            if (store)
+            {
+#if UNITY_EDITOR
+                if (showTactics) DrawTactics(36-halfW,148-halfH);
+#endif
+                DrawDispatchNotice(halfH-197);
+                DrawArrest(halfH-205);
+            }
             DrawWeaponHud(40-halfW,halfH-118);
             DrawPrompt(InteractionUI.PromptY(halfH));
         }
@@ -242,11 +276,12 @@ namespace RobAndRepeat
         void DrawJobObjective(float halfW,float halfH,float scale)
         {
             markerCount=0;
+            for(int i=0;i<store.patrol.Length;i++) DrawOfficer(scale,store.patrol[i],i);
             for (int i=0;i<store.Witnesses.Length;i++) DrawAwareness(scale,store.Witnesses[i],i);
             var pos=player.transform.position;
             bool outdoors=Mathf.Abs(pos.x)>4.9f || Mathf.Abs(pos.z)>4.9f;
             if (pos.x>=2.18f && pos.x<=5.98f && pos.z>=4.8f && pos.z<=8.6f) outdoors=false;
-            string objective=!enteredShop ? "Enter the corner shop" :
+            string objective=store.ExitBlocked ? "LOSE THE COPS" : !enteredShop ? "Enter the corner shop" :
                 outdoors || JobHaul>0 || taken==store.RegisterStacks ? "Reach the exit in front of the shop" :
                 targetingSafe ? "Take cash" : store.Directed && !store.CashAvailable ?
                 "Wait for the cashier" : !opened ? "Open the register" : "Take cash";
@@ -277,6 +312,11 @@ namespace RobAndRepeat
             {
                 DrawStashCash(x,y+84,career.inventory.stash.Value);
                 y+=84;
+            }
+            if (!garage && store && store.Dispatch.Heat!=Crime.None)
+            {
+                DrawPolice(x,y+88);
+                y+=120;
             }
             DrawToast(x-ToastWidth,y+88);
         }

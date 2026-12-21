@@ -44,7 +44,18 @@ namespace RobAndRepeat
             delay=0;
             Watching=Kind==Game.Memory;
             Light=-1;
-            Angle=Kind==Game.SweetSpot?-125:-117;
+            Angle=Kind==Game.SweetSpot?0:-117;
+        }
+
+        // Sweet Spot uses held input. Memory moves once per key press, including during pin feedback.
+        public void Move(int direction,float dt)
+        {
+            if (Watching || Solved || direction==0) return;
+            int step=direction>0?1:-1;
+            if (Kind==Game.SweetSpot)
+                Angle=Mathf.Clamp(Angle+step*110f*dt,-125f,125f);
+            else if (Kind==Game.Memory)
+                Light=(Light+step+4)%4;
         }
 
         public void Advance(float dt)
@@ -54,7 +65,6 @@ namespace RobAndRepeat
             if (Kind==Game.Memory && delay>0) return;
             clock+=dt;
             if (Kind==Game.Timing) Angle=-117*Mathf.Cos(clock*1.55f);
-            else if (Kind==Game.SweetSpot) Angle=Mathf.PingPong(clock*88,250)-125;
             else if (Watching)
             {
                 float beat=(clock-.5f)/.75f;
@@ -66,7 +76,6 @@ namespace RobAndRepeat
                 }
                 else Light=beat<0 || beat%1>.72f ? -1 : layout[(int)beat];
             }
-            else Light=(int)(clock/.65f)%4;
         }
 
         // A correct intermediate pin is free. The final press spends exactly one.
@@ -90,7 +99,7 @@ namespace RobAndRepeat
                 return bag.PickCount==0 ? Result.Empty : Result.Miss;
             }
             Step++;
-            delay=.25f;
+            delay=Kind==Game.Memory?0f:.25f;
             return Solved ? Result.Unlocked : Result.Set;
         }
     }

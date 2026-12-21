@@ -184,7 +184,7 @@ namespace RobAndRepeat
             int hover=dragging<0 ? HoveredStack() : -1;
             int target=dragging>=0 && bag.IsCash(dragging) ? HoveredStack() : -1;
             bool overDuffle=bag.IsDuffle(target);
-            bool hasRoom=overDuffle && bag.StoredAt(target)+bag.ItemAt(dragging).Cash<=Backpack.DuffleCapacity;
+            bool hasRoom=bag.CanDeposit(dragging,target);
             if (hover>=0 && pendingDiscard<0) selectedItem=hover;
             selectedItem=Mathf.Clamp(selectedItem,0,Mathf.Max(0,bag.Count-1));
             int selected=pendingDiscard>=0 ? pendingDiscard : overDuffle ? target : selectedItem;
@@ -221,7 +221,7 @@ namespace RobAndRepeat
         }
 
         // Use the same device coordinates for picking, previewing and committing a drop.
-        bool HandleDrag(Mouse mouse,Keyboard keyboard)
+        bool HandleDrag(Mouse mouse,InventoryCommand command)
         {
             if (UiScale<=0) return false;
             var point=BagPointer;
@@ -233,12 +233,12 @@ namespace RobAndRepeat
                 grab=point-ScreenSlot(bag[target]).position;
             }
             if (dragging<0) return false;
-            if (keyboard.escapeKey.wasPressedThisFrame || keyboard.tabKey.wasPressedThisFrame)
+            if (command==InventoryCommand.Close)
             {
                 dragging=-1;
                 return false;
             }
-            if (keyboard.rKey.wasPressedThisFrame && bag.IsCash(dragging) && !bag.ItemAt(dragging).IsChange)
+            if (command==InventoryCommand.Rotate && bag.IsCash(dragging) && !bag.ItemAt(dragging).IsChange)
             {
                 rotated=!rotated;
                 grab=new Vector2(grab.y,grab.x);
@@ -280,7 +280,7 @@ namespace RobAndRepeat
             {
                 Text(118,-91,318,56,bag.ItemAt(index).ToolName.ToUpperInvariant(),40,Paper,Left,headline);
                 Text(118,-25,318,44,bag.ItemAt(index).Quantity+" / "+ItemInstance.StackLimit+" in stack",21,Mint,Left,heavy);
-                Text(118,20,318,80,bag.ItemAt(index).IsLockpick ? "Use E at a locked door or safe.\nEach miss costs one pick.\nUnlocking costs one more." : "Hold E for 2 seconds near a\nsurrendered civilian to prevent\npolice calls for the rest of the job.",18,Paper,Left);
+                Text(118,20,318,80,bag.ItemAt(index).IsLockpick ? "Use E at a locked door or safe.\nEach miss costs one pick.\nUnlocking costs one more." : "Hold E for 2 seconds near a\nsurrendered civilian to stop calls.\nCops can free them.",18,Paper,Left);
                 ItemActions(index);
                 return;
             }
@@ -321,7 +321,7 @@ namespace RobAndRepeat
             Panel(-497,-333,994,666,new Color(.01f,.06f,.07f,.79f),9);
             Card(-273,-152,546,304);
             Text(-236,-122,472,32,"P E R M A N E N T   A C T I O N",15,Coral,Left,heavy);
-            string item=bag.IsTool(pendingDiscard)?bag.ItemAt(pendingDiscard).ToolLabel.ToUpperInvariant():bag.IsDuffle(pendingDiscard)?"DUFFLE AND "+Money(bag.StoredAt(pendingDiscard)):Money(bag.ItemAt(pendingDiscard).Cash);
+            string item=DiscardName(bag,pendingDiscard);
             Text(-236,-81,472,54,"DISCARD "+item+"?",38,Paper,Left,headline);
             Text(-236,-18,472,55,"You can’t recover this. Drop it instead to\npick it up later.",19,Muted,Left);
             if (ActionButton(new Rect(-236,59,200,60),"ESC","Cancel",Slate)) pendingDiscard=-1;

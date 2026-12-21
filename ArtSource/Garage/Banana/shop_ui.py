@@ -16,7 +16,7 @@ if '--zip-tie' in sys.argv or '--lockpick' in sys.argv:
     page = page.replace('bags / cash-duffle','gear / zip-tie').replace('RM–CD01','RM–ZT01')
     page = page.replace('FOREST GREEN','GRAPHITE').replace('#447761','#344152')
     page = page.replace('BAGS &amp; CARRY','FIELD GEAR').replace('CASH DUFFLE','ZIP TIE')
-    page = re.sub('<p>.*?</p>', '<p>Hold E near a surrendered civilian for 2 seconds.<br>Stops police calls for the rest of the job.</p>', page)
+    page = re.sub('<p>.*?</p>', '<p>Hold E near a surrendered civilian for 2 seconds.<br>Stops calls until a cop frees them.</p>', page)
     page = page.replace('CASH CAPACITY','USES').replace('$1,000','Single use').replace('2 × 2','1 × 1')
     page = re.sub('<rect x="2" y="6".*?</svg>', '<path d="M3 17L12 26L29 6"/></svg>', page)
 

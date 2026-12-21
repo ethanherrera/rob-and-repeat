@@ -16,3 +16,11 @@ open: setup
 verify: setup
 	@mkdir -p Logs
 	@"$(UNITY)" run "$(CURDIR)" --no-tail --log-file "$(CURDIR)/Logs/import.log" -- -nographics
+
+UNITY_EDITOR_BIN ?= /Applications/Unity/Hub/Editor/$(VERSION)/Unity.app/Contents/MacOS/Unity
+.PHONY: test test-edit test-play
+.NOTPARALLEL: test
+test: test-edit test-play
+
+test-edit test-play:
+	@sh runbooks/unity-tests.sh "$(UNITY_EDITOR_BIN)" $(if $(filter test-edit,$@),EditMode,PlayMode)

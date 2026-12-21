@@ -25,21 +25,48 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void NewCareerStartsWithOnlyEmptyDufflesAndNoProgress()
+        public void NewCareerStartsWithFiveOfEachToolAndEmptyDuffles()
         {
             var data = GameSaveData.NewCareer();
             Assert.IsTrue(SaveValidator.Valid(data));
             foreach (var grid in new[]{data.inventory.pack,data.inventory.stash})
             {
-                Assert.AreEqual(1,grid.Count);
+
                 Assert.IsTrue(grid.IsDuffle(0));
                 Assert.AreEqual(0,grid.Value);
             }
+            var pack=data.inventory.pack;
+            Assert.AreEqual(3,pack.Count);
+            Assert.AreEqual(5,pack.PickCount);
+            Assert.AreEqual(5,pack.ItemAt(pack.ZipTieIndex).Quantity);
+            Assert.AreEqual(1,data.inventory.stash.Count);
             Assert.IsEmpty(data.garageDrops);
             Assert.IsTrue(data.spareIssued);
             Assert.IsNull(data.savedUtc);
             Assert.AreNotEqual(data.careerId,GameSaveData.NewCareer().careerId);
             Assert.IsFalse(File.Exists(Main));
+        }
+
+        [Test]
+        public void LoadingDoesNotRefillStarterTools()
+        {
+            var data=GameSaveData.NewCareer();
+            Assert.IsTrue(data.inventory.pack.UsePick());
+            Assert.IsTrue(data.inventory.pack.UseZipTie());
+            Assert.IsTrue(saves.TrySave(data));
+            var pack=saves.Load(null).inventory.pack;
+            Assert.AreEqual(4,pack.PickCount);
+            Assert.AreEqual(4,pack.ItemAt(pack.ZipTieIndex).Quantity);
+        }
+
+        [Test]
+        public void PreviousHeatFieldIsIgnoredAndRemovedOnResave()
+        {
+            var data=GameSaveData.NewCareer();
+            var old="{\"heat\":9,"+JsonUtility.ToJson(data).Substring(1);
+            var restored=JsonUtility.FromJson<GameSaveData>(old);
+            Assert.IsTrue(SaveValidator.Valid(restored));
+            Assert.AreEqual(JsonUtility.ToJson(data),JsonUtility.ToJson(restored));
         }
 
         [Test]
@@ -71,7 +98,10 @@ namespace RobAndRepeat.Tests
         public void OnlyManualSaveCommitsAndAllOwnersRoundTrip()
         {
             var data = saves.Load(null);
+            // Start this transfer scenario with one empty duffle in each grid.
+            data.inventory.pack=new Backpack();
             var bag = data.inventory.pack;
+            Assert.IsTrue(bag.AddDuffle(0));
             var stash = data.inventory.stash;
             Assert.IsTrue(bag.Pack());
             string cash = bag.ItemAt(0).cashIds.Single();

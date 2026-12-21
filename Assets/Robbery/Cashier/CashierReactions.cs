@@ -54,9 +54,9 @@ namespace RobAndRepeat
             if (suspicion.clip && !suspicion.isPlaying) suspicion.Play();
         }
 
-        public void Threaten(bool direct = false)
+        public void Threaten(bool direct = false, bool replay = false)
         {
-            if (!IsPanicked) PlayReaction("Gasp", .08f);
+            if (!IsPanicked || replay) PlayReaction("Gasp", .08f);
             else if (!direct) return;
             suspicion.Stop();
             if (gasp.clip) gasp.Play();
@@ -112,6 +112,8 @@ namespace RobAndRepeat
             returningToIdle = !moving;
             actor.CrossFadeInFixedTime(moving ? "Base Layer.Walk" : "Base Layer.Idle",.15f,0,0f);
         }
+
+        public void SetFleeing(bool running) => actor.speed=running?1.85f:1f;
 
         public void Walk() => PlayReaction("Walk");
 

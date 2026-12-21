@@ -1,0 +1,5 @@
+{
+  "name": "RobAndRepeat.PlayMode",
+  "references": ["RobAndRepeat", "Unity.InputSystem"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

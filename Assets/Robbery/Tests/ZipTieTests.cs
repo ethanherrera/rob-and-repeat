@@ -78,11 +78,13 @@ namespace RobAndRepeat.Tests
             var data=GameSaveData.NewCareer();
             var inv=data.inventory;
             for (int i=0;i<7;i++) inv.stash.Pack();
-            for (int i=0;i<8;i++) inv.BuyZipTie();
-            inv.stash.QuickTransfer(1,inv.pack);
+            for (int i=0;i<3;i++) inv.BuyZipTie();
+            Assert.IsTrue(inv.stash.QuickTransfer(1,inv.pack));
+            int target=inv.pack.ZipTieIndex;
+            Assert.AreEqual(8,inv.pack.ItemAt(target).Quantity);
             for (int i=0;i<5;i++) inv.BuyZipTie();
-            Assert.IsTrue(inv.stash.Transfer(1,inv.pack,inv.pack[1].position,false));
-            Assert.AreEqual(10,inv.pack.ItemAt(1).Quantity);
+            Assert.IsTrue(inv.stash.Transfer(1,inv.pack,inv.pack[target].position,false));
+            Assert.AreEqual(10,inv.pack.ItemAt(target).Quantity);
             Assert.AreEqual(3,inv.stash.ItemAt(1).Quantity);
             Assert.IsTrue(SaveValidator.Valid(data));
         }
