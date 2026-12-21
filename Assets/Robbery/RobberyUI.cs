@@ -28,6 +28,9 @@ namespace RobAndRepeat
             label.fontSize = size;
             label.alignment = alignment;
             label.normal.textColor = color;
+            label.hover.textColor = color;
+            label.active.textColor = color;
+            label.focused.textColor = color;
             GUI.Label(new Rect(x,y,w,h),text,label);
         }
 
