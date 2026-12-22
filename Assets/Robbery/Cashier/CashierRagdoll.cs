@@ -18,20 +18,38 @@ namespace RobAndRepeat
         int count;
         CharacterController player;
 
-        public void Fall(Transform actor, CharacterController controller, Vector3 impulse)
+        // Both hitscan and the physics joints use the same animated meshes.
+        internal static Transform[] CivilianLimbs(Transform actor)
         {
-            actor.GetComponent<Animator>().enabled = false;
-            player = controller;
-            var torso = Add(actor.Find("Torso"), null, 28);
-            Add(actor.Find("Torso/Head"), torso, 5, 35);
-            foreach (var side in new[] { "L", "R" })
+            var limbs=new Transform[12];
+            for (int i=0;i<12;i+=6)
             {
-                var thigh = Add(actor.Find("Thigh" + side), torso, 8, 55);
-                var shin = Add(actor.Find("Shin" + side), thigh, 4, 70, 8);
-                Add(actor.Find("Shoe" + side), shin, 1.5f, 25);
-                var arm = Add(actor.Find("Torso/Sleeve" + side), torso, 3, 80);
-                var forearm = Add(actor.Find("Torso/Forearm" + side), arm, 2, 70, 12);
-                Add(actor.Find("Torso/Hand" + side), forearm, 1, 30);
+                string side=i==0 ? "L" : "R";
+                limbs[i]=actor.Find("Thigh"+side);
+                limbs[i+1]=actor.Find("Shin"+side);
+                limbs[i+2]=actor.Find("Shoe"+side);
+                limbs[i+3]=actor.Find("Torso/Sleeve"+side);
+                limbs[i+4]=actor.Find("Torso/Forearm"+side);
+                limbs[i+5]=actor.Find("Torso/Hand"+side);
+            }
+            return limbs;
+        }
+
+        internal void Fall(Store.Witness witness, CharacterController controller, Vector3 impulse)
+        {
+            witness.Actor.GetComponent<Animator>().enabled=false;
+            player=controller;
+            var torso=Add(witness.Head.parent,null,28);
+            Add(witness.Head,torso,5,35);
+            var limbs=witness.Limbs;
+            for (int i=0;i<limbs.Length;i+=6)
+            {
+                var thigh=Add(limbs[i],torso,8,55);
+                var shin=Add(limbs[i+1],thigh,4,70,8);
+                Add(limbs[i+2],shin,1.5f,25);
+                var arm=Add(limbs[i+3],torso,3,80);
+                var forearm=Add(limbs[i+4],arm,2,70,12);
+                Add(limbs[i+5],forearm,1,30);
             }
             torso.AddForce(impulse, ForceMode.VelocityChange);
         }
@@ -87,6 +105,22 @@ namespace RobAndRepeat
                 joint.projectionDistance = .04f;
             }
             return body;
+        }
+
+        internal Vector3 Center => links[0].body.worldCenterOfMass;
+
+        internal bool Pull(Transform carrier)
+        {
+            var target=carrier.position+carrier.forward*.95f+Vector3.up*.38f;
+            var delta=target-Center;
+            if (delta.sqrMagnitude>2.4f*2.4f ||
+                Physics.Linecast(carrier.position+Vector3.up*.75f,Center,out var hit,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) && hit.collider!=player) return false;
+
+            // A damped pull lets the skeleton collide with furniture and stay behind if blocked.
+            var chest=links[0].body;
+            chest.AddForce(Vector3.ClampMagnitude(delta*145f-chest.linearVelocity*22f,65f),ForceMode.Acceleration);
+            return true;
         }
 
         void LateUpdate()

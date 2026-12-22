@@ -5,9 +5,15 @@ namespace RobAndRepeat
     public sealed partial class Store
     {
         internal readonly Taser Taser=new();
-        internal readonly PlayerStatus Status=new();
+        internal PlayerStatus Status=new();
         internal TaserProfile Tuning { get; private set; }
-        internal float SparkTime { get; private set; }
+        float sparkSeconds, sparkDeadline;
+        // A shop can stop ticking while the player is on another block or police change weapons.
+        internal float SparkTime
+        {
+            get => Mathf.Min(sparkSeconds,Mathf.Max(0,sparkDeadline-Time.time));
+            private set { sparkSeconds=value; sparkDeadline=Time.time+value; }
+        }
         internal Vector3 SparkStart, SparkEnd;
         CharacterController suspect;
         AudioSource charge,discharge,crackle;
@@ -77,7 +83,7 @@ namespace RobAndRepeat
             bool stunned=Status.Stunned;
             Status.Advance(dt);
             if (stunned && !Status.Stunned) crackle.Stop();
-            SparkTime=Mathf.Max(0,SparkTime-dt);
+            sparkSeconds=Mathf.Max(0,sparkSeconds-dt);
             foreach (var cop in Responders) cop.Recharge=Mathf.Max(0,cop.Recharge-dt);
             if (!suspect) suspect=GetComponentInParent<CharacterController>();
             if (!suspect || (!alerted && !GuardHostile) || !Status.Vulnerable)
@@ -102,6 +108,7 @@ namespace RobAndRepeat
                 {
                     var candidate=Responders[i];
                     if (candidate==Security ? !GuardHostile : Lethal || !alerted) continue;
+                    if (CityShop && candidate!=Security && (candidate.Withdrawing || city.Pursuit.Rank(i)<0)) continue;
                     if (!InRange(candidate) || !candidate.Vision.Confirmed || !candidate.SeesPlayer || candidate.Recharge>0 ||
                         candidate.Vision.AlertRemaining>0 || !Trace(candidate,target,out _)) continue;
                     var pos=candidate.Pivot.position;
@@ -117,7 +124,7 @@ namespace RobAndRepeat
 
             var shooter=TaserActor(Taser.Owner);
             // Once raised, finish the shot even if another cop closes in. Never track through cover.
-            if (!shooter.Ready || (shooter==Security ? !GuardHostile : !alerted || Lethal))
+            if (!shooter.Ready || shooter.Withdrawing || (shooter==Security ? !GuardHostile : !alerted || Lethal))
             {
                 CancelAim();
                 return;

@@ -22,7 +22,7 @@ namespace RobAndRepeat
         // Against the coolers, leaving the staff-door approach and cross aisle open.
         Vector3 CoverPoint => CheckoutOffset + new Vector3(2.42f, 0, 2.84f);
         Vector3 PileCenter => CheckoutOffset + new Vector3(2.23f, 1.09f, .45f);
-        public bool Directed => !Health.Dead && task != Task.Waiting;
+        public bool Directed => !Health.Incapacitated && task != Task.Waiting;
         public bool DrawerOpened { get; private set; }
         public int CounterStacks => placed - collected;
         public bool CashAvailable => CounterStacks > 0;
@@ -78,7 +78,7 @@ namespace RobAndRepeat
 
         void SilentAlarm()
         {
-            if (Health.Dead || task!=Task.ReachingAlarm) return;
+            if (Health.Incapacitated || task!=Task.ReachingAlarm) return;
             ReportCrime(Crime.Robbery);
             task=Task.Stalling;
         }
@@ -91,13 +91,13 @@ namespace RobAndRepeat
             Cashier.ResumeCash(RegisterStacks-placed);
         }
 
-        void OpenTill() { if (!Health.Dead) DrawerOpened = true; }
+        void OpenTill() { if (!Health.Incapacitated) DrawerOpened = true; }
 
         // Indices below collected are in the player's possession or discarded.
         // [collected, placed) is on the counter. Only placed can be in the hand.
         void PickUp()
         {
-            if (Health.Dead || task != Task.Emptying || placed >= RegisterStacks) return;
+            if (Health.Incapacitated || task != Task.Emptying || placed >= RegisterStacks) return;
             pickupFrom = bundles[placed].position;
             pickupTime = Time.time;
             carrying = true;
@@ -238,7 +238,7 @@ namespace RobAndRepeat
             if (!arrived)
             {
                 var before = mover.position;
-                mover.position += AvoidPlayer(before,Vector3.ClampMagnitude(delta,1.44f*dt),Floor(transform.position));
+                mover.position += AvoidPlayer(before,Vector3.ClampMagnitude(delta,TravelDistance(1.44f,dt)),Floor(transform.position));
                 cashierSteps.Advance(mover, mover.position - before, .6f);
             }
             return arrived;

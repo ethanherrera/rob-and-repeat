@@ -36,7 +36,7 @@ namespace RobAndRepeat.Tests
                 Assert.AreEqual(0,grid.Value);
             }
             var pack=data.inventory.pack;
-            Assert.AreEqual(5,pack.Count);
+            Assert.AreEqual(7,pack.Count);
             Assert.AreEqual(5,pack.PickCount);
             Assert.AreEqual(5,pack.ItemAt(pack.ZipTieIndex).Quantity);
             Assert.AreEqual(1,data.inventory.stash.Count);
@@ -60,6 +60,33 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(data.lessons,saved.lessons);
             saved.lessons=(Lesson)(1<<29);
             Assert.IsFalse(SaveValidator.Valid(saved));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MedicineSeedPurchaseAndSavePreserveIndividualDoses(bool shot)
+        {
+            var data=GameSaveData.NewCareer();
+            var inv=data.inventory;
+            var id=GarageInventory.MedicineId(shot);
+            int index=inv.pack.SmallestStack(id);
+            var item=inv.pack.ItemAt(index);
+            Assert.AreEqual(5,item.Quantity);
+            Assert.AreEqual(10,item.MaxQuantity);
+            Assert.AreEqual(1,inv.pack[index].width*inv.pack[index].height);
+            Assert.IsFalse(inv.BuyMedicine(shot));
+            Assert.IsTrue(inv.pack.UseTool(index));
+            Assert.IsTrue(inv.pack.QuickTransfer(index,inv.stash));
+            for (int i=0;i<10;i++) Assert.True(inv.stash.Pack());
+            for (int i=0;i<6;i++) Assert.True(inv.BuyMedicine(shot));
+            Assert.AreEqual(1000-6*GarageInventory.MedicinePrice(shot),inv.stash.Value);
+            Assert.True(saves.TrySave(data));
+            var saved=saves.Load(null).inventory;
+            Assert.AreEqual(-1,saved.pack.SmallestStack(id));
+            var restored=saved.stash.ItemAt(saved.stash.SmallestStack(id));
+            Assert.AreEqual(10,restored.Quantity);
+            Assert.AreEqual(item.uuid,restored.uuid);
+            CollectionAssert.AreEqual(item.extraIds,restored.extraIds);
         }
 
         [Test]

@@ -4,14 +4,16 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery
     {
-        internal const int MaxHealth = 100;
+        internal const int MaxHealth = 200;
         const int Quarter = MaxHealth/4;
         AudioSource playerImpact, playerPain, heartbeat;
 
         void SyncHeartbeat()
         {
+            if (!heartbeat && Health>0 && (Health<=Quarter || stamina.Boosted))
+                heartbeat=SpatialSound.Attach(gameObject,Cue.PlayerHeartbeat);
             if (!heartbeat) return;
-            if (mode==ScreenMode.Results || Health==0 || Health>Quarter) heartbeat.Stop();
+            if (mode==ScreenMode.Results || Health==0 || (Health>Quarter && !stamina.Boosted)) heartbeat.Stop();
             else if (!hasFocus || mode!=ScreenMode.Playing) heartbeat.Pause();
             else
             {
@@ -55,11 +57,9 @@ namespace RobAndRepeat
                 if (!playerPain) playerPain=SpatialSound.Attach(gameObject,Cue.PlayerPain);
                 playerPain.Play();
             }
-            if (Health<=Quarter && !heartbeat)
-            {
-                heartbeat=SpatialSound.Attach(gameObject,Cue.PlayerHeartbeat);
-                SyncHeartbeat();
-            }
+            recoveryDelay=Mathf.Max(5,stamina.BoostLeft);
+            recovered=0;
+            SyncHeartbeat();
         }
 
         void DrawVitals(float halfW,float halfH)
@@ -97,7 +97,9 @@ namespace RobAndRepeat
             Bar(7,HealthTrail,Paper);
             Bar(7,HealthFill,Health<=Quarter ? Color.Lerp(new Color32(255,80,70,255),Coral,pulse) : Coral);
             Bar(24,1,Slate);
-            Bar(24,stamina.Seconds/PlayerStamina.Capacity,Mint);
+            bool blink=stamina.BoostLeft<2 && Mathf.Repeat(stamina.BoostLeft,.4f)<.18f;
+            Bar(24,stamina.Boosted ? 1 : stamina.Seconds/PlayerStamina.Capacity,
+                stamina.Boosted ? (blink ? Color.Lerp(Yellow,Slate,.68f) : Yellow) : Mint);
         }
 
         // Bake once per job. The arc faces up and rotates with the source bearing.

@@ -5,6 +5,30 @@ for notarization and saves the verified result locally. It never contacts
 itch.io. For a local build without Apple notarization, use `make package-mac`.
 Keep account credentials out of the repository, builds, logs and chat.
 
+## Drag-to-Applications DMG
+
+Run from the project root on macOS with the prerequisites below. Use these
+targets whenever preparing a disk image. They never invoke Butler or create ZIPs.
+
+- `make dmg-mac` builds a new universal app and packages a local test image.
+- `make dmg-existing` packages the existing app for the current version without
+  starting Unity. It may predate current source changes.
+- `make release-dmg` builds a new app, signs a copy and its disk image, submits
+  the DMG to Apple, staples the ticket and verifies the result locally.
+- `make notarize-dmg` uses the existing app for the same Apple flow. Verify
+  the build and developer account first. Use this for retries.
+
+Find the verified DMG and its SHA-256 in `~/Downloads/`. The app stays in
+`Builds/MacAlpha/<version>/`. Local images use `-mac-local.dmg` and release
+images use `-mac.dmg`. If a name is taken, the script adds a number before
+`.dmg` and prints the new path. The script mounts the image
+read-only, checks the app and Applications link and ejects it. On a test Mac,
+open the release DMG, drag the app to Applications, eject and launch the copy.
+Check the terminal output, `Logs/MacAlpha.log` for fresh builds and
+`Logs/MacNotary-*.json` for Apple submissions. On failure correct the reported
+issue and retry or restore the previous verified image and checksum.
+The separate `publish-alpha` command still publishes the ZIP only.
+
 ## One-time setup
 
 Use the developer Gmail account on team `2GZDYB5XCG`. Verify the email in

@@ -39,6 +39,8 @@ namespace RobAndRepeat
             interrupted=false;
         }
 
+        internal void Startle() => Panicked=true;
+
         internal void Settle()
         {
             if (Pending || Compliance>0) return;

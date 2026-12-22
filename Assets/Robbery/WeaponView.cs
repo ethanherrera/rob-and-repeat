@@ -14,10 +14,10 @@ namespace RobAndRepeat
         const float ViewScale = .25f;
         Material[] finishes;
         Transform sleeve;
-        GameObject knife, pistol;
+        GameObject knife, pistol, bladeModel;
         Transform pistolGlove;
         int modelVersion;
-        const int CurrentModel = 5; // Bump when the runtime grip hierarchy changes.
+        const int CurrentModel = 6; // Bump when the runtime grip hierarchy changes.
         Transform leftHand, leftSleeve, magazine, gunGrip;
         GameObject gunModel;
         AnimationClip reloadClip, fireClip;
@@ -47,7 +47,7 @@ namespace RobAndRepeat
         static readonly Quaternion GunInHand = Quaternion.LookRotation(Vector3.back, Vector3.left);
         static readonly Quaternion GunPose = Quaternion.Euler(0, -102, 6) * Quaternion.Inverse(GunInHand);
         static readonly Vector3 GunPosition = new(.143f, -.155f, .37f);
-        enum Motion { Idle, Forehand, Backhand, Stab }
+        enum Motion { Idle, Forehand, Backhand, Stab, Bash }
         Motion motion, queued;
         public event System.Action<StrikeKind> Impact;
         bool nextBackhand;
@@ -105,6 +105,7 @@ namespace RobAndRepeat
                 var part = Instantiate(Resources.Load<GameObject>(model), transform, false);
                 // Capture only this asset’s meshes before attaching the already shaded glove.
                 var meshes = part.GetComponentsInChildren<MeshRenderer>(true);
+                if (model == blade?.Model) bladeModel=part;
                 if (model != gun?.Model) part.transform.SetParent(knife.transform, false);
                 if (model == gun?.Model)
                 {
@@ -314,6 +315,22 @@ namespace RobAndRepeat
             return true;
         }
 
+        internal bool Bashing => motion==Motion.Bash;
+        internal bool HandsFree => !switching && !reloading && !firing && motion==Motion.Idle;
+
+        internal bool BeginBash()
+        {
+            if (!HandsFree) return false;
+            Begin(Motion.Bash);
+            if (equipped==WeaponType.Fists)
+            {
+                if (bladeModel) bladeModel.SetActive(false);
+                knife.SetActive(true);
+                sleeve.gameObject.SetActive(true);
+            }
+            return true;
+        }
+
         internal void InterruptAttack()
         {
             if (firing) EndFire();
@@ -345,6 +362,12 @@ namespace RobAndRepeat
 
         void Begin(Motion next)
         {
+            if (Bashing && equipped==WeaponType.Fists)
+            {
+                knife.SetActive(false);
+                sleeve.gameObject.SetActive(false);
+                if (bladeModel) bladeModel.SetActive(true);
+            }
             motion = next;
             time = 0;
             queued = Motion.Idle;
@@ -352,16 +375,18 @@ namespace RobAndRepeat
                 nextBackhand = next == Motion.Forehand;
         }
 
-        void LateUpdate()
+        void LateUpdate() => AdvancePose(Time.deltaTime);
+
+        internal void AdvancePose(float dt)
         {
-            if (equipped == WeaponType.Fists && !switching) return;
+            if (equipped == WeaponType.Fists && !switching && !Bashing) return;
             if (motion != Motion.Idle)
             {
-                float contact = motion == Motion.Stab ? .30f : motion == Motion.Forehand ? .20f : .25f;
+                float contact = Bashing ? .16f : motion == Motion.Stab ? .30f : motion == Motion.Forehand ? .20f : .25f;
                 float previous = time;
-                time += Time.deltaTime;
+                time += dt;
                 if (previous < contact && time >= contact)
-                    Impact?.Invoke(motion == Motion.Stab ? StrikeKind.Stab : StrikeKind.Swing);
+                    Impact?.Invoke(Bashing ? StrikeKind.Bash : motion == Motion.Stab ? StrikeKind.Stab : StrikeKind.Swing);
                 if (time >= Duration) Begin(queued);
             }
             Vector3 position = gripPosition, angles = gripAngles;
@@ -383,7 +408,7 @@ namespace RobAndRepeat
             var rotation = Quaternion.Euler(angles);
             if (switching)
             {
-                switchTime += Time.deltaTime;
+                switchTime += dt;
                 if (switchTime >= Holster && equipped != selected) Equip();
             }
             if (equipped == WeaponType.Pistol)
@@ -399,11 +424,18 @@ namespace RobAndRepeat
                 rotation = GunPose;
                 // Model-only sway. Movement never displaces the center ray.
                 float pace=Mathf.Clamp01(GroundSpeed/PlayerMotion.SprintSpeed);
-                sway=Mathf.MoveTowards(sway,switching || reloading ? 0 : pace,Time.deltaTime*5);
-                stride=(stride+Time.deltaTime*pace*10f)%(Mathf.PI*2);
+                sway=Mathf.MoveTowards(sway,switching || reloading ? 0 : pace,dt*5);
+                stride=(stride+dt*pace*10f)%(Mathf.PI*2);
                 float lateral=sway*Mathf.Sin(stride);
                 position+=new Vector3(.009f*lateral,.005f*sway*Mathf.Sin(2*stride),0);
                 rotation=Quaternion.Euler(0,.45f*lateral,-1.25f*lateral)*rotation;
+            }
+            if (Bashing)
+            {
+                float swing=Mathf.SmoothStep(0,1,time/.16f)*(1-Mathf.SmoothStep(0,1,(time-.16f)/.30f));
+                float windup=Mathf.Sin(Mathf.Clamp01(time/.16f)*Mathf.PI);
+                position+=new Vector3(.07f,.045f,-.06f)*windup+new Vector3(-.15f,.08f,.21f)*swing;
+                rotation=Quaternion.Euler(-22*swing,33*windup-35*swing,70*swing)*rotation;
             }
             if (reloading) ReloadPose(ref position, ref rotation);
             if (switching) SwitchPose(ref position, ref rotation);

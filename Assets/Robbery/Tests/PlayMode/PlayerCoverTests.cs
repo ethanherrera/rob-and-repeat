@@ -41,6 +41,45 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
+        public IEnumerator MissionBendBushesProtectOnlyTheCoveredAngle()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Selected;
+            try
+            {
+                GameSession.Selected=GameSession.Job.MissionBend;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Object.FindAnyObjectByType<Robbery>();
+                var player=game.GetComponentInParent<CharacterController>();
+                Physics.SyncTransforms();
+                // On the plaza path, check both sides of the bank facing the market.
+                var center=MissionBend.Offset+new Vector3(154,.06f,-86.8f);
+                foreach (float side in new[]{-1f,1f})
+                {
+                    var feet=center+Vector3.forward*(side*.92f);
+                    player.enabled=false;
+                    player.transform.position=feet;
+                    player.enabled=true;
+                    Invoke(game,"SetCrouch",true);
+                    Physics.SyncTransforms();
+                    var shooter=feet-Vector3.forward*(3*side)+Vector3.up*1.55f;
+                    Assert.True(Physics.Linecast(shooter,feet+Vector3.up*.8f,out var hit));
+                    var bank=hit.collider;
+                    Assert.IsNotNull(bank.GetComponent<CoverSurface>());
+                    Assert.Less(player.bounds.max.y,bank.bounds.max.y);
+                    Assert.False(bank.Raycast(new Ray(feet+Vector3.up*.8f,Vector3.right),out _,3));
+                    Assert.AreEqual(1.2f,CoverSurface.CrouchHeight(game.gameObject.scene,
+                        feet+Vector3.forward*side,1.2f,player.height));
+                    Invoke(game,"SetCrouch",false);
+                    Assert.AreEqual(1.8f,player.height,.001f);
+                    Assert.False(bank.Raycast(new Ray(shooter,Vector3.forward*side),out _,3));
+                }
+            }
+            finally { GameSession.Selected=previous; }
+        }
+
+        [UnityTest]
         public IEnumerator AllShopsPermitCrouchAndStandingPeek()
         {
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
@@ -130,7 +169,7 @@ namespace RobAndRepeat.Tests
                     typeof(Store.Officer).GetProperty("SeesPlayer",Private).SetValue(cop,true);
                     for(int i=0;i<90;i++) Invoke(shop,"AdvancePistols",.02f,true);
                     Assert.AreEqual(15,cop.Gun.Rounds);
-                    Assert.AreEqual(100,game.Health);
+                    Assert.AreEqual(Robbery.MaxHealth,game.Health);
                     Invoke(game,"SetCrouch",false);
                     Assert.AreEqual(1.8f,player.height,.001f);
                     // Check each stocked aisle in the loaded scene with the actual cop traces.

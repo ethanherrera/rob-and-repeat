@@ -157,7 +157,7 @@ namespace RobAndRepeat.Tests
             for (int i=0;i<4;i++) pack.Separate(3);
             Assert.IsTrue(pack.Receive(stack));
             Assert.AreEqual(15,pack.ItemAt(3).Rounds);
-            Assert.AreEqual(10,pack.ItemAt(4).Quantity);
+            Assert.AreEqual(10,pack.ItemAt(pack.SmallestStack(ItemDefinition.Bullet)).Quantity);
             Assert.IsTrue(SaveValidator.Valid(data));
         }
 
@@ -189,7 +189,7 @@ namespace RobAndRepeat.Tests
             var actions=new InventoryActions(played.Add);
             Assert.IsFalse(actions.LoadBullets(pack,4));
             Assert.IsTrue(actions.Separate(pack,3));
-            Assert.IsTrue(actions.LoadBullets(pack,5));
+            Assert.IsTrue(actions.LoadBullets(pack,pack.SmallestStack(ItemDefinition.Bullet)));
             CollectionAssert.AreEqual(new[]{Cue.ItemPickup,Cue.ItemPickup},played);
         }
     }

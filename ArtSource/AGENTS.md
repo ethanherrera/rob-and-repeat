@@ -84,3 +84,14 @@ signs and intact glass when checking the top against the 1.46 m muzzle.
 Use 1.25 m for stocked aisles and read the height from the sales room JSON
 when generating the mesh. Mark those shelves for both browsing and cover.
 Full-height wall fixtures and separate equipment can still block sight.
+
+## Blender mockups
+
+Build mockups in Blender with existing project models, materials, fonts and
+construction helpers. Append the actual room and prop assets at authored scale.
+A render used as a style reference alone does not count as asset reuse. Model
+missing fixtures in the same style. Preserve the originals and keep previews
+separate from Unity exports until implementation is requested. Deliver an
+editable .blend and inspected renders, including a cutaway and a player-height
+view for interiors. Identify reused assets, new geometry and untested gameplay.
+Only use a generated illustration or canvas substitute on explicit request.

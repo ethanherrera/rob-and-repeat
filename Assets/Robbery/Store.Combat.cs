@@ -34,10 +34,11 @@ namespace RobAndRepeat
                 var hit = obstacles[i];
                 // The actor's movement box is replaced by its animated parts below.
                 // Drawer and patrol hit boxes also stop a shot.
-                if (shooter!=null && (hit.collider==shooter.Body || hit.collider==suspect)) continue;
+                if (hit.collider is CharacterController || shooter!=null && hit.collider==shooter.Body) continue;
                 if (BodyOwner(hit.collider)!=null) continue;
                 if (hit.distance>limit) continue;
                 var officer=OfficerAt(hit.collider);
+                if (officer!=null && bullet && shooter==null) continue;
                 if (officer==null && hit.collider.isTrigger && hit.collider != drawerFront && hit.collider != cashTray) continue;
                 contact=hit;
                 hitOfficer=officer;
@@ -49,6 +50,7 @@ namespace RobAndRepeat
 
         public bool Strike(Ray aim, StrikeKind kind, out bool hitSurface)
         {
+            if (kind==StrikeKind.Bash) { hitSurface=false; return false; }
             // Emit before damage so even a fatal first hit alerts the partner.
             if (kind==StrikeKind.Bullet) ReactToAttack(true,aim.origin);
             // Resolve one center-ray impact synchronously. ProjectileFX is visual only.
@@ -58,26 +60,39 @@ namespace RobAndRepeat
             Witness victim = null;
             foreach (var candidate in Witnesses)
             {
-                if (candidate.Gone || candidate.Health.Dead && !melee) continue;
+                if (candidate.Gone || candidate.Health.Incapacitated && !melee) continue;
                 if (NearestPart(candidate.Parts, aim, ref distance, out var part))
                 {
                     victim = candidate;
                     closest = part;
                 }
             }
-            if (!melee) IncomingShot(aim,distance,closest ? null : hitOfficer,!closest && hitOfficer==null && hitSurface);
+            if (!melee)
+            {
+                // Movement boxes are wider than the limbs and cannot tell an arm from a chest.
+                foreach (var officer in Responders)
+                {
+                    if (officer.Health.Incapacitated || !officer.Pivot.gameObject.activeInHierarchy ||
+                        !NearestPart(officer.Parts,aim,ref distance,out var part)) continue;
+                    hitOfficer=officer;
+                    victim=null;
+                    closest=part;
+                    hitSurface=true;
+                }
+                IncomingShot(aim,distance,hitOfficer,!closest && hitSurface);
+            }
             // Ragdoll colliders ignore raycasts. Test visible officer parts just like fallen witnesses.
             bool fallenOfficer = false;
             if (melee)
                 foreach (var officer in Responders)
-                    if (officer.Health.Dead && officer.Pivot.gameObject.activeInHierarchy &&
+                    if (officer.Health.Incapacitated && officer.Pivot.gameObject.activeInHierarchy &&
                         NearestPart(officer.Parts, aim, ref distance, out _)) fallenOfficer = true;
             if (fallenOfficer)
             {
                 SpatialSound.PlayAt(CombatSounds.Impact(kind, Contact.Flesh), aim.GetPoint(distance));
                 return true;
             }
-            if (!closest)
+            if (victim==null)
             {
                 if (hitOfficer==null)
                 {
@@ -86,45 +101,93 @@ namespace RobAndRepeat
                     else if (hitSurface) SpatialSound.PlayAt(CombatSounds.Impact(kind, Contact.Solid), aim.GetPoint(distance));
                     return false;
                 }
-                if (hitOfficer==Security) AlertSecurity(transform.position,Crime.Assault);
-                else ReportCrime(Crime.Killing);
-                Dispatch.BreakSilence();
-                var pivot=hitOfficer.Pivot;
-                bool behind=ActorHealth.FromBehind(pivot.forward,aim.origin-pivot.position);
-                hitOfficer.Health.Hit(kind,behind,aim.GetPoint(distance).y>=hitOfficer.Head.position.y);
-                CombatSounds.Hit(hitOfficer.Voice, kind, aim.GetPoint(distance), hitOfficer.Health.Dead);
-                FlashParts(hitOfficer.Parts);
-                hitOfficer.Flash=.12f;
-                if (hitOfficer.Health.Dead)
-                {
-                    if (hitOfficer!=Security) Dispatch.OfficerDown();
-                    else
-                    {
-                        if (Taser.Owner==SecuritySlot) CancelAim();
-                        WitnessEvent(hitOfficer.Head.position,Crime.Killing,hitOfficer.Body);
-                    }
-                    hitOfficer.Body.enabled=false;
-                    pivot.gameObject.AddComponent<CashierRagdoll>().FallOfficer(hitOfficer,
-                        GetComponentInParent<CharacterController>(),aim.direction*1.6f);
-                }
-                return true;
+                return HitOfficer(hitOfficer,aim,kind,distance,closest);
             }
+            return HitWitness(victim,aim,kind,distance,closest);
+        }
 
+        internal bool RearTarget(RaycastHit hit,Vector3 eyes)
+        {
+            if (!hit.collider) return false;
+            var w=BodyOwner(hit.collider);
+            // A surrendered, sheltering or tied witness can still be panicked.
+            // Use the same reach as looting when aiming down from standing height.
+            if (w!=null) return !w.Gone && !w.BeingTied && !w.Health.Incapacitated &&
+                (w.Down ? hit.distance<=2f : hit.distance<=1.45f && !w.Call.Panicked && !w.Vision.Confirmed) &&
+                ActorHealth.FromBehind(-w.Pivot.forward,eyes-w.Pivot.position);
+            var cop=OfficerAt(hit.collider);
+            return cop!=null && cop.Ready && hit.distance<=1.45f && !cop.Vision.Confirmed &&
+                (cop==Security || !Dispatch.Pursued) && ActorHealth.FromBehind(cop.Pivot.forward,eyes-cop.Pivot.position);
+        }
+
+        internal bool Bash(Ray ray,Collider intended)
+        {
+            if (!intended || !Physics.Raycast(ray,out var hit,2f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide) ||
+                hit.collider!=intended || !RearTarget(hit,ray.origin)) return false;
+            var w=BodyOwner(intended);
+            return w!=null ? HitWitness(w,ray,StrikeKind.Bash,hit.distance,null) :
+                HitOfficer(OfficerAt(intended),ray,StrikeKind.Bash,hit.distance,null);
+        }
+
+        static bool IsLimb(Transform part,Transform[] limbs)
+        {
+            if (!part) return false;
+            foreach (var bone in limbs)
+                if (part.IsChildOf(bone)) return true;
+            return false;
+        }
+
+        bool HitOfficer(Officer hitOfficer,Ray aim,StrikeKind kind,float distance,Transform closest)
+        {
+            if (kind!=StrikeKind.Bash)
+            {
+                if (hitOfficer==Security) AlertSecurity(transform.position,Crime.Assault);
+                else if (CityShop) CityReport(Crime.Killing,city.CityPoint(aim.origin));
+                else ReportCrime(Crime.Killing);
+            }
+            Dispatch.BreakSilence();
+            var pivot=hitOfficer.Pivot;
+            bool behind=ActorHealth.FromBehind(pivot.forward,aim.origin-pivot.position);
+            bool limb=IsLimb(closest,hitOfficer.Limbs);
+            hitOfficer.Health.Hit(kind,behind,closest && closest.IsChildOf(hitOfficer.Head),limb);
+            CombatSounds.Hit(hitOfficer.Voice, kind, aim.GetPoint(distance), hitOfficer.Health.Dead);
+            FlashParts(hitOfficer.Parts);
+            hitOfficer.Flash=.12f;
+            if (hitOfficer.Health.Incapacitated)
+            {
+                if (hitOfficer!=Security && hitOfficer.Health.Dead) Dispatch.OfficerDown();
+                if (hitOfficer==Security && Taser.Owner==SecuritySlot) CancelAim();
+                hitOfficer.Body.enabled=false;
+                var ragdoll=pivot.gameObject.AddComponent<CashierRagdoll>();
+                if (hitOfficer.Inventory!=null) hitOfficer.Inventory.Body=ragdoll;
+                ragdoll.FallOfficer(hitOfficer,
+                    GetComponentInParent<CharacterController>(),aim.direction*1.6f);
+                var evidence=Dispatch.Incidents.Add(new Evidence(pivot,hitOfficer.Health.Injury,null,ragdoll));
+                if (hitOfficer==Security || kind==StrikeKind.Bash)
+                    WitnessEvent(ragdoll.Center,hitOfficer.Health.Injury,hitOfficer.Body,evidence);
+                else Dispatch.Incidents.Record(evidence,ragdoll.Center);
+            }
+            return true;
+        }
+
+        bool HitWitness(Witness victim,Ray aim,StrikeKind kind,float distance,Transform closest)
+        {
             // The ragdoll still drives the visible parts. Contact is audio-only after death.
-            if (victim.Health.Dead)
+            if (victim.Health.Incapacitated)
             {
                 SpatialSound.PlayAt(CombatSounds.Impact(kind, Contact.Flesh), aim.GetPoint(distance));
                 return true;
             }
             var skull = victim.Head;
             bool rear = ActorHealth.FromBehind(-victim.Pivot.forward, aim.origin - victim.Pivot.position);
-            victim.Health.Hit(kind, rear, closest.IsChildOf(skull));
+            bool limb=IsLimb(closest,victim.Limbs);
+            victim.Health.Hit(kind, rear, closest && closest.IsChildOf(skull),limb);
             victim.ReturnLoot();
             CombatSounds.Hit(victim.Actor.Voice, kind, aim.GetPoint(distance), victim.Health.Dead);
-            WitnessEvent(victim.Head.position,victim.Health.Dead ? Crime.Killing : Crime.Assault,victim.Body);
+            if (!victim.Health.Incapacitated) WitnessEvent(victim.Head.position,Crime.Assault,victim.Body);
             FlashParts(victim.Parts);
             victim.Flash=.12f;
-            if (!victim.Health.Dead)
+            if (!victim.Health.Incapacitated)
             {
                 // Taking damage is itself a stimulus, even outside the sight cone.
                 victim.Call.NewOffense(Crime.Assault,Dispatch.Heat);
@@ -140,7 +203,9 @@ namespace RobAndRepeat
             victim.Body.enabled = false;
             var ragdoll = victim.Pivot.gameObject.AddComponent<CashierRagdoll>();
             var controller = transform.GetComponentInParent<CharacterController>();
-            ragdoll.Fall(victim.Actor.transform, controller, aim.direction * 1.6f);
+            victim.Inventory.Body=ragdoll;
+            ragdoll.Fall(victim, controller, aim.direction * 1.6f);
+            WitnessEvent(victim.Head.position,victim.Health.Injury,victim.Body,RegisterBody(victim));
             return true;
         }
 
@@ -149,7 +214,7 @@ namespace RobAndRepeat
             closest = null;
             foreach (var part in parts)
             {
-                if (!part.enabled || !part.bounds.IntersectRay(aim)) continue;
+                if (!part.gameObject.activeInHierarchy || !part.enabled || !part.bounds.IntersectRay(aim)) continue;
                 var inverse = part.transform.worldToLocalMatrix;
                 var local = new Ray(inverse.MultiplyPoint3x4(aim.origin), inverse.MultiplyVector(aim.direction));
                 if (!part.localBounds.IntersectRay(local, out float entry)) continue;

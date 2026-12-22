@@ -98,15 +98,26 @@ namespace RobAndRepeat
             return Mathf.Ceil(text) + (key == null ? 0 : KeyWidth(key)+12);
         }
 
-        internal void Prompt(float y,string title,bool danger=false)
+        readonly Texture2D staffKey=Resources.Load<Texture2D>("JobUI/StaffKey");
+        readonly Texture2D staffCard=Resources.Load<Texture2D>("JobUI/StaffKeycard");
+        internal void AccessIcon(Rect r,ItemInstance item)
         {
-            string key=danger ? "F" : "E";
+            var image=item.definitionId==ItemDefinition.StaffKey ? staffKey : staffCard;
+            GUI.DrawTexture(new Rect(r.x+8,r.y+8,r.width-16,r.height-16),image,ScaleMode.ScaleToFit);
+        }
+
+        internal void Prompt(float y,string title,bool danger=false,string binding=null,bool enabled=true)
+        {
+            string key=binding ?? (danger ? "F" : "E");
             int size=danger ? 23 : 21;
             float width = ContentWidth(key,title,size);
             float panel = Mathf.Max(220,width+52);
             Panel(-panel/2,y-36,panel,72,Chip,9);
             Hint(-width/2,y,key,title,danger,size);
+            if (!enabled) Disabled(-panel/2,y-36,panel,72);
         }
+
+        internal void Disabled(float x,float y,float w,float h) => Panel(x,y,w,h,new Color32(93,100,100,144),9);
 
         internal void Button(Rect r,string key,string title,Color fill,bool hover,
             bool light=false,bool danger=false,bool center=false,bool enabled=true)

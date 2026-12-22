@@ -70,6 +70,17 @@ namespace RobAndRepeat.Tests
             Part(Model("SafeSmall"),"Door");
         }
 
+        [TestCase("Adrenaline")]
+        [TestCase("Ibuprofen")]
+        public void MedicineHasPaintedPickupAndInventoryArt(string name)
+        {
+            var renderer=Model(name).GetComponentInChildren<MeshRenderer>();
+            Assert.IsTrue(renderer);
+            Assert.GreaterOrEqual(renderer.sharedMaterials.Length,2);
+            foreach (var paint in renderer.sharedMaterials) StringAssert.StartsWith("Swatch_",paint.name);
+            InventoryArtResolves(name);
+        }
+
         [TestCase("HookPick")]
         [TestCase("Lockpicks")]
         [TestCase("ZipTie")]

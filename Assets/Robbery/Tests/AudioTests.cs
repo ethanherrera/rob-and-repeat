@@ -83,9 +83,9 @@ namespace RobAndRepeat.Tests
         {
             foreach (Cue cue in System.Enum.GetValues(typeof(Cue)))
             {
-                bool loop = cue is Cue.PlayerHeartbeat or Cue.GarageMusic or Cue.CornerStoreMusic or Cue.TaserStun or Cue.PhoneDial or Cue.LockpickTurn or Cue.JewelryLoot;
+                bool loop = cue is Cue.PlayerHeartbeat or Cue.GarageMusic or Cue.CornerStoreMusic or Cue.MissionBendMusic or Cue.MissionBendSolo or Cue.TaserStun or Cue.PhoneDial or Cue.LockpickTurn or Cue.JewelryLoot;
                 Assert.AreEqual(loop, cue.Loops(), cue.ToString());
-                bool music = cue is Cue.GarageMusic or Cue.CornerStoreMusic or Cue.ExitEmpty or Cue.ExitWithCash;
+                bool music = cue is Cue.GarageMusic or Cue.CornerStoreMusic or Cue.MissionBendMusic or Cue.MissionBendSolo or Cue.ExitEmpty or Cue.ExitWithCash;
                 Assert.AreEqual(music, cue.Route() == AudioRoute.Music, cue.ToString());
             }
             foreach (var cue in new[] { Cue.PlayerImpact, Cue.PlayerPain, Cue.PlayerHeartbeat })
@@ -139,6 +139,40 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(Cue.ItemPickup, ItemSounds.Resolve(ItemDefinition.Duffle, ItemAction.Move));
             Assert.AreEqual(Cue.DuffleFull, ItemSounds.Resolve(ItemDefinition.Duffle, ItemAction.Drop));
             Assert.AreEqual(Cue.MeleeContact, ItemSounds.Resolve(ItemDefinition.Lockpick, ItemAction.Drop));
+            Assert.AreEqual(Cue.IbuprofenBottleOpen,ItemSounds.Resolve(ItemDefinition.Ibuprofen,ItemAction.Use));
+            Assert.AreEqual(Cue.IbuprofenBottleDrop,ItemSounds.Resolve(ItemDefinition.Ibuprofen,ItemAction.Drop));
+            Assert.AreEqual(Cue.AdrenalineInjection,ItemSounds.Resolve(ItemDefinition.Adrenaline,ItemAction.Use));
+            Assert.AreEqual(Cue.AdrenalineSyringeDrop,ItemSounds.Resolve(ItemDefinition.Adrenaline,ItemAction.Drop));
+            foreach (var cue in new[]{Cue.IbuprofenBottleOpen,Cue.AdrenalineInjection,Cue.AdrenalineActivation})
+                Assert.AreEqual(AudioRoute.Hud,cue.Route());
+            foreach (var cue in new[]{Cue.IbuprofenBottleDrop,Cue.AdrenalineSyringeDrop})
+                Assert.AreEqual(AudioRoute.World,cue.Route());
+        }
+
+        [Test]
+        public void StaffKeyJinglesOnCollectionAndDropOnly()
+        {
+            Assert.AreEqual(Cue.StaffKeyPickup,ItemSounds.Resolve(ItemDefinition.StaffKey,ItemAction.Collect));
+            Assert.AreEqual(Cue.StaffKeyPickup,ItemSounds.Resolve(ItemDefinition.StaffKey,ItemAction.Drop));
+            Assert.AreEqual(Cue.ItemPickup,ItemSounds.Resolve(ItemDefinition.StaffCard,ItemAction.Collect));
+            Assert.AreEqual(Cue.ItemPickup,ItemSounds.Resolve(ItemDefinition.StaffCard,ItemAction.Drop));
+            Assert.AreEqual(Cue.KeycardAccess,ItemSounds.Resolve(ItemDefinition.StaffCard,ItemAction.Use));
+            Assert.AreEqual(Cue.LockpickSuccess,ItemSounds.Resolve(ItemDefinition.StaffKey,ItemAction.Use));
+            Assert.AreEqual(AudioRoute.World,Cue.KeycardAccess.Route());
+            Assert.False(Cue.KeycardAccess.Loops());
+            Assert.AreEqual(Cue.MenuClick,ItemSounds.Resolve(ItemDefinition.StaffKey,ItemAction.Discard));
+            var cues=new List<Cue>();
+            var actions=new InventoryActions(cues.Add);
+            var pockets=Backpack.Pockets();
+            var pack=new Backpack();
+            Assert.True(pockets.Receive(ItemInstance.Create(ItemDefinition.StaffKey)));
+            Assert.False(actions.Place(pockets,0,pack,Vector2Int.left,false));
+            Assert.IsEmpty(cues);
+            Assert.True(actions.Place(pockets,0,pack,Vector2Int.zero,false));
+            Assert.True(actions.Place(pack,0,pack,Vector2Int.right,false));
+            Assert.True(pockets.Receive(ItemInstance.Create(ItemDefinition.StaffKey)));
+            Assert.True(actions.Quick(pockets,0,pack));
+            CollectionAssert.AreEqual(new[]{Cue.StaffKeyPickup,Cue.ItemPickup,Cue.StaffKeyPickup},cues);
         }
 
         [Test]

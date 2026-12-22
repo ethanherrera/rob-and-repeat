@@ -13,6 +13,60 @@ namespace RobAndRepeat.Tests
         static T Read<T>(object owner, string name) => (T)owner.GetType().GetField(name, Fields).GetValue(owner);
 
         [UnityTest]
+        public IEnumerator MissionBendLoopsItsOwnMusicUntilGarageReturn()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Selected;
+            try
+            {
+                GameSession.Selected=GameSession.Job.MissionBend;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Object.FindAnyObjectByType<Robbery>();
+                var music=Read<AudioSource>(game,"shopMusic");
+                Assert.AreSame(Cue.MissionBendMusic.Clip(),music.clip);
+                Assert.IsTrue(music.loop && music.isPlaying);
+                Assert.AreEqual(0f,music.spatialBlend);
+                Assert.AreEqual(SceneMusic.SavedLevel*SceneMusic.Gain,music.volume,.0001f);
+                typeof(Robbery).GetProperty("MusicLevel",Fields).SetValue(game,.25f);
+                Assert.AreEqual(.25f*SceneMusic.Gain,music.volume,.0001f);
+                music.time=music.clip.length-.15f;
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.IsTrue(music.isPlaying);
+                Assert.Less(music.time,2f);
+                var solo=System.Array.Find(game.GetComponents<AudioSource>(),s=>s.clip==Cue.MissionBendSolo.Clip());
+                Assert.IsTrue(solo.loop && !solo.isPlaying);
+                Assert.AreEqual(0f,solo.spatialBlend);
+                var mix=Read<SceneMusic.AlternatingLoops>(game,"districtMusic");
+                mix.Advance(119f-Read<float>(mix,"elapsed"));
+                Assert.IsFalse(solo.isPlaying);
+                mix.Advance(3);
+                Assert.IsTrue(music.isPlaying && solo.isPlaying);
+                Assert.AreEqual(.25f*SceneMusic.Gain/Mathf.Sqrt(2),solo.volume,.0001f);
+                Assert.AreEqual(music.volume,solo.volume,.0001f);
+                var slider=typeof(Robbery).GetProperty("MusicLevel",Fields);
+                slider.SetValue(game,0f);
+                Assert.AreEqual(0f,music.volume+solo.volume);
+                slider.SetValue(game,.6f);
+                mix.Advance(2);
+                Assert.IsTrue(solo.isPlaying && !music.isPlaying);
+                Assert.AreEqual(.6f*SceneMusic.Gain,solo.volume,.0001f);
+                mix.Advance(118);
+                Assert.IsTrue(solo.isPlaying && music.isPlaying);
+                Assert.AreEqual(music.volume,solo.volume,.0001f);
+                mix.Advance(2);
+                Assert.IsTrue(music.isPlaying && !solo.isPlaying);
+                Assert.AreEqual(.6f*SceneMusic.Gain,music.volume,.0001f);
+                yield return SceneManager.LoadSceneAsync("Garage");
+                yield return null;
+                Assert.IsTrue(music==null && solo==null);
+                var home=Object.FindAnyObjectByType<Robbery>();
+                Assert.AreSame(Cue.GarageMusic.Clip(),Read<AudioSource>(home,"shopMusic").clip);
+            }
+            finally { GameSession.Selected=previous; }
+        }
+
+        [UnityTest]
         public IEnumerator FleeingStepsBrakeAndCoverAreLocalOneShots()
         {
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
@@ -147,9 +201,9 @@ namespace RobAndRepeat.Tests
                 new[] { System.Enum.Parse(Read<object>(game,"mode").GetType(),value) });
             void Hit(int amount) => game.TakeDamage(amount,Vector3.right);
             AudioSource Source(Cue cue) => System.Array.Find(game.GetComponents<AudioSource>(),s=>s.clip==cue.Clip());
-            foreach (int threshold in new[] {75,50,25})
+            foreach (int threshold in new[] {150,100,50})
             {
-                Hit(24);
+                Hit(49);
                 Assert.IsTrue(Source(Cue.PlayerImpact).isPlaying);
                 Assert.IsFalse(Source(Cue.PlayerPain)?.isPlaying ?? false);
                 Assert.IsNull(Source(Cue.PlayerHeartbeat));
@@ -166,7 +220,7 @@ namespace RobAndRepeat.Tests
             Assert.IsFalse(beat.isPlaying);
             Mode("Playing");
             Assert.IsTrue(beat.isPlaying);
-            Hit(24);
+            Hit(49);
             Assert.IsFalse(beat.isPlaying);
             Assert.IsFalse(Source(Cue.PlayerPain).isPlaying);
             Assert.IsFalse(Source(Cue.PlayerImpact).isPlaying);

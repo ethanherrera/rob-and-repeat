@@ -33,8 +33,65 @@ namespace RobAndRepeat
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) || hit.collider==witness.Body;
         }
 
-        readonly Vector2[] markers=new Vector2[6+PoliceDispatch.MaxSquadSize];
+        // Keep transient occlusion and animation bob from swapping an overhead icon
+        // with a bearing. Never interpolate across the screen after a camera turn.
+        internal struct MarkerTrack
+        {
+            object owner;
+            float last,changed;
+            bool overhead,pending;
+            Vector2 previous;
+            internal bool Place(object actor,bool above,ref Vector2 point,float now,bool urgent)
+            {
+                if (actor!=owner || now-last>.22f)
+                {
+                    owner=actor;
+                    overhead=pending=above;
+                    previous=point;
+                    changed=now;
+                }
+                float dt=now-last;
+                last=now;
+                if (pending!=above) { pending=above; changed=now; }
+                if (above!=overhead)
+                {
+                    if (!urgent && now-changed<.12f) return false;
+                    overhead=above;
+                    previous=point;
+                }
+                if ((point-previous).sqrMagnitude<120*120 && dt>0)
+                    point=Vector2.Lerp(previous,point,1-Mathf.Exp(-24*dt));
+                previous=point;
+                return true;
+            }
+        }
+        readonly MarkerTrack[] markerTracks=new MarkerTrack[Store.SecuritySlot+1+16];
+        readonly Vector2[] markers=new Vector2[Store.SecuritySlot+1+16];
         int markerCount;
+
+        float MarkerCeiling(float x,float w,float h)
+        {
+            float top=Mathf.Lerp(156,38,Mathf.InverseLerp(470,560,x+w));
+            if (!district) top=Mathf.Max(top,Mathf.Lerp(156,38,
+                Mathf.InverseLerp(38,128,Mathf.Abs(x)-TimerHalfWidth)));
+            float right=ToastVisible ? 335 : store.Dispatch.Heat!=Crime.None ? 238 : 156;
+            top=Mathf.Max(top,Mathf.Lerp(right,38,Mathf.InverseLerp(390,480,w-x)));
+            return top-h;
+        }
+
+        bool PlaceMarker(int slot,object actor,bool above,ref Vector2 point,float h,bool urgent)
+        {
+            if ((uint)slot>=markerTracks.Length || markerCount>=markers.Length) return false;
+            for(int i=0;i<markerCount;i++)
+            {
+                var gap=point-markers[i];
+                if (Mathf.Abs(gap.x)>=62 || Mathf.Abs(gap.y)>=62) continue;
+                point.y=markers[i].y+(markers[i].y>h-108 ? -66 : 66);
+            }
+            if (!markerTracks[slot].Place(actor,above,ref point,Time.unscaledTime,urgent)) return false;
+            markers[markerCount++]=point;
+            return true;
+        }
 
         void DrawConversation(float scale)
         {
@@ -59,9 +116,9 @@ namespace RobAndRepeat
 
         void DrawAwareness(float scale,Store.Witness witness,int index)
         {
-            if (witness.Health.Dead || witness.Gone || witness.Fleeing) return;
+            if (witness.Health.Incapacitated || witness.Gone || witness.Fleeing) return;
             var vision = witness.Vision;
-            bool calling=witness.Call.Calling;
+            bool calling=witness.Dialing;
             bool handlingCash=witness.Activity==Store.WitnessActivity.HandlingCash;
             bool activity=witness.Restrained || calling || handlingCash || witness.Activity==Store.WitnessActivity.Surrendered;
             if (!activity && vision.Suspicion <= 0 && vision.AlertRemaining <= 0) return;
@@ -77,15 +134,14 @@ namespace RobAndRepeat
             // Leave a constant gap above the hair even across the store.
             point.y -= 43;
             float halfWidth = Screen.width / (2 * scale), halfHeight = Screen.height / (2 * scale);
-            bool overhead = pixel.z > view.nearClipPlane &&
-                Mathf.Abs(point.x) < halfWidth - 55 && Mathf.Abs(point.y) < halfHeight - 35;
-            if (overhead && point.y < -halfHeight + 156 &&
-                (point.x < -halfWidth + 470 || point.x > halfWidth - 390 || Mathf.Abs(point.x) < TimerHalfWidth + 38))
-                overhead = false;
-            if (overhead && (ToastVisible || store.Dispatch.Heat!=Crime.None) && point.y < -halfHeight + 280 + (ToastVisible ? 100 : 0) &&
-                point.x > halfWidth - ToastWidth - 77) overhead = false;
-            // Never turn a hidden overhead marker into a compass bearing.
-            if (display==MarkerMode.Visible && (!overhead || !HeadVisible(witness))) return;
+            bool overhead=pixel.z>.45f && Mathf.Abs(point.x)<halfWidth-39 && point.y<halfHeight-35 &&
+                pixel.y<Screen.height+scale*60;
+            if (overhead)
+            {
+                point.y=Mathf.Max(point.y,MarkerCeiling(point.x,halfWidth,halfHeight));
+                if (display==MarkerMode.Visible && !HeadVisible(witness)) return;
+            }
+            else if (display==MarkerMode.Visible) return;
             bool alert = vision.Confirmed;
             Color previous = GUI.color;
             float opacity = !activity && alert ? Mathf.Clamp01(vision.AlertRemaining / .22f) : 1;
@@ -98,23 +154,16 @@ namespace RobAndRepeat
                 // compass bearing there, with directly behind always pointing down.
                 var local = player.transform.InverseTransformDirection(world - transform.position);
                 direction = new Vector2(local.x, -local.z);
-                if (local.z > 0 && pixel.z > view.nearClipPlane)
-                    direction = point;
                 if (direction.sqrMagnitude < .0001f) direction = Vector2.down;
                 direction.Normalize();
-                point = direction * (112+index*76);
+                point = direction * Mathf.Min(halfHeight-64,112+index*76);
             }
 
-            // Keep adjacent callers legible even when two bearings coincide.
-            for (int j=0;j<markerCount;j++)
+            if (!PlaceMarker(Store.SecuritySlot+1+index,witness,overhead,ref point,halfHeight,calling))
             {
-                Vector2 gap=point-markers[j];
-                if (Mathf.Abs(gap.x)>=106 || Mathf.Abs(gap.y)>=68) continue;
-                point.y=markers[j].y+(markers[j].y>halfHeight-105 ? -72 : 72);
-                if (j>0 && Mathf.Abs(point.y-markers[0].y)<68)
-                    point.x+=point.x>0 ? -110 : 110;
+                GUI.color=previous;
+                return;
             }
-            markers[markerCount++]=point;
             if (!overhead) DrawBearing(point+direction*49,direction,calling ? Coral : activity ? Mint : alert ? Orange : Paper);
 
             int frame = calling ? Mathf.FloorToInt(witness.Call.RingProgress*63) :

@@ -1,0 +1,204 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace RobAndRepeat
+{
+    public sealed partial class Store
+    {
+        Crime reportedHere;
+        Crime LocalReports => CityShop && reportedHere<Dispatch.Heat ? reportedHere : Dispatch.Heat;
+
+        internal void CityColliders(HashSet<BoxCollider> actors,List<BoxCollider> moving)
+        {
+            foreach(var w in Witnesses) actors.Add(w.Body);
+            if (Security!=null) actors.Add(Security.Body);
+            foreach(var officer in patrol) actors.Add(officer.Body);
+            moving.Add(staffDoor);
+            moving.Add(safeDoor);
+            foreach(var leaf in doors) moving.Add(leaf.Box);
+        }
+
+        void CityReport(Crime crime,Vector3 point,bool alarm=false)
+        {
+            bool first=Dispatch.Heat==Crime.None;
+            bool lethal=Lethal;
+            city.Report(point,first);
+            bool raised=Dispatch.Report(crime,true);
+            if (crime>reportedHere && (alarm || point==city.Address(this) || Inside(city.WorldPoint(point))))
+                reportedHere=crime;
+            if (Lethal && !lethal) city.Active.ArmPatrol();
+            if (raised && !alarm) city.Active.Announce(first?"HEAT "+(int)crime:"HEAT INCREASED",city.Active.heatSiren);
+            foreach(var witness in Witnesses) witness.Call.Acknowledge(LocalReports);
+        }
+
+        internal void AdvanceRemote(float dt)
+        {
+            AdvanceAlarm(dt);
+            NoticeRemaining=Mathf.Max(0,NoticeRemaining-dt);
+            // Leaving the site's coordinate frame must not cancel a call in progress.
+            foreach(var w in Witnesses)
+                if (!w.Health.Incapacitated && w.Call.Pending && w.AdvanceCall(this,dt))
+                    CompleteReport(w);
+            if (guardReport!=Crime.None && (reportDelay-=dt)<=0)
+            {
+                FinishGuardReport();
+            }
+        }
+
+        internal void EndCityIncident(Crime peak)
+        {
+            reportedHere=Crime.None;
+            foreach(var w in Witnesses) w.EndIncident(peak);
+            ResetTactics();
+            NoticeRemaining=0;
+        }
+
+        internal void SpawnCity(int slot,Vector3 point,Vector3 target)
+        {
+            var cop=patrol[slot];
+            if (cop.Health.Incapacitated)
+            {
+                foreach(var part in cop.Parts) part.SetPropertyBlock(null);
+                fallen.Enqueue(cop);
+                if (fallen.Count>8) Destroy(fallen.Dequeue().Pivot.gameObject);
+                var replacement=new Officer(cop.Pivot.parent,cop.Female,slot,Arrest);
+                for(int j=0;j<replacement.Parts.Length;j++)
+                    replacement.Parts[j].sharedMaterials=cop.Parts[j].sharedMaterials;
+                patrol[slot]=cop=replacement;
+                foreach(var shop in GetComponents<Store>()) shop.RefreshResponders();
+            }
+            cop.Withdrawing=false;
+            cop.EquipPistol(Lethal);
+            cop.Spawn(point,true);
+            cop.Pivot.rotation=Quaternion.LookRotation(Floor(target-point));
+            cop.Origin=city.CityPoint(point);
+            cop.Order(Duty.Investigate,target);
+        }
+
+        void AdvanceCity(float dt,System.Span<bool> contact)
+        {
+            NoticeRemaining=Mathf.Max(0,NoticeRemaining-dt);
+            city.Routes.Refresh();
+            city.Reinforce(dt);
+            bool visible=false,suspicious=false,confirmed=Dispatch.Pursued;
+            var player=transform.parent.position;
+            foreach(var cop in patrol)
+            {
+                if (!cop.Ready) continue;
+                if (cop.Withdrawing || Dispatch.Heat==Crime.None)
+                {
+                    if (city.CanRetire(city.CityPoint(cop.Pivot.position))) cop.EndPursuit();
+                    else
+                    {
+                        cop.Order(Duty.Patrol,city.WorldPoint(cop.Origin));
+                        cop.CityWalk(this,dt);
+                    }
+                    continue;
+                }
+                cop.Observe(this,dt,transform.position,Dispatch.Pursued);
+                bool close=cop.InArrestRadius(player);
+                visible|=cop.SeesPlayer || close;
+                confirmed|=cop.Vision.Confirmed || close;
+                suspicious|=cop.Vision.Suspicion>0;
+            }
+
+            if (Dispatch.Heat!=Crime.None)
+            {
+                city.Observe(confirmed && visible,dt);
+                city.Pursuit.Select(city);
+                int searchRank=0;
+                for(int slot=0;slot<patrol.Length;slot++)
+                {
+                    var cop=patrol[slot];
+                    if (!cop.Ready || cop.Withdrawing) continue;
+                    var pos=cop.Pivot.position;
+                    int rank=city.Pursuit.Rank(slot);
+                    bool chasing=confirmed && visible;
+                    bool support=chasing && rank<0;
+                    var dest=city.WorldPoint(support ? city.Lead : city.Goal(slot,chasing ? rank : searchRank++,city.CityPoint(pos)));
+                    if (!confirmed && cop.SeesPlayer) cop.Order(Duty.Hold,pos);
+                    else
+                    {
+                        if (Inside(pos) || Inside(dest))
+                        {
+                            RefreshNavigation();
+                            dest=DoorRoute(pos,dest);
+                        }
+                        cop.Order(support ? Duty.Guard : chasing ? Duty.Chase : Duty.Search,dest);
+                    }
+                }
+                if (Lethal) AdvancePistols(dt,confirmed);
+            }
+            if (!Lethal || Royale) AdvanceTaser(confirmed,dt);
+            for(int i=0;i<patrol.Length;i++)
+            {
+                var cop=patrol[i];
+                if (!cop.Ready || cop.Withdrawing || Dispatch.Heat==Crime.None) continue;
+                cop.Advance(dt,this,Partner(i),confirmed);
+                contact[i]=!Lethal && cop.InArrestRadius(player);
+            }
+            Arrest.Advance(contact,dt);
+            if (Dispatch.Heat!=Crime.None && !city.Responding)
+                CoolDown(confirmed,visible,suspicious,dt);
+        }
+
+        internal sealed partial class Officer
+        {
+            internal bool Withdrawing;
+            internal Vector3 Origin;
+
+            internal void CityWalk(Store shop,float dt)
+            {
+                elapsed+=dt;
+                Pose(CityMove(shop,dt));
+                AimWeapon(false,default,0);
+            }
+
+            float CityMove(Store shop,float dt)
+            {
+                if (Assignment==Duty.Hold) return 0;
+                var city=shop.city;
+                var grid=city.Routes;
+                var pos=city.CityPoint(Pivot.position);
+                var goal=Floor(city.CityPoint(Destination));
+                float stop=shop.Lethal && SeesPlayer && Assignment==Duty.Chase ? 4 : .85f;
+                if (Assignment==Duty.Guard && (pos-city.Lead).sqrMagnitude<=11*11)
+                {
+                    var facing=Floor(city.WorldPoint(city.Lead)-Pivot.position);
+                    if (facing.sqrMagnitude>.01f) Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(facing),230*dt);
+                    return 0;
+                }
+                if ((pos-goal).sqrMagnitude<=stop*stop && grid.Clear(pos,goal))
+                {
+                    if (Assignment==Duty.Search || Withdrawing) Pivot.rotation*=Quaternion.Euler(0,side*105*dt,0);
+                    return 0;
+                }
+                repath-=dt;
+                if (repath<=0 || routeVersion!=grid.Version || (pos-waypoint).sqrMagnitude<.015f)
+                {
+                    routeVersion=grid.Version;
+                    waypoint=grid.Next(pos,goal);
+                    repath=.35f;
+                }
+                var direction=Floor(city.WorldPoint(waypoint)-Pivot.position);
+                if (direction.sqrMagnitude<.00001f) return 0;
+                if (!shop.Lethal || !FacingTarget)
+                    Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(direction),650*dt);
+                float speed=Withdrawing ? 2 : city.Responding ? 4.25f : Assignment is Duty.Search or Duty.Guard ? Profile.searchSpeed*.86f : Profile.Speed;
+                var delta=Vector3.ClampMagnitude(direction,shop.TravelDistance(speed,dt));
+                foreach(var peer in shop.Responders)
+                {
+                    if (peer==this || !peer.Ready) continue;
+                    var gap=peer.Pivot.position-Pivot.position;
+                    if ((gap-delta).sqrMagnitude<.62f*.62f && Vector3.Dot(delta,gap)>0)
+                        delta=Vector3.Cross(Vector3.up,gap.normalized)*delta.magnitude;
+                }
+                delta=AvoidPlayer(Pivot.position,delta,Floor(shop.transform.position));
+                if (!grid.Clear(pos,city.CityPoint(Pivot.position+delta))) { repath=0; return 0; }
+                Pivot.position+=delta;
+                steps.Advance(Pivot,delta,.97f,true);
+                return delta.sqrMagnitude>.00001f ? 1 : 0;
+            }
+        }
+    }
+}

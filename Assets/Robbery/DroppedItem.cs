@@ -21,7 +21,8 @@ namespace RobAndRepeat
             ? Resources.Load<GameObject>(item.Bag.model).transform
             : Resources.Load<GameObject>("CornerShop").transform.Find("Bundle0");
 
-        static Vector3 Size(ItemInstance item) => item.IsJewelry ? new Vector3(.22f,.07f,.22f) : item.IsMagazine ? new Vector3(.085f,.055f,.19f) :
+        static Vector3 Size(ItemInstance item) => item.IsAccess ? new Vector3(.08f,.022f,.13f) : item.IsJewelry ? new Vector3(.22f,.07f,.22f) : item.IsMagazine ? new Vector3(.085f,.055f,.19f) :
+            item.IsMedicine ? (item.IsShot ? new Vector3(.039f,.15f,.039f) : new Vector3(.09f,.13f,.09f)) :
             item.IsBullet ? new Vector3(.095f,.045f,.08f) : item.IsLockpick ? new Vector3(.20f,.035f,.21f) : item.IsZipTie ? new Vector3(.105f,.019f,.28f) : item.IsBag ? item.Bag.size : new Vector3(.16f,.069f,.205f);
 
         internal static bool TryDrop(CharacterController player, ItemInstance content, Transform source, Transform root = null, Collider cashierBody = null)
@@ -66,11 +67,12 @@ namespace RobAndRepeat
             bool duffle = content.IsBag;
             if (duffle) source=GarageModel(content);
             var size = Size(content);
-            var item = new GameObject(content.IsJewelry ? content.UnitName : content.IsAmmo ? "Dropped "+content.AmmoLabel : content.IsTool ? "Dropped "+content.ToolLabel : duffle ? "Dropped "+content.Bag.title : "Dropped cash");
+            var item = new GameObject(content.IsAccess ? content.AccessName : content.IsJewelry ? content.UnitName : content.IsAmmo ? "Dropped "+content.AmmoLabel : content.IsTool ? "Dropped "+content.ToolLabel : duffle ? "Dropped "+content.Bag.title : "Dropped cash");
             item.transform.SetParent(root,false);
             item.transform.SetPositionAndRotation(point,rotation);
+            if (content.IsAccess) source=Resources.Load<GameObject>(content.AccessModel).transform;
             if (content.IsJewelry) source=Resources.Load<GameObject>("Jewel"+content.definitionId).transform;
-            if (content.IsTool) source=Resources.Load<GameObject>(content.IsLockpick?"Lockpicks":"ZipTies").transform;
+            if (content.IsTool) source=Resources.Load<GameObject>(content.IsMedicine ? content.MedicineModel : content.IsLockpick?"Lockpicks":"ZipTies").transform;
             if (content.IsAmmo)
                 source=Resources.Load<GameObject>("Parts/R19"+(content.IsBullet ? "Casing" :
                     content.Rounds>0 ? "LoadedMagazine" : "EmptyMagazine")).transform;
@@ -97,9 +99,9 @@ namespace RobAndRepeat
                     }
                 }
             }
-            else if (content.IsTool || content.IsJewelry)
+            else if (content.IsAccess || content.IsTool || content.IsJewelry)
             {
-                if (content.IsTool) foreach (Transform part in model)
+                if (content.IsTool && !content.IsMedicine) foreach (Transform part in model)
                     part.gameObject.SetActive(content.IsLockpick ? content.Quantity>1 || part.name=="HookPick" : (part.name=="ClosedTie")==(content.Quantity==1));
                 var meshes=model.GetComponentsInChildren<MeshRenderer>();
                 var bounds=meshes[0].bounds;
@@ -110,7 +112,7 @@ namespace RobAndRepeat
                 model.position += point - model.GetComponent<MeshRenderer>().bounds.center;
             item.AddComponent<BoxCollider>().size = size;
             var drop = item.AddComponent<DroppedItem>();
-            if (!root || duffle || content.IsJewelry || content.IsTool || content.IsAmmo) drop.ownedPaints = Store.ApplyPaints(content.IsAmmo ? item.transform : model);
+            if (!root || duffle || content.IsAccess || content.IsJewelry || content.IsTool || content.IsAmmo) drop.ownedPaints = Store.ApplyPaints(content.IsAmmo ? item.transform : model);
             drop.Release(content,player,cashierBody);
             return drop;
         }

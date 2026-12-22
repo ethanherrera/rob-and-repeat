@@ -14,7 +14,7 @@ namespace RobAndRepeat.Tests
             for(int i=0;i<frames;i++)
             {
                 foreach(var w in shop.Witnesses)
-                    if (!w.Gone && !w.Health.Dead) w.Actor.GetComponent<Animator>().Update(Step);
+                    if (!w.Gone && !w.Health.Incapacitated) w.Actor.GetComponent<Animator>().Update(Step);
                 Physics.SyncTransforms();
                 shop.ObserveWeapon(WeaponType.Fists,Vector3.zero,Step);
             }
@@ -487,9 +487,11 @@ namespace RobAndRepeat.Tests
                     inspected=shopper.Inspecting;
                 }
                 Assert.IsTrue(inspected,"Customer never inspected the stocked aisle");
+                // This scenario starts with an existing response so shoppers can shelter.
+                shop.Dispatch.Report(Crime.Assault);
+                foreach (var w in shop.Witnesses) w.Call.Acknowledge(Crime.Assault);
                 shop.ReactToAttack(true,shop.transform.position);
                 Assert.IsFalse(shopper.Inspecting);
-                shop.Dispatch.Report(Crime.Robbery);
                 Advance(shop,115);
                 Assert.AreEqual(Store.WitnessActivity.Sheltering,clerk.Activity);
                 Assert.AreEqual(Store.WitnessActivity.Sheltering,shopper.Activity);
@@ -532,7 +534,10 @@ namespace RobAndRepeat.Tests
                     shop.ReactToAttack(true,player.transform.position);
                     // Break sight immediately. Royale security can respond before dispatch.
                     if (shop.Security!=null) MovePlayer(shop,new Vector3(-10,0,12));
-                    // Dispatch starts at the shot. Set up the escape before patrol arrives.
+                    Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+                    // Simulate a completed assault report for this recovery scenario.
+                    shop.Dispatch.Report(Crime.Assault);
+                    foreach (var w in shop.Witnesses) w.Call.Acknowledge(Crime.Assault);
                     Advance(shop,125);
                     Assert.AreEqual(Crime.Assault,shop.Dispatch.Heat);
                     int sheltered=0;
@@ -559,9 +564,10 @@ namespace RobAndRepeat.Tests
                     }
                     Debug.Log($"CIVILIAN {job} sheltered={sheltered} exited={gone} staff={shop.Witnesses.Length-gone}");
                     shop.ReactToAttack(true,player.transform.position);
-                    Assert.IsFalse(shop.Witnesses[0].Call.Pending);
-                    Advance(shop,260);
-                    Assert.AreEqual(Crime.Assault,shop.Dispatch.Heat);
+                    Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+                    Assert.IsTrue(shop.Witnesses[0].Call.Pending);
+                    for (int i=0;i<440 && shop.Dispatch.Heat==Crime.None;i++) Advance(shop,1);
+                    Assert.AreEqual(shop.Security==null ? Crime.Robbery : Crime.Assault,shop.Dispatch.Heat);
                 }
             }
             finally { GameSession.Selected=saved; Random.state=random; }
@@ -583,10 +589,12 @@ namespace RobAndRepeat.Tests
                 var customer=shop.Witnesses[2];
                 fallen.Health.Hit(StrikeKind.Bullet,false,true);
                 fallen.Body.enabled=false;
-                clerk.Alarm(Crime.Killing);
-                customer.Alarm(Crime.Killing);
+                var evidence=shop.RegisterBody(fallen);
+                clerk.Recognize(shop,evidence,fallen.Head.position);
+                customer.Recognize(shop,evidence,fallen.Head.position);
+                shop.ReportBody(evidence,fallen.Head.position);
                 Escape(shop,Crime.Killing);
-                Assert.IsTrue(fallen.reportedDeath);
+                Assert.IsTrue(evidence.Incident.Resolved);
                 Advance(shop,57);
                 Assert.IsTrue(clerk.Fleeing);
                 Assert.IsTrue(customer.Fleeing);
@@ -627,6 +635,8 @@ namespace RobAndRepeat.Tests
                 Assert.IsTrue(bag.Receive(ItemInstance.Create(ItemDefinition.ZipTie)));
                 Assert.IsTrue(tied.Restrain(bag));
                 caller.Alarm(Crime.Assault);
+                // The lower incident covers this restraint, not the pending assault.
+                shop.ReportBody(tied.Evidence,tied.Head.position);
                 Escape(shop,Crime.Robbery);
                 Advance(shop,20);
                 Assert.AreEqual(Store.WitnessActivity.Scripted,clerk.Activity);

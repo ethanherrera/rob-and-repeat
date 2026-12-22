@@ -43,7 +43,8 @@ namespace RobAndRepeat
             }
             if (!mouse.leftButton.isPressed)
             {
-                if (mouse.leftButton.wasReleasedThisFrame && weapons.Loadout.Swap(career,weaponDrag,over))
+                if (mouse.leftButton.wasReleasedThisFrame && (district ? weapons.Loadout.SwapBindings(weaponDrag,over) :
+                    weapons.Loadout.Swap(career,weaponDrag,over)))
                     PlayItem(Cue.ItemPickup);
                 weaponDrag=0;
             }
@@ -60,7 +61,7 @@ namespace RobAndRepeat
 
         void PlayDuffleFull()
         {
-            var spec=stash!=null && stash.Open && career.inventory.stash.LastFilled!=null ?
+            var spec=garage && stash!=null && stash.Open && career.inventory.stash.LastFilled!=null ?
                 career.inventory.stash.LastFilled : bag.LastFilled;
             string capacity=Money(spec?.capacity ?? Backpack.DuffleCapacity);
             ShowToast(spec?.Art ?? duffleIcon, spec?.jewelry==true ? "JEWELRY BAG FULL" : "DUFFLE BAG FULL", capacity + " / " + capacity);
@@ -97,12 +98,13 @@ namespace RobAndRepeat
             Panel(x+2,y+2,w-4,h-4,!valid ? new Color32(102,48,43,255) :
                 selected ? new Color32(66,76,55,255) : new Color32(44,75,69,255),6);
             bool duffle=bag.IsBag(index);
+            if (bag.ItemAt(index).IsAccess) { controls.AccessIcon(r,bag.ItemAt(index)); return; }
             if (bag.ItemAt(index).IsAmmo) { controls.AmmoIcon(r,bag.ItemAt(index)); return; }
             if (bag.IsTool(index) || bag.ItemAt(index).IsJewelry)
             {
                 int count=bag.ItemAt(index).Quantity;
                 Panel(x+7,y+7,w-14,h-14,new Color32(210,214,187,255),5);
-                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),bag.ItemAt(index).IsJewelry ? Jewelry.Icon(bag.ItemAt(index).definitionId) : bag.ItemAt(index).IsLockpick ? (count==1?pickIcon:picksIcon) : count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),bag.ItemAt(index).IsMedicine ? MedicineArt(bag.ItemAt(index).IsShot) : bag.ItemAt(index).IsJewelry ? Jewelry.Icon(bag.ItemAt(index).definitionId) : bag.ItemAt(index).IsLockpick ? (count==1?pickIcon:picksIcon) : count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
                 Panel(x+w-59,y+h-38,50,29,Chip,4);
                 Text(x+w-59,y+h-38,50,29,bag.ItemAt(index).IsJewelry && count==1 ? Money(bag.ItemAt(index).Worth) : "×"+count,16,Paper,TextAnchor.MiddleCenter,heavy);
                 return;
@@ -326,6 +328,24 @@ namespace RobAndRepeat
             Text(118,-141,210,35,"S E L E C T E D",15,Yellow,Left,heavy);
             Text(318,-141,118,35,slot.width+" × "+slot.height,18,Muted,Right);
             var item=bag.ItemAt(index);
+            if (item.IsMedicine)
+            {
+                Text(118,-108,318,42,item.ToolName.ToUpperInvariant(),32,Paper,Left,headline);
+                Text(118,-68,318,40,item.IsShot ? "Faster sprint at a health cost" : "Restores half your health",19,Mint,Left,heavy);
+                medicine.Draw(controls,MedicineArea,item,MedicineArea.Contains(BagPointer));
+                if (ActionButton(new Rect(118,26,318,42),"E",item.PrimaryLabel,Slate)) { TransferItem(index); return; }
+                if (item.CanSeparate) controls.HoldButton(SeparateArea,item,SeparateArea.Contains(BagPointer));
+                ItemActions(index);
+                return;
+            }
+            if (item.IsAccess)
+            {
+                Text(118,-109,318,56,item.AccessName.ToUpperInvariant(),32,Paper,Left,headline);
+                Text(118,-60,318,44,item.definitionId==ItemDefinition.StaffKey ? "Unlocks staff doors" : "Opens keycard safes",21,Mint,Left,heavy);
+                Text(118,-12,318,44,"This job only",19,Muted,Left);
+                ItemActions(index);
+                return;
+            }
             if (item.IsStackable || item.IsMagazine)
             {
                 string name=item.IsCash ? "CASH STACK" : item.IsJewelry ? item.UnitName.ToUpperInvariant() : item.IsMagazine ? "PISTOL MAGAZINE" : item.IsBullet ? "PISTOL BULLETS" : item.ToolName.ToUpperInvariant();

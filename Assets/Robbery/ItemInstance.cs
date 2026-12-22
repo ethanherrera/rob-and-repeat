@@ -7,8 +7,10 @@ namespace RobAndRepeat
     {
         public const string Lockpick = "lockpick", ZipTie = "zip_tie", Change = "cash_50";
         public const string Cash = "cash_100", Duffle = "duffle_small";
-        internal static bool IsTool(string id) => id is Lockpick or ZipTie;
+        public const string Ibuprofen="ibuprofen", Adrenaline="adrenaline";
+        internal static bool IsTool(string id) => id is Lockpick or ZipTie or Ibuprofen or Adrenaline;
         public const string Magazine = "pistol_magazine", Bullet = "pistol_bullet";
+        public const string StaffKey="staff_key", StaffCard="staff_keycard";
         public const string Knife = "kitchen_knife", Pistol = "r19";
     }
 
@@ -35,6 +37,9 @@ namespace RobAndRepeat
         public List<string> extraIds = new();
         public const int StackLimit = 10;
         public const int MagazineSize = 15;
+        internal bool IsAccess => definitionId is ItemDefinition.StaffKey or ItemDefinition.StaffCard;
+        internal string AccessModel => definitionId==ItemDefinition.StaffKey ? "StaffKey" : "StaffKeycard";
+        internal string AccessName => definitionId==ItemDefinition.StaffKey ? "Staff key" : "Staff keycard";
         public bool IsMagazine => definitionId == ItemDefinition.Magazine;
         public bool IsBullet => definitionId == ItemDefinition.Bullet;
         public bool IsAmmo => IsMagazine || IsBullet;
@@ -66,7 +71,7 @@ namespace RobAndRepeat
         };
         public bool CanRotate => IsCash && !IsChange || IsBag && Bag.width!=Bag.height;
         public bool CanSeparate => IsCash ? Cash>1 : IsMagazine ? Rounds>0 : IsBag ? Worth>0 : Quantity>1;
-        public string UnitName => IsJewelry ? Jewelry.Name(definitionId) : IsBullet ? "bullet" : IsLockpick ? "lockpick" : "zip tie";
+        public string UnitName => IsMedicine ? (IsShot ? "shot" : "pill") : IsJewelry ? Jewelry.Name(definitionId) : IsBullet ? "bullet" : IsLockpick ? "lockpick" : "zip tie";
         public string SeparateLabel => IsCash ? "Split $"+(Cash/2) : IsMagazine ? "Withdraw 1 bullet" : IsBag ? "Withdraw $"+Withdrawal : "Separate 1 "+UnitName;
         public string AmmoLabel => IsMagazine ? $"Pistol magazine ({Rounds}/15)" : $"Pistol bullets × {Quantity}";
 
@@ -94,8 +99,11 @@ namespace RobAndRepeat
         public int Quantity => IsMagazine ? 1 : 1+(extraIds?.Count ?? 0);
         public bool IsLockpick => definitionId==ItemDefinition.Lockpick;
         public bool IsTool => ItemDefinition.IsTool(definitionId);
-        public string ToolName => IsLockpick ? "Lockpick" : "Zip tie";
-        public string ToolLabel => Quantity==1 ? ToolName : ToolName+"s × "+Quantity;
+        internal bool IsShot => definitionId==ItemDefinition.Adrenaline;
+        internal bool IsMedicine => IsShot || definitionId==ItemDefinition.Ibuprofen;
+        internal string MedicineModel => IsShot ? "Adrenaline" : "Ibuprofen";
+        public string ToolName => IsMedicine ? (IsShot ? "Adrenaline shot" : "Ibuprofen") : IsLockpick ? "Lockpick" : "Zip tie";
+        public string ToolLabel => Quantity==1 ? ToolName : ToolName+(IsMedicine && !IsShot ? " × " : "s × ")+Quantity;
         internal bool CanMerge(ItemInstance other) => IsCash ? other.IsCash && Cash<CashLimit : definitionId==other.definitionId && amount==other.amount && Quantity<MaxQuantity;
         // Returns true when the entire source stack moved. Otherwise its remainder stays in place.
         internal bool Merge(ItemInstance other)

@@ -33,11 +33,12 @@ namespace RobAndRepeat
 
         void DrawDispatchNotice(float top)
         {
-            if (store.NoticeRemaining<=0 || store.Arrest.Progress>0) return;
+            bool blocked=district && store.Dispatch.Heat!=Crime.None && MissionBend.AtExit(district.CityPoint(player.transform.position));
+            if ((!blocked && store.NoticeRemaining<=0) || store.Arrest.Progress>0) return;
             bool cleared=store.Dispatch.Heat==Crime.None;
             var matrix=GUI.matrix;
             Panel(-165,top,330,56,Chip,8);
-            Text(-133,top,266,56,store.DispatchNotice,27,cleared?Mint:Paper,TextAnchor.MiddleCenter,headline);
+            Text(-133,top,266,56,blocked ? "CLEAR HEAT TO EXIT" : store.DispatchNotice,27,cleared?Mint:Paper,TextAnchor.MiddleCenter,headline);
             for(int sign=-1;sign<=1;sign+=2)
             {
                 float edge=sign*141;
@@ -56,7 +57,7 @@ namespace RobAndRepeat
             var vision=officer.Vision;
             bool searching=vision.AlertRemaining<=0 && vision.Suspicion<=0 &&
                 officer.Assignment is Store.Duty.Search or Store.Duty.Investigate or Store.Duty.Guard;
-            if (officer.Health.Dead || (!searching && !vision.Confirmed && vision.Suspicion<=0)) return;
+            if (!officer.Ready || officer.Withdrawing || (!searching && !vision.Confirmed && vision.Suspicion<=0)) return;
             var gun=officer.Gun;
             bool lethal=officer!=store.Security && store.Dispatch.Heat>=Crime.Killing;
             bool warning=lethal && gun.Tracking;
@@ -69,10 +70,11 @@ namespace RobAndRepeat
             var pixel=view.WorldToScreenPoint(eyes);
             float halfW=Screen.width/(2*scale),halfH=Screen.height/(2*scale);
             var point=new Vector2(pixel.x/scale-halfW,halfH-pixel.y/scale);
-            bool onscreen=pixel.z>view.nearClipPlane && Mathf.Abs(point.x)<halfW-33 && Mathf.Abs(point.y)<halfH;
+            bool onscreen=pixel.z>.45f && Mathf.Abs(point.x)<halfW-33 && Mathf.Abs(point.y)<halfH;
             bool visible=onscreen && (!Physics.Linecast(view.transform.position,eyes,out var hit,
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) || hit.collider==officer.Body);
             Color color=vision.AlertRemaining>0?PoliceRed:PoliceBlue;
+            Vector2 bearing=default;
             if (!visible)
             {
                 if (display!=MarkerMode.Always || !warning && (charging || chase || searching)) return;
@@ -80,22 +82,16 @@ namespace RobAndRepeat
                 var local=player.transform.InverseTransformDirection(eyes-transform.position);
                 var dir=new Vector2(local.x,-local.z).normalized;
                 if (dir==Vector2.zero) dir=Vector2.down;
-                point=dir*(148+index*76);
-                DrawBearing(point+dir*49,dir,color);
+                point=dir*(148+(district ? index%4 : index==Store.SecuritySlot ? PoliceDispatch.MaxSquadSize : index)*76);
+                bearing=dir;
             }
             else
             {
                 float crown=halfH-view.WorldToScreenPoint(eyes+Vector3.up*.29f).y/scale;
-                point.y=Mathf.Max(crown-40,35-halfH);
-                // Leave room for the timer when the officer is close.
-                if (Mathf.Abs(point.x)<TimerHalfWidth+31 && point.y<144-halfH)
-                    point.x=(point.x<0?-1:1)*(TimerHalfWidth+37);
-                if (point.x>halfW-336 && point.y<270-halfH) point.x=halfW-342;
-                if (point.x<460-halfW && point.y<150-halfH) point.y=154-halfH;
+                point.y=Mathf.Max(crown-40,MarkerCeiling(point.x,halfW,halfH));
             }
-            if (markerCount>0 && (point-markers[0]).sqrMagnitude<64*64)
-                point.x+=point.x>markers[0].x?65:-65;
-            markers[markerCount++]=point;
+            if (!PlaceMarker(index,officer,visible,ref point,halfH,warning || charging)) return;
+            if (!visible) DrawBearing(point+bearing*49,bearing,color);
             var matrix=GUI.matrix;
             GUI.matrix=matrix*Matrix4x4.Translate(point);
             if (warning || reload)

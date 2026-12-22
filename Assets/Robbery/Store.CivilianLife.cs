@@ -12,9 +12,8 @@ namespace RobAndRepeat
             bool watching,examining;
             float alarmAge,quietTime;
             bool recoveringIncident,evacuate;
-            internal bool reportedDeath;
             bool Employee => Mind.Staff;
-            internal bool SpreadsAlarm => !Health.Dead && !Fleeing && Call.Known!=Crime.None && !Restrained;
+            internal bool SpreadsAlarm => !Health.Incapacitated && !Fleeing && Call.Known!=Crime.None && !Restrained;
 
             internal bool Inspecting => inspect>.5f;
             float inspect;
@@ -80,13 +79,11 @@ namespace RobAndRepeat
 
             internal void EndIncident(Crime heat)
             {
-                if (Health.Dead)
-                {
-                    if (heat>=Crime.Killing) reportedDeath=true;
-                    return;
-                }
+                if (Health.Incapacitated) return;
+                if (source!=null && !source.Reportable) Call.Acknowledge(source.Severity);
                 var witnessed=Call.Known;
                 Call.EndIncident();
+                if (!Call.Pending) source=null;
                 if (Call.Pending || Gone || Restrained) return;
                 if (Fleeing)
                 {
@@ -115,7 +112,7 @@ namespace RobAndRepeat
             internal void Respond(Store shop,float dt)
             {
                 poseTime+=dt;
-                if (!Call.Panicked || PerformingOrder || Restrained || Refusing ||
+                if (checking!=null || hesitation>0 || !Call.Panicked || PerformingOrder || Restrained || Refusing ||
                     Activity==WitnessActivity.Surrendered || Actor.Recovering || replayingGasp) return;
                 if (!recoveringIncident)
                 {
@@ -138,6 +135,7 @@ namespace RobAndRepeat
                 }
                 Mind.Reset();
                 Call.Settle();
+                Vision.ResetSight();
                 Actor.Settle();
                 wait=1+temperament;
                 blocked=0;

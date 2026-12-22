@@ -74,7 +74,7 @@ namespace RobAndRepeat
             {
                 foreach(var other in shop.Witnesses)
                 {
-                    if (other==this || other.Gone || other.Health.Dead) continue;
+                    if (other==this || other.Gone || other.Health.Incapacitated) continue;
                     if ((other.Pivot.position-point).sqrMagnitude<.8f ||
                         ((other.relocating || other.shuffling) && (other.refuge-point).sqrMagnitude<.8f)) return true;
                 }
@@ -149,7 +149,7 @@ namespace RobAndRepeat
                 {
                     var pos=Pivot.position;
                     var delta=refuge-pos;
-                    var move=Vector3.ClampMagnitude(delta,.72f*dt);
+                    var move=Vector3.ClampMagnitude(delta,shop.TravelDistance(.72f,dt));
                     move=AvoidPlayer(pos,move,Floor(shop.transform.position));
                     if (pressure>.8f || delta.sqrMagnitude<.02f || !shop.map.Clear(pos,pos+move) ||
                         Occupied(shop,pos+move) || move.sqrMagnitude<.0000001f)
@@ -224,11 +224,11 @@ namespace RobAndRepeat
                         Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,turn,480*dt);
                         if (Quaternion.Angle(Pivot.rotation,turn)>22) return;
                         float speed=Profile.walkSpeed*(Mind.Type==Persona.Runner ? 1.16f : Mind.Type==Persona.Composed ? .88f : 1);
-                        var move=AvoidPlayer(from,Vector3.ClampMagnitude(delta,speed*dt),Floor(shop.transform.position));
+                        var move=AvoidPlayer(from,Vector3.ClampMagnitude(delta,shop.TravelDistance(speed,dt)),Floor(shop.transform.position));
                         if (!shop.map.Clear(from,from+move)) move=Vector3.zero;
                         foreach(var other in shop.Witnesses)
                         {
-                            if (other==this || other.Gone || other.Health.Dead) continue;
+                            if (other==this || other.Gone || other.Health.Incapacitated) continue;
                             var gap=other.Pivot.position-from;
                             if (gap.sqrMagnitude<.53f && Vector3.Dot(gap,move)>0) move=Vector3.zero;
                         }

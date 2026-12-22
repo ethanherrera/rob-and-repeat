@@ -5,7 +5,7 @@ namespace RobAndRepeat
     public sealed partial class Store
     {
         // The guard owns a stable arrest and taser slot across squad replacements.
-        internal const int SecuritySlot=PoliceDispatch.MaxSquadSize;
+        internal const int SecuritySlot=MissionBend.Capacity;
         internal Officer Security { get; private set; }
         Officer[] responders;
         Officer[] Responders => responders ?? patrol;
@@ -28,6 +28,20 @@ namespace RobAndRepeat
         Vector3 guardLead;
         float inspectLead,guardQuiet,nod,reportDelay,roundPause,roundTime;
         Crime guardReport;
+        Evidence guardSource;
+        Vector3 guardReportPoint;
+        void FinishGuardReport()
+        {
+            if (Security.Ready && guardReport>LocalReports)
+            {
+                if (guardSource!=null)
+                    ReportBody(guardSource,CityShop ? city.WorldPoint(guardReportPoint) : guardReportPoint);
+                else ReportCrime(guardReport);
+                if (!CityShop || city.Active==this) radio.Play();
+            }
+            guardSource=null;
+            guardReport=Crime.None;
+        }
         internal bool GuardHostile => Security!=null && Security.Ready && Security.Vision.Confirmed;
         bool GuardWatching => GuardHostile && Security.SeesPlayer;
         internal bool Warning => Security!=null && Security.Ready && !GuardHostile &&
@@ -61,8 +75,9 @@ namespace RobAndRepeat
             Security.Vision.Confirm(Security.Profile.alertSeconds);
             guardQuiet=inspectLead=nod=0;
             guardLead=Floor(point);
-            if (crime<=Dispatch.Heat || crime<=guardReport) return;
+            if (crime<=LocalReports || crime<=guardReport) return;
             if (guardReport==Crime.None) reportDelay=1.5f;
+            guardSource=null;
             guardReport=crime;
         }
 
@@ -97,14 +112,6 @@ namespace RobAndRepeat
                 nod=0;
                 return;
             }
-            foreach(var w in Witnesses)
-            {
-                if (w.Gone || !(w.Restrained && !w.Located || w.Health.Dead && !w.reportedDeath) || !GuardSees(w.Head.position,w.Body)) continue;
-                if (w.Health.Dead) w.reportedDeath=true;
-                else w.Located=true;
-                ReportCrime(w.Health.Dead ? Crime.Killing : Crime.Robbery);
-                break;
-            }
         }
 
         void AdvanceSecurity(float dt)
@@ -112,12 +119,7 @@ namespace RobAndRepeat
             var g=Security;
             if (guardReport!=Crime.None && (reportDelay-=dt)<=0)
             {
-                if (guardReport>Dispatch.Heat)
-                {
-                    ReportCrime(guardReport);
-                    radio.Play();
-                }
-                guardReport=Crime.None;
+                FinishGuardReport();
             }
             if (GuardHostile)
             {
@@ -217,7 +219,7 @@ namespace RobAndRepeat
             foreach(var a in Responders)
                 if (a.Ready && (a.Pivot.position-center).sqrMagnitude<2.56f) return true;
             foreach(var w in Witnesses)
-                if (!w.Gone && !w.Health.Dead && (w.Pivot.position-center).sqrMagnitude<2.56f) return true;
+                if (!w.Gone && !w.Health.Incapacitated && (w.Pivot.position-center).sqrMagnitude<2.56f) return true;
             return false;
         }
         void CloseStaffPassages()

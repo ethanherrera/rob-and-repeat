@@ -9,6 +9,9 @@ Unity Input System. Keep one project for macOS and Windows.
 
 ## Working here
 
+- For local Mac builds requested for play, install the verified app at
+  `/Applications/Rob and Repeat.app`, replacing the previous game there.
+  Preserve player saves and launch the installed copy to verify the main menu.
 - Keep releases local by default. Publish to itch.io only when Ethan explicitly
   requests that upload. Building or notarizing a release never implies publishing.
 
@@ -129,3 +132,15 @@ behavior changes and balance passes. Keep routine fixes and cosmetic edits light
    combat follow [the benchmark runbook](runbooks/combat-baseline.md).
 7. Use player feedback to evaluate the result. A passing test or another game's
    settings alone cannot establish that a mechanic feels good.
+
+## Mockups and UI copy
+
+When Ethan asks for a mock, keep it outside Unity until he approves integration.
+Use real game assets, including the existing fonts, icons, inventory art and
+gameplay captures. Model new props, characters and environments in Blender
+and show renders from the editable scene. Follow ArtSource/AGENTS.md.
+Do not substitute generated concept art or placeholder drawings.
+
+Keep UI copy conversational. Skip redundant subheadings and avoid joining
+phrases with dots or bullets. Let placement, spacing and the visuals carry
+information when they can.

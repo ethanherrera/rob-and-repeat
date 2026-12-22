@@ -63,7 +63,7 @@ namespace RobAndRepeat.Tests
                         Physics.SyncTransforms();
                         shop.ObserveWeapon(WeaponType.Fists,Vector3.zero,.05f);
                         shop.UpdateDrawer(false,0,.05f);
-                        if(frame==0) Assert.AreEqual(Crime.Assault,shop.Dispatch.Heat);
+                        if(frame==0) Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
                         if(report<0 && shop.Dispatch.Heat!=Crime.None) report=frame+1;
                         for(int i=0;i<people.Length;i++)
                         {

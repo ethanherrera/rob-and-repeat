@@ -98,13 +98,15 @@ namespace RobAndRepeat.Tests
             IInventoryActions actions=new InventoryActions(_=>{});
             Assert.IsTrue(actions.Primary(pack,0,out _));
             Assert.AreEqual(InventoryPrimary.None,empty.Primary);
-            Assert.IsTrue(pack.ItemAt(5).CanRotate);
-            Assert.IsTrue(actions.Primary(pack,5,out _));
+            Assert.IsTrue(pack.ItemAt(pack.Count-1).CanRotate);
+            Assert.IsTrue(actions.Primary(pack,pack.Count-1,out _));
             Assert.AreEqual(100,pack.StoredAt(0));
         }
 
         [TestCase(ItemDefinition.Lockpick)]
         [TestCase(ItemDefinition.ZipTie)]
+        [TestCase(ItemDefinition.Ibuprofen)]
+        [TestCase(ItemDefinition.Adrenaline)]
         [TestCase(ItemDefinition.Bullet)]
         public void CombineTargetsOneOtherStackAndPreservesEveryUnit(string definition)
         {

@@ -8,6 +8,7 @@ namespace RobAndRepeat
     internal enum Cue
     {
         Silent,
+        IbuprofenBottleOpen, IbuprofenBottleDrop, AdrenalineInjection, AdrenalineActivation, AdrenalineSyringeDrop,
         ItemPickup, DuffleFull, OfficeDoorOpen, SafeDoorOpen, RegisterOpen, TypewriterReturn,
         Footstep, JumpLanding, HitGrunt, NpcSuspicion, NpcGasp,
         PistolSwitch, PistolDryFire, PistolShot, BulletWhiz, PistolReload, CasingDrop, KnifeSwitch, KnifeMiss,
@@ -16,9 +17,9 @@ namespace RobAndRepeat
         MenuClick, PlayerAlert, PhoneDial, BuildingAlarm, BustedPolice, HeatSiren, HeatCleared,
         TaserAim, TaserFire, TaserStun, LockDigit, LockCodeSuccess, LockpickBreak,
         LockpickPin, LockpickTurn, LockpickSuccess,
-        GarageMusic, CornerStoreMusic, ExitEmpty, ExitWithCash, JewelryLoot, JewelryDrop,
+        GarageMusic, CornerStoreMusic, MissionBendMusic, MissionBendSolo, ExitEmpty, ExitWithCash, JewelryLoot, JewelryDrop,
         PlayerImpact, PlayerPain, PlayerHeartbeat,
-        WomanHitGrunt, WomanNpcSuspicion, WomanNpcGasp, ShoeSqueak, ClothRustle
+        WomanHitGrunt, WomanNpcSuspicion, WomanNpcGasp, ShoeSqueak, ClothRustle, StaffKeyPickup, KeycardAccess
     }
 
     internal enum AudioRoute { World, Hud, Music }
@@ -28,7 +29,8 @@ namespace RobAndRepeat
     {
         internal static AudioRoute Route(this Cue cue) => cue switch
         {
-            Cue.GarageMusic or Cue.CornerStoreMusic or Cue.ExitEmpty or Cue.ExitWithCash => AudioRoute.Music,
+            Cue.GarageMusic or Cue.CornerStoreMusic or Cue.MissionBendMusic or Cue.MissionBendSolo or Cue.ExitEmpty or Cue.ExitWithCash => AudioRoute.Music,
+            Cue.IbuprofenBottleOpen or Cue.AdrenalineInjection or Cue.AdrenalineActivation or
             Cue.PlayerPain or Cue.PlayerImpact or Cue.PlayerHeartbeat or Cue.PistolDryFire or Cue.MenuClick or Cue.PlayerAlert or Cue.PhoneDial or Cue.BuildingAlarm or Cue.BustedPolice
                 or Cue.HeatSiren or Cue.HeatCleared or Cue.GunKill or Cue.TaserAim or Cue.TaserFire
                 or Cue.TaserStun or Cue.LockDigit or Cue.LockCodeSuccess or Cue.LockpickBreak
@@ -37,7 +39,7 @@ namespace RobAndRepeat
         };
 
         internal static bool Loops(this Cue cue) => cue is Cue.PlayerHeartbeat or Cue.PhoneDial or Cue.TaserStun
-            or Cue.JewelryLoot or Cue.LockpickTurn or Cue.GarageMusic or Cue.CornerStoreMusic;
+            or Cue.JewelryLoot or Cue.LockpickTurn or Cue.GarageMusic or Cue.CornerStoreMusic or Cue.MissionBendMusic or Cue.MissionBendSolo;
 
         internal static float Range(this Cue cue) => cue == Cue.PistolShot ? 24f : 8f;
 

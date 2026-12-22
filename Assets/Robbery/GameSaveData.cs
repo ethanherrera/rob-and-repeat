@@ -38,6 +38,9 @@ namespace RobAndRepeat
             if (tutorialEnabled) lessons|=Lesson.Home;
             fenceRate=FenceMarket.Roll(new System.Random());
             bool escaped=outcome==JobOutcome.Escaped;
+            if (escaped)
+                for (int i=carried.Count-1;i>=0;i--)
+                    if (carried.ItemAt(i).IsAccess) carried.Discard(i);
             inventory.pack=escaped ? carried : new Backpack();
             equippedMagazine=escaped ? magazine : null;
         }
@@ -63,6 +66,11 @@ namespace RobAndRepeat
             data.equippedMagazine=ItemInstance.LoadedMagazine();
             data.inventory.pack.Receive(ItemInstance.LoadedMagazine());
             data.inventory.pack.ReceiveStack(ItemInstance.BulletStack());
+            for (int i=0;i<5;i++)
+            {
+                data.inventory.pack.Receive(ItemInstance.Create(ItemDefinition.Ibuprofen));
+                data.inventory.pack.Receive(ItemInstance.Create(ItemDefinition.Adrenaline));
+            }
             return data;
         }
 

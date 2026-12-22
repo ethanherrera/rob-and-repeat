@@ -65,7 +65,76 @@ verify_release() {
     xcrun stapler validate "$candidate"
     spctl --assess --type execute --verbose=2 "$candidate"
 }
+submit_to_apple() {
+    receipt="$PWD/Logs/MacNotary-$version-$(date -u +%Y%m%dT%H%M%SZ).json"
+    echo "Waiting for Apple. Submission record at $receipt"
+    xcrun notarytool submit "$1" --keychain-profile "$profile" --wait --output-format json > "$receipt"
+    if [ "$(plutil -extract status raw "$receipt")" != Accepted ]; then
+        echo "Apple did not accept this submission. Review $receipt." >&2
+        exit 1
+    fi
+}
+deliver_dmg() {
+    downloads="$HOME/Downloads"
+    mkdir -p "$downloads"
+    name="$image"
+    n=1
+    while [ -e "$downloads/$name" ] || [ -L "$downloads/$name" ] ||
+          [ -e "$downloads/$name.sha256" ] || [ -L "$downloads/$name.sha256" ]; do
+        name="${image%.dmg} ($n).dmg"
+        n=$((n+1))
+    done
+    mv -n "$disk" "$downloads/$name"
+    test ! -e "$disk"
+    (cd "$downloads" && set -C && shasum -a 256 "$name" > "$name.sha256")
+    echo "$downloads/$name"
+}
+cleanup_image() {
+    if [ "$mounted" = yes ]; then
+        hdiutil detach "$temp/mount" || { echo "Detach $temp/mount before cleanup" >&2; return 1; }
+    fi
+    cleanup
+}
 case "$1" in
+dmg|notarize-dmg)
+    check_app "$app"
+    temp=$(mktemp -d "$dir/.package.XXXXXXXX")
+    mounted=no
+    trap cleanup_image EXIT
+    mkdir "$temp/source" "$temp/mount"
+    candidate="$temp/source/Rob and Repeat.app"
+    ditto "$app" "$candidate"
+    ln -s /Applications "$temp/source/Applications"
+    image="Rob-and-Repeat-$version-mac-local.dmg"
+    if [ "$1" = notarize-dmg ]; then
+        check_credentials
+        sh runbooks/mac-sign.sh "$candidate" "$identity"
+        check_signer "$candidate"
+        image="Rob-and-Repeat-$version-mac.dmg"
+    fi
+    disk="$temp/$image"
+    hdiutil create -volname "Rob and Repeat" -fs HFS+ -format UDZO -srcfolder "$temp/source" "$disk"
+    if [ "$1" = notarize-dmg ]; then
+        codesign --sign "$identity" --timestamp --identifier com.ethanherrera.RobAndRepeat.diskimage "$disk"
+        submit_to_apple "$disk"
+        xcrun stapler staple "$disk"
+        xcrun stapler validate "$disk"
+        codesign --verify --strict "$disk"
+        spctl --assess --type open --context context:primary-signature -v "$disk"
+    fi
+    hdiutil verify "$disk"
+    hdiutil attach -readonly -nobrowse -mountpoint "$temp/mount" "$disk"
+    mounted=yes
+    test "$(readlink "$temp/mount/Applications")" = /Applications
+    check_app "$temp/mount/Rob and Repeat.app"
+    if [ "$1" = notarize-dmg ]; then
+        check_signer "$temp/mount/Rob and Repeat.app"
+        spctl --assess --type execute -v "$temp/mount/Rob and Repeat.app"
+    fi
+    hdiutil detach "$temp/mount"
+    mounted=no
+    deliver_dmg
+    ;;
 check)
     check_credentials
     ;;
@@ -80,13 +149,7 @@ notarize)
     sh runbooks/mac-sign.sh "$candidate" "$identity"
     check_signer "$candidate"
     ditto -c -k --keepParent "$candidate" "$temp/submit.zip"
-    receipt="$PWD/Logs/MacNotary-$version-$(date -u +%Y%m%dT%H%M%SZ).json"
-    echo "Waiting for Apple. Submission record at $receipt"
-    xcrun notarytool submit "$temp/submit.zip" --keychain-profile "$profile" --wait --output-format json > "$receipt"
-    if [ "$(plutil -extract status raw "$receipt")" != Accepted ]; then
-        echo "Apple did not accept this submission. Review $receipt." >&2
-        exit 1
-    fi
+    submit_to_apple "$temp/submit.zip"
     xcrun stapler staple "$candidate"
     ditto -c -k --keepParent "$candidate" "$temp/$signed"
     verify_release "$temp/$signed"

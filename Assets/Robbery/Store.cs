@@ -16,7 +16,14 @@ namespace RobAndRepeat
         Material worldText;
         const float DrawerTravel = .56f;
         BoxCollider registerBase, registerBody, cashTray, drawerFront;
-        public bool HasRegister => exitBadge != null && duffleModel != null && staffDoor != null && digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
+        MissionBend city;
+        internal bool CityShop => city;
+        internal float MovementScale => PlayerMotion.SpeedScale(CityShop);
+        internal float TravelDistance(float speed,float dt) => speed*MovementScale*dt;
+        internal int CityTaken;
+        internal bool CityOpened;
+        internal void AttachSite(Transform site) => root.SetParent(site,false);
+        public bool HasRegister => (CityShop || exitBadge != null) && duffleModel != null && staffDoor != null && digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
         Transform[] bundles = new Transform[8];
         internal LootBudget Budget { get; private set; }
         public int RegisterStacks => Budget.register.count;
@@ -111,11 +118,20 @@ namespace RobAndRepeat
 
         void Awake()
         {
-            Budget=LootBudget.Load(GameSession.Selected);
-            Royale = GameSession.Selected==GameSession.Job.Royale;
-            Market = GameSession.MarketSelected || Royale;
+            city=GetComponent<MissionBend>();
+            var job=city ? city.Building : GameSession.Selected;
+            Budget=LootBudget.Load(job);
+            Royale = job==GameSession.Job.Royale;
+            Market = job==GameSession.Job.Market || Royale;
             layout = Royale ? new RoyaleLayout() : Market ? new EightTwelveLayout() : new CornerShopLayout();
             root = Instantiate(Resources.Load<GameObject>(Royale ? "RoyaleSite" : Market ? "EightTwelve" : "CornerShop")).transform;
+            if (CityShop)
+            {
+                // The district supplies the street, ground, skyline and extraction points.
+                foreach (string part in new[]{"Street","ExitRing","ExitBadge"})
+                    root.Find(part).gameObject.SetActive(false);
+                if (!Royale) root.Find(Market ? "Exterior" : "Shop").gameObject.SetActive(false);
+            }
             BuildRooms();
             shoppers = new CashierReactions[sales.routes.Length];
             Witnesses = new Witness[shoppers.Length+1];
@@ -167,9 +183,9 @@ namespace RobAndRepeat
                 bundles[i] = pivot;
             }
 
-            BuildStreet();
+            if (!CityShop) BuildStreet();
             FillSafe();
-            if (Market) BuildMarket();
+            if (Market && !CityShop) BuildMarket();
             SetUpCheckout();
             if (RegisterStacks<bundles.Length) UpdateDrawer(false,0,0);
         }
@@ -192,12 +208,15 @@ namespace RobAndRepeat
             cashTray.isTrigger = drawerFront.isTrigger = true;
             cashTray.enabled = drawerFront.enabled = false;
 
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(.71f,.69f,.73f);
-            var sun = RenderSettings.sun ?? Object.FindAnyObjectByType<Light>();
-            sun.transform.rotation = Quaternion.Euler(22, -18, 0);
-            sun.color = new Color(1,.71f,.47f);
-            sun.intensity = 2.2f;
+            if (!CityShop)
+            {
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = new Color(.71f,.69f,.73f);
+                var sun = RenderSettings.sun ?? Object.FindAnyObjectByType<Light>();
+                sun.transform.rotation = Quaternion.Euler(22, -18, 0);
+                sun.color = new Color(1,.71f,.47f);
+                sun.intensity = 2.2f;
+            }
             foreach (float x in Market ? new[]{-4.6f,.6f,6f} : new[]{-2.6f,1.5f})
                 foreach (float z in Market ? new[]{-3f,1.1f,3.9f,6.2f,9.1f} : new[]{-2f,1.5f})
                 {
@@ -210,7 +229,7 @@ namespace RobAndRepeat
                     lamp.intensity = 4;
                     lamp.color = new Color(1,.97f,.9f);
                 }
-            if (!Market) Sign("CORNER SHOP",0,2.98f,-5.025f,.044f,new Color(.06f,.23f,.21f));
+            if (!Market && !CityShop) Sign("CORNER SHOP",0,2.98f,-5.025f,.044f,new Color(.06f,.23f,.21f));
             if (!Market) Sign("COLD DRINKS", -.6f,2.97f,4.795f,.059f,new Color(.06f,.23f,.21f));
             var display = Sign("0.00",1.53f,1.629f,.307f,.011f,new Color(.65f,1,.43f));
             display.SetParent(till, true);
@@ -250,9 +269,13 @@ namespace RobAndRepeat
 
         void LateUpdate()
         {
-            var bearing = Vector3.ProjectOnPlane(ExitPoint - transform.position, Vector3.up);
-            if (bearing.sqrMagnitude > .001f) exitBadge.forward = bearing;
-            exitBadge.position = ExitPoint + Vector3.up * (1.48f + .08f * Mathf.Sin(Time.time * 2.6f));
+            if (city && city.Active!=this) return;
+            if (exitBadge)
+            {
+                var bearing = Vector3.ProjectOnPlane(ExitPoint - transform.position, Vector3.up);
+                if (bearing.sqrMagnitude > .001f) exitBadge.forward = bearing;
+                exitBadge.position = ExitPoint + Vector3.up * (1.48f + .08f * Mathf.Sin(Time.time * 2.6f));
+            }
             UpdateFlash();
             FollowHand();
         }

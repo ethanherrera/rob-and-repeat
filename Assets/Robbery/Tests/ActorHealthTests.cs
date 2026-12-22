@@ -26,6 +26,35 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(0, actor.Remaining);
         }
 
+        [TestCase(true,false)]
+        [TestCase(false,true)]
+        public void OnlyTheFinishingBulletDecidesKnockout(bool earlyLimb,bool finalLimb)
+        {
+            var actor=new ActorHealth();
+            actor.Hit(StrikeKind.Bullet,false,false,earlyLimb);
+            actor.Hit(StrikeKind.Bullet,false,false,earlyLimb);
+            Assert.False(actor.Incapacitated);
+            actor.Hit(StrikeKind.Bullet,false,false,finalLimb);
+            Assert.True(actor.Incapacitated);
+            Assert.AreEqual(finalLimb,actor.KnockedOut);
+            Assert.AreEqual(!finalLimb,actor.Dead);
+            Assert.AreEqual(finalLimb ? Crime.Assault : Crime.Killing,actor.Injury);
+            actor.Hit(StrikeKind.Bullet,false,true);
+            Assert.AreEqual(finalLimb,actor.KnockedOut);
+            actor.Restore();
+            Assert.False(actor.Incapacitated || actor.KnockedOut || actor.Dead);
+        }
+
+        [Test]
+        public void BashRequiresRearArcAndNeverKills()
+        {
+            var actor=new ActorHealth();
+            actor.Hit(StrikeKind.Bash,false,false);
+            Assert.AreEqual(ActorHealth.Maximum,actor.Remaining);
+            actor.Hit(StrikeKind.Bash,true,true);
+            Assert.True(actor.KnockedOut && !actor.Dead);
+        }
+
         [Test]
         public void RearArcUsesRelativePositionAndIgnoresHeight()
         {

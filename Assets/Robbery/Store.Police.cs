@@ -4,7 +4,7 @@ namespace RobAndRepeat
 {
     public sealed partial class Store
     {
-        internal readonly PoliceDispatch Dispatch=new PoliceDispatch();
+        internal PoliceDispatch Dispatch=new PoliceDispatch();
         const int PatrolSize=2;
         internal ArrestMeter Arrest=new(PatrolSize);
         PursuitMap map;
@@ -17,11 +17,19 @@ namespace RobAndRepeat
 
         void SetUpPolice()
         {
-            if (Royale) Arrest=new ArrestMeter(SecuritySlot+1);
+            if (CityShop)
+            {
+                Dispatch=city.Dispatch;
+                Arrest=city.Arrest;
+                Status=city.Status;
+                patrol=city.Roster;
+                teamGuns=new CopPistol[patrol.Length];
+            }
+            else if (Royale) Arrest=new ArrestMeter(SecuritySlot+1);
             SetupTaser();
             tactics=new CopTactics(layout);
             for(int i=0;i<patrol.Length;i++)
-                patrol[i]=new Officer(root,RollFemale(),i,Arrest);
+                patrol[i]??=new Officer(root,RollFemale(),i,Arrest);
             heatSiren=SpatialSound.Attach(gameObject, Cue.HeatSiren);
             heatCleared=SpatialSound.Attach(gameObject, Cue.HeatCleared);
             radio=SpatialSound.Attach(gameObject, AudioRoute.Hud);
@@ -44,10 +52,15 @@ namespace RobAndRepeat
             if (sound.clip) sound.Play();
         }
 
-        internal bool ExitBlocked => Dispatch.Pursued || Arrest.Progress>0;
+        internal bool ExitBlocked => (CityShop ? Dispatch.Heat!=Crime.None : Dispatch.Pursued) || Arrest.Progress>0;
 
         void ReportCrime(Crime crime)
         {
+            if (CityShop)
+            {
+                CityReport(crime,city.Address(this));
+                return;
+            }
             bool first=Dispatch.Heat==Crime.None;
             if (!Dispatch.Report(crime,LocalPatrol)) return;
             if (Lethal) ArmPatrol();
@@ -55,14 +68,15 @@ namespace RobAndRepeat
             foreach(var w in Witnesses) w.Call.Acknowledge(crime);
         }
 
-        void ObserveCrime(Vector3 point,Crime crime,Collider subject)
+        void ObserveCrime(Vector3 point,Crime crime,Collider subject,Evidence evidence)
         {
-            if (crime<=Dispatch.Heat) return;
+            if (crime<=Dispatch.Heat && evidence==null) return;
             foreach(var officer in patrol)
-                if (!officer.Health.Dead && officer.Pivot.gameObject.activeInHierarchy &&
+                if (!officer.Health.Incapacitated && officer.Pivot.gameObject.activeInHierarchy &&
                     ActorVision.CanSee(officer.Head.position+Vector3.up*.18f,officer.Head.forward,point,officer.Body,subject))
                 {
-                    ReportCrime(crime);
+                    if (evidence!=null) ReportBody(evidence,point);
+                    else ReportCrime(crime);
                     return;
                 }
         }
@@ -146,6 +160,11 @@ namespace RobAndRepeat
                 AdvanceSecurity(dt);
                 contact[SecuritySlot]=GuardHostile && Security.InArrestRadius(transform.parent.position);
             }
+            if (CityShop)
+            {
+                AdvanceCity(dt,contact);
+                return;
+            }
             if (!AdvanceSquad(dt,contact) && Royale)
             {
                 AdvanceTaser(false,dt);
@@ -171,7 +190,7 @@ namespace RobAndRepeat
             }
 
             bool wiped=true;
-            foreach(var cop in patrol) if (!cop.Health.Dead) { wiped=false; break; }
+            foreach(var cop in patrol) if (!cop.Health.Incapacitated) { wiped=false; break; }
             if (wiped && !Dispatch.Replacement)
             {
                 Dispatch.SquadCleared();
@@ -200,7 +219,7 @@ namespace RobAndRepeat
             for(int i=0;i<patrol.Length;i++)
             {
                 var officer=patrol[i];
-                if (officer.Health.Dead) continue;
+                if (officer.Health.Incapacitated) continue;
                 if (!officer.Pivot.gameObject.activeSelf) PlaceArrival(officer,i,backup);
                 if (!officer.Pivot.gameObject.activeSelf) continue;
                 officer.Observe(this,step,transform.position,Lethal && Dispatch.Pursued);
@@ -218,7 +237,7 @@ namespace RobAndRepeat
             for(int i=0;i<patrol.Length;i++)
             {
                 var officer=patrol[i];
-                if (officer.Health.Dead || !officer.Pivot.gameObject.activeSelf) continue;
+                if (officer.Health.Incapacitated || !officer.Pivot.gameObject.activeSelf) continue;
                 officer.Advance(step,this,Partner(i),confirmed);
                 contact[i]=!Lethal && officer.InArrestRadius(player);
             }
@@ -232,27 +251,33 @@ namespace RobAndRepeat
             var before=Dispatch.Heat;
             var incident=Dispatch.Peak;
             if (GuardWatching) Dispatch.BreakSilence();
-            bool cleared=Dispatch.UpdatePursuit(confirmed,visible,Arrest.Progress>0,dt,suspicious || GuardWatching || soundPause>0);
+            bool cleared=Dispatch.UpdatePursuit(confirmed,visible,Arrest.Progress>0,CityShop ? dt*CityPursuit.CoolingRate(before) : dt,suspicious || GuardWatching || soundPause>0);
             soundPause=Mathf.Max(0,soundPause-dt);
             if (before==Dispatch.Heat) return;
-            if (before>=Crime.Killing)
-                foreach(var w in Witnesses) if (w.Health.Dead) w.reportedDeath=true;
             if (!cleared)
             {
                 if (before>=Crime.Killing && !Lethal)
                 {
                     fireControl.Reset();
-                    foreach(var cop in patrol) if (!cop.Health.Dead) cop.EquipPistol(false);
+                    foreach(var cop in patrol) if (!cop.Health.Incapacitated) cop.EquipPistol(false);
                 }
                 if (radio.clip) radio.Play();
                 return;
             }
-            if (System.Array.TrueForAll(patrol,cop=>cop.Health.Dead)) ReplaceWave(PatrolSize);
+            if (CityShop) city.EndIncident(incident);
+            else if (System.Array.TrueForAll(patrol,cop=>cop.Health.Incapacitated)) ReplaceWave(PatrolSize);
             Announce("HEAT CLEARED",heatCleared,4f);
-            foreach (var witness in Witnesses) witness.EndIncident(incident);
-            ResetTactics();
+            if (!CityShop)
+            {
+                foreach (var witness in Witnesses) witness.EndIncident(incident);
+                ResetTactics();
+            }
             foreach(var cop in patrol)
-                if (!cop.Health.Dead && cop.Pivot.gameObject.activeSelf) cop.StandDown();
+                if (!cop.Health.Incapacitated && cop.Pivot.gameObject.activeSelf)
+                {
+                    cop.StandDown();
+                    cop.Withdrawing=CityShop;
+                }
         }
 
         void ResetTactics()
@@ -276,21 +301,22 @@ namespace RobAndRepeat
             for(int j=1;j<patrol.Length;j++)
             {
                 int k=(i+j)%patrol.Length;
-                if (!patrol[k].Health.Dead) return patrol[k];
+                if (!patrol[k].Health.Incapacitated) return patrol[k];
             }
             return patrol[other];
         }
 
-        readonly System.Collections.Generic.Queue<GameObject> fallen=new();
+        readonly System.Collections.Generic.Queue<Officer> fallen=new();
+        internal System.Collections.Generic.Queue<Officer>.Enumerator FallenOfficers() => fallen.GetEnumerator();
         void ReplaceWave(int count)
         {
             var old=patrol;
             foreach(var cop in old)
             {
                 foreach(var part in cop.Parts) part.SetPropertyBlock(null);
-                fallen.Enqueue(cop.Pivot.gameObject);
+                fallen.Enqueue(cop);
             }
-            while(fallen.Count>8) Destroy(fallen.Dequeue());
+            while(fallen.Count>8) Destroy(fallen.Dequeue().Pivot.gameObject);
             patrol=new Officer[count];
             teamGuns=new CopPistol[count];
             if (!Royale) Arrest=new ArrestMeter(count);
@@ -343,8 +369,10 @@ namespace RobAndRepeat
 
             internal readonly bool Female;
 
+            readonly bool guardRole;
             public Officer(Transform parent,bool female,int index,ArrestMeter arrest)
             {
+                guardRole=index==SecuritySlot;
                 Female=female;
                 var prefab=Resources.Load<GameObject>(female ? "PatrolOfficerWoman" : "PatrolOfficer");
                 Health.Damaged+=()=>arrest.Interrupt(index);
@@ -402,6 +430,7 @@ namespace RobAndRepeat
 
             internal void StandDown()
             {
+                citySight=default;
                 Vision.ResetSight();
                 SeesPlayer=FacingTarget=false;
                 EquipPistol(false);
@@ -421,6 +450,7 @@ namespace RobAndRepeat
             internal void EndPursuit()
             {
                 Order(Duty.Hold,Pivot.position);
+                citySight=default;
                 Vision.ResetSight();
                 SeesPlayer=false;
                 EquipPistol(false);
@@ -429,6 +459,7 @@ namespace RobAndRepeat
                 elapsed=repath=scan=assisting=Flash=0;
                 searchStep=searchId=patrolStep=0;
                 scan=stalled=0;
+                Inventory=null;
                 Health.Restore();
                 foreach (var part in Parts) part.SetPropertyBlock(null);
                 Pivot.gameObject.SetActive(false);
@@ -436,12 +467,19 @@ namespace RobAndRepeat
 
             internal void Spawn(Vector3 position,bool ready=false)
             {
+                if (Inventory==null)
+                {
+                    Inventory=new Pockets(guardRole ? "SECURITY GUARD" : "COP");
+                    if (guardRole) Inventory.Give(ItemDefinition.Change);
+                    else Inventory.Grid.Receive(ItemInstance.BulletStack());
+                }
                 if (ready) elapsed=ApproachSeconds;
                 Pivot.position=position;
                 Pivot.rotation=Quaternion.LookRotation(-position);
                 Pivot.gameObject.SetActive(true);
             }
 
+            CitySight citySight;
             internal void Observe(Store shop,float dt,Vector3 target,bool tracking=false)
             {
                 float travel=Mathf.Clamp(ApproachSeconds-elapsed,0,dt);
@@ -452,7 +490,8 @@ namespace RobAndRepeat
                     Follow(shop,goal,null,travel,.35f,4.25f);
                 }
                 if (elapsed<ApproachSeconds) return;
-                SeesPlayer=ActorVision.CanSee(Head.position+Vector3.up*.18f,Head.forward,target,Body,range:tracking ? Mathf.Infinity : ActorVision.Range);
+                SeesPlayer=ActorVision.CanSee(Head.position+Vector3.up*.18f,Head.forward,target,Body,range:shop.CityShop ? citySight.Range : tracking ? Mathf.Infinity : ActorVision.Range);
+                if (shop.CityShop) SeesPlayer=citySight.Track(SeesPlayer,tracking,Vector3.Distance(Eyes,target),dt);
                 Vision.Advance(SeesPlayer,dt,Profile.noticeSeconds,Profile.alertSeconds);
             }
 
@@ -465,11 +504,12 @@ namespace RobAndRepeat
                 if (Ready)
                 {
                     if (alerted) Vision.Confirm(Profile.alertSeconds);
-                    if (!shop.Lethal || !MoveToCover(shop,other,dt,out run))
+                    if (shop.CityShop) run=CityMove(shop,dt);
+                    else if (!shop.Lethal || !MoveToCover(shop,other,dt,out run))
                         run=Execute(shop,other,dt);
                 }
                 Pose(run);
-                if (shop.Lethal) CoverPose(dt);
+                if (shop.Lethal && !shop.CityShop) CoverPose(dt);
                 Moving=run>0;
                 if (shop.Lethal && FacingTarget) Head.localRotation=Quaternion.identity;
                 if (shop.Lethal) PistolPose(dt);
@@ -523,12 +563,12 @@ namespace RobAndRepeat
                 if (direction.sqrMagnitude<.00001f) return 0;
                 if (!shop.Lethal || !FacingTarget)
                     Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(direction),650*dt);
-                float travel=speed*dt;
+                float travel=shop.TravelDistance(speed,dt);
                 if (map.Clear(pos,target)) travel=Mathf.Min(travel,Mathf.Max(0,Vector3.Distance(pos,target)-stop));
                 var delta=Vector3.ClampMagnitude(direction,travel);
                 foreach(var peer in shop.Responders)
                 {
-                    if (peer==this || peer.Health.Dead || !peer.Pivot.gameObject.activeSelf) continue;
+                    if (peer==this || peer.Health.Incapacitated || !peer.Pivot.gameObject.activeSelf) continue;
                     var gap=peer.Pivot.position-pos;
                     // Let partners run shoulder to shoulder. Yield only the component
                     // that would close the gap, and never slide into a wall.

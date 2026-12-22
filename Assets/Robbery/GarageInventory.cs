@@ -72,6 +72,28 @@ namespace RobAndRepeat
 
         public const int ToolPrice=50, BulletPrice=50, MagazinePrice=100;
 
+        internal static int MedicinePrice(bool shot) => shot ? 150 : 75;
+        internal static string MedicineId(bool shot) => shot ? ItemDefinition.Adrenaline : ItemDefinition.Ibuprofen;
+
+        internal PurchaseStatus QuoteMedicine(bool shot)
+        {
+            int price=MedicinePrice(shot);
+            if (stash.Value<price) return PurchaseStatus.InsufficientCash;
+            if (stash.Used<stash.Width*stash.Height || stash.LargestStack(MedicineId(shot))>=0)
+                return PurchaseStatus.Ready;
+            for (int i=0;i<stash.Count;i++)
+                if (stash.IsCash(i) && (!stash.ItemAt(i).IsChange || stash.ItemAt(i).Cash<=price))
+                    return PurchaseStatus.Ready;
+            return PurchaseStatus.NoSpace;
+        }
+
+        internal bool BuyMedicine(bool shot)
+        {
+            if (QuoteMedicine(shot)!=PurchaseStatus.Ready) return false;
+            SpendSmall(MedicinePrice(shot));
+            return stash.Receive(ItemInstance.Create(MedicineId(shot)));
+        }
+
         public PurchaseStatus QuoteAmmo(bool magazine)
         {
             if (stash.Value<(magazine ? MagazinePrice : BulletPrice)) return PurchaseStatus.InsufficientCash;

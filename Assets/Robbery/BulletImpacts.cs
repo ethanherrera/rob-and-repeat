@@ -45,9 +45,11 @@ namespace RobAndRepeat
         internal static void Hit(GameObject owner,RaycastHit hit,BulletSurface? surface=null)
         {
             var col=hit.collider;
-            if (!col || col.name.EndsWith(" boundary") || col.TryGetComponent<DroppedItem>(out _)) return;
+            if (!col || col is CharacterController || col.name.EndsWith(" boundary") || col.TryGetComponent<DroppedItem>(out _)) return;
             if (!owner.TryGetComponent<BulletImpacts>(out var fx)) fx=owner.AddComponent<BulletImpacts>();
             var t=col.transform;
+            // First-person props and the camera move with the viewer, never paint them.
+            if (owner.TryGetComponent<Camera>(out _) && t.IsChildOf(owner.transform)) return;
             var kind=surface ?? Classify(col.name);
             fx.animateUntil=Time.time+.32f;
             fx.marks[fx.next]=new Mark {

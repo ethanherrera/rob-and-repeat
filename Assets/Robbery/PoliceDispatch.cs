@@ -17,6 +17,7 @@ namespace RobAndRepeat
         {
             Crime.Lockdown => 20, Crime.Manhunt => 25, Crime.Killing => 35, _ => 45
         };
+        internal readonly IncidentBook Incidents=new();
         float unseen;
         int losses;
         internal bool Cooling { get; private set; }
@@ -73,6 +74,7 @@ namespace RobAndRepeat
                 Heat--;
             }
             if (Heat!=Crime.None) return false;
+            Incidents.Resolve();
             Peak=Crime.None;
             Requested=losses=0;
             Remaining=unseen=0;

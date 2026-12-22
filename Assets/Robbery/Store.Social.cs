@@ -21,7 +21,7 @@ namespace RobAndRepeat
                 socialWait-=dt;
                 if (socialWait>0 || Dispatch.Heat!=Crime.None) return;
                 socialWait=1;
-                foreach(var w in Witnesses) if (w.Call.Panicked && !w.Gone && !w.Health.Dead) return;
+                foreach(var w in Witnesses) if (w.Call.Panicked && !w.Gone && !w.Health.Incapacitated) return;
                 int n=Witnesses.Length;
                 for(int i=0;i<n && visitor==null;i++)
                 {
@@ -49,7 +49,7 @@ namespace RobAndRepeat
                 visitor.Actor.ShopWalk(true);
             }
             foreach(var w in Witnesses)
-                if (w.Call.Panicked && !w.Gone && !w.Health.Dead) { EndChat(); return; }
+                if (w.Call.Panicked && !w.Gone && !w.Health.Incapacitated) { EndChat(); return; }
             if (!visitor.CanChat || !host.CanChat || Dispatch.Heat!=Crime.None || (meeting+=dt)>13)
             {
                 EndChat();
@@ -90,7 +90,7 @@ namespace RobAndRepeat
         {
             internal Vector3 Mouth => (left.position+right.position)*.5f-Vector3.up*.085f;
             internal bool Returning;
-            internal bool CanChat => !Call.Panicked && !Health.Dead && Activity==WitnessActivity.None &&
+            internal bool CanChat => !Call.Panicked && !Health.Incapacitated && Activity==WitnessActivity.None &&
                 !Actor.Recovering && Vision.Suspicion==0 && (!counterDuty || Actor.CanCompliment || wait<=0);
             internal bool InConversation,Gesturing;
             internal void PauseBrowse()
@@ -107,7 +107,7 @@ namespace RobAndRepeat
             internal void ResumeBrowse()
             {
                 Gesturing=InConversation=false;
-                if (Call.Panicked || Health.Dead || Activity!=WitnessActivity.None) return;
+                if (Call.Panicked || Health.Incapacitated || Activity!=WitnessActivity.None) return;
                 if (Returning) wait=0;
                 if (wait<=0) Actor.ShopWalk(true);
             }
@@ -131,7 +131,7 @@ namespace RobAndRepeat
                 var facing=Quaternion.LookRotation(-delta);
                 Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,facing,320*dt);
                 if (Quaternion.Angle(Pivot.rotation,facing)>40) return false;
-                var move=AvoidPlayer(pos,Vector3.ClampMagnitude(delta,Profile.walkSpeed*dt),Floor(shop.transform.position));
+                var move=AvoidPlayer(pos,Vector3.ClampMagnitude(delta,shop.TravelDistance(Profile.walkSpeed,dt)),Floor(shop.transform.position));
                 if (!staff && !shop.Restricted(pos) && shop.Restricted(pos+move)) return false;
                 if (move.sqrMagnitude<.000001f || !shop.map.Clear(pos,pos+move)) return false;
                 Pivot.position+=move;

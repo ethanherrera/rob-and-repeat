@@ -8,20 +8,38 @@ namespace RobAndRepeat
         const float Delay = 1f, RefillSeconds = 5f;
         float delayLeft, readyLeft;
         public float Seconds { get; private set; } = Capacity;
-        public bool Exhausted { get; private set; }
+        bool exhausted;
+        public bool Exhausted => exhausted && !Boosted;
+        internal float BoostLeft { get; private set; }
+        internal bool Boosted => BoostLeft>0;
+        internal float SprintSpeed => PlayerMotion.SprintSpeed*(Boosted ? 1.25f : 1);
+        internal void Boost() => BoostLeft=10;
         public bool Visible => Seconds < Capacity || readyLeft > 0;
         public bool Recovering => Seconds < Capacity && delayLeft <= 0;
 
         public void Tick(float dt, bool sprinting)
         {
             if (dt <= 0) return;
+            if (Boosted)
+            {
+                float boosted=Mathf.Min(dt,BoostLeft);
+                BoostLeft-=boosted;
+                Recover(boosted);
+                dt-=boosted;
+                if (dt<=0) return;
+            }
             if (sprinting && !Exhausted)
             {
                 Seconds = Mathf.Max(0, Seconds - dt);
-                Exhausted = Seconds == 0;
+                exhausted = Seconds == 0;
                 delayLeft = Delay;
                 return;
             }
+            Recover(dt);
+        }
+
+        void Recover(float dt)
+        {
             if (Seconds == Capacity)
             {
                 readyLeft = Mathf.Max(0, readyLeft - dt);
@@ -32,7 +50,7 @@ namespace RobAndRepeat
             Seconds = Mathf.Min(Capacity, Seconds + (dt - wait) * Capacity / RefillSeconds);
             if (Seconds == Capacity)
             {
-                Exhausted = false;
+                exhausted = false;
                 readyLeft = 1f;
             }
         }

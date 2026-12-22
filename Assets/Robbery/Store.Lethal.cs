@@ -17,7 +17,7 @@ namespace RobAndRepeat
             for (int i=0;i<patrol.Length;i++)
             {
                 Arrest.Interrupt(i);
-                if (!patrol[i].Health.Dead) patrol[i].EquipPistol(true);
+                if (!patrol[i].Health.Incapacitated) patrol[i].EquipPistol(true);
             }
         }
 
@@ -37,7 +37,7 @@ namespace RobAndRepeat
                 if (!cop.Ready) continue;
                 cop.pressure.Advance(dt);
                 var origin=cop.Pivot.position+Vector3.up*1.46f;
-                cop.FacingTarget=confirmed && cop.SeesPlayer;
+                cop.FacingTarget=confirmed && cop.SeesPlayer && (!CityShop || !cop.Withdrawing && city.Pursuit.Rank(i)>=0);
                 var aim=target;
                 bool clear=false;
                 if (cop.FacingTarget)
@@ -126,7 +126,7 @@ namespace RobAndRepeat
             var ray=new Ray(origin,point-origin);
             float distance=FirstSurface(ray,StrikeKind.Bullet,out bool found,out _,out hit,shooter);
             foreach (var w in Witnesses)
-                if (!w.Gone && !w.Health.Dead && w.Body.Raycast(ray,out var body,distance))
+                if (!w.Gone && !w.Health.Incapacitated && w.Body.Raycast(ray,out var body,distance))
                 { hit=body; distance=body.distance; found=true; }
             return found;
         }
@@ -187,9 +187,9 @@ namespace RobAndRepeat
             {
                 if (!pistol.gameObject.activeSelf) return;
                 Gun.Interrupt();
-                if (!Health.Dead) Pressure(.68f);
+                if (!Health.Incapacitated) Pressure(.68f);
                 SeekCover=true;
-                if (!Health.Dead) return;
+                if (!Health.Incapacitated) return;
                 ReloadAudio.Stop();
                 pistol.gameObject.SetActive(false);
             }

@@ -1,0 +1,122 @@
+<!doctype html><meta charset="utf-8"><title>Rob &amp; Repeat • Royale Bank</title>
+<style>
+@font-face{font-family:body;src:url(../../../Assets/Resources/JobUI/Barlow-SemiBold.ttf)}
+@font-face{font-family:bold;src:url(../../../Assets/Resources/JobUI/Barlow-ExtraBold.ttf)}
+@font-face{font-family:title;src:url(../../../Assets/Resources/JobUI/BarlowCondensed-ExtraBoldItalic.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#091516;display:grid;place-items:center;height:100vh;overflow:hidden;color:#fff5de;font:24px body}
+main{width:1440px;height:810px;position:absolute;overflow:hidden;background:center/cover}
+button{color:inherit;background:#132224f7;border:none;border-radius:10px;font:24px bold;cursor:pointer;box-shadow:0 4px 12px #07141755;transition:background .12s}
+button:hover,button:focus-visible{outline:3px solid #fff5de}
+main:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,#05181942),linear-gradient(transparent 75%,#06121390);pointer-events:none}
+nav{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center}
+nav button{height:62px;display:flex;align-items:center;gap:13px;padding:10px 21px 10px 10px;white-space:nowrap}
+kbd{font:23px bold;display:grid;place-items:center;background:#ffca48;color:#132224;width:42px;height:42px;border-radius:6px}
+.turn{padding:10px 14px;font-size:30px}.turn kbd{color:#fff5de;background:#354748}
+.lead,.mark{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:56px;height:56px;font:32px bold}
+.lead{left:275px;border:2px solid #ffffff45}.active,.mark{background:#ffca48;color:#132224}
+.mark{left:1166px;border-radius:50%;box-shadow:0 0 0 6px #142629,0 0 24px #ffca4877}
+.mark:after{content:"";position:absolute;right:-32px;border:10px solid transparent;border-right:14px solid #ffca48}
+#dial{position:absolute;left:720px;top:405px}
+.ring{position:absolute;border-radius:50%;background:radial-gradient(circle,#132224 52%,#304044);border:3px solid #b89151;box-shadow:0 5px 12px #0009,inset 0 0 0 5px #132224,inset 0 0 18px #0007}
+.ring i{position:absolute;top:50%;left:50%;font:29px bold;width:46px;height:42px;line-height:42px;text-align:center;margin:-21px -23px;color:#abb9b5}
+.ring.selected{border-color:#ffca48;background:#354a4b}
+.tick{position:absolute;left:50%;top:50%;margin:-8px -2px;width:4px;height:16px;border-radius:2px;background:#dfc89988}.ring .zero{color:#fff5de}.selected .zero{background:#ffca48;color:#132224;border-radius:7px}
+.fixed .zero{color:#fff5de}.fixed i:not(.zero){opacity:.32}
+#hub{position:absolute;background:#132224;inset:-56px;border-radius:50%;box-shadow:inset 0 0 0 8px #c79a55,inset 0 0 0 11px #f0c781;text-align:center;font:60px/112px title;color:#ffca48}
+#target{position:absolute;top:-301px;left:-15px;border:15px solid transparent;border-top:21px solid #ffca48}
+#order{position:absolute;left:50%;top:24px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:#132224f7;border-radius:10px;padding:10px 16px;font:23px bold;box-shadow:0 4px 14px #0003}
+#order b{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#354748}
+#order .next{background:#ffca48;color:#132224}
+#order .done,.lead:disabled{color:#94edbc;background:#132224}
+.lead:disabled{cursor:default;outline:0}
+.snip{position:absolute;inset:0;pointer-events:none}
+output{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);background:#132224;color:#ff9476;font:22px bold;padding:9px 18px;border-radius:7px}
+</style>
+<main></main>
+<script>
+const m=document.querySelector('main'), pics=['Kit','Relay','Seal','WheelClose','Inside']
+function size(){m.style.transform='scale('+Math.min(innerWidth/1440,innerHeight/810)+')'}
+onresize=size;size()
+const terminals=[3,1,4,2]
+let step,wire,order,cut,ring,digits,msg
+function reset(){
+ step=wire=ring=cut=0
+ order=[1,2,3,4]
+ for(let i=3;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[order[i],order[j]]=[order[j],order[i]]
+ }
+ order.pop()
+ digits=[0,0,0];msg='';draw()
+}
+function used(i){return order.slice(0,cut).includes(terminals[i])}
+function advance(n){do{wire=(wire+n+4)%4}while(used(wire))}
+function move(n){
+ msg=''
+ if(step===1)advance(n)
+ if(step===3&&ring<3)digits[ring]=(digits[ring]+n+10)%10
+ draw()
+}
+function act(){
+ msg=''
+ if(step===1){
+  if(terminals[wire]!==order[cut]){msg='Wrong wire';draw();return}
+  if(++cut<order.length){advance(1);draw();return}
+ }
+ if(step===3&&ring<3){
+  ring++
+  if(ring===3&&digits.join('')!=='724'){
+   ring=0;digits=[0,0,0];msg='Wrong combination'
+  }
+  draw();return
+ }
+ if(step===4)return reset()
+ step++;draw()
+}
+function dial(){
+ let html='<div id="dial">'
+ for(let j=0;j<3;j++){
+ let r=265-69*j
+ html+='<div class="ring '+(j===ring?'selected':j<ring?'fixed':'')+'" style="inset:-'+r+'px">'
+ for(let i=0;i<10;i++){
+   if(i && (j!==ring || (i!==1 && i!==9))){
+    html+='<span class="tick" style="transform:rotate('+i*36+'deg) translateY(-'+(r-29)+'px)"></span>'
+    continue
+   }
+   html+='<i class="'+(!i?'zero':'')+'" style="transform:rotate('+i*36+'deg) translateY(-'+(r-36)+'px) rotate(-'+i*36+'deg)">'+((digits[j]+i)%10)+'</i>'
+ }
+ html+='</div>'}
+ return html+'<div id="hub">R</div><div id="target"></div></div>'
+}
+function choose(i){wire=i;msg='';draw()}
+function draw(){
+ const tracing=step===1, turning=step===3&&ring<3
+ m.style.backgroundImage='url('+pics[step]+'.png)'
+ let html='', action=['Take wire cutters','Cut wire '+ 'ABCD'[wire],'Memorize & continue',turning?(ring===2?'Try combination':'Set ring'):'Turn wheel','Run again'][step]
+ if(tracing){
+  const y=[234,367,501,635]
+  html='<div id="order">Trace and cut in order '+order.map((n,j)=>`<b class="${j<cut?'done':j===cut?'next':''}">${j<cut?'✓':n}</b>`).join(' → ')+'</div>'
+  y.forEach((top,i)=>{
+   const letter='ABCD'[i]
+   if(used(i)){
+    html+=`<img alt="" class="snip" src="Cut${letter}.png" style="clip-path:inset(${top-62}px 972px ${810-top-62}px 310px)">`
+   }
+   html+=`<button class="lead ${wire===i?'active':''}" style="top:${top}px" onclick="choose(${i})" ${used(i)?'disabled':''}>${used(i)?'✓':letter}</button>`
+  })
+  const target=order[cut]
+  html+=`<div class="mark" style="top:${y[target-1]}px">${target}</div>`
+ }
+ if(turning)html+=dial()
+ const arrow=n=>`<button class="turn" onclick="move(${n})"><kbd>${n<0?'A':'D'}</kbd>${tracing?(n<0?'↑':'↓'):(n<0?'‹':'›')}</button>`
+ const select=tracing||turning
+ m.innerHTML=html+(msg?'<output>'+msg+'</output>':'')+`<nav>${select?arrow(-1):''}<button id="prompt" onclick="act()"><kbd>${tracing?'F':'E'}</kbd>${action}</button>${select?arrow(1):''}</nav>`
+}
+onkeydown=e=>{
+ if(e.repeat)return
+ let k=e.key.toLowerCase()
+ if(k==='r')reset()
+ if(k==='a'||k==='d')move(k==='a'?-1:1)
+ if(k===(step===1?'f':'e'))act()
+}
+reset()
+</script>

@@ -14,7 +14,8 @@ namespace RobAndRepeat
         float reportCooldown;
 
 #if UNITY_EDITOR
-        internal string TeamTarget => Dispatch.Pursued ? $"Last known {lastSeen.x:F1}, {lastSeen.z:F1}" :
+        internal string TeamTarget => CityShop && Dispatch.Heat!=Crime.None ?
+            $"Lead {city.Lead.x:F1}, {city.Lead.z:F1}" : Dispatch.Pursued ? $"Last known {lastSeen.x:F1}, {lastSeen.z:F1}" :
             leadTime>0 ? $"Lead {lead.x:F1}, {lead.z:F1}" : "No shared target";
 #endif
         static Vector3 Floor(Vector3 p) => new(p.x,0,p.z);
@@ -34,7 +35,7 @@ namespace RobAndRepeat
         {
             float radius=sound switch
             {
-                SoundEvent.Gunshot or SoundEvent.CopGunshot => Inside(point) ? float.PositiveInfinity : 26f,
+                SoundEvent.Gunshot or SoundEvent.CopGunshot => !CityShop && Inside(point) ? float.PositiveInfinity : 26f,
                 SoundEvent.Glass => 14,
                 SoundEvent.Impact => 8,
                 SoundEvent.BrokenPick => 4,
@@ -48,14 +49,14 @@ namespace RobAndRepeat
             bool gun=sound is SoundEvent.Gunshot or SoundEvent.CopGunshot;
             foreach(var w in Witnesses)
             {
-                if (w.Gone || w.Health.Dead || w.BeingTied) continue;
+                if (w.Gone || w.Health.Incapacitated || w.BeingTied) continue;
                 if (gun)
                 {
                     // Player fire already alarms the whole shop. Cop fire is not
                     // a new report against the player.
-                    if (sound==SoundEvent.CopGunshot && (w.Pivot.position-point).sqrMagnitude>radius*radius) continue;
+                    if ((CityShop || sound==SoundEvent.CopGunshot) && (w.Pivot.position-point).sqrMagnitude>radius*radius) continue;
                     w.Alarm();
-                    w.Call.Acknowledge(Dispatch.Heat);
+                    w.Call.Acknowledge(LocalReports);
                     w.NoticeDisturbance(point);
                     w.Gunfire(point);
                 }
@@ -97,7 +98,8 @@ namespace RobAndRepeat
             foreach(var cop in patrol)
                 if (cop.Ready && (cop.Pivot.position-point).sqrMagnitude<=radius*radius)
                 {
-                    Investigate(point,aboutPlayer);
+                    if (CityShop) city.Noise(point);
+                    else Investigate(point,aboutPlayer);
                     if (aboutPlayer) soundPause=1;
                     return;
                 }
@@ -112,22 +114,7 @@ namespace RobAndRepeat
             foreach(var w in Witnesses)
             {
                 if (w.Gone) continue;
-                if (w.Health.Dead || w.Restrained)
-                {
-                    if (w.Located || w.Health.Dead && w.reportedDeath) continue;
-                    foreach(var cop in patrol)
-                    {
-                        if (!cop.Ready || !ActorVision.CanSee(cop.Eyes,cop.Head.forward,w.Head.position,cop.Body,w.Body)) continue;
-                        w.Located=true;
-                        if (w.Health.Dead)
-                        {
-                            ReportCrime(Crime.Killing);
-                            if (!visible && !Dispatch.Pursued) Investigate(w.Head.position,false);
-                        }
-                        break;
-                    }
-                    continue;
-                }
+                if (w.Health.Incapacitated || w.Restrained) continue;
                 if (visible || reportCooldown>0 || !w.Call.Panicked || w.Actor.Recovering ||
                     (w.Activity!=WitnessActivity.None && !w.Fleeing) || !w.Sees(transform.position)) continue;
                 foreach(var cop in patrol)
@@ -166,7 +153,7 @@ namespace RobAndRepeat
             {
                 var sighting=Floor(transform.position);
                 observedMotion=observedLastStep && dt>0 ?
-                    Vector3.Lerp(observedMotion,Vector3.ClampMagnitude((sighting-lastSeen)/dt,PlayerMotion.SprintSpeed),1-Mathf.Exp(-12*dt)) : default;
+                    Vector3.Lerp(observedMotion,Vector3.ClampMagnitude((sighting-lastSeen)/dt,PlayerMotion.SprintSpeed*MovementScale),1-Mathf.Exp(-12*dt)) : default;
                 lastSeen=sighting;
                 leadTime=0;
             }
@@ -268,7 +255,7 @@ namespace RobAndRepeat
 
         internal sealed partial class Officer
         {
-            internal bool Ready => !Health.Dead && elapsed>=ApproachSeconds;
+            internal bool Ready => !Health.Incapacitated && elapsed>=ApproachSeconds;
             internal Vector3 Eyes => Head.position+Vector3.up*.18f;
             internal Duty Assignment { get; private set; }
             internal Vector3 Destination { get; private set; }
@@ -309,7 +296,7 @@ namespace RobAndRepeat
                 float distance=float.MaxValue;
                 foreach(var w in witnesses)
                 {
-                    if (w==assigned || !w.Located || w.Health.Dead || !w.Restrained) continue;
+                    if (w==assigned || !w.Located || w.Health.Incapacitated || !w.Restrained) continue;
                     if (w==rescue) return w;
                     float gap=(w.Pivot.position-Pivot.position).sqrMagnitude;
                     if (gap<distance) { best=w; distance=gap; }
@@ -363,7 +350,7 @@ namespace RobAndRepeat
                     Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.Euler(0,-31,0),480*dt);
                 if (rescue!=null)
                 {
-                    if (rescue.Health.Dead || !rescue.Restrained || (pos-Destination).sqrMagnitude>1.15f ||
+                    if (rescue.Health.Incapacitated || !rescue.Restrained || (pos-Destination).sqrMagnitude>1.15f ||
                         !shop.map.Clear(pos,Destination)) assisting=0;
                     else if ((assisting+=dt)>=1.15f)
                     {

@@ -14,6 +14,13 @@ namespace RobAndRepeat
             if (action==ItemAction.Drop && Jewelry.Price(id)>0) return Cue.JewelryDrop;
             Cue? specific = (id, action) switch
             {
+                (ItemDefinition.StaffCard, ItemAction.Use) => Cue.KeycardAccess,
+                (ItemDefinition.StaffKey, ItemAction.Use) => Cue.LockpickSuccess,
+                (ItemDefinition.StaffKey, ItemAction.Collect or ItemAction.Drop) => Cue.StaffKeyPickup,
+                (ItemDefinition.Ibuprofen, ItemAction.Use) => Cue.IbuprofenBottleOpen,
+                (ItemDefinition.Ibuprofen, ItemAction.Drop) => Cue.IbuprofenBottleDrop,
+                (ItemDefinition.Adrenaline, ItemAction.Use) => Cue.AdrenalineInjection,
+                (ItemDefinition.Adrenaline, ItemAction.Drop) => Cue.AdrenalineSyringeDrop,
                 (ItemDefinition.ZipTie, ItemAction.Use) => Cue.DuffleFull,
                 _ => null
             };
@@ -40,6 +47,9 @@ namespace RobAndRepeat
         readonly Action<Cue> play;
         internal InventoryActions(Action<Cue> play) => this.play = play;
 
+        static ItemAction TransferAction(Backpack from,Backpack to) =>
+            from.IsPocket && from!=to ? ItemAction.Collect : ItemAction.Move;
+
         internal bool Place(Backpack from, int index, Backpack to, Vector2Int cell, bool rotate)
         {
             if (index < 0 || index >= from.Count) return false;
@@ -47,7 +57,7 @@ namespace RobAndRepeat
             var item = from.ItemAt(index);
             if (!from.Transfer(index, to, cell, rotate)) return false;
             if (from != to || area.position != cell || (rotate && area.width != area.height))
-                play(ItemSounds.Resolve(item.definitionId, ItemAction.Move));
+                play(ItemSounds.Resolve(item.definitionId, TransferAction(from,to)));
             return true;
         }
 
@@ -56,7 +66,7 @@ namespace RobAndRepeat
             if (index < 0 || index >= from.Count) return false;
             string id = from.ItemAt(index).definitionId;
             if (!from.QuickTransfer(index, to)) return false;
-            play(ItemSounds.Resolve(id, ItemAction.Move));
+            play(ItemSounds.Resolve(id, TransferAction(from,to)));
             return true;
         }
 

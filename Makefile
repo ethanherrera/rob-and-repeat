@@ -59,3 +59,17 @@ notarize-mac:
 release: mac-signing-check
 	@$(MAKE) package-mac
 	@$(MAKE) notarize-mac
+
+.PHONY: dmg-mac dmg-existing release-dmg notarize-dmg
+dmg-mac: build-mac
+	@$(MAKE) dmg-existing
+
+dmg-existing:
+	@sh runbooks/mac-alpha.sh dmg
+
+release-dmg: mac-signing-check
+	@$(MAKE) build-mac
+	@$(MAKE) notarize-dmg
+
+notarize-dmg:
+	@sh runbooks/mac-alpha.sh notarize-dmg

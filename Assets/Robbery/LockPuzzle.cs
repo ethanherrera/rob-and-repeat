@@ -37,6 +37,12 @@ namespace RobAndRepeat
             Begin();
         }
 
+        internal void UnlockWithCredential()
+        {
+            Step=Length;
+            Watching=false;
+        }
+
         public void Begin()
         {
             if (Solved) return;

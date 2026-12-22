@@ -25,6 +25,10 @@ namespace RobAndRepeat
 
     internal struct PlayerMotion
     {
+        // Scale ground travel only. Jump physics, stamina, perception and action clocks stay in real seconds.
+        internal const float FreeRoamMultiplier = 1.25f;
+        internal static float SpeedScale(bool freeRoam) => freeRoam ? FreeRoamMultiplier : 1f;
+
         internal const float WalkSpeed = 3.1f, SprintSpeed = 5.6f;
         // The counter is 1.09 m tall. Leave 11 cm of clearance at the apex.
         const float JumpHeight = 1.2f, Gravity = 24f;

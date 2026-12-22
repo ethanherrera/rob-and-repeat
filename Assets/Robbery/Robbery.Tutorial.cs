@@ -64,7 +64,7 @@ namespace RobAndRepeat
         void EnterTutorialScreen(ScreenMode next)
         {
             menuTip=Lesson.None;
-            if (career==null || !career.tutorialEnabled) return;
+            if (district || career==null || !career.tutorialEnabled) return;
             var lesson=next switch {
                 ScreenMode.Backpack=>Lesson.Pack, ScreenMode.Stash=>Lesson.Stash,
                 ScreenMode.Brief=>Lesson.Brief, ScreenMode.Results=>Lesson.Results,
@@ -108,7 +108,7 @@ namespace RobAndRepeat
                 if (canThreaten && canCompliment && ShowTip(Lesson.Cashier)) return;
                 if (!Seen(Lesson.Call) && !store.ExitBlocked && currentTip!=Lesson.Collect)
                     foreach (var witness in store.Witnesses)
-                        if (witness.Call.Calling && ShowTip(Lesson.Call)) return;
+                        if (witness.Dialing && ShowTip(Lesson.Call)) return;
             }
             if (weapons.PistolInHand && ShowTip(Lesson.Gun)) return;
             if (weapons.ThreatWeapon==WeaponType.Knife && ShowTip(Lesson.Knife)) return;
@@ -179,7 +179,7 @@ namespace RobAndRepeat
             string text=menuTip switch {
                 Lesson.Stash=>"Left travels with you. Right stays safe. Shift + click moves an item across.     F1   Stash guide",
                 Lesson.Pack=>"Click to select. Drag to move. R rotates. E uses the selected action.     F1   Backpack guide",
-                Lesson.Brief=>"Choose with 1, 2 or 3. Enter starts the job. Esc takes you back to the garage.",
+                Lesson.Brief=>"Choose with 1–4. Enter travels to the location. Esc takes you back to the garage.",
                 _=>ResultGrade.Passed?"Your grade is based on the share of loot you brought home. Take it all for an S.":"Get out with a positive haul to pass. Enter returns home. R retries."
             };
             float y=menuTip==Lesson.Brief ? 352 : -398;

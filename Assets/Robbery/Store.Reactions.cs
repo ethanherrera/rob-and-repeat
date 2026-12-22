@@ -46,7 +46,7 @@ namespace RobAndRepeat
 
         void ObservePartner(Officer cop,Officer partner)
         {
-            if (!partner.Health.Dead || cop.partnerLost ||
+            if (!partner.Health.Incapacitated || cop.partnerLost ||
                 !ActorVision.CanSee(cop.Eyes,cop.Head.forward,partner.Head.position,cop.Body,partner.Body)) return;
             cop.partnerLost=true;
             cop.Choice.Reset();

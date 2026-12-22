@@ -9,8 +9,10 @@ namespace RobAndRepeat
         public const int Columns = 4, Rows = 3, StackValue = 100;
         [SerializeField] List<RectInt> slots = new();
         [SerializeField] bool large;
-        public int Width => large ? 8 : Columns;
-        public int Height => large ? 6 : Rows;
+        [System.NonSerialized] internal bool IsPocket;
+        internal static Backpack Pockets() => new() { IsPocket=true };
+        public int Width => IsPocket ? 3 : large ? 8 : Columns;
+        public int Height => IsPocket ? 2 : large ? 6 : Rows;
         public int Used
         {
             get
@@ -60,9 +62,9 @@ namespace RobAndRepeat
 
         public bool UseZipTie() => UseTool(ZipTieIndex);
         public bool UsePick() => UseTool(SmallestStack(ItemDefinition.Lockpick));
-        bool UseTool(int i)
+        internal bool UseTool(int i)
         {
-            if (i<0) return false;
+            if (!IsTool(i)) return false;
             if (items[i].Quantity==1) Discard(i);
             else items[i].extraIds.RemoveAt(items[i].Quantity-2);
             return true;
@@ -372,6 +374,7 @@ namespace RobAndRepeat
         public bool Transfer(int index, Backpack target, Vector2Int cell, bool rotate)
         {
             if (index < 0 || index >= Count || target == null) return false;
+            if (target.IsPocket && target!=this) return false;
             if (target == this) return Move(index, cell, rotate);
             if (MergeInto(target,index,cell)) return true;
             var area = slots[index];
@@ -388,6 +391,13 @@ namespace RobAndRepeat
         public bool QuickTransfer(int index, Backpack target)
         {
             if (target == null || target == this || index < 0 || index >= Count) return false;
+            if (target.IsPocket) return false;
+            if (IsPocket)
+            {
+                if (!target.Receive(items[index])) return false;
+                Discard(index);
+                return true;
+            }
             if (items[index].IsCash)
             {
                 if (!target.ReceiveLoose(items[index])) return false;

@@ -52,7 +52,7 @@ namespace RobAndRepeat
                     {
                         foreach (var peer in shop.Witnesses)
                         {
-                            if (!peer.Restrained || peer.Health.Dead ||
+                            if (!peer.Restrained || peer.Health.Incapacitated ||
                                 (peer.Pivot.position-pos).sqrMagnitude>3.24f ||
                                 !shop.map.Clear(pos,peer.Pivot.position) || !Sees(peer.Head.position,peer.Body)) continue;
                             helping=peer;
@@ -77,7 +77,7 @@ namespace RobAndRepeat
                     }
                 }
                 if (helping==null && !scavenging) return false;
-                if (protector ? !helping.Restrained || helping.Health.Dead :
+                if (protector ? !helping.Restrained || helping.Health.Incapacitated :
                     !loose || !loose.gameObject.activeInHierarchy || !ExitSafe() || shop.nextEscape>0)
                 {
                     CancelHelp();
@@ -89,7 +89,7 @@ namespace RobAndRepeat
                     Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(-delta),320*dt);
                 if (delta.sqrMagnitude>1)
                 {
-                    var step=Vector3.ClampMagnitude(delta,.95f*dt);
+                    var step=Vector3.ClampMagnitude(delta,shop.TravelDistance(.95f,dt));
                     step=AvoidPlayer(pos,step,Floor(shop.transform.position));
                     if (!shop.map.Clear(pos,pos+step) || step.sqrMagnitude<.000001f)
                     {

@@ -6,14 +6,14 @@ namespace RobAndRepeat
     {
         readonly MenuBackdrop backdrop = new();
 
-        static readonly string[] ControlKeys={"WASD","SHIFT","C","SPACE","E","F",null,"LMB / RMB","R","TAB","ESC"};
+        static readonly string[] ControlKeys={"WASD","SHIFT","C","SPACE","E","F","G",null,"LMB / RMB","R","TAB","ESC"};
         static readonly string[] ControlNames={"Move","Toggle sprint while moving forward","Toggle crouch","Jump",
-            "Interact / hold to collect","Threaten / smash glass",null,"Fire or swing / knife stab","Reload","Backpack","Pause"};
+            "Interact / hold to collect","Threaten / steal / smash glass","Knock out from behind / hold to drag",null,"Fire or swing / knife stab","Reload","Backpack","Pause"};
 
         static readonly (string key,string action)[] InventoryBindings={
             ("LMB","Select item"), ("DRAG LMB","Move, stack, deposit or swap weapons"), ("SHIFT + LMB","Quick transfer in stash"),
             ("E","Combine, deposit or withdraw one"), ("HOLD E","Repeat withdrawal or split stack"),
-            ("SHIFT + E","Combine matching stacks only"),
+            ("SHIFT + E","Combine matching stacks only"), ("HOLD F","Use selected medicine"),
             ("R","Rotate item"), ("G","Drop on the ground"), ("Q","Discard · press Q again to confirm"),
             ("ESC","Cancel action or close"), ("TAB","Close inventory")
         };
@@ -206,14 +206,14 @@ namespace RobAndRepeat
                 var gear=weapons ? weapons.Loadout : (titleLoadout ??= WeaponLoadout.Load());
                 for (int i=0;i<ControlKeys.Length;i++)
                 {
-                    Key(-589,-190+i*41,ControlKeys[i] ?? gear.Bindings);
-                    Text(-429,-213+i*41,419,46,ControlNames[i] ?? gear.Names,20,Paper,Left);
+                    Key(-589,-190+i*37,ControlKeys[i] ?? gear.Bindings);
+                    Text(-429,-213+i*37,419,46,ControlNames[i] ?? gear.Names,20,Paper,Left);
                 }
                 for (int i=0;i<InventoryBindings.Length;i++)
                 {
                     var binding=InventoryBindings[i];
-                    Key(32,-190+i*41,binding.key);
-                    Text(192,-213+i*41,410,46,binding.action,20,Paper,Left);
+                    Key(32,-190+i*37,binding.key);
+                    Text(192,-213+i*37,410,46,binding.action,20,Paper,Left);
                 }
                 DrawOptionsBack();
                 return;
@@ -252,7 +252,7 @@ namespace RobAndRepeat
             Text(119,-188,92,69,grade.Letter,63,grade.Letter=="S" ? Yellow : Paper,TextAnchor.MiddleCenter,headline);
             Text(-211,-212,323,55,grade.Passed ? "ROBBERY COMPLETE" : "ROBBERY FAILED",39,Dark,Left,headline);
             bool jewels=store.Royale || bag.LootValue!=bag.Value;
-            string loot = Money(System.Math.Max(0,JobHaul))+" / "+Money(store.PotentialLoot);
+            string loot = Money(System.Math.Max(0,JobHaul))+" / "+Money(PotentialLoot);
             Text(-211,-162,319,36,grade.Passed ? "Loot taken   "+loot+"   ·   "+grade.Percent+"%" : "Loot taken   "+loot,
                 19,Dark,Left,heavy);
             Text(-211,-116,290,31,jewels?"Cash":"Loose cash × "+loose,19,Dark,Left);

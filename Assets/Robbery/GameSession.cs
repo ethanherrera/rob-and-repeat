@@ -133,14 +133,14 @@ namespace RobAndRepeat
     internal static class GameSession
     {
         static GameSaveData current;
-        internal enum Job { Corner, Market, Royale }
+        internal enum Job { Corner, Market, Royale, MissionBend }
         internal static Job Selected;
         internal static bool MarketSelected
         {
             get => Selected==Job.Market;
             set => Selected=value ? Job.Market : Job.Corner;
         }
-        internal static string JobName => Selected==Job.Royale ? "ROYALE" : MarketSelected ? "8/12 MARKET" : "CORNER SHOP";
+        internal static string JobName => Selected==Job.MissionBend ? "SAN ROSARIO" : Selected==Job.Royale ? "ROYALE" : MarketSelected ? "8/12 MARKET" : "CORNER SHOP";
         static SaveManager manager;
         internal static SaveManager Saves => manager ??= new SaveManager(Path.Combine(Application.persistentDataPath,"Saves"));
         internal static GameSaveData Current => current ??= Saves.Load(PlayerPrefs.HasKey(SaveMigrator.LegacyKey)

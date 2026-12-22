@@ -122,7 +122,7 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator PlayerGunfireReportsWithoutCallersAndKeepsExistingResponse()
+        public IEnumerator GunfireAloneNeverDispatchesOrUpgradesAnExistingResponse()
         {
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
             yield return SceneManager.LoadSceneAsync("Prototype");
@@ -132,10 +132,13 @@ namespace RobAndRepeat.Tests
             shop.ReactToAttack(false,shop.transform.position);
             Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
             shop.ReactToAttack(true,shop.transform.position);
-            Assert.AreEqual(Crime.Assault,shop.Dispatch.Heat);
-            Assert.AreEqual(2,shop.Dispatch.Requested);
+            Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+            Assert.Zero(shop.Dispatch.Requested);
+            Assert.Zero(shop.Dispatch.Remaining);
+            shop.Dispatch.Report(Crime.Robbery);
             shop.Dispatch.Advance(3);
             shop.ReactToAttack(true,shop.transform.position);
+            Assert.AreEqual(Crime.Robbery,shop.Dispatch.Heat);
             Assert.AreEqual(PoliceDispatch.ResponseSeconds-3,shop.Dispatch.Remaining);
             shop.Dispatch.Report(Crime.Killing);
             shop.ReactToAttack(true,shop.transform.position);

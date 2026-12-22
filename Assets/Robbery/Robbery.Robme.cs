@@ -14,11 +14,13 @@ namespace RobAndRepeat
         Texture2D pickPage;
         bool shoppingTools => product!=0;
         bool shoppingPicks => product==2;
-        bool shoppingAmmo => product>=3;
+        bool shoppingAmmo => product is 3 or 4;
+        bool shoppingMeds => product==5;
+        bool shotChoice;
         bool shoppingMagazine => product==4;
-        static readonly string[] ProductNames={"Bags","Zip tie","Lockpick","Bullets","Magazine"};
+        static readonly string[] ProductNames={"Bags","Zip tie","Lockpick","Bullets","Magazine","Meds"};
         static readonly string[] ProductIds={ItemDefinition.Duffle,ItemDefinition.ZipTie,ItemDefinition.Lockpick,ItemDefinition.Bullet,ItemDefinition.Magazine};
-        static Rect ProductTab(int index) => new(-407+index*165,-308,157,56);
+        static Rect ProductTab(int index) => new(-407+index*151,-308,145,56);
         float deliveredUntil;
 
         void UpdateRobme(Keyboard key, Mouse mouse)
@@ -74,6 +76,17 @@ namespace RobAndRepeat
                     deliveredUntil=0;
                     return;
                 }
+            if (shoppingMeds)
+            {
+                if (key.leftArrowKey.wasPressedThisFrame || key.rightArrowKey.wasPressedThisFrame ||
+                    Click(BagTab(shotChoice ? 0 : 1)))
+                {
+                    shotChoice=!shotChoice;
+                    deliveredUntil=0;
+                    pressedButton=null;
+                    return;
+                }
+            }
             if (product==0)
             {
                 int direction=key.leftArrowKey.wasPressedThisFrame ? -1 : key.rightArrowKey.wasPressedThisFrame ? 1 : 0;
@@ -88,8 +101,8 @@ namespace RobAndRepeat
             }
             if (!Click(BuyArea) && !key.enterKey.wasPressedThisFrame && !key.numpadEnterKey.wasPressedThisFrame) return;
             pressedButton = null;
-            if (!(shoppingAmmo ? career.inventory.BuyAmmo(shoppingMagazine) : shoppingPicks ? career.inventory.BuyLockpick() : shoppingTools ? career.inventory.BuyZipTie() : career.inventory.BuyBag(SelectedBag))) return;
-            var definition = product==0 ? SelectedBag.id : ProductIds[product];
+            if (!(shoppingMeds ? career.inventory.BuyMedicine(shotChoice) : shoppingAmmo ? career.inventory.BuyAmmo(shoppingMagazine) : shoppingPicks ? career.inventory.BuyLockpick() : shoppingTools ? career.inventory.BuyZipTie() : career.inventory.BuyBag(SelectedBag))) return;
+            var definition = shoppingMeds ? GarageInventory.MedicineId(shotChoice) : product==0 ? SelectedBag.id : ProductIds[product];
             PlayItem(ItemSounds.Resolve(definition, ItemAction.Collect));
             deliveredUntil = Time.unscaledTime + ToastDuration;
         }
@@ -117,6 +130,28 @@ namespace RobAndRepeat
                 "Stores cash only. Bundles fill this bag automatically.\nHold E in your inventory to withdraw a bundle.",23,Dark,Left);
             Panel(36,88,600,2,sand);
             Text(36,99,600,48,Money(spec.capacity)+" CAPACITY      •      "+spec.width+" × "+spec.height+" CELLS",23,Dark,Left,heavy);
+        }
+
+        void DrawMedicinePage()
+        {
+            var sand=new Color32(224,202,159,255);
+            Panel(-466,-391,925,48,new Color32(8,18,17,255),4);
+            Text(-438,-391,830,48,"www.robme.shop / meds",18,Muted,Left);
+            Panel(-720,-219,1440,551,new Color32(255,236,197,255));
+            Panel(-634,-176,598,350,sand,12);
+            GUI.DrawTexture(new Rect(-600,-170,530,338),MedicineArt(shotChoice),ScaleMode.ScaleToFit);
+            for (int i=0;i<2;i++)
+            {
+                var r=BagTab(i);
+                Panel(r.x,r.y,r.width,r.height,(i==1)==shotChoice ? Yellow : sand,7);
+                GUI.DrawTexture(r,MedicineArt(i==1),ScaleMode.ScaleToFit);
+            }
+            Text(36,-165,600,42,"ReVita",28,new Color32(12,108,95,255),Left,heavy);
+            Text(36,-130,615,95,shotChoice ? "ADRENALINE SHOT" : "IBUPROFEN",64,Dark,Left,headline);
+            Text(36,-28,605,96,shotChoice ? "Sprint 25% faster without using stamina.\nCosts 10% of maximum health and can be lethal." :
+                "Restore half your maximum health.",23,Dark,Left);
+            Panel(36,88,600,2,sand);
+            Text(36,99,600,48,"Hold F to use in your inventory",23,Dark,Left,heavy);
         }
 
         void DrawAmmoPage()
@@ -157,11 +192,12 @@ namespace RobAndRepeat
             if (browsingGuide) { DrawGuide(); DrawBrowser(); return; }
             if (browsingPeptides) { DrawPeptides(); DrawBrowser(); return; }
             if (fence!=null) { DrawFence(); DrawBrowser(); return; }
+            if (shoppingMeds) DrawMedicinePage();
             if (shoppingAmmo) DrawAmmoPage();
             if (product==0) DrawBagPage();
             DrawBrowser();
             // Cover the baked-in tagline behind the extended product row.
-            Panel(-421,-308,260,56,new Color32(198,61,0,255));
+            Panel(-421,-308,966,56,new Color32(198,61,0,255));
             for (int i=0;i<ProductNames.Length;i++)
             {
                 var tab=ProductTab(i);
@@ -169,8 +205,8 @@ namespace RobAndRepeat
                     tab.Contains(menuPointer),light:product==i,center:true);
             }
             var inventory = career.inventory;
-            int price = shoppingMagazine ? GarageInventory.MagazinePrice : shoppingAmmo ? GarageInventory.BulletPrice : shoppingTools ? GarageInventory.ToolPrice : inventory.Price(SelectedBag);
-            var status = shoppingAmmo ? inventory.QuoteAmmo(shoppingMagazine) : shoppingTools ? inventory.QuoteTool(shoppingPicks,out _,out _) : inventory.QuoteBag(SelectedBag,out _);
+            int price = shoppingMeds ? GarageInventory.MedicinePrice(shotChoice) : shoppingMagazine ? GarageInventory.MagazinePrice : shoppingAmmo ? GarageInventory.BulletPrice : shoppingTools ? GarageInventory.ToolPrice : inventory.Price(SelectedBag);
+            var status = shoppingMeds ? inventory.QuoteMedicine(shotChoice) : shoppingAmmo ? inventory.QuoteAmmo(shoppingMagazine) : shoppingTools ? inventory.QuoteTool(shoppingPicks,out _,out _) : inventory.QuoteBag(SelectedBag,out _);
             bool available = status == GarageInventory.PurchaseStatus.Ready;
             Text(526,-329,110,100,Money(inventory.stash.Value),32,Paper,Right,headline);
             Text(36,196,264,72,price==0 ? "FREE" : Money(price),58,Dark,Left,headline);
@@ -180,14 +216,14 @@ namespace RobAndRepeat
             string hint = status switch
             {
                 GarageInventory.PurchaseStatus.InsufficientCash => "You need "+Money(price-inventory.stash.Value)+" more in your stash.",
-                GarageInventory.PurchaseStatus.NoSpace => shoppingAmmo ? "Make room in your stash." : shoppingPicks ? "Make room for a lockpick in your stash." : shoppingTools ? "Make room for a zip tie in your stash." : "Make room for a "+SelectedBag.width+" × "+SelectedBag.height+" bag in your stash.",
+                GarageInventory.PurchaseStatus.NoSpace => shoppingMeds || shoppingAmmo ? "Make room in your stash." : shoppingPicks ? "Make room for a lockpick in your stash." : shoppingTools ? "Make room for a zip tie in your stash." : "Make room for a "+SelectedBag.width+" × "+SelectedBag.height+" bag in your stash.",
                 _ => shoppingMagazine ? "Bullets sold separately. Delivered to your stash." : shoppingTools ? "Stacks up to 10 per slot. Delivered to your stash." : price==0 ? "No duffles in your backpack or stash? This one’s free." : "Pay with stash cash. Delivery to your stash is instant."
             };
             Text(36,273,600,42,hint,20,available ? Dark : new Color32(164,54,39,255),Left);
             if (Time.unscaledTime < deliveredUntil)
             {
                 Panel(36,155,600,36,new Color32(210,235,211,255),5);
-                Text(48,155,570,36,shoppingMagazine ? "Empty magazine added to stash" : shoppingAmmo ? "10 bullets added to stash" : shoppingPicks ? "Lockpick added to stash" : shoppingTools ? "Zip tie added to stash" : SelectedBag.title+" added to stash",19,Dark,Left,heavy);
+                Text(48,155,570,36,shoppingMeds ? (shotChoice ? "Adrenaline shot added to stash" : "Ibuprofen added to stash") : shoppingMagazine ? "Empty magazine added to stash" : shoppingAmmo ? "10 bullets added to stash" : shoppingPicks ? "Lockpick added to stash" : shoppingTools ? "Zip tie added to stash" : SelectedBag.title+" added to stash",19,Dark,Left,heavy);
             }
         }
     }

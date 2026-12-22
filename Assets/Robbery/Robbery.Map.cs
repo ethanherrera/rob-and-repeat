@@ -1,0 +1,162 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RobAndRepeat
+{
+    public sealed partial class Robbery
+    {
+        // District plan uses metres east and south. The texture includes margins for the rotating crop.
+        internal static Vector2 Plan(Vector3 world)
+        {
+            var local=world-MissionBend.Offset;
+            return new Vector2(local.x,-local.z);
+        }
+        static readonly (string name, Vector2 point)[] Landmarks =
+        {
+            ("Corner Shop",new(46,67.2f)), ("8/12 Market",new(163.5f,64.4f)),
+            ("Royale Jewelers",new(114.225f,47.746f)), ("Palma Plaza",new(131.5f,83.2f)),
+            ("Parking exit",Plan(MissionBend.Parking)), ("Garden path exit",Plan(MissionBend.Garden))
+        };
+        const float MapScale=3.8f, RadarScale=1.35f;
+        static readonly Rect MapArea=new(-303,-260,836,520);
+        static readonly Vector2 MapOrigin=MapArea.position-Vector2.up*30;
+        static readonly Rect CloseMapArea=new(-540,227,220,34);
+        static Rect LandmarkRow(int i) => new(-540,-153+i*44,220,44);
+        static Vector2 UV(Vector2 point) => new((point.x+60)/340,(205-point.y)/260);
+        Vector2? waypoint;
+        Texture2D mapArt,mapSymbols;
+
+        void UpdateMap(Keyboard key,Mouse mouse)
+        {
+            if (key.mKey.wasPressedThisFrame || key.escapeKey.wasPressedThisFrame || MenuClick(CloseMapArea,mouse))
+            {
+                SetMode(ScreenMode.Playing);
+                return;
+            }
+            if (mouse.rightButton.wasPressedThisFrame)
+            {
+                pressedButton=null;
+                waypoint=null;
+                return;
+            }
+            for (int i=0;i<Landmarks.Length;i++)
+                if (MenuClick(LandmarkRow(i),mouse))
+                {
+                    waypoint=Landmarks[i].point;
+                    return;
+                }
+            if (!MenuClick(MapArea,mouse)) return;
+            waypoint=(menuPointer-MapOrigin)/MapScale;
+            foreach (var place in Landmarks)
+                if (Vector2.Distance(place.point,waypoint.Value)*MapScale<=16)
+                {
+                    waypoint=place.point;
+                    break;
+                }
+        }
+
+        void LoadMapArt()
+        {
+            if (!mapArt) mapArt=Resources.Load<Texture2D>("JobUI/BendMap");
+            if (!mapSymbols) mapSymbols=Resources.Load<Texture2D>("JobUI/BendSymbols");
+        }
+
+        // Compose in the same centered reference space as the HUD, including on ultrawide displays.
+        static void TurnMap(float degrees,Vector2 pivot)
+        {
+            GUI.matrix=GUI.matrix*Matrix4x4.TRS(pivot,Quaternion.Euler(0,0,degrees),Vector3.one)
+                *Matrix4x4.Translate(-pivot);
+        }
+
+        void MapIcon(int index,Vector2 center,float size,float angle=0)
+        {
+            var matrix=GUI.matrix;
+            if (angle!=0) TurnMap(angle,center);
+            GUI.DrawTextureWithTexCoords(new Rect(center-Vector2.one*(size/2),Vector2.one*size),
+                mapSymbols,new Rect(index/9f,0,1f/9,1));
+            GUI.matrix=matrix;
+        }
+
+        void DrawCompass(Vector2 center)
+        {
+            LoadMapArt();
+            var here=Plan(district.CityPoint(player.transform.position));
+            float heading=district.Heading(yaw);
+            Quaternion turn=Quaternion.Euler(0,0,-heading);
+            Vector2 Rotate(Vector2 v) => turn*v;
+            Panel(center.x-74,center.y-74,148,148,Chip,74);
+            var matrix=GUI.matrix;
+            TurnMap(-heading,center);
+            GUI.DrawTexture(new Rect(center.x-70,center.y-70,140,140),district.Radar(mapArt,UV(here),140/RadarScale),
+                ScaleMode.StretchToFill,true,0,Color.white,0,70);
+            for (int i=0;i<3;i++)
+            {
+                TurnMap(90,center);
+                Panel(center.x-1,center.y-71,2,6,Paper);
+            }
+            GUI.matrix=matrix;
+            for (int i=0;i<Landmarks.Length;i++)
+            {
+                var offset=(Landmarks[i].point-here)*RadarScale;
+                if (offset.sqrMagnitude<58*58) MapIcon(i,center+Rotate(offset),21);
+            }
+            MapIcon(6,center,27);
+            Vector2 bearing=waypoint.HasValue ? (waypoint.Value-here).normalized : Vector2.zero;
+            var north=center+Rotate(Vector2.down)*(bearing.y<-.96f ? 54 : 70);
+            Panel(north.x-9,north.y-9,18,18,Chip,9);
+            Text(north.x-9,north.y-9,18,18,"N",12,Paper,TextAnchor.MiddleCenter,heavy);
+            if (bearing!=Vector2.zero)
+            {
+                var direction=Rotate(bearing);
+                MapIcon(8,center+direction*69,40,Vector2.SignedAngle(Vector2.down,direction));
+            }
+        }
+
+        void DrawMap()
+        {
+            if (Event.current.type!=EventType.Repaint) return;
+            LoadMapArt();
+            Panel(-565,-280,1118,560,Chip,12);
+            Text(-533,-250,220,46,"SAN ROSARIO",34,Paper,Left,headline);
+            Text(-532,-206,220,26,"FREE ROAM",14,Yellow,Left,heavy);
+            Panel(-532,-163,200,1,Slate);
+            Panel(-532,123,200,1,Slate);
+            var uv=UV((MapArea.position-MapOrigin+Vector2.up*MapArea.height)/MapScale);
+            GUI.DrawTextureWithTexCoords(MapArea,mapArt,new Rect(uv.x,uv.y,220f/340,MapArea.height/MapScale/260));
+            var here=Plan(district.CityPoint(player.transform.position));
+            string distance=waypoint.HasValue ? $"{Mathf.RoundToInt(Vector2.Distance(here,waypoint.Value))} m" : "";
+            bool custom=waypoint.HasValue;
+            for (int i=0;i<Landmarks.Length;i++)
+            {
+                var place=Landmarks[i];
+                var row=LandmarkRow(i);
+                bool selected=waypoint==place.point;
+                MapIcon(i,MapOrigin+place.point*MapScale,35);
+                MapIcon(i,new Vector2(-519,row.center.y),29);
+                Text(-495,row.y,158,44,place.name,17,selected||row.Contains(menuPointer)?Yellow:Paper,Left,selected?heavy:body);
+                if (!selected) continue;
+                custom=false;
+                Text(-385,row.y,53,44,distance,15,Yellow,Right);
+            }
+            MapIcon(6,MapOrigin+here*MapScale,40,district.Heading(yaw));
+            if (waypoint.HasValue)
+            {
+                var p=MapOrigin+waypoint.Value*MapScale;
+                p.x=Mathf.Clamp(p.x,MapArea.xMin+16,MapArea.xMax-16);
+                p.y=Mathf.Max(MapArea.yMin+20,p.y-(custom?11:28));
+                MapIcon(7,p,40);
+                if (custom) Text(-532,132,200,26,"Waypoint   "+distance,16,Yellow,Left);
+            }
+            Panel(487,-245,30,30,Chip,15);
+            Text(487,-245,30,30,"N",14,Paper,TextAnchor.MiddleCenter,heavy);
+            void HintRow(float y,string binding,string action,Color color)
+            {
+                Text(-532,y,44,32,binding,14,Paper,Left,heavy);
+                Text(-486,y,150,32,action,15,color,Left);
+            }
+            HintRow(163,"LMB","Set waypoint",Muted);
+            HintRow(195,"RMB","Clear waypoint",Muted);
+            HintRow(227,"M","Close",CloseMapArea.Contains(menuPointer)?Yellow:Muted);
+        }
+    }
+}

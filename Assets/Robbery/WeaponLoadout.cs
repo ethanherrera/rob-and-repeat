@@ -57,9 +57,15 @@ namespace RobAndRepeat
         // Swap bindings without rebuilding the hand rigs or changing the weapon in hand.
         internal bool Swap(GameSaveData career,int from,int to)
         {
-            if (career==null || from==to || from is <1 or >2 || to is <1 or >2 ||
-                items.Count!=3 || items[0].Key!=1 || items[1].Key!=2) return false;
+            if (career==null || !SwapBindings(from,to)) return false;
             (career.slot1,career.slot2)=(career.slot2,career.slot1);
+            return true;
+        }
+
+        internal bool SwapBindings(int from,int to)
+        {
+            if (from==to || from is <1 or >2 || to is <1 or >2 ||
+                items.Count!=3 || items[0].Key!=1 || items[1].Key!=2) return false;
             (items[0],items[1])=(items[1],items[0]);
             items[0].Bind(1);
             items[1].Bind(2);

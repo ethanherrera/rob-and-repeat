@@ -5,6 +5,90 @@ namespace RobAndRepeat.Tests
     public class PoliceDispatchTests
     {
         [Test]
+        public void ABriefDistantGlimpseAfterCoverDoesNotResumePursuit()
+        {
+            CitySight sight=default;
+            Assert.True(sight.Track(true,true,3,.05f));
+            Assert.AreEqual(22,sight.Range);
+            Assert.False(sight.Track(false,true,9,.6f));
+            Assert.AreEqual(16,sight.Range);
+            Assert.False(sight.Track(true,true,12,.15f));
+            Assert.False(sight.Track(false,true,12,.05f));
+            Assert.False(sight.Track(true,true,12,.3f));
+            Assert.True(sight.Track(true,true,12,.12f));
+        }
+
+        [Test]
+        public void StunArcCannotExtendAcrossTheNearPlane()
+        {
+            var a=new UnityEngine.Vector2(-100000,0);
+            var b=new UnityEngine.Vector2(120000,0);
+            Assert.True(Robbery.ClipArc(ref a,ref b,720,405));
+            Assert.AreEqual(-720,a.x,.02f);
+            Assert.AreEqual(720,b.x,.02f);
+            a.x=float.NaN;
+            Assert.False(Robbery.ClipArc(ref a,ref b,720,405));
+        }
+
+        [Test]
+        public void HeadMarkerIgnoresBriefBearingChangesAndResetsForReplacements()
+        {
+            Robbery.MarkerTrack track=default;
+            var actor=new object();
+            var p=UnityEngine.Vector2.zero;
+            Assert.True(track.Place(actor,true,ref p,0,false));
+            Assert.False(track.Place(actor,false,ref p,.02f,false));
+            Assert.True(track.Place(actor,true,ref p,.04f,false));
+            Assert.False(track.Place(actor,false,ref p,.08f,false));
+            Assert.True(track.Place(actor,false,ref p,.21f,false));
+            Assert.True(track.Place(new object(),true,ref p,.22f,false));
+        }
+
+        [Test]
+        public void RepeatedDiscoveriesNeverRefreshHeatOrExpandTheSnapshot()
+        {
+            var anchor=new UnityEngine.GameObject("Incident test");
+            var neighbor=new UnityEngine.GameObject("Neighbor");
+            var random=new System.Random(412);
+            try
+            {
+                for(int i=0;i<500;i++)
+                {
+                    var dispatch=new PoliceDispatch();
+                    var book=dispatch.Incidents;
+                    float x=i==0 ? 40 : random.Next(1,800)/10f;
+                    neighbor.transform.position=new UnityEngine.Vector3(x,7,0);
+                    var a=book.Add(new Evidence(anchor.transform,Crime.Assault));
+                    var b=book.Add(new Evidence(neighbor.transform,Crime.Killing));
+                    Assert.True(book.Record(a,a.Point));
+                    dispatch.Report(a.Severity);
+                    Assert.AreEqual(x<=40,b.Incident!=null);
+                    var later=book.Add(new Evidence(anchor.transform,Crime.Assault));
+                    neighbor.transform.position=UnityEngine.Vector3.right*120;
+                    Assert.False(book.Record(a,a.Point));
+                    Assert.Null(later.Incident);
+                    if (i%2==0 && x<=40)
+                    {
+                        Assert.True(book.Record(b,b.Point));
+                        dispatch.Report(b.Severity);
+                        Assert.AreEqual(Crime.Killing,a.Incident.Peak);
+                    }
+                    dispatch.Advance(10);
+                    Assert.True(dispatch.UpdatePursuit(false,false,false,60));
+                    Assert.False(book.Record(a,a.Point));
+                    Assert.AreEqual(x>40,b.Reportable);
+                    Assert.True(book.Record(later,later.Point));
+                    Assert.AreNotEqual(a.Incident.Id,later.Incident.Id);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(anchor);
+                UnityEngine.Object.DestroyImmediate(neighbor);
+            }
+        }
+
+        [Test]
         public void BriefObstructionPausesAimWithoutAllowingShots()
         {
             var gun=new CopPistol();

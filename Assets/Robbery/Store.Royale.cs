@@ -146,7 +146,7 @@ namespace RobAndRepeat
             }
         }
 
-        OfficeTarget ShowroomTarget(Collider hit,bool pressed)
+        OfficeTarget ShowroomTarget(Collider hit,bool pressed,Backpack pack)
         {
             if (trays.TryGetValue(hit,out var tray))
             {
@@ -156,7 +156,8 @@ namespace RobAndRepeat
             foreach (var leaf in doors)
             {
                 if (hit!=leaf.Box) continue;
-                if (leaf.Puzzle!=null && !leaf.Puzzle.Solved)
+                StaffPassage=leaf.Puzzle!=null;
+                if (StaffPassage && !leaf.Puzzle.Solved && !(pressed && TryAccess(leaf.Puzzle,OfficeTarget.PickDoor,pack,hit.bounds.center)))
                 {
                     focusedDoorLock=leaf.Puzzle;
                     return OfficeTarget.PickDoor;

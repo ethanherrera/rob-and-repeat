@@ -10,6 +10,7 @@ namespace RobAndRepeat
 
         void InterruptForStun()
         {
+            ResetBodyAction();
             if (activeLock!=null) EndLock();
             ResetTie();
             store.ReleasePile();
@@ -52,6 +53,30 @@ namespace RobAndRepeat
             GUI.matrix=matrix;
         }
 
+        // Clip before rotating an IMGUI quad. Near-plane projections can span thousands of pixels.
+        internal static bool ClipArc(ref Vector2 a,ref Vector2 b,float w,float h)
+        {
+            var delta=b-a;
+            float start=0,end=1;
+            for (int axis=0;axis<2;axis++)
+            {
+                float limit=axis==0 ? w : h;
+                if (!float.IsFinite(a[axis]) || !float.IsFinite(delta[axis])) return false;
+                if (Mathf.Abs(delta[axis])<.001f)
+                {
+                    if (Mathf.Abs(a[axis])>limit) return false;
+                    continue;
+                }
+                float lo=(-limit-a[axis])/delta[axis],hi=(limit-a[axis])/delta[axis];
+                start=Mathf.Max(start,Mathf.Min(lo,hi));
+                end=Mathf.Min(end,Mathf.Max(lo,hi));
+                if (start>=end) return false;
+            }
+            b=a+delta*end;
+            a+=delta*start;
+            return true;
+        }
+
         void DrawTaserEffects(float w,float h,float scale)
         {
             var ice=new Color(.76f,.94f,1);
@@ -63,8 +88,11 @@ namespace RobAndRepeat
                 {
                     var a=new Vector2(start.x/scale-w,h-start.y/scale);
                     var b=Stunned ? new Vector2(w*.18f,h) : new Vector2(end.x/scale-w,h-end.y/scale);
-                    Arc(a,b,6,PoliceBlue);
-                    Arc(a,b,2,ice);
+                    if (ClipArc(ref a,ref b,w,h))
+                    {
+                        Arc(a,b,6,PoliceBlue);
+                        Arc(a,b,2,ice);
+                    }
                 }
             }
             if (!Stunned) return;

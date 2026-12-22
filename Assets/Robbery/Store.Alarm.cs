@@ -53,7 +53,7 @@ namespace RobAndRepeat
             alarmRemaining = AlarmGraceSeconds;
         }
 
-        void AdvanceAlarm(float dt)
+        internal void AdvanceAlarm(float dt)
         {
             if (alarmRemaining <= 0 || dt <= 0) return;
             alarmRemaining -= dt;
@@ -68,6 +68,11 @@ namespace RobAndRepeat
             if (alarmSound.clip) alarmSound.Play();
 
             // The alarm replaces the call banner and siren. Preserve any existing response.
+            if (CityShop)
+            {
+                CityReport(Crime.Robbery,city.Address(this),true);
+                return;
+            }
             if (!Dispatch.Report(Crime.Robbery,LocalPatrol)) return;
             Investigate(origin,false);
             foreach (var witness in Witnesses) witness.Call.Acknowledge(Crime.Robbery);

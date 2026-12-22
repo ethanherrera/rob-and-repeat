@@ -17,6 +17,7 @@ namespace RobAndRepeat
         const TextAnchor Left = TextAnchor.MiddleLeft, Right = TextAnchor.MiddleRight;
         static float UiScale => Mathf.Min(Screen.width/1440f, Screen.height/810f);
         internal static string DiscardName(Backpack bag,int index) =>
+            bag.ItemAt(index).IsAccess ? bag.ItemAt(index).AccessName.ToUpperInvariant() :
             bag.ItemAt(index).IsJewelry ? bag.ItemAt(index).UnitName.ToUpperInvariant()+" × "+bag.ItemAt(index).Quantity :
             bag.ItemAt(index).IsAmmo ? bag.ItemAt(index).AmmoLabel.ToUpperInvariant() :
             bag.IsTool(index) ? bag.ItemAt(index).ToolLabel.ToUpperInvariant() :
@@ -136,7 +137,7 @@ namespace RobAndRepeat
         void OnGUI()
         {
             float scale=UiScale;
-            if (scale<=0 || (!titleScreen && !store && !garage) || backdrop.Capturing) return;
+            if (scale<=0 || (!titleScreen && !store && !garage && !district) || backdrop.Capturing) return;
             if (label==null || controls==null) LoadStyle();
             var previous=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
@@ -172,6 +173,7 @@ namespace RobAndRepeat
                     DrawToast(-ToastWidth/2,-302);
                 }
                 else if (mode==ScreenMode.Backpack) DrawInventory();
+                else if (mode==ScreenMode.Map) DrawMap();
                 else if (mode==ScreenMode.Pause) DrawPause();
                 else if (mode==ScreenMode.SaveGame) DrawSaveGame();
                 else DrawReceipt();
@@ -185,12 +187,12 @@ namespace RobAndRepeat
         bool showTactics;
         void DrawTactics(float x,float y)
         {
-            Panel(x,y,405,156,Dark,8);
+            Panel(x,y,405,40+58*store.patrol.Length,Dark,8);
             Text(x+12,y+4,380,26,"F3    COP TACTICS     "+store.TeamTarget,16,Yellow,Left,heavy);
             foreach (var cop in store.patrol)
             {
                 y+=30;
-                string state=cop.Health.Dead ? "Down" : !cop.Ready ? "Off duty" :
+                string state=cop.Health.Incapacitated ? "Down" : !cop.Ready ? "Off duty" :
                     $"{cop.Assignment}   /   sight {(cop.SeesPlayer?"yes":"no")}   /   suspicion {cop.Vision.Suspicion:P0}";
                 Text(x+12,y,380,28,state,17,Paper,Left,heavy);
                 y+=28;
@@ -208,6 +210,11 @@ namespace RobAndRepeat
             if (store) DrawTaserEffects(halfW,halfH,scale);
             if (!Stunned && hasFocus && PointerCaptured) InteractionUI.Crosshair();
             if (store) DrawJobObjective(halfW,halfH,scale);
+            if (district)
+            {
+                DrawTimer(36-halfH);
+                DrawCompass(new Vector2(112-halfW,110-halfH));
+            }
             DrawBagHud(halfW-40,36-halfH);
             if (store)
             {
@@ -296,26 +303,38 @@ namespace RobAndRepeat
         {
             markerCount=0;
             DrawConversation(scale);
+            DrawKnockouts(scale);
             if (store.Security!=null) DrawOfficer(scale,store.Security,Store.SecuritySlot);
             for(int i=0;i<store.patrol.Length;i++) DrawOfficer(scale,store.patrol[i],i);
             for (int i=0;i<store.Witnesses.Length;i++) DrawAwareness(scale,store.Witnesses[i],i);
+            if (district) return;
             var pos=player.transform.position;
             bool outdoors=!store.Inside(pos);
             string objective=store.Warning ? "Leave the restricted area" : store.ExitBlocked ? "LOSE THE COPS" : !enteredShop ? (store.Royale ? "Enter Royale" : store.Market ? "Enter 8/12 Market" : "Enter the corner shop") :
                 outdoors || JobHaul>0 || taken==store.RegisterStacks ? "Reach the exit in front of the shop" :
                 targetingSafe ? "Take cash" : store.Royale && !opened ? "Smash a case and take jewelry" : store.Directed && !store.CashAvailable ?
                 "Wait for the cashier" : !opened ? "Open the register" : "Take cash";
-            float x=40-halfW,y=36-halfH;
+            DrawObjectivePanel(halfW,halfH,store.Royale ? "R O Y A L E" : store.Market ? "8 / 1 2   M A R K E T" : "C O R N E R   S H O P",objective);
+        }
+
+        void DrawTimer(float y)
+        {
             Panel(-TimerHalfWidth,y,TimerHalfWidth*2,74,Chip,9);
             StopwatchIcon(-51,y+37,1.1f,Yellow,Chip);
             Text(-30,y,105,74,RobberyTime,RobberyTime.Length>5 ? 34 : 41,Paper,TextAnchor.MiddleCenter,headline);
+        }
+
+        void DrawObjectivePanel(float halfW,float halfH,string location,string objective)
+        {
+            float x=40-halfW,y=36-halfH;
+            DrawTimer(y);
             label.font=body;
             label.fontSize=24;
             float width=96+label.CalcSize(new GUIContent(objective)).x;
             Panel(x,y,width,85,Chip,9);
             Panel(x,y,6,85,Yellow,3);
             GUI.DrawTexture(new Rect(x+25,y+26,33,33),flagIcon,ScaleMode.ScaleToFit,true,0,Tint(Yellow),0,0);
-            Text(x+73,y+11,200,24,store.Royale ? "R O Y A L E" : store.Market ? "8 / 1 2   M A R K E T" : "C O R N E R   S H O P",14,Yellow,Left,heavy);
+            Text(x+73,y+11,200,24,location,14,Yellow,Left,heavy);
             Text(x+73,y+32,width-75,40,objective,24,Paper,Left);
         }
 
@@ -370,6 +389,25 @@ namespace RobAndRepeat
 
         void DrawPrompt(float y)
         {
+            if (dragBody)
+            {
+                controls.Prompt(y,"Release to let go",true,"G");
+                return;
+            }
+            if ((canBash && tieTarget==null) || canDrag)
+            {
+                string action=canDrag ? "Hold to drag" : "Knock out";
+                string other=pocketTarget!=null ? (stealing ? "Pickpocket" : "Loot") : canThreaten ? "Threaten" : null;
+                if (other==null) controls.Prompt(y,action,true,"G");
+                else
+                {
+                    Panel(-210,y-36,420,72,Chip,9);
+                    Hint(-187,y,"G",action,true,22);
+                    Panel(0,y-16,1,32,Slate);
+                    Hint(22,y,"F",other,true,22);
+                }
+                return;
+            }
             if (warning>0)
             {
                 Panel(-236,y-36,472,72,Chip,9);
@@ -380,6 +418,7 @@ namespace RobAndRepeat
             if (pickup)
             {
                 Panel(-180,y-36,360,72,Chip,9);
+                if (pickup.Content.IsAccess) { Hint(-156,y,"E","Pick up "+pickup.Content.AccessName.ToLowerInvariant()); return; }
                 if (pickup.Content.IsJewelry) { Hint(-156,y,"E","Pick up "+pickup.Content.UnitName,false,18); return; }
                 if (pickup.Content.IsAmmo) { Hint(-156,y,"E","Pick up "+pickup.Content.AmmoLabel.ToLowerInvariant(),false,18); return; }
                 if (pickup.Content.IsTool) { Hint(-156,y,"E","Pick up "+pickup.Content.ToolLabel.ToLowerInvariant()); return; }
@@ -388,19 +427,30 @@ namespace RobAndRepeat
                 Text(78,y-20,84,40,Money(pickup.Content.Worth),20,Mint,Right,heavy);
                 return;
             }
-            if (garage)
+            if (!store)
             {
                 if (garagePrompt != null) controls.Prompt(y,garagePrompt);
                 return;
             }
             if (tieTarget!=null)
             {
-                float tieWidth=canThreaten ? 442 : 262;
+                float tieWidth=canBash ? 568 : pocketTarget!=null ? 380 : 262;
                 Panel(-tieWidth/2,y-36,tieWidth,72,Chip,9);
-                if (bag.ZipTieIndex>=0) Hint(20-tieWidth/2,y,"E","Hold to restrain",false,22);
-                else Text(20-tieWidth/2,y-20,218,40,"Zip tie required",21,Paper,Left);
-                if (canThreaten) Hint(40,y,"F","Threaten",true,22);
+                bool ready=bag.ZipTieIndex>=0;
+                Hint(20-tieWidth/2,y,"E",ready?"Hold to restrain":"Zip tie required",true,22);
+                if (!ready) controls.Disabled(-tieWidth/2,y-36,240,72);
+                if (pocketTarget!=null)
+                {
+                    Hint(263-tieWidth/2,y,"F","Loot",true,22);
+                    if (canBash) Hint(102,y,"G","Knock out",true,22);
+                    if (tieElapsed>0) controls.Disabled(55,y-36,135,72);
+                }
                 if (tieElapsed>0) Panel(12-tieWidth/2,y+26,(tieWidth-24)*Mathf.Clamp01(tieElapsed/TieDuration),5,Yellow,2);
+                return;
+            }
+            if (pocketTarget!=null)
+            {
+                controls.Prompt(y,stealing ? "Pickpocket" : "Loot",danger:true);
                 return;
             }
             if (canCompliment || canThreaten)
@@ -430,7 +480,7 @@ namespace RobAndRepeat
                 if (next==null) Text(-202,y-25,404,50,"Case empty",22,Paper);
                 else
                 {
-                    Hint(-182,y,"E","Hold to take jewelry",false,22);
+                    Hint(-182,y,"E","Hold to take jewelry",true,22);
                     Text(74,y-20,110,40,"+"+Money(store.TargetTray.Amount),22,Mint,Right,heavy);
                     Panel(-199,y+30,398*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
                 }
@@ -438,6 +488,15 @@ namespace RobAndRepeat
             }
             if (office!=Store.OfficeTarget.None && !targetingSafe)
             {
+                string access=store.RequiredAccess(office);
+                if (access!=null)
+                {
+                    bool has=bag.SmallestStack(access)>=0;
+                    string title=access==ItemDefinition.StaffKey ?
+                        (has?"Use staff key":"Staff key required") : (has?"Use staff keycard":"Staff keycard required");
+                    controls.Prompt(y,title,true,"E",has);
+                    return;
+                }
                 string action=office switch
                 {
                     Store.OfficeTarget.PickDoor=>bag.PickCount>0?"Pick staff door":"Lockpick required",
@@ -445,18 +504,20 @@ namespace RobAndRepeat
                     Store.OfficeTarget.OpenDoor=>"Open door", Store.OfficeTarget.CloseDoor=>"Close door",
                     Store.OfficeTarget.OpenSafe=>"Open safe", _=>"Close safe"
                 };
-                controls.Prompt(y,action);
+                bool locked=office is Store.OfficeTarget.PickDoor or Store.OfficeTarget.PickSafe;
+                bool illegal=store.StaffPassage || office is not (Store.OfficeTarget.OpenDoor or Store.OfficeTarget.CloseDoor);
+                controls.Prompt(y,action,illegal,"E",!locked || bag.PickCount>0);
                 return;
             }
             if (!focused) return;
             bool collect=opened || targetingSafe;
-            if (!collect && !LootEmpty) { controls.Prompt(y,"Open register"); return; }
+            if (!collect && !LootEmpty) { controls.Prompt(y,"Open register",true,"E"); return; }
             float width=collect && !LootEmpty ? 354 : 248;
             Panel(-width/2,y-36,width,72,Chip,9);
             if (LootEmpty) Text(-124,y-25,248,50,targetingSafe?"Safe empty":"Register empty",22,Paper);
             else
             {
-                Hint(-154,y,"E","Hold to take cash",false,22);
+                Hint(-154,y,"E","Hold to take cash",true,22);
                 Text(74,y-20,82,40,"+"+Money(store.CashAmount(targetingSafe,targetingPile,taken)),22,Mint,Right,heavy);
                 Panel(-174,y+30,348*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
             }

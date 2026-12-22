@@ -1,0 +1,192 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace RobAndRepeat
+{
+    // Stable district coordinates. Flood backwards from a report once for the whole
+    // squad. Also gives real walking distances for choosing connected approaches.
+    internal sealed class CityRoutes
+    {
+        const int Width=881, Height=521, Count=Width*Height;
+        const float Cell=.25f;
+        static readonly Vector3 Origin=MissionBend.Offset+new Vector3(0,0,-140);
+        readonly bool[] walls=new bool[Count], blocked=new bool[Count];
+        readonly int[] queue=new int[Count], next=new int[Count], distance=new int[Count], stamp=new int[Count];
+        readonly List<BoxCollider> doors=new();
+        readonly List<Quaternion> angles=new();
+        readonly Transform streets;
+        int version,source=-1,read,end;
+        internal int Version { get; private set; }
+
+        internal CityRoutes(Transform root,Store[] shops)
+        {
+            streets=root;
+            var ignore=new HashSet<BoxCollider>();
+            foreach(var shop in shops) shop.CityColliders(ignore,doors);
+            foreach(var box in root.GetComponentsInChildren<BoxCollider>())
+                if (box.enabled && !box.isTrigger && !ignore.Contains(box) && !doors.Contains(box) &&
+                    (Physics.DefaultRaycastLayers & (1<<box.gameObject.layer))!=0 &&
+                    box.bounds.max.y>.08f && box.bounds.min.y<1.82f) Paint(box,walls);
+            for(int i=0;i<Count;i++)
+                if (i%Width==0 || i%Width==Width-1 || i<Width || i>=Count-Width) walls[i]=true;
+            foreach(var door in doors) angles.Add(default);
+            Refresh();
+        }
+
+        internal void Refresh()
+        {
+            bool changed=Version==0;
+            for(int i=0;i<doors.Count;i++)
+            {
+                var angle=doors[i].transform.parent.localRotation;
+                if (angles[i]==angle) continue;
+                angles[i]=angle;
+                changed=true;
+            }
+            if (!changed) return;
+            walls.CopyTo(blocked,0);
+            foreach(var door in doors) Paint(door,blocked);
+            source=-1;
+            Version++;
+        }
+
+        void Paint(BoxCollider box,bool[] mask)
+        {
+            var t=box.transform;
+            var center=streets.InverseTransformPoint(t.TransformPoint(box.center));
+            var half=Vector3.Scale(t.lossyScale,box.size)*.5f;
+            float w=Mathf.Abs(half.x)+.30f,d=Mathf.Abs(half.z)+.30f;
+            var across=streets.InverseTransformDirection(t.right);
+            var along=streets.InverseTransformDirection(t.forward);
+            int radius=Mathf.CeilToInt((w+d)/Cell);
+            int cx=X(center),cz=Z(center);
+            for(int z=Mathf.Max(0,cz-radius);z<=Mathf.Min(Height-1,cz+radius);z++)
+                for(int x=Mathf.Max(0,cx-radius);x<=Mathf.Min(Width-1,cx+radius);x++)
+                {
+                    int k=z*Width+x;
+                    var v=Point(k)-center;
+                    if (Mathf.Abs(Vector3.Dot(v,across))<=w && Mathf.Abs(Vector3.Dot(v,along))<=d) mask[k]=true;
+                }
+        }
+
+        static int X(Vector3 p)=>Mathf.RoundToInt((p.x-Origin.x)/Cell);
+        static int Z(Vector3 p)=>Mathf.RoundToInt((p.z-Origin.z)/Cell);
+        static Vector3 Point(int k)=>Origin+new Vector3(k%Width,0,k/Width)*Cell;
+        static int Index(Vector3 p)=>Mathf.Clamp(Z(p),0,Height-1)*Width+Mathf.Clamp(X(p),0,Width-1);
+        internal bool Open(Vector3 p)=>!blocked[Index(p)];
+        internal bool Clear(Vector3 a,Vector3 b)
+        {
+            int steps=Mathf.CeilToInt(Vector3.Distance(a,b)/(Cell*.45f));
+            for(int i=1;i<=steps;i++) if (!Open(Vector3.Lerp(a,b,(float)i/steps))) return false;
+            return true;
+        }
+
+        int Nearest(Vector3 p)
+        {
+            int k=Index(p);
+            if (!blocked[k]) return k;
+            for(int r=1;r<=18;r++)
+                for(int i=-r;i<=r;i++)
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        int a=Index(p+new Vector3(i,0,r*side)*Cell);
+                        if (!blocked[a]) return a;
+                        int b=Index(p+new Vector3(r*side,0,i)*Cell);
+                        if (!blocked[b]) return b;
+                    }
+            return -1;
+        }
+
+        internal void Focus(Vector3 goal)
+        {
+            int k=Nearest(goal);
+            if (source==k) return;
+            source=k;
+            version++;
+            read=end=0;
+            if (k<0) return;
+            stamp[k]=version;
+            next[k]=k;
+            distance[k]=0;
+            queue[end++]=k;
+        }
+
+        void Visit(int k,int parent)
+        {
+            if (blocked[k] || stamp[k]==version) return;
+            stamp[k]=version;
+            distance[k]=distance[parent]+1;
+            next[k]=parent;
+            queue[end++]=k;
+        }
+
+        void Expand()
+        {
+            int k=queue[read++];
+            Visit(k-1,k); Visit(k+1,k); Visit(k-Width,k); Visit(k+Width,k);
+        }
+
+        // The breadth-first queue is ordered by walking distance. Sample each ring
+        // evenly so a solid wall cannot turn a short straight-line guess into a long detour.
+        internal int SearchPoints(Vector3 lead,Vector3[] points,float[] metres)
+        {
+            Focus(lead);
+            int count=0;
+            for(int ring=0;ring<4;ring++)
+            {
+                int radius=Mathf.RoundToInt((5+5*ring)/Cell);
+                while(read<end && distance[queue[read]]<radius) Expand();
+                int first=LowerBound(radius-Mathf.RoundToInt(1/Cell));
+                int length=LowerBound(radius)-first;
+                int samples=Mathf.Min(points.Length/4,length);
+                for(int i=0;i<samples;i++)
+                {
+                    int k=queue[first+(2*i+1)*length/(2*samples)];
+                    points[count]=Point(k);
+                    metres[count++]=distance[k]*Cell;
+                }
+            }
+            return count;
+        }
+
+        // Sample a band of walking distances. The caller checks visibility and separation.
+        internal bool Candidate(System.Random random,float near,float far,out Vector3 result)
+        {
+            while(read<end && distance[queue[read]]*Cell<far) Expand();
+            int lo=LowerBound(Mathf.CeilToInt(near/Cell));
+            int limit=LowerBound(Mathf.CeilToInt(far/Cell));
+            result=lo<limit ? Point(queue[random.Next(lo,limit)]) : default;
+            return lo<limit;
+        }
+
+        int LowerBound(int steps)
+        {
+            int lo=0,hi=read;
+            while(lo<hi)
+            {
+                int mid=(lo+hi)/2;
+                if (distance[queue[mid]]<steps) lo=mid+1;
+                else hi=mid;
+            }
+            return lo;
+        }
+
+        internal Vector3 Next(Vector3 from,Vector3 goal)
+        {
+            if (Clear(from,goal)) return goal;
+            Focus(goal);
+            int k=Nearest(from);
+            if (source<0 || k<0) return from;
+            while(read<end && stamp[k]!=version) Expand();
+            if (stamp[k]!=version) return from;
+            int step=k;
+            for(int i=0;i<36 && step!=source;i++)
+            {
+                int further=next[step];
+                if (!Clear(from,Point(further))) break;
+                step=further;
+            }
+            return Point(step);
+        }
+    }
+}

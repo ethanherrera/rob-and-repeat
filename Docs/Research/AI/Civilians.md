@@ -217,3 +217,20 @@ These are synthetic outcomes, not an estimate of human win rates.
   `PlayMode/{AudioPlaybackTests,BuildingAlarmTests,CivilianBenchmark,CivilianLifeTests,CopReactionTests,JobRegressionTests}.cs`.
 - Evidence in this document, `IncidentTrials/{behavior.png,summary.csv,trials.csv}`,
   `runbooks/civilian-replays.md` and `runbooks/civilian-report.py`.
+
+## Body discovery and incident zones
+
+[How to Catch a Ninja, section 32.3](https://www.gameaipro.com/GameAIPro/GameAIPro_Chapter32_How_to_Catch_a_Ninja_NPC_Awareness_in_a_2D_Stealth_Platformer.pdf#page=3)
+informs the use of separate perception and reaction checks. The existing cone,
+occlusion test and suspicion meter let a civilian approach a last seen position
+without tracking someone behind a wall. Seeing the act itself skips inspection.
+A guard or cop can report a visible victim without identifying the player.
+
+The 40 metre horizontal radius is local tuning. Snapshot existing victims at
+the first report, including victims across district site boundaries. A group
+can escalate for higher severity until Heat clears. Each victim keeps the
+same group after moving. A fixed area cooldown would exempt new victims.
+A per-body cooldown would repeatedly restart Heat in the same room.
+Revisit the radius if separate robberies frequently overlap. Previously
+reported bodies can still startle a new observer. Reuse the gasp, footsteps,
+awareness and dial effects. No search containers or waking unconscious NPCs.

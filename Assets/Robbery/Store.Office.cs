@@ -37,6 +37,12 @@ namespace RobAndRepeat
             staffDoor = Royale ? Leaf(room,"OFFICELeaf",6.1f,7.2f,.98f) : Hinged(room.Find("StaffDoor"),4.08f,1.13f,4.86f,.976f,2.22f,.08f);
             staffDoorSound = SpatialSound.Attach(staffDoor.gameObject, Cue.OfficeDoorOpen);
             safeDoor = Hinged(safe.Find("Door"),5.12f,.764f,7.69f,.60f,.512f,.133f);
+            if (Royale)
+            {
+                var reader=Instantiate(Resources.Load<GameObject>("SafeReader"),safeDoor.transform);
+                reader.transform.localPosition=new Vector3(.162f,.04f,-.078f);
+                reader.transform.localRotation=Quaternion.Euler(90,0,0);
+            }
             safeDoorSound = SpatialSound.Attach(safeDoor.gameObject, Cue.SafeDoorOpen);
             OfficeBlock("Safe back",5.1f,.764f,8.212f,.62f,.572f,.066f);
             foreach (int side in new[]{-1,1})
@@ -92,9 +98,27 @@ namespace RobAndRepeat
             Physics.SyncTransforms();
         }
 
-        public OfficeTarget UpdateOffice(Ray ray, bool pressed, float dt, CharacterController player, bool dangerPressed=false)
+        internal string RequiredAccess(OfficeTarget target) => !Royale ? null : target switch
+        {
+            OfficeTarget.PickDoor => ItemDefinition.StaffKey,
+            OfficeTarget.PickSafe => ItemDefinition.StaffCard,
+            _ => null
+        };
+
+        internal bool StaffPassage { get; private set; }
+        bool TryAccess(LockPuzzle puzzle,OfficeTarget target,Backpack pack,Vector3 at)
+        {
+            string id=RequiredAccess(target);
+            if (id==null || pack==null || pack.SmallestStack(id)<0) return false;
+            puzzle.UnlockWithCredential();
+            SpatialSound.PlayAt(ItemSounds.Resolve(id,ItemAction.Use),at);
+            return true;
+        }
+
+        public OfficeTarget UpdateOffice(Ray ray, bool pressed, float dt, CharacterController player, bool dangerPressed=false, Backpack pack=null)
         {
             TargetTray=null;
+            StaffPassage=false;
             if (Royale) CloseStaffPassages();
             focusedDoorLock=null;
             foreach (var leaf in doors) Swing(leaf.Box,leaf.Open ? leaf.Angle : 0,dt,player);
@@ -121,12 +145,13 @@ namespace RobAndRepeat
                     if (dangerPressed) BreakGlass(hit,ray.direction);
                     return OfficeTarget.Glass;
                 }
-                var interaction=ShowroomTarget(hit.collider,pressed);
+                var interaction=ShowroomTarget(hit.collider,pressed,pack);
                 if (interaction!=OfficeTarget.None) return interaction;
             }
             if (hit.collider == staffDoor)
             {
-                if (!doorLock.Solved) return OfficeTarget.PickDoor;
+                StaffPassage=true;
+                if (!doorLock.Solved && !(pressed && TryAccess(doorLock,OfficeTarget.PickDoor,pack,hit.point))) return OfficeTarget.PickDoor;
                 if (pressed)
                 {
                     EmitSound(SoundEvent.Door,staffDoor.bounds.center);
@@ -141,7 +166,7 @@ namespace RobAndRepeat
             }
             if (hit.collider == safeDoor)
             {
-                if (!safeLock.Solved) return OfficeTarget.PickSafe;
+                if (!safeLock.Solved && !(pressed && TryAccess(safeLock,OfficeTarget.PickSafe,pack,hit.point))) return OfficeTarget.PickSafe;
                 if (pressed)
                 {
                     EmitSound(SoundEvent.Safe,safeDoor.bounds.center);

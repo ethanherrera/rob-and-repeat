@@ -135,7 +135,7 @@ namespace RobAndRepeat
                 {
                     var row=page.Rows[i];
                     float y=-198+i*86;
-                    controls.Keycap(new Rect(176,y+22,125,36),row.Key,row.Key=="F"?Coral:Paper,Dark,17);
+                    controls.Keycap(new Rect(176,y+22,125,36),row.Key,row.Key is "F" or "G" ? Coral : Paper,Dark,17);
                     Wrapped(316,y,349,82,row.Detail,19,Paper);
                     Panel(176,y+83,486,1,Slate);
                 }

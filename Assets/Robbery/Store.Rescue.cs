@@ -33,7 +33,7 @@ namespace RobAndRepeat
 
             internal void Release()
             {
-                if (!Restrained || Health.Dead) return;
+                if (!Restrained || Health.Incapacitated) return;
                 escaping=false;
                 BeginFlight();
             }
@@ -100,11 +100,11 @@ namespace RobAndRepeat
                     return;
                 }
                 Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(-delta),620*dt);
-                var move=AvoidPlayer(pos,Vector3.ClampMagnitude(delta,(peaceful ? Profile.walkSpeed : 2.7f)*dt),Floor(shop.transform.position));
+                var move=AvoidPlayer(pos,Vector3.ClampMagnitude(delta,shop.TravelDistance(peaceful ? Profile.walkSpeed : 2.7f,dt)),Floor(shop.transform.position));
                 // Queue at the doorway. Yield to the person already ahead.
                 foreach (var other in shop.Witnesses)
                 {
-                    if (other==this || other.Gone || other.Health.Dead) continue;
+                    if (other==this || other.Gone || other.Health.Incapacitated) continue;
                     var gap=other.Pivot.position-pos;
                     if (gap.sqrMagnitude>.75f*.75f || Vector3.Dot(gap,move)<=0) continue;
                     if (other.Fleeing && Vector3.Dot(gap,delta.normalized)>.42f)
@@ -131,7 +131,8 @@ namespace RobAndRepeat
                 }
                 Activity=WitnessActivity.Gone;
                 Pivot.gameObject.SetActive(false);
-                if (!Employee && !peaceful && shop.Dispatch.Heat==Crime.None)
+                if (!peaceful && source!=null && Call.Pending) shop.CompleteReport(this);
+                else if (!Employee && !peaceful && source==null && shop.Dispatch.Heat==Crime.None)
                     shop.ReportCrime(Crime.Robbery);
                 return true;
             }

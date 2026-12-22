@@ -11,6 +11,7 @@ a separate implementation decision.
 | Why do both cops fire together? | [Squad coordination](AI/SquadCoordination.md) |
 | How do cops react to incoming fire? | [Familiar cop reactions](AI/Responses.md) |
 | Which positions are useful? | [Cover selection](AI/CoverSelection.md) |
+| How does San Rosario dispatch officers across shops? | [District police](Gameplay/CityPolice.md) |
 | How do we make escape learnable? | [Difficulty](AI/Difficulty.md) |
 | Can I dodge a shot? | [Gunplay](Gameplay/Gunplay.md) |
 | What makes a jump reliable? | [Movement](Gameplay/Movement.md) |
