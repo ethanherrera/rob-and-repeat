@@ -5,8 +5,10 @@ namespace RobAndRepeat
     public sealed partial class Robbery
     {
         Texture2D heatIcon;
-        string ResponseStatus => store.Dispatch.OnScene ? "Cops on scene" : "Cops inbound";
-        string ResponseTime => "00:"+Mathf.CeilToInt(store.Dispatch.Remaining).ToString("00");
+
+        internal static float HeatDim(PoliceDispatch dispatch,int segment,float time) =>
+            dispatch.Cooling && segment==(int)dispatch.Heat
+                ? .42f*(1-Mathf.Cos(time*2*Mathf.PI)) : 0;
 
         void DrawPolice(float right,float y)
         {
@@ -14,23 +16,19 @@ namespace RobAndRepeat
             var dispatch=store.Dispatch;
             int level=(int)dispatch.Heat;
             Color accent=level==1?Yellow:level==2?Orange:Coral;
-            float x=right-258;
-            Panel(x,y,258,106,Chip,9);
+            float x=right-282;
+            Panel(x,y,282,60,Chip,9);
             float pulse=6*Mathf.Clamp01((store.NoticeRemaining-1.4f)/.4f);
             GUI.DrawTexture(new Rect(x+14-pulse/2,y+12-pulse/2,34+pulse,34+pulse),heatIcon);
             Text(x+56,y+5,106,50,"HEAT "+level,31,accent,Left,headline);
             var matrix=GUI.matrix;
-            for(int i=0;i<3;i++)
+            for(int i=0;i<PoliceDispatch.MaxLevel;i++)
             {
-                GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(right-73+i*22,y+30,0),Quaternion.Euler(0,0,13),Vector3.one);
-                Panel(-8,-10,16,20,i<level?accent:Slate,2);
+                GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(right-111+i*22,y+30,0),Quaternion.Euler(0,0,13),Vector3.one);
+                Color fill=i<level ? Color.Lerp(accent,Slate,HeatDim(dispatch,i+1,Time.time)) : Slate;
+                Panel(-8,-10,16,20,fill,2);
             }
             GUI.matrix=matrix;
-            Text(x+19,y+49,192,36,ResponseStatus,21,Paper,Left,heavy);
-            if (!dispatch.OnScene) Text(right-92,y+49,74,36,ResponseTime,21,accent,Right,heavy);
-            Panel(x+19,y+89,220,4,Slate,2);
-            float progress=1-dispatch.Remaining/PoliceDispatch.ResponseSeconds;
-            if (progress>0) Panel(x+19,y+89,220*progress,4,accent,2);
         }
 
         void DrawDispatchNotice(float top)
@@ -59,6 +57,11 @@ namespace RobAndRepeat
             bool searching=vision.AlertRemaining<=0 && vision.Suspicion<=0 &&
                 officer.Assignment is Store.Duty.Search or Store.Duty.Investigate or Store.Duty.Guard;
             if (officer.Health.Dead || (!searching && !vision.Confirmed && vision.Suspicion<=0)) return;
+            var gun=officer.Gun;
+            bool lethal=officer!=store.Security && store.Dispatch.Heat>=Crime.Killing;
+            bool warning=lethal && gun.Tracking;
+            bool reload=lethal && gun.State==CopPistol.Phase.Reload;
+            bool charging=store.Taser.Owner==index;
             bool chase=vision.Confirmed && vision.AlertRemaining<=0;
             var display=markerModes[(int)MarkerType.Awareness];
             if (display==MarkerMode.Off) return;
@@ -67,16 +70,13 @@ namespace RobAndRepeat
             float halfW=Screen.width/(2*scale),halfH=Screen.height/(2*scale);
             var point=new Vector2(pixel.x/scale-halfW,halfH-pixel.y/scale);
             bool onscreen=pixel.z>view.nearClipPlane && Mathf.Abs(point.x)<halfW-33 && Mathf.Abs(point.y)<halfH;
-            bool visible=onscreen && !Physics.Linecast(view.transform.position,eyes,
-                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
-            var partner=store.patrol[1-index];
-            var sight=eyes-view.transform.position;
-            if (visible && partner.Body.enabled && partner.Pivot.gameObject.activeSelf &&
-                partner.Body.Raycast(new Ray(view.transform.position,sight),out _,sight.magnitude)) visible=false;
+            bool visible=onscreen && (!Physics.Linecast(view.transform.position,eyes,out var hit,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) || hit.collider==officer.Body);
             Color color=vision.AlertRemaining>0?PoliceRed:PoliceBlue;
             if (!visible)
             {
-                if (chase || searching || display!=MarkerMode.Always) return;
+                if (display!=MarkerMode.Always || !warning && (charging || chase || searching)) return;
+                if (warning) color=PoliceRed;
                 var local=player.transform.InverseTransformDirection(eyes-transform.position);
                 var dir=new Vector2(local.x,-local.z).normalized;
                 if (dir==Vector2.zero) dir=Vector2.down;
@@ -98,6 +98,60 @@ namespace RobAndRepeat
             markers[markerCount++]=point;
             var matrix=GUI.matrix;
             GUI.matrix=matrix*Matrix4x4.Translate(point);
+            if (warning || reload)
+            {
+                Panel(-31,-31,62,62,Chip,31);
+                var origin=GUI.matrix;
+                var ink=reload ? PoliceBlue : PoliceRed;
+                if (gun.State!=CopPistol.Phase.Burst)
+                {
+                    Panel(-29,-29,58,58,Slate,29);
+                    int steps=Mathf.RoundToInt(gun.Progress*60);
+                    for(int i=0;i<steps;i++)
+                    {
+                        GUI.matrix=origin*Matrix4x4.Rotate(Quaternion.Euler(0,0,i*6));
+                        Panel(-2,-29,4,5,ink,1);
+                    }
+                    GUI.matrix=origin;
+                    Panel(-24,-24,48,48,Chip,24);
+                }
+                if (reload)
+                {
+                    GUI.matrix*=Matrix4x4.Rotate(Quaternion.Euler(0,0,15));
+                    Panel(-7,-14,14,25,ink,2);
+                    Panel(-9,12,18,4,ink,1);
+                    for (int i=0;i<3;i++) Panel(-2,-9+i*6,4,4,Chip,2);
+                }
+                else
+                {
+                    Panel(-13,-13,26,26,ink,13);
+                    Panel(-10,-10,20,20,Chip,10);
+                    Panel(-2,-2,4,4,ink,2);
+                    for (int i=0;i<4;i++)
+                    {
+                        Panel(-1.5f,-18,3,11,ink,1);
+                        GUI.matrix*=Matrix4x4.Rotate(Quaternion.Euler(0,0,90));
+                    }
+                }
+                GUI.matrix=matrix;
+                return;
+            }
+            if (charging)
+            {
+                Panel(-32,-32,64,64,Chip,32);
+                Panel(-30,-30,60,60,Slate,30);
+                Panel(-25,-25,50,50,Chip,25);
+                var baseMatrix=GUI.matrix;
+                for (int i=0;i<Mathf.RoundToInt(store.Taser.Progress*72);i++)
+                {
+                    GUI.matrix=baseMatrix*Matrix4x4.Rotate(Quaternion.Euler(0,0,i*5));
+                    Panel(-2,-30,4,5,Yellow,1);
+                }
+                GUI.matrix=baseMatrix;
+                DrawBolt();
+                GUI.matrix=matrix;
+                return;
+            }
             Panel(-30,-30,60,60,vision.Confirmed || searching?color:Slate,30);
             Panel(-26,-26,52,52,Chip,26);
             if (!vision.Confirmed && !searching)
@@ -117,12 +171,12 @@ namespace RobAndRepeat
                 GUI.matrix*=Matrix4x4.Rotate(Quaternion.Euler(0,0,45));
                 Panel(5,-3,16,6,PoliceBlue,3);
             }
-            else if (chase) DrawRunner();
+            else if (chase) DrawRunner(PoliceBlue);
             else Text(-30,-32,60,60,vision.Confirmed?"!":"?",43,color,TextAnchor.MiddleCenter,headline);
             GUI.matrix=matrix;
         }
 
-        static void DrawRunner()
+        static void DrawRunner(Color ink)
         {
             var matrix=GUI.matrix;
             void Stroke(float x,float y,float endX,float endY)
@@ -130,9 +184,9 @@ namespace RobAndRepeat
                 var d=new Vector2(endX-x,endY-y);
                 GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(x,y,0),
                     Quaternion.Euler(0,0,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg),Vector3.one);
-                Panel(-2.25f,-2.25f,d.magnitude+4.5f,4.5f,PoliceBlue,2.25f);
+                Panel(-2.25f,-2.25f,d.magnitude+4.5f,4.5f,ink,2.25f);
             }
-            Panel(3,-17,8,8,PoliceBlue,4);
+            Panel(3,-17,8,8,ink,4);
             Stroke(-11,-1,-5,-7); Stroke(-5,-7,3,-6);
             Stroke(3,-6,8,1); Stroke(8,1,14,0);
             Stroke(3,-6,-2,4); Stroke(-2,4,6,8); Stroke(6,8,7,16);

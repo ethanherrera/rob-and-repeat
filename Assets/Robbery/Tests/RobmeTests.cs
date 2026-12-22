@@ -7,6 +7,43 @@ namespace RobAndRepeat.Tests
     public sealed class RobmeTests
     {
         [Test]
+        public void AmmoPurchasesPayFromStashAndNeverReloadTheGun()
+        {
+            var data=GameSaveData.NewCareer();
+            var inv=data.inventory;
+            Assert.IsFalse(inv.BuyAmmo(false));
+            inv.stash.Pack();
+            inv.stash.Pack();
+            Assert.IsTrue(inv.BuyAmmo(true));
+            Assert.AreEqual(0,inv.stash.ItemAt(1).Rounds);
+            Assert.IsTrue(inv.BuyAmmo(false));
+            Assert.AreEqual(0,inv.stash.ItemAt(1).Rounds);
+            Assert.AreEqual(10,inv.stash.ItemAt(2).Quantity);
+            Assert.IsTrue(inv.stash.LoadBullets(2));
+            Assert.AreEqual(10,inv.stash.ItemAt(1).Rounds);
+            Assert.AreEqual(50,inv.stash.Value);
+            Assert.AreEqual(30,new PistolAmmo(inv.pack,data.equippedMagazine).Total);
+            Assert.IsTrue(SaveValidator.Valid(data));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AmmoCheckoutNeedsRoomUnlessPaymentCreatesIt(bool magazine)
+        {
+            var inv=new GarageInventory();
+            for (int i=0;i<12;i++) inv.stash.AddDuffle(100);
+            var before=JsonUtility.ToJson(inv);
+            Assert.AreEqual(GarageInventory.PurchaseStatus.NoSpace,inv.QuoteAmmo(magazine));
+            Assert.IsFalse(inv.BuyAmmo(magazine));
+            Assert.AreEqual(before,JsonUtility.ToJson(inv));
+            inv=new GarageInventory();
+            for (int i=0;i<48;i++) inv.stash.Pack();
+            Assert.IsTrue(inv.BuyAmmo(magazine));
+            Assert.AreEqual(magazine?4700:4750,inv.stash.Value);
+            Assert.AreEqual(magazine?0:10,inv.stash.ItemAt(inv.stash.Count-1).Rounds);
+        }
+
+        [Test]
         public void FreeReplacementChecksBothGridsAndStopsAfterDelivery()
         {
             var inventory = new GarageInventory();
@@ -84,7 +121,7 @@ namespace RobAndRepeat.Tests
         {
             var inv = new GarageInventory();
             if (paid) for (int i=0;i<12;i++) inv.stash.AddDuffle(100);
-            else for (int i=0;i<24;i++) inv.stash.Pack();
+            else for (int i=0;i<48;i++) inv.stash.Pack();
             var before = JsonUtility.ToJson(inv);
             Assert.AreEqual(GarageInventory.PurchaseStatus.NoSpace,inv.QuoteDuffle(out _));
             Assert.IsFalse(inv.BuyDuffle());
@@ -96,10 +133,10 @@ namespace RobAndRepeat.Tests
         {
             var inv = new GarageInventory();
             inv.pack.AddDuffle(0);
-            for (int i=0;i<24;i++) inv.stash.Pack();
+            for (int i=0;i<48;i++) inv.stash.Pack();
             Assert.IsTrue(inv.BuyDuffle());
-            Assert.AreEqual(1900,inv.stash.Value);
-            Assert.AreEqual(20,inv.stash.Count);
+            Assert.AreEqual(4300,inv.stash.Value);
+            Assert.AreEqual(23,inv.stash.Count);
             Assert.IsTrue(inv.stash.HasDuffle);
         }
     }

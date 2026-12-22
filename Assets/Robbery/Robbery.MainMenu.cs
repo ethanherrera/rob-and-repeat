@@ -9,17 +9,22 @@ namespace RobAndRepeat
         Texture2D titleArt, titleShade;
         bool choosingSave, confirmingLeave, changingScene;
         int menuIndex, optionIndex;
-        enum MenuChoice { NewGame, LoadGame, Settings, Controls, Quit, Resume, MainMenu }
+        enum MenuChoice { NewGame, LoadGame, Settings, Graphics, Controls, Quit, Resume, Abandon, MainMenu }
         MenuChoice[] titleChoices;
-        static readonly MenuChoice[] PauseChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.MainMenu};
+        static readonly MenuChoice[] GarageChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.MainMenu};
+        static readonly MenuChoice[] JobChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Abandon,MenuChoice.MainMenu};
+        MenuChoice[] PauseChoices => store ? JobChoices : GarageChoices;
+        bool AbandonSelected => !titleScreen && store && PauseChoices[menuIndex]==MenuChoice.Abandon;
         static string MenuLabel(MenuChoice choice) => choice switch
         {
             MenuChoice.NewGame => "NEW GAME",
             MenuChoice.LoadGame => "LOAD GAME",
             MenuChoice.Quit => "QUIT GAME",
+            MenuChoice.Abandon => "Abandon Robbery",
             MenuChoice.MainMenu => "Main Menu",
             MenuChoice.Resume => "Resume",
-            MenuChoice.Settings => "Settings",
+            MenuChoice.Settings => "Game Settings",
+            MenuChoice.Graphics => "Graphics Settings",
             _ => "Controls"
         };
         static readonly Rect CancelLeave = new(-262,45,214,60);
@@ -60,13 +65,13 @@ namespace RobAndRepeat
             Time.timeScale = 1;
             hasFocus = Application.isFocused;
             ApplyCursor();
-            changingScene = choosingSave = false;
+            changingScene = choosingSave = choosingTips = false;
             ResetPauseMenu();
             GameSession.Reattach(null);
             RefreshSlots();
             titleChoices = System.Array.Exists(slots,s => s.Data != null)
-                ? new[]{MenuChoice.NewGame,MenuChoice.LoadGame,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.Quit}
-                : new[]{MenuChoice.NewGame,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.Quit};
+                ? new[]{MenuChoice.NewGame,MenuChoice.LoadGame,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Quit}
+                : new[]{MenuChoice.NewGame,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Quit};
             titleArt = Resources.Load<Texture2D>("JobUI/MainMenu");
             titleShade = new Texture2D(128,1,TextureFormat.RGBA32,false) {wrapMode=TextureWrapMode.Clamp};
             for (int x=0;x<128;x++)
@@ -77,7 +82,7 @@ namespace RobAndRepeat
         void ResetPauseMenu()
         {
             menuIndex = optionIndex = 0;
-            settingsOpen = controlsOpen = confirmingLeave = false;
+            graphicsOpen = settingsOpen = controlsOpen = confirmingLeave = false;
             pressedButton = null;
         }
 
@@ -98,11 +103,12 @@ namespace RobAndRepeat
         }
 
         Rect ChoiceArea(int i) => titleScreen
-            ? new Rect(-623,-30+i*62+(i==titleChoices.Length-1 ? 12 : 0),326,58)
-            : new Rect(-262,-68+i*70,524,58);
+            ? new Rect(-623,-42+i*58+(i==titleChoices.Length-1 ? 8 : 0),365,54)
+            : new Rect(-262,PauseTop+167+i*66,524,56);
 
         void UpdateTitle(Keyboard key,Mouse mouse)
         {
+            if (choosingTips) { ChooseTips(key,mouse); return; }
             if (!choosingSave) { UpdatePauseMenu(key,mouse); return; }
             if (key.escapeKey.wasPressedThisFrame || MenuClick(LoadBack,mouse))
             {
@@ -135,6 +141,7 @@ namespace RobAndRepeat
 
         void StartCareer(GameSaveData data)
         {
+            GameSession.MarketSelected=false;
             GameSession.Reattach(data);
             changingScene = JobTravel.LoadScene("Garage") != null;
         }
@@ -146,7 +153,8 @@ namespace RobAndRepeat
                 if (key.escapeKey.wasPressedThisFrame || MenuClick(CancelLeave,mouse)) confirmingLeave=false;
                 else if (Enter(key) || MenuClick(AcceptLeave,mouse))
                 {
-                    if (!titleScreen) changingScene = JobTravel.LoadScene("MainMenu") != null;
+                    if (AbandonSelected) EndJob(JobOutcome.Abandoned);
+                    else if (!titleScreen) changingScene = JobTravel.LoadScene("MainMenu") != null;
                     else
                     {
 #if UNITY_EDITOR
@@ -158,6 +166,12 @@ namespace RobAndRepeat
                 }
                 return;
             }
+            if (controlsOpen && manual) { UpdateGuide(key,mouse); return; }
+            if (controlsOpen && (key.f1Key.wasPressedThisFrame || MenuClick(OpenManual,mouse)))
+            {
+                OpenGuide(true);
+                return;
+            }
             if (controlsOpen || settingsOpen)
             {
                 if (settingsOpen) UpdateSettingsSliders(mouse);
@@ -166,6 +180,13 @@ namespace RobAndRepeat
                     if (settingsOpen) CloseSettings();
                     controlsOpen=false;
                 }
+                return;
+            }
+            if (!titleScreen && (key.f1Key.wasPressedThisFrame || MenuClick(TipsToggle,mouse)))
+            {
+                career.tutorialEnabled=!career.tutorialEnabled;
+                if (!career.tutorialEnabled) currentTip=Lesson.None;
+                pressedButton=null;
                 return;
             }
             if (!titleScreen && key.escapeKey.wasPressedThisFrame) { SetMode(ScreenMode.Playing); return; }
@@ -181,7 +202,7 @@ namespace RobAndRepeat
                 if (menuClick && choices[i]!=MenuChoice.Resume) menuClick.Play();
                 switch (choices[i])
                 {
-                    case MenuChoice.NewGame: StartCareer(GameSaveData.NewCareer()); break;
+                    case MenuChoice.NewGame: choosingTips=true; skipTips=false; break;
                     case MenuChoice.LoadGame:
                         RefreshSlots();
                         slotIndex = Mathf.Max(0,System.Array.FindIndex(slots,s=>s.Data!=null));
@@ -189,8 +210,14 @@ namespace RobAndRepeat
                         saveNoticeUntil=0;
                         break;
                     case MenuChoice.Resume: SetMode(ScreenMode.Playing); break;
-                    case MenuChoice.Settings: settingsOpen=true; optionIndex=0; break;
+                    case MenuChoice.Settings:
+                    case MenuChoice.Graphics:
+                        graphicsOpen=choices[i]==MenuChoice.Graphics;
+                        settingsOpen=true;
+                        optionIndex=0;
+                        break;
                     case MenuChoice.Controls: controlsOpen=true; break;
+                    case MenuChoice.Abandon:
                     case MenuChoice.Quit:
                     case MenuChoice.MainMenu: confirmingLeave=true; break;
                 }
@@ -225,15 +252,16 @@ namespace RobAndRepeat
                     GUI.matrix=prior;
                     Text(rect.xMax-56,rect.y-2,40,58,">",32,Dark,TextAnchor.MiddleCenter,heavy);
                 }
-                Text(rect.x+22,rect.y,270,rect.height,MenuLabel(titleChoices[i]).ToUpperInvariant(),33,active?Dark:Paper,Left,headline);
+                Text(rect.x+22,rect.y,rect.width-80,rect.height,MenuLabel(titleChoices[i]).ToUpperInvariant(),33,active?Dark:Paper,Left,headline);
             }
             Key(-606,351,"↑"); Key(-567,351,"↓");
             Text(-523,332,100,38,"Navigate",18,Paper,Left);
             Key(-420,351,"ENTER");
             Text(-337,332,110,38,"Select",18,Paper,Left);
-            if (choosingSave || settingsOpen || controlsOpen || confirmingLeave)
+            if (choosingTips || choosingSave || settingsOpen || controlsOpen || confirmingLeave)
                 Panel(-w,-h,2*w,2*h,new Color(.02f,.06f,.07f,.83f));
-            if (choosingSave)
+            if (choosingTips) DrawTipsChoice();
+            else if (choosingSave)
             {
                 Card(-370,-307,740,614);
                 GUI.DrawTexture(new Rect(-334,-271,74,9),stripes);
@@ -249,16 +277,25 @@ namespace RobAndRepeat
         void DrawOptionsBack() => controls.Button(OptionsBack,"ESC",titleScreen?"Back":"Back to pause",
             Slate,OptionsBack.Contains(menuPointer),center:true);
 
+        float PauseTop => -235-(PauseChoices.Length-4)*33;
+
         void DrawPauseChoices()
         {
-            Card(-300,-235,600,470);
+            var choices=PauseChoices;
+            float top=PauseTop;
+            Card(-300,top,600,-2*top);
             float width=garage?100:162;
-            Panel(-262,-201,width,34,Yellow,4);
-            Text(-262,-201,width,34,garage?"GARAGE":"CORNER SHOP",17,Dark,TextAnchor.MiddleCenter,heavy);
-            Text(-262,-158,524,76,"PAUSED",62,Paper,Left,headline);
-            for(int i=0;i<PauseChoices.Length;i++)
-                controls.Button(ChoiceArea(i),i==0?"ESC":null,MenuLabel(PauseChoices[i]),menuIndex==i?Yellow:Slate,
+            Panel(-262,top+34,width,34,Yellow,4);
+            Text(-262,top+34,width,34,garage?"GARAGE":GameSession.JobName,17,Dark,TextAnchor.MiddleCenter,heavy);
+            Text(-262,top+77,524,76,"PAUSED",62,Paper,Left,headline);
+            for(int i=0;i<choices.Length;i++)
+            {
+                Color selected=choices[i]==MenuChoice.Abandon ? Coral : Yellow;
+                controls.Button(ChoiceArea(i),i==0?"ESC":null,MenuLabel(choices[i]),menuIndex==i?selected:Slate,
                     false,light:menuIndex==i,center:true);
+            }
+            controls.Button(TipsToggle,"F1",career.tutorialEnabled?"Skip tutorial":"Enable tips",Slate,
+                TipsToggle.Contains(menuPointer),center:true);
             if (!confirmingLeave) return;
             Panel(-Screen.width/UiScale,-Screen.height/UiScale,2*Screen.width/UiScale,2*Screen.height/UiScale,new Color(.02f,.06f,.07f,.88f));
             DrawLeaveConfirmation();
@@ -268,10 +305,15 @@ namespace RobAndRepeat
         {
             Card(-300,-143,600,286);
             GUI.DrawTexture(new Rect(-262,-108,74,9),stripes);
-            Text(-262,-93,532,72,titleScreen?"QUIT GAME?":"RETURN TO MAIN MENU?",55,Paper,Left,headline);
-            Text(-262,-15,524,40,titleScreen?"Are you sure you want to quit?":"You’ll lose any progress since your last save.",22,Paper,Left);
+            Text(-262,-93,532,72,AbandonSelected?"ABANDON ROBBERY?":titleScreen?"QUIT GAME?":"RETURN TO MAIN MENU?",55,Paper,Left,headline);
+            if (AbandonSelected)
+            {
+                Text(-262,-23,524,30,"You’ll lose your backpack contents and loaded magazine.",19,Paper,Left);
+                Text(-262,5,524,30,"Return to the garage with your weapons and stash intact.",19,Mint,Left);
+            }
+            else Text(-262,-15,524,40,titleScreen?"Are you sure you want to quit?":"You’ll lose any progress since your last save.",22,Paper,Left);
             controls.Button(CancelLeave,"ESC","Cancel",Slate,CancelLeave.Contains(menuPointer),center:true);
-            controls.Button(AcceptLeave,"ENTER",titleScreen?"Quit Game":"Main Menu",Coral,
+            controls.Button(AcceptLeave,"ENTER",AbandonSelected?"Abandon":titleScreen?"Quit Game":"Main Menu",Coral,
                 AcceptLeave.Contains(menuPointer),light:true,center:true);
         }
     }

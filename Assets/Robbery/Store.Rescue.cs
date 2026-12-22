@@ -9,40 +9,82 @@ namespace RobAndRepeat
             internal bool Located;
             internal bool Fleeing => Activity==WitnessActivity.Fleeing;
             internal bool Gone => Activity==WitnessActivity.Gone;
-            bool running,outside;
-            float refresh;
+            bool running,peaceful;
+            float refresh,exitSide,stride;
             Vector3 next;
+
+            // A short shuffle or an order before the first full stride is silent.
+            void Brake()
+            {
+                if (stride>=Mathf.PI && flightStall<.15f)
+                    SpatialSound.PlayAt(Cue.ShoeSqueak,Pivot.position);
+                stride=0;
+                steps.ResetStride();
+            }
+
+            void StopFlight()
+            {
+                Brake();
+                ReturnLoot();
+                Actor.SetFleeing(false);
+                Activity=WitnessActivity.None;
+                escaping=false;
+            }
 
             internal void Release()
             {
                 if (!Restrained || Health.Dead) return;
+                escaping=false;
+                BeginFlight();
+            }
+
+            internal void RenewFlight()
+            {
+                peaceful=false;
+                if (running) Actor.SetFleeing(true);
+            }
+
+            void BeginFlight(bool evacuating=false)
+            {
+                if (handset) handset.gameObject.SetActive(false);
                 Activity=WitnessActivity.Fleeing;
                 Located=running=false;
-                outside=Pivot.position.z<-5;
-                refresh=0;
+                peaceful=evacuating;
+                exitSide=Pivot.position.x<0 ? -1 : 1;
+                steps.ResetStride();
+                flightStall=stride=refresh=0;
                 Actor.Recover();
             }
 
             internal void Flee(Store shop,float dt)
             {
                 if (Actor.Recovering) return;
+                poseTime+=dt;
+                if (escaping)
+                {
+                    ObserveDanger(shop.transform,dt);
+                    if (Call.Known>Crime.Robbery || !ExitSafe() || flightStall>.65f)
+                    {
+                        StopFlight();
+                        Actor.EndRetreat();
+                        planned=false;
+                        retryExit=2.5f+temperament;
+                        Mind.Reset();
+                        alarmAge=.5f;
+                        return;
+                    }
+                }
                 if (!running)
                 {
                     Body.size=standingSize;
                     Body.center=Vector3.zero;
                     Actor.Walk();
-                    Actor.SetFleeing(true);
+                    Actor.SetFleeing(!peaceful);
                     running=true;
                 }
                 var pos=Pivot.position;
-                if (pos.z<-5.2f) outside=true;
-                var goal=outside ? new Vector3(8.35f,0,-7.1f) : new Vector3(0,0,-5.8f);
-                if (outside && (pos-goal).sqrMagnitude<.36f)
-                {
-                    Activity=WitnessActivity.Gone;
-                    Pivot.gameObject.SetActive(false);
-                    return;
-                }
+                if (LeaveAtDoor(shop)) return;
+                var goal=new Vector3(exitSide*.24f,0,-5.8f);
                 refresh-=dt;
                 if (refresh<=0 || (next-pos).sqrMagnitude<.001f)
                 {
@@ -50,11 +92,54 @@ namespace RobAndRepeat
                     refresh=.15f;
                 }
                 var delta=next-pos;
-                if (delta.sqrMagnitude<.00001f) return;
+                if (delta.sqrMagnitude<.00001f)
+                {
+                    Brake();
+                    flightStall+=dt;
+                    RunArms(0);
+                    return;
+                }
                 Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(-delta),620*dt);
-                var move=Vector3.ClampMagnitude(delta,2.7f*dt);
+                var move=AvoidPlayer(pos,Vector3.ClampMagnitude(delta,(peaceful ? Profile.walkSpeed : 2.7f)*dt),Floor(shop.transform.position));
+                // Queue at the doorway. Yield to the person already ahead.
+                foreach (var other in shop.Witnesses)
+                {
+                    if (other==this || other.Gone || other.Health.Dead) continue;
+                    var gap=other.Pivot.position-pos;
+                    if (gap.sqrMagnitude>.75f*.75f || Vector3.Dot(gap,move)<=0) continue;
+                    if (other.Fleeing && Vector3.Dot(gap,delta.normalized)>.42f)
+                        move=Vector3.ClampMagnitude(move,Mathf.Max(0,gap.magnitude-.67f));
+                }
+                if (move.sqrMagnitude<.0000001f) Brake();
+                flightStall=move.sqrMagnitude<.0000001f ? flightStall+dt : 0;
                 Pivot.position+=move;
-                steps.Advance(Pivot,move,.66f,true);
+                if (LeaveAtDoor(shop)) return;
+                steps.Advance(Pivot,move,.66f,!peaceful);
+                if (peaceful) return;
+                stride+=move.magnitude*Mathf.PI/.66f;
+                ExpressFear();
+                RunArms(move.sqrMagnitude>.000001f ? 38*Mathf.Sin(stride) : 0);
+            }
+
+            bool LeaveAtDoor(Store shop)
+            {
+                if (shop.Inside(Pivot.position)) return false;
+                if (stolen)
+                {
+                    Object.Destroy(stolen.gameObject);
+                    stolen=null;
+                }
+                Activity=WitnessActivity.Gone;
+                Pivot.gameObject.SetActive(false);
+                if (!Employee && !peaceful && shop.Dispatch.Heat==Crime.None)
+                    shop.ReportCrime(Crime.Robbery);
+                return true;
+            }
+
+            void RunArms(float swing)
+            {
+                rightArm.Pose(Pivot,face,null,0,swing,sprint:true);
+                leftArm.Pose(Pivot,face,null,0,-swing,sprint:true);
             }
         }
     }

@@ -20,6 +20,8 @@ namespace RobAndRepeat
         readonly Texture2D fade = Resources.Load<Texture2D>("JobUI/TravelFade");
         readonly Texture2D flag = Resources.Load<Texture2D>("JobUI/Flag");
         readonly Texture2D shop = Resources.Load<Texture2D>("JobUI/ShopFront");
+        readonly Texture2D royale = Resources.Load<Texture2D>("JobUI/RoyaleBrief");
+        readonly Texture2D market = Resources.Load<Texture2D>("JobUI/EightTwelve");
         float arrived;
         Camera destinationCamera;
         int readyFrames;
@@ -126,7 +128,7 @@ namespace RobAndRepeat
             Box(-w,-h,2*w,2*h,Dark);
             GUI.DrawTexture(new Rect(-37,-115,74,9),stripes);
             Text(new Rect(-350,-80,700,32),load == null ? "L O A D I N G" : home ? "R E T U R N I N G   T O" : "H E A D I N G   T O",bold,18,Yellow,true);
-            Text(new Rect(-500,-43,1000,112),home ? "GARAGE" : "CORNER SHOP",display,94,Paper,true);
+            Text(new Rect(-500,-43,1000,112),home ? "GARAGE" : GameSession.JobName,display,94,Paper,true);
             Box(-96,105,192,2,Slate);
             Box(-102,100,12,12,Paper,6);
             Box(90,100,12,12,Yellow,6);
@@ -147,7 +149,7 @@ namespace RobAndRepeat
                 Tint(new Color(.01f,.04f,.04f,.81f)),0,0);
             GUI.DrawTexture(new Rect(x,y,94,10),stripes);
             Text(new Rect(x,y+20,540,30),garage ? "B A C K   A T   T H E   H I D E O U T" : "J O B   S T A R T E D",bold,18,Yellow);
-            Text(new Rect(x,y+46,640,94),garage ? "GARAGE" : "CORNER SHOP",display,82,Paper);
+            Text(new Rect(x,y+46,640,94),garage ? "GARAGE" : GameSession.JobName,display,82,Paper);
             GUI.color = previous;
         }
 
@@ -181,14 +183,24 @@ namespace RobAndRepeat
         internal void DrawBrief(Robbery ui,float w,float h,System.Action cancel,System.Action start)
         {
             Box(-w,-h,2*w,2*h,new Color(.01f,.04f,.04f,.86f));
-            Box(-299,-274,598,548,Dark,10);
-            GUI.DrawTexture(new Rect(-299,-274,598,253),shop,ScaleMode.ScaleAndCrop);
+            Box(-299,-353,598,627,Dark,10);
+            var job=GameSession.Selected;
+            void Choice(GameSession.Job option,string title)
+            {
+                bool selected=job==option;
+                if (ui.ActionButton(new Rect(-289+(int)option*195,-340,188,53),((int)option+1).ToString(),title,selected?Yellow:Slate,selected))
+                    ui.SelectJob(option);
+            }
+            Choice(GameSession.Job.Corner,"Corner Shop");
+            Choice(GameSession.Job.Market,"8/12 Market");
+            Choice(GameSession.Job.Royale,"Royale");
+            GUI.DrawTexture(new Rect(-299,-274,598,253),job==GameSession.Job.Royale?royale:GameSession.MarketSelected?market:shop,ScaleMode.ScaleAndCrop);
             GUI.DrawTexture(new Rect(-299,-201,598,180),fade,ScaleMode.StretchToFill,true,0,
                 Tint(new Color(.01f,.04f,.04f,.97f)),0,0);
             Box(-269,-250,119,34,Yellow,3);
             Text(new Rect(-269,-250,119,34),"NEXT JOB",bold,16,Dark,true);
-            Text(new Rect(-267,-126,534,90),"CORNER SHOP",display,69,Paper);
-            Step(10,"O B J E C T I V E","Take cash from the register.",false);
+            Text(new Rect(-267,-126,534,90),GameSession.JobName,display,69,Paper);
+            Step(10,"O B J E C T I V E",job==GameSession.Job.Royale?"Smash the glass and take jewelry.":"Take cash from the register.",false);
             Box(-246,58,2,19,Slate);
             Step(82,"E S C A P E","Reach the yellow marker outside the shop.",true);
             Box(-267,153,534,1,Slate);

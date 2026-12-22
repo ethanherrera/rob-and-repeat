@@ -1,0 +1,30 @@
+{
+  "model": "Rooms/Restroom",
+  "sizeType": "Utility",
+  "width": 3.8,
+  "depth": 3.69,
+  "height": 3.36,
+  "front": 0,
+  "openings": [
+    {"role": "restroom", "edge": "front", "x": -0.04, "width": 1.08}
+  ],
+  "anchors": [
+    {"role": "approach", "x": -0.04, "y": 0, "z": 0.75},
+    {"role": "sink", "x": 0.97, "y": 0, "z": 3.24},
+    {"role": "toilet", "x": -1.05, "y": 0, "z": 2.91}
+  ],
+  "collisionParts": [],
+  "solids": [
+    {"label": "Roof", "x": 0.0, "z": 1.845, "width": 3.8, "depth": 3.69, "height": 0.14, "bottom": 3.36},
+    {"label": "West wall", "x": -1.9, "z": 1.845, "width": 0.16, "depth": 3.69, "height": 3.36, "bottom": 0},
+    {"label": "Wall", "x": -0.03, "z": 3.69, "width": 3.86, "depth": 0.16, "height": 3.36, "bottom": 0},
+    {"label": "Partition", "x": 1.9, "z": 1.84, "width": 0.14, "depth": 3.67, "height": 3.36, "bottom": 0},
+    {"label": "Wall", "x": -1.24, "z": 0, "width": 1.32, "depth": 0.16, "height": 3.36, "bottom": 0},
+    {"label": "Wall", "x": 1.2, "z": 0, "width": 1.4, "depth": 0.16, "height": 3.36, "bottom": 0},
+    {"label": "Lintel", "x": -0.04, "z": 0, "width": 1.08, "depth": 0.18, "height": 1.11, "bottom": 2.25},
+    {"label": "Sink", "cover": true, "x": 0.97, "z": 3.24, "width": 1.28, "depth": 0.73, "height": 1.05, "bottom": 0},
+    {"label": "Divider", "x": -0.29, "z": 2.6, "width": 0.09, "depth": 1.9, "height": 1.91, "bottom": 0},
+    {"label": "Toilet", "x": -1.05, "z": 2.91, "width": 0.62, "depth": 1.19, "height": 0.82, "bottom": 0}
+  ],
+  "routes": []
+}

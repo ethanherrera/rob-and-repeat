@@ -6,9 +6,49 @@ namespace RobAndRepeat
     public sealed partial class Robbery
     {
         const int Cell=130;
+        static readonly Rect SeparateArea=new(118,73,318,53);
         static readonly Vector2 GridOrigin=new(-460,-162);
         int dragging=-1, pendingDiscard=-1, selectedItem;
         bool rotated;
+        int weaponDrag; // Weapon keys start at 1. Zero means no weapon drag.
+        static Rect WeaponRect(int key) => new(-629,-207+(key-1)*264,240,247);
+
+        int WeaponAtPointer()
+        {
+            var items=weapons.Loadout.Items;
+            for (int i=0;i<items.Count;i++)
+                if (items[i].Type!=WeaponType.Fists && WeaponRect(items[i].Key).Contains(menuPointer)) return items[i].Key;
+            return 0;
+        }
+
+        bool HandleWeaponDrag(Mouse mouse,InventoryCommand command)
+        {
+            int over=WeaponAtPointer();
+            if (weaponDrag==0)
+            {
+                if (over==0) return false;
+                withdrawal.Cancel();
+                if (command is InventoryCommand.Close or InventoryCommand.Cancel) return false;
+                if (mouse.leftButton.wasPressedThisFrame)
+                {
+                    pressedButton=null;
+                    weaponDrag=over;
+                }
+                else return true; // Never act on a previously selected grid item over a weapon.
+            }
+            if (command is InventoryCommand.Close or InventoryCommand.Cancel)
+            {
+                weaponDrag=0;
+                return command==InventoryCommand.Cancel;
+            }
+            if (!mouse.leftButton.isPressed)
+            {
+                if (mouse.leftButton.wasReleasedThisFrame && weapons.Loadout.Swap(career,weaponDrag,over))
+                    PlayItem(Cue.ItemPickup);
+                weaponDrag=0;
+            }
+            return true;
+        }
         Vector2 grab;
 
         static Rect ScreenSlot(RectInt area) => new(GridOrigin+new Vector2(area.x,area.y)*Cell,
@@ -20,32 +60,20 @@ namespace RobAndRepeat
 
         void PlayDuffleFull()
         {
-            string capacity = Money(Backpack.DuffleCapacity);
-            ShowToast(duffleIcon, "DUFFLE BAG FULL", capacity + " / " + capacity);
-            if (!duffleFullSound) duffleFullSound=SpatialSound.Attach(gameObject,"Audio/DuffleFull");
+            var spec=stash!=null && stash.Open && career.inventory.stash.LastFilled!=null ?
+                career.inventory.stash.LastFilled : bag.LastFilled;
+            string capacity=Money(spec?.capacity ?? Backpack.DuffleCapacity);
+            ShowToast(spec?.Art ?? duffleIcon, spec?.jewelry==true ? "JEWELRY BAG FULL" : "DUFFLE BAG FULL", capacity + " / " + capacity);
+            if (!duffleFullSound) duffleFullSound=SpatialSound.Attach(gameObject, Cue.DuffleFull);
             duffleFullSound.Play();
         }
 
-        bool DepositCash(int source, int? target=null)
+        void TransferItem(int index,bool combine=false)
         {
-            if (!bag.MoveToDuffle(source,target))
-            {
-                InventoryNotice("Duffle full");
-                return false;
-            }
-            PlayPickup(transform.position);
-            return true;
-        }
-
-        void TransferCash(int index)
-        {
-            if (bag.IsDuffle(index))
-            {
-                if (!bag.Withdraw(index))
-                    InventoryNotice(bag.StoredAt(index)==0 ? "Duffle empty" : "No space in inventory");
-                else PlayPickup(transform.position);
-            }
-            else if (bag.IsCash(index) && bag.HasDuffle) DepositCash(index);
+            string message;
+            bool moved=combine ? inventoryActions.Combine(bag,index,out message) :
+                inventoryActions.Primary(bag,index,out message);
+            if (!moved && message!=null) InventoryNotice(message);
         }
 
         int ActiveItem()
@@ -68,22 +96,23 @@ namespace RobAndRepeat
             Panel(x,y,w,h,border,8);
             Panel(x+2,y+2,w-4,h-4,!valid ? new Color32(102,48,43,255) :
                 selected ? new Color32(66,76,55,255) : new Color32(44,75,69,255),6);
-            bool duffle=bag.IsDuffle(index);
-            if (bag.IsTool(index))
+            bool duffle=bag.IsBag(index);
+            if (bag.ItemAt(index).IsAmmo) { controls.AmmoIcon(r,bag.ItemAt(index)); return; }
+            if (bag.IsTool(index) || bag.ItemAt(index).IsJewelry)
             {
                 int count=bag.ItemAt(index).Quantity;
                 Panel(x+7,y+7,w-14,h-14,new Color32(210,214,187,255),5);
-                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),bag.ItemAt(index).IsLockpick ? (count==1?pickIcon:picksIcon) : count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),bag.ItemAt(index).IsJewelry ? Jewelry.Icon(bag.ItemAt(index).definitionId) : bag.ItemAt(index).IsLockpick ? (count==1?pickIcon:picksIcon) : count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
                 Panel(x+w-59,y+h-38,50,29,Chip,4);
-                Text(x+w-59,y+h-38,50,29,"×"+count,18,Paper,TextAnchor.MiddleCenter,heavy);
+                Text(x+w-59,y+h-38,50,29,bag.ItemAt(index).IsJewelry && count==1 ? Money(bag.ItemAt(index).Worth) : "×"+count,16,Paper,TextAnchor.MiddleCenter,heavy);
                 return;
             }
-            if (duffle) GUI.DrawTexture(new Rect(x+12,y+7,w-24,h-24),duffleIcon,ScaleMode.ScaleToFit);
+            if (duffle) GUI.DrawTexture(new Rect(x+12,y+7,w-24,h-24),bag.ItemAt(index).Bag.Art,ScaleMode.ScaleToFit);
             else InteractionUI.CashIcon(r,billIcon);
             float priceWidth=duffle?84:68;
             Panel(x+w-priceWidth-9,y+h-39,priceWidth,30,Chip,4);
             Text(x+w-priceWidth-9,y+h-39,priceWidth,30,
-                Money(bag.ItemAt(index).Cash),18,Mint,TextAnchor.MiddleCenter,heavy);
+                Money(bag.ItemAt(index).Worth),18,Mint,TextAnchor.MiddleCenter,heavy);
         }
 
         const float BackpackOffset = 155;
@@ -98,14 +127,13 @@ namespace RobAndRepeat
                 Text(-626,-301,150,24,"E Q U I P P E D",14,Muted,Left,heavy);
                 GUI.DrawTexture(new Rect(-467,-294,74,9),stripes,ScaleMode.StretchToFill,true,0,Tint(Yellow),0,0);
                 Text(-626,-278,240,51,"WEAPONS",43,Paper,Left,headline);
-                float y=-207;
+                int over=dragging<0 && pendingDiscard<0 ? WeaponAtPointer() : 0;
                 var items=weapons.Loadout.Items;
                 for (int i=0;i<items.Count;i++)
                 {
                     var item=items[i];
                     if (item.Type==WeaponType.Fists) continue;
-                    DrawWeaponSlot(y,item);
-                    y+=264;
+                    DrawWeaponSlot(item,over);
                 }
             }
 
@@ -115,6 +143,15 @@ namespace RobAndRepeat
             DrawBag();
             if (pendingDiscard < 0) DrawToast(-ToastWidth/2, -274);
             GUI.matrix=previous;
+            if (weaponDrag!=0 && Event.current.type==EventType.Repaint)
+            {
+                var item=weapons.Loadout.Items[0].Key==weaponDrag ? weapons.Loadout.Items[0] : weapons.Loadout.Items[1];
+                int over=WeaponAtPointer();
+                var ghost=InteractionUI.VisibleDrag(new Rect(menuPointer.x-77,menuPointer.y-47,154,94));
+                Panel(ghost.x,ghost.y,154,94,over==0 ? Coral : Yellow,8);
+                Panel(ghost.x+2,ghost.y+2,150,90,Chip,7);
+                GUI.DrawTexture(new Rect(ghost.x+10,ghost.y+7,134,80),item.Icon,ScaleMode.ScaleToFit);
+            }
         }
 
         static Texture2D SlotFill(bool held)
@@ -138,21 +175,29 @@ namespace RobAndRepeat
             return texture;
         }
 
-        void DrawWeaponSlot(float y,WeaponLoadout.Item item)
+        void DrawWeaponSlot(WeaponLoadout.Item item,int over)
         {
+            var slot=WeaponRect(item.Key);
+            float x=slot.x,y=slot.y;
+            bool hover=over==item.Key;
+            bool source=weaponDrag==item.Key;
+            bool swap=hover && weaponDrag!=0 && !source;
             bool held=weapons.SelectedSlot==item.Type;
             if (!heldFill) heldFill=SlotFill(true);
             if (!spareFill) spareFill=SlotFill(false);
-            const float x=-629;
-            Panel(x,y,240,247,held ? Yellow : new Color32(57,76,77,255),8);
+            Panel(x,y,240,247,swap ? Mint : held || hover || source ? Yellow : new Color32(57,76,77,255),8);
             GUI.DrawTexture(new Rect(x+2,y+2,236,243),held ? heldFill : spareFill,
                 ScaleMode.StretchToFill,true,0,Color.white,0,6);
-            if (held)
+            if (hover || source) Panel(x+2,y+2,236,243,swap ? new Color(.25f,1,.72f,.18f) : new Color(1,.82f,.14f,.16f),6);
+            if (swap) Text(x+17,y+18,165,25,"SWAP",17,Mint,Left,heavy);
+            else if (held)
             {
                 Panel(x+17,y+27,8,8,Yellow,4);
                 Text(x+33,y+18,180,25,"I N  H A N D",14,Yellow,Left,heavy);
             }
+            else if (hover || source) Text(x+17,y+18,165,25,"DRAG TO SWAP",15,Yellow,Left,heavy);
             controls.Key(x+192,y+32,item.Binding);
+            if (item.Type==WeaponType.Pistol) Text(x+151,y+194,72,51,ammo.Equipped==null ? "NO MAG" : ammo.Loaded+" / 15",20,Paper,Right,headline);
             var icon=item.Icon;
             var rect=item.Type==WeaponType.Pistol ? new Rect(x+22,y+42,199,143) : new Rect(x+12,y+41,216,145);
             for (int i=-1;i<=1;i++)
@@ -175,15 +220,15 @@ namespace RobAndRepeat
             Text(-432,-296,320,32,garage ? "G A R A G E" : "J O B   P A U S E D",15,Yellow,Left,heavy);
             Text(-460,-267,480,74,"BACKPACK",64,Paper,Left,headline);
             Text(176,-285,284,28,"P A C K   V A L U E",15,Muted,Right,heavy);
-            Text(124,-261,336,66,Money(bag.Value),52,Mint,Right,headline);
+            Text(124,-261,336,66,Money(bag.LootValue),52,Mint,Right,headline);
             for (int i=0;i<Backpack.Columns*Backpack.Rows;i++)
             {
                 float x=GridOrigin.x+i%Backpack.Columns*Cell+3,y=GridOrigin.y+i/Backpack.Columns*Cell+3;
                 controls.Cell(x,y,Cell-6);
             }
-            int hover=dragging<0 ? HoveredStack() : -1;
-            int target=dragging>=0 && bag.IsCash(dragging) ? HoveredStack() : -1;
-            bool overDuffle=bag.IsDuffle(target);
+            int hover=dragging<0 && weaponDrag==0 ? HoveredStack() : -1;
+            int target=dragging>=0 && bag.IsLoot(dragging) ? HoveredStack() : -1;
+            bool overDuffle=bag.IsBag(target);
             bool hasRoom=bag.CanDeposit(dragging,target);
             if (hover>=0 && pendingDiscard<0) selectedItem=hover;
             selectedItem=Mathf.Clamp(selectedItem,0,Mathf.Max(0,bag.Count-1));
@@ -191,17 +236,17 @@ namespace RobAndRepeat
             for (int i=0;i<bag.Count;i++)
                 if (dragging!=i) Stack(i,ScreenSlot(bag[i]),i==selected,!overDuffle || i!=target || hasRoom);
 
+            if (selected>=0 && selected<bag.Count) withdrawal.Draw(bag.ItemAt(selected),ScreenSlot(bag[selected]));
             Panel(-460,250,920,1,Slate);
-            bool notice=Time.unscaledTime<noticeUntil;
-            Text(-460,264,330,40,notice?inventoryNotice:UsedCells()+" / "+Backpack.Columns*Backpack.Rows+" cells used",
-                18,notice?Yellow:Muted,Left);
-            Hint(-132,284,"LMB","Drag",false,18);
-            if (bag.IsCash(selected) && !bag.ItemAt(selected).IsChange) Hint(55,284,"R","Rotate",false,18);
-            Hint(286,284,"TAB","Resume",false,18);
+            if (Time.unscaledTime<noticeUntil) Text(-460,264,330,40,inventoryNotice,18,Yellow,Left);
+            bool weapon=weaponDrag!=0 || (pendingDiscard<0 && dragging<0 && WeaponAtPointer()!=0);
+            Hint(-143,284,"LMB",weapon ? "Drag to swap" : "Select / drag",false,18);
+            if (!weapon && selected>=0 && selected<bag.Count && bag.ItemAt(selected).CanRotate) Hint(55,284,"R","Rotate",false,18);
+            Hint(229,284,"TAB / ESC","Close",false,18);
 
             bool modal=pendingDiscard>=0;
             bool previous=GUI.enabled;
-            GUI.enabled=!modal && dragging<0;
+            GUI.enabled=!modal && dragging<0 && weaponDrag==0;
             DrawItemDetails(selected);
             GUI.enabled=previous;
             if (modal) { DrawDiscard(); return; }
@@ -217,6 +262,9 @@ namespace RobAndRepeat
             var area=bag[dragging];
             if (rotated) area.size=new Vector2Int(area.height,area.width);
             area.position=Vector2Int.RoundToInt((point-grab-GridOrigin)/Cell);
+            int over=StackAt(point);
+            if (over>=0 && bag.CanMergeAt(bag.ItemAt(dragging),bag[over].position))
+                area.position=bag[over].position;
             return area;
         }
 
@@ -233,23 +281,24 @@ namespace RobAndRepeat
                 grab=point-ScreenSlot(bag[target]).position;
             }
             if (dragging<0) return false;
-            if (command==InventoryCommand.Close)
+            if (command is InventoryCommand.Close or InventoryCommand.Cancel)
             {
                 dragging=-1;
-                return false;
+                return command==InventoryCommand.Cancel;
             }
-            if (command==InventoryCommand.Rotate && bag.IsCash(dragging) && !bag.ItemAt(dragging).IsChange)
+            if (command==InventoryCommand.Rotate && bag.ItemAt(dragging).CanRotate)
             {
                 rotated=!rotated;
                 grab=new Vector2(grab.y,grab.x);
             }
             if (mouse.leftButton.wasReleasedThisFrame)
             {
-                if (bag.IsCash(dragging) && bag.IsDuffle(target))
+                if (bag.IsLoot(dragging) && bag.IsBag(target))
                 {
-                    if (DepositCash(dragging,target)) selectedItem=target-(dragging<target?1:0);
+                    if (inventoryActions.DepositAt(bag,dragging,bag,target)) selectedItem=target-(dragging<target?1:0);
+                    else InventoryNotice("Wrong bag or not enough room");
                 }
-                else if (!bag.Move(dragging,DraggedArea(point).position,rotated))
+                else if (!inventoryActions.Place(bag,dragging,bag,DraggedArea(point).position,rotated))
                     InventoryNotice("That space is blocked");
                 dragging=-1;
             }
@@ -258,8 +307,8 @@ namespace RobAndRepeat
 
         void RotateStack(int index)
         {
-            if (!bag.IsCash(index) || bag.ItemAt(index).IsChange) return;
-            if (!bag.Move(index,bag[index].position,true)) InventoryNotice("No room to rotate");
+            if (index<0 || index>=bag.Count || !bag.ItemAt(index).CanRotate) return;
+            if (!inventoryActions.Place(bag,index,bag,bag[index].position,true)) InventoryNotice("No room to rotate");
         }
 
         void DrawItemDetails(int index)
@@ -271,39 +320,53 @@ namespace RobAndRepeat
                 Text(118,-58,318,65,garage ? "Press E at the chest to take items." : "Hold E near cash to collect it.",19,Muted,Left);
                 return;
             }
-            bool duffle=bag.IsDuffle(index);
-            int value=bag.ItemAt(index).Cash;
+            bool duffle=bag.IsBag(index);
+            int value=bag.ItemAt(index).Worth;
             var slot=bag[index];
             Text(118,-141,210,35,"S E L E C T E D",15,Yellow,Left,heavy);
             Text(318,-141,118,35,slot.width+" × "+slot.height,18,Muted,Right);
-            if (bag.IsTool(index))
+            var item=bag.ItemAt(index);
+            if (item.IsStackable || item.IsMagazine)
             {
-                Text(118,-91,318,56,bag.ItemAt(index).ToolName.ToUpperInvariant(),40,Paper,Left,headline);
-                Text(118,-25,318,44,bag.ItemAt(index).Quantity+" / "+ItemInstance.StackLimit+" in stack",21,Mint,Left,heavy);
-                Text(118,20,318,80,bag.ItemAt(index).IsLockpick ? "Use E at a locked door or safe.\nEach miss costs one pick.\nUnlocking costs one more." : "Hold E for 2 seconds near a\nsurrendered civilian to stop calls.\nCops can free them.",18,Paper,Left);
+                string name=item.IsCash ? "CASH STACK" : item.IsJewelry ? item.UnitName.ToUpperInvariant() : item.IsMagazine ? "PISTOL MAGAZINE" : item.IsBullet ? "PISTOL BULLETS" : item.ToolName.ToUpperInvariant();
+                bool extra=item.ShowCombineShortcut;
+                Text(118,extra ? -112 : -91,318,56,name,item.IsJewelry?30:36,Paper,Left,headline);
+                Text(118,extra ? -65 : -34,318,40,item.IsCash ? Money(item.Cash)+" / "+Money(ItemInstance.CashLimit) : item.IsJewelry ? item.Quantity+" in stack   ·   "+Money(item.JewelryValue) : item.IsMagazine ? item.Rounds+" / 15 rounds" : item.Quantity+" / "+item.MaxQuantity+" in stack",21,Mint,Left,heavy);
+                if (item.IsCash && item.CanRotate && ActionButton(new Rect(318,-107,118,39),"R","Rotate",Slate))
+                    RotateStack(index);
+                if (item.IsMagazine)
+                {
+                    Panel(118,34,318,10,Slate,2);
+                    Panel(118,34,318f*item.Rounds/ItemInstance.MagazineSize,10,Mint,2);
+                }
+                else if (item.IsStackable)
+                {
+                    if (ActionButton(extra ? new Rect(118,-22,318,42) : new Rect(118,14,318,49),"E",item.PrimaryLabel,Slate))
+                    { TransferItem(index); return; }
+                    if (extra && ActionButton(new Rect(118,26,318,42),"SHIFT + E","Combine stacks",Slate))
+                    { TransferItem(index,true); return; }
+                }
+                if (item.CanSeparate) controls.HoldButton(SeparateArea,item,SeparateArea.Contains(BagPointer));
                 ItemActions(index);
                 return;
             }
-            Text(118,-91,318,56,duffle?"CASH DUFFLE BAG":"CASH STACK",40,Paper,Left,headline);
-            Text(118,-25,200,44,Money(value)+(duffle?" / "+Money(Backpack.DuffleCapacity):""),21,Mint,Left,heavy);
+            Text(118,-109,318,56,duffle?item.Bag.title.ToUpperInvariant():item.IsJewelry?item.UnitName.ToUpperInvariant():"CASH STACK",32,Paper,Left,headline);
+            Text(118,-60,200,44,Money(value)+(duffle?" / "+Money(item.Capacity):""),21,Mint,Left,heavy);
             if (duffle)
             {
-                Text(313,-25,123,44,"CASH ONLY",16,Muted,Right);
-                Panel(118,34,318,10,Slate,2);
-                Panel(118,34,318f*value/Backpack.DuffleCapacity,10,Mint,2);
-                if (value==0) Text(118,73,318,50,"Empty · Cash goes here first",18,Muted,Left);
-                else if (ActionButton(new Rect(118,73,318,53),"E","Withdraw "+Money(bag.ItemAt(index).Withdrawal),Slate))
-                {
-                    TransferCash(index);
-                    return;
-                }
+                Text(313,-60,123,44,item.IsJewelBag?"JEWELRY ONLY":"CASH ONLY",15,Muted,Right);
+                Panel(118,-11,318,10,Slate,2);
+                Panel(118,-11,318f*value/item.Capacity,10,Mint,2);
+                if (item.CanRotate && ActionButton(new Rect(118,14,318,49),"R","Rotate",Slate)) RotateStack(index);
+                if (value==0) Text(118,100,318,40,"Empty",18,Muted,Left);
+                else controls.HoldButton(SeparateArea,item,SeparateArea.Contains(BagPointer));
             }
             else
             {
-                if (!bag.ItemAt(index).IsChange && ActionButton(new Rect(118,14,318,49),"R","Rotate",Slate)) RotateStack(index);
-                if (bag.HasDuffle && ActionButton(new Rect(118,73,318,53),"E","Move to duffle",Slate))
+                if (item.CanRotate && ActionButton(new Rect(118,14,318,49),"R","Rotate",Slate)) RotateStack(index);
+                if (bag.HasBagFor(item) && ActionButton(new Rect(118,73,318,53),"E",item.PrimaryLabel,Slate))
                 {
-                    TransferCash(index);
+                    TransferItem(index);
                     return;
                 }
             }
@@ -322,12 +385,12 @@ namespace RobAndRepeat
             Card(-273,-152,546,304);
             Text(-236,-122,472,32,"P E R M A N E N T   A C T I O N",15,Coral,Left,heavy);
             string item=DiscardName(bag,pendingDiscard);
-            Text(-236,-81,472,54,"DISCARD "+item+"?",38,Paper,Left,headline);
+            Text(-236,-81,472,54,"DISCARD "+item+"?",item.Length>19 ? 30 : 38,Paper,Left,headline);
             Text(-236,-18,472,55,"You can’t recover this. Drop it instead to\npick it up later.",19,Muted,Left);
             if (ActionButton(new Rect(-236,59,200,60),"ESC","Cancel",Slate)) pendingDiscard=-1;
             if (ActionButton(new Rect(36,59,200,60),"Q","Discard",Coral,true))
             {
-                bag.Discard(pendingDiscard);
+                inventoryActions.Discard(bag,pendingDiscard);
                 pendingDiscard=-1;
             }
         }

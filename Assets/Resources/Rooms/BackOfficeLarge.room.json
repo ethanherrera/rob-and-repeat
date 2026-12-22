@@ -1,0 +1,36 @@
+{
+  "model": "BackOfficeLarge",
+  "sizeType": "Office",
+  "width": 3.8,
+  "depth": 3.7,
+  "height": 3.3,
+  "front": 0,
+  "openings": [
+    {"role": "office", "edge": "front", "x": 0, "width": 0.98}
+  ],
+  "anchors": [
+    {"role": "SafeLarge", "x": 1.02, "y": 0, "z": 3.08},
+    {"role": "camera", "x": 1.36, "y": 2.76, "z": 3.6},
+    {"role": "approach", "x": 0, "y": 0, "z": 0.65}
+  ],
+  "collisionParts": [
+    {"path": "LeftWall"},
+    {"path": "RightWall"},
+    {"path": "BackWall"},
+    {"path": "Desk", "cover": true},
+    {"path": "SwivelChair"},
+    {"path": "FilingCabinet"},
+    {"path": "StockRack"},
+    {"path": "Radiator"},
+    {"path": "WallShelves"},
+    {"path": "CCTVMonitor"},
+    {"path": "WindowBlinds"}
+  ],
+  "solids": [
+    {"label": "Office ceiling", "x": 0, "z": 1.8, "width": 3.8, "depth": 3.6, "height": 0.1, "bottom": 3.3},
+    {"label": "Back left", "x": -1.195, "z": -0.05, "width": 1.41, "depth": 0.1, "height": 3.3, "bottom": 0},
+    {"label": "Back right", "x": 1.195, "z": -0.05, "width": 1.41, "depth": 0.1, "height": 3.3, "bottom": 0},
+    {"label": "Lintel", "x": 0, "z": -0.05, "width": 1, "depth": 0.1, "height": 1.06, "bottom": 2.24}
+  ],
+  "routes": []
+}

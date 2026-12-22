@@ -24,3 +24,38 @@ test: test-edit test-play
 
 test-edit test-play:
 	@sh runbooks/unity-tests.sh "$(UNITY_EDITOR_BIN)" $(if $(filter test-edit,$@),EditMode,PlayMode)
+
+.PHONY: combat-baseline
+combat-baseline: test-edit
+	@grep '^COMBAT cops=' Logs/EditMode.log | LC_ALL=C sort
+
+BUTLER ?= $(shell command -v butler 2>/dev/null || echo "$(HOME)/.local/share/rob-and-repeat/butler/butler")
+.PHONY: build-mac package-mac publish-alpha itch-login
+itch-login:
+	@"$(BUTLER)" login
+
+build-mac: setup
+	@sh runbooks/mac-alpha.sh build "$(UNITY_EDITOR_BIN)"
+
+package-mac: build-mac
+	@sh runbooks/mac-alpha.sh package
+
+# Publishing always uses the last verified package. It never rebuilds behind the tester’s back.
+publish-alpha:
+	@sh runbooks/mac-alpha.sh publish "$(BUTLER)"
+
+.PHONY: mac-signing-check mac-notary-login notarize-mac release
+mac-signing-check:
+	@sh runbooks/mac-alpha.sh check
+
+mac-notary-login:
+	@xcrun notarytool store-credentials RobAndRepeat
+
+# Use the already packaged build for signing retries without another Unity import.
+notarize-mac:
+	@sh runbooks/mac-alpha.sh notarize
+
+# Apple notarization only. Distribution requires a separate publish-alpha invocation.
+release: mac-signing-check
+	@$(MAKE) package-mac
+	@$(MAKE) notarize-mac

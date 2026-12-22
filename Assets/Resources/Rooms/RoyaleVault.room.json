@@ -1,0 +1,942 @@
+{
+  "model": "Rooms/RoyaleVault",
+  "sizeType": "Vault",
+  "width": 7.6,
+  "depth": 3.7,
+  "height": 3.3,
+  "front": 0,
+  "openings": [
+    {
+      "role": "vault",
+      "edge": "front",
+      "x": 0,
+      "width": 2
+    }
+  ],
+  "anchors": [
+    {
+      "role": "approach",
+      "x": 0,
+      "y": 0,
+      "z": 0.85
+    },
+    {
+      "role": "door",
+      "x": 0,
+      "y": 1.31,
+      "z": 0.2
+    },
+    {
+      "role": "cashWest",
+      "x": -1.99,
+      "y": 1.06,
+      "z": 1.74
+    },
+    {
+      "role": "cashEast",
+      "x": 1.99,
+      "y": 1.06,
+      "z": 1.74
+    }
+  ],
+  "collisionParts": [],
+  "solids": [
+    {
+      "label": "Roof",
+      "x": 0,
+      "z": 1.85,
+      "bottom": 3.3,
+      "width": 7.6,
+      "depth": 3.7,
+      "height": 0.12,
+      "cover": false
+    },
+    {
+      "label": "Rear wall",
+      "x": 0,
+      "z": 3.64,
+      "bottom": 0.0,
+      "width": 7.6,
+      "depth": 0.12,
+      "height": 3.3,
+      "cover": false
+    },
+    {
+      "label": "Side wall",
+      "x": -3.74,
+      "z": 1.85,
+      "bottom": 0.0,
+      "width": 0.12,
+      "depth": 3.7,
+      "height": 3.3,
+      "cover": false
+    },
+    {
+      "label": "Deposit bank",
+      "x": -2.28,
+      "z": 3.39,
+      "bottom": 0.2,
+      "width": 2.5,
+      "depth": 0.36,
+      "height": 2.7,
+      "cover": false
+    },
+    {
+      "label": "Side wall",
+      "x": 3.74,
+      "z": 1.85,
+      "bottom": 0.0,
+      "width": 0.12,
+      "depth": 3.7,
+      "height": 3.3,
+      "cover": false
+    },
+    {
+      "label": "Deposit bank",
+      "x": 2.28,
+      "z": 3.39,
+      "bottom": 0.2,
+      "width": 2.5,
+      "depth": 0.36,
+      "height": 2.7,
+      "cover": false
+    },
+    {
+      "label": "Entrance",
+      "x": -2.4,
+      "z": 0.08,
+      "bottom": 0.0,
+      "width": 2.8,
+      "depth": 0.16,
+      "height": 3.3,
+      "cover": false
+    },
+    {
+      "label": "Entrance",
+      "x": 2.4,
+      "z": 0.08,
+      "bottom": 0.0,
+      "width": 2.8,
+      "depth": 0.16,
+      "height": 3.3,
+      "cover": false
+    },
+    {
+      "label": "Lintel",
+      "x": 0,
+      "z": 0.08,
+      "bottom": 2.6,
+      "width": 2,
+      "depth": 0.16,
+      "height": 0.7,
+      "cover": false
+    },
+    {
+      "label": "West cart",
+      "x": -1.99,
+      "z": 1.74,
+      "bottom": 0.12,
+      "width": 1.37,
+      "depth": 0.78,
+      "height": 0.78,
+      "cover": true
+    },
+    {
+      "label": "East cart",
+      "x": 1.99,
+      "z": 1.74,
+      "bottom": 0.12,
+      "width": 1.37,
+      "depth": 0.78,
+      "height": 0.78,
+      "cover": true
+    }
+  ],
+  "routes": [],
+  "fixtures": [
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle00",
+      "x": -2.4775,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle01",
+      "x": -2.2825,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle02",
+      "x": -2.0875,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle03",
+      "x": -1.8925,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle04",
+      "x": -1.6975,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle05",
+      "x": -1.5025,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle06",
+      "x": -2.4775,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle07",
+      "x": -2.2825,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle08",
+      "x": -2.0875,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle09",
+      "x": -1.8925,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle10",
+      "x": -1.6975,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle11",
+      "x": -1.5025,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle12",
+      "x": -2.4775,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle13",
+      "x": -2.2825,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle14",
+      "x": -2.0875,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle15",
+      "x": -1.8925,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle16",
+      "x": -1.6975,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle17",
+      "x": -1.5025,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle18",
+      "x": -2.4775,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle19",
+      "x": -2.2825,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle20",
+      "x": -2.0875,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle21",
+      "x": -1.8925,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle22",
+      "x": -1.5025,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle23",
+      "x": -2.4775,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle24",
+      "x": -2.2825,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle25",
+      "x": -2.0875,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle26",
+      "x": -1.8925,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle27",
+      "x": -1.6975,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle28",
+      "x": -1.5025,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle29",
+      "x": -2.4775,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle30",
+      "x": -2.2825,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle31",
+      "x": -2.0875,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle32",
+      "x": -1.8925,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle33",
+      "x": -1.6975,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle34",
+      "x": -1.5025,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle35",
+      "x": -2.2825,
+      "y": 1.122,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle36",
+      "x": -1.8925,
+      "y": 1.122,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle37",
+      "x": -2.4775,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle38",
+      "x": -2.2825,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle39",
+      "x": -2.0875,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle40",
+      "x": -1.8925,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle41",
+      "x": -1.6975,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle42",
+      "x": -2.2825,
+      "y": 1.122,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle43",
+      "x": -2.0875,
+      "y": 1.122,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle44",
+      "x": -1.8925,
+      "y": 1.122,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle45",
+      "x": -1.6975,
+      "y": 1.122,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle46",
+      "x": -2.2825,
+      "y": 1.191,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle47",
+      "x": -1.8925,
+      "y": 1.191,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "WestBundle48",
+      "x": -2.0875,
+      "y": 1.191,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle00",
+      "x": 1.5025,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle01",
+      "x": 1.6975,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle02",
+      "x": 1.8925,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle03",
+      "x": 2.0875,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle04",
+      "x": 2.2825,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle05",
+      "x": 2.4775,
+      "y": 0.984,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle06",
+      "x": 1.5025,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle07",
+      "x": 1.6975,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle08",
+      "x": 1.8925,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle09",
+      "x": 2.0875,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle10",
+      "x": 2.2825,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle11",
+      "x": 2.4775,
+      "y": 0.984,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle12",
+      "x": 1.5025,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle13",
+      "x": 1.6975,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle14",
+      "x": 1.8925,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle15",
+      "x": 2.0875,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle16",
+      "x": 2.2825,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle17",
+      "x": 2.4775,
+      "y": 0.984,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle18",
+      "x": 1.5025,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle19",
+      "x": 1.6975,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle20",
+      "x": 1.8925,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle21",
+      "x": 2.0875,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle22",
+      "x": 2.4775,
+      "y": 1.053,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle23",
+      "x": 1.5025,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle24",
+      "x": 1.6975,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle25",
+      "x": 1.8925,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle26",
+      "x": 2.0875,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle27",
+      "x": 2.2825,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle28",
+      "x": 2.4775,
+      "y": 1.053,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle29",
+      "x": 1.5025,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle30",
+      "x": 1.6975,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle31",
+      "x": 1.8925,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle32",
+      "x": 2.0875,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle33",
+      "x": 2.2825,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle34",
+      "x": 2.4775,
+      "y": 1.053,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle35",
+      "x": 1.6975,
+      "y": 1.122,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle36",
+      "x": 2.0875,
+      "y": 1.122,
+      "z": 1.518,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle37",
+      "x": 1.5025,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle38",
+      "x": 1.6975,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle39",
+      "x": 1.8925,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle40",
+      "x": 2.0875,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle41",
+      "x": 2.2825,
+      "y": 1.122,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle42",
+      "x": 1.6975,
+      "y": 1.122,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle43",
+      "x": 1.8925,
+      "y": 1.122,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle44",
+      "x": 2.0875,
+      "y": 1.122,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle45",
+      "x": 2.2825,
+      "y": 1.122,
+      "z": 1.962,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle46",
+      "x": 1.6975,
+      "y": 1.191,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle47",
+      "x": 2.0875,
+      "y": 1.191,
+      "z": 1.74,
+      "yaw": 0
+    },
+    {
+      "asset": "Cash",
+      "stackId": "EastBundle48",
+      "x": 1.8925,
+      "y": 1.191,
+      "z": 1.962,
+      "yaw": 0
+    }
+  ]
+}

@@ -1,45 +1,98 @@
 namespace RobAndRepeat
 {
-    public enum Crime { None, Robbery, Assault, Killing }
+    public enum Crime { None, Robbery, Assault, Killing, Manhunt, Lockdown }
 
-    // The strongest active report sets Heat. Losing a chase clears it for this visit.
+    // Heat, a patrol's location fix and the next arrival are separate job-only clocks.
     public sealed class PoliceDispatch
     {
-        public const float ResponseSeconds=8f;
-        public const float EscapeSeconds=3f;
+        public const float ResponseSeconds=10f;
+        public const int MaxLevel=5;
+        internal const int MaxSquadSize=4;
+        public static float QuietSeconds(Crime level) => level switch
+        {
+            Crime.Robbery => 6, Crime.Assault => 8, Crime.Killing => 12,
+            Crime.Manhunt => 16, Crime.Lockdown => 20, _ => 0
+        };
+        static float BackupSeconds(Crime level) => level switch
+        {
+            Crime.Lockdown => 20, Crime.Manhunt => 25, Crime.Killing => 35, _ => 45
+        };
         float unseen;
+        int losses;
+        internal bool Cooling { get; private set; }
         public bool Pursued { get; private set; }
         public Crime Heat { get; private set; }
-        public int Requested => Heat==Crime.None ? 0 : Heat==Crime.Robbery ? 1 : 2;
+        internal Crime Peak { get; private set; }
+        public int Requested { get; private set; }
         public float Remaining { get; private set; }
+        internal bool Replacement { get; private set; }
         public bool OnScene => Requested>0 && Remaining<=0;
 
-        public bool Report(Crime crime)
+        public bool Report(Crime crime,bool localPatrol=false)
         {
             if (crime<=Heat) return false;
-            if (Heat==Crime.None) Remaining=ResponseSeconds;
+            if (Heat==Crime.None)
+            {
+                Remaining=localPatrol ? 0 : ResponseSeconds;
+                Requested=2;
+            }
+            BreakSilence();
             Heat=crime;
+            if (crime>Peak) Peak=crime;
             return true;
         }
 
-        // Only a confirmed chase starts the escape requirement. A second cop
-        // catching sight of the player interrupts the gap even during suspicion.
-        public bool UpdatePursuit(bool confirmed,bool visible,bool arresting,float dt)
+        internal void OfficerDown()
         {
-            if (!OnScene || dt<=0) return false;
-            Pursued|=confirmed || arresting;
-            if (!Pursued) return false;
-            unseen=visible || arresting ? 0 : unseen+dt;
-            if (unseen<EscapeSeconds) return false;
-            Heat=Crime.None;
+            if (Heat==Crime.None) return;
+            BreakSilence();
+            losses++;
+            Report(losses>=4 ? Crime.Lockdown : losses>=2 ? Crime.Manhunt : Crime.Killing);
+        }
+
+        // Commit the wave at the time of the loss. Further reports cannot postpone it.
+        internal void SquadCleared()
+        {
+            if (Heat==Crime.None || Replacement) return;
+            Requested=Heat==Crime.Lockdown ? MaxSquadSize : Heat==Crime.Manhunt ? 3 : 2;
+            Remaining=BackupSeconds(Heat);
+            Replacement=true;
             Pursued=false;
-            unseen=0;
+        }
+
+        public bool UpdatePursuit(bool confirmed,bool visible,bool arresting,float dt,bool suspicious=false)
+        {
+            if ((!OnScene && !Replacement) || dt<=0) return false;
+            Pursued|=confirmed || arresting;
+            Cooling=!arresting && !visible && !suspicious;
+            if (arresting || (confirmed && visible)) unseen=0;
+            else if (Cooling) unseen+=dt;
+            while (Heat!=Crime.None && unseen>=QuietSeconds(Heat))
+            {
+                unseen-=QuietSeconds(Heat);
+                Heat--;
+            }
+            if (Heat!=Crime.None) return false;
+            Peak=Crime.None;
+            Requested=losses=0;
+            Remaining=unseen=0;
+            Cooling=Replacement=Pursued=false;
             return true;
         }
+
+        internal void HearGunshot()
+        {
+            BreakSilence();
+            if (OnScene) Pursued=true;
+        }
+
+        internal void BreakSilence() { unseen=0; Cooling=false; }
 
         public void Advance(float dt)
         {
-            if (dt>0 && Remaining>0) Remaining=System.Math.Max(0,Remaining-dt);
+            if (dt<=0 || Remaining<=0) return;
+            Remaining=System.Math.Max(0,Remaining-dt);
+            if (Remaining<=0) Replacement=false;
         }
     }
 }

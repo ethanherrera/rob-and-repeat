@@ -8,25 +8,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c7a5d59adb154ce8bc685fa7c3533f5f, type: 3}
   m_Name: ActorProfiles
   m_EditorClassIdentifier:
+  crowd:
+    difficultLimit: 1
+    difficultChance: 0.63
+    escapeSpacing: 1.65
+    resolve: 1
   customer:
     noticeSeconds: 1.5
     walkSpeed: 1.44
-    initialWait: {x: 1, y: 4}
-    browseWait: {x: 3, y: 8}
-    callDelay: {x: 4, y: 7}
+    initialWait: {x: 0.6, y: 2.5}
+    browseWait: {x: 1.2, y: 3.3}
     surrender: {x: 12, y: 18}
   cashier:
     noticeSeconds: 1.5
     walkSpeed: 1.44
-    initialWait: {x: 6, y: 10}
-    browseWait: {x: 9, y: 15}
-    callDelay: {x: 4, y: 7}
+    initialWait: {x: 2, y: 5}
+    browseWait: {x: 4, y: 7}
     surrender: {x: 12, y: 18}
   patrol:
     noticeSeconds: 0.75
     alertSeconds: 0.55
     searchSpeed: 2.85
-    walkToSprint: 0.5
+    walkToSprint: 0.25
     canFlank: 1
     chaseScore: 1
     flankScore: 1.2
@@ -34,3 +37,10 @@ MonoBehaviour:
     reconsiderSeconds: 0.35
     flankOffset: 1.45
     closeDistance: 2.4
+  taser:
+    range: 6
+    windup: 1.2
+    commit: 0.35
+    cooldown: 5
+    duration: 2
+    immunity: 3

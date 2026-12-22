@@ -4,8 +4,8 @@ namespace RobAndRepeat
 {
     public sealed partial class Store
     {
-        internal enum Duty { Hold, Investigate, Search, Chase, Guard, Flank, Rescue }
-        readonly PursuitLayout layout=new CornerShopLayout();
+        internal enum Duty { Hold, Patrol, Investigate, Search, Chase, Guard, Flank, Rescue }
+        PursuitLayout layout;
         CopTactics tactics;
         Vector3 lead;
         float leadTime;
@@ -28,13 +28,77 @@ namespace RobAndRepeat
             playerLead=aboutPlayer;
         }
 
-        void Noise(Vector3 point,float radius)
+        internal enum SoundEvent { Sprint, Landing, Pick, BrokenPick, Door, Safe, Register, Glass, Impact, Gunshot, CopGunshot }
+
+        internal void EmitSound(SoundEvent sound,Vector3 point)
         {
-            if (Dispatch.Heat==Crime.None) return;
+            float radius=sound switch
+            {
+                SoundEvent.Gunshot or SoundEvent.CopGunshot => Inside(point) ? float.PositiveInfinity : 26f,
+                SoundEvent.Glass => 14,
+                SoundEvent.Impact => 8,
+                SoundEvent.BrokenPick => 4,
+                SoundEvent.Pick => 2,
+                SoundEvent.Register => 3.5f,
+                SoundEvent.Safe or SoundEvent.Door => 2.5f,
+                SoundEvent.Sprint or SoundEvent.Landing => 3,
+                _ => throw new System.ArgumentOutOfRangeException(nameof(sound))
+            };
+            SecuritySound(sound,point,radius);
+            bool gun=sound is SoundEvent.Gunshot or SoundEvent.CopGunshot;
+            foreach(var w in Witnesses)
+            {
+                if (w.Gone || w.Health.Dead || w.BeingTied) continue;
+                if (gun)
+                {
+                    // Player fire already alarms the whole shop. Cop fire is not
+                    // a new report against the player.
+                    if (sound==SoundEvent.CopGunshot && (w.Pivot.position-point).sqrMagnitude>radius*radius) continue;
+                    w.Alarm();
+                    w.Call.Acknowledge(Dispatch.Heat);
+                    w.NoticeDisturbance(point);
+                    w.Gunfire(point);
+                }
+                else if ((w.Pivot.position-point).sqrMagnitude<=radius*radius)
+                {
+                    if (sound==SoundEvent.Glass)
+                    {
+                        w.Alarm();
+                        w.NoticeDisturbance(point);
+                    }
+                    else if (sound!=SoundEvent.Impact || !w.Call.Panicked) w.LookTowardSound(point);
+                }
+            }
+            if (sound==SoundEvent.CopGunshot) return;
+            if (!gun)
+            {
+                Noise(point,radius,sound is not (SoundEvent.Glass or SoundEvent.Impact));
+                return;
+            }
+            if (!Dispatch.OnScene) return;
+            foreach(var listener in patrol)
+            {
+                if (!listener.Ready || (listener.Pivot.position-point).sqrMagnitude>radius*radius) continue;
+                Dispatch.HearGunshot();
+                lastSeen=Floor(point);
+                observedLastStep=false;
+                observedMotion=default;
+                leadTime=0;
+                sourcePriority=1f;
+                foreach(var cop in patrol)
+                    if (cop.Ready) cop.Vision.Confirm(cop.Profile.alertSeconds);
+                return;
+            }
+        }
+
+        void Noise(Vector3 point,float radius,bool aboutPlayer=true)
+        {
+            if (Dispatch.Heat==Crime.None || sourcePriority>0) return;
             foreach(var cop in patrol)
                 if (cop.Ready && (cop.Pivot.position-point).sqrMagnitude<=radius*radius)
                 {
-                    Investigate(point,true);
+                    Investigate(point,aboutPlayer);
+                    if (aboutPlayer) soundPause=1;
                     return;
                 }
         }
@@ -42,6 +106,7 @@ namespace RobAndRepeat
         // A shout supplies a location, never a cop's visual confirmation or arrest contact.
         void GatherClues(bool visible,float dt)
         {
+            sourcePriority=Mathf.Max(0,sourcePriority-dt);
             reportCooldown-=dt;
             if (Dispatch.OnScene) leadTime=Mathf.Max(0,leadTime-dt);
             foreach(var w in Witnesses)
@@ -49,7 +114,7 @@ namespace RobAndRepeat
                 if (w.Gone) continue;
                 if (w.Health.Dead || w.Restrained)
                 {
-                    if (w.Located) continue;
+                    if (w.Located || w.Health.Dead && w.reportedDeath) continue;
                     foreach(var cop in patrol)
                     {
                         if (!cop.Ready || !ActorVision.CanSee(cop.Eyes,cop.Head.forward,w.Head.position,cop.Body,w.Body)) continue;
@@ -68,7 +133,7 @@ namespace RobAndRepeat
                 foreach(var cop in patrol)
                 {
                     if (!cop.Ready || (cop.Eyes-w.Head.position).sqrMagnitude>49 ||
-                        Physics.Linecast(w.Head.position,cop.Eyes,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) continue;
+                        Physics.Linecast(w.Head.position,cop.Eyes,out var hit,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) && hit.collider!=cop.Body) continue;
                     Investigate(transform.position,true);
                     reportCooldown=1;
                     break;
@@ -79,52 +144,97 @@ namespace RobAndRepeat
         // Route through the staff doorway only when the lock has already been picked.
         Vector3 DoorRoute(Vector3 from,Vector3 destination)
         {
+            if (Royale && !layout.InOffice(from))
+            {
+                var passage=PassageRoute(from,destination);
+                if (passage!=destination) return passage;
+            }
             if (layout.InOffice(from)==layout.InOffice(destination) || staffOpen) return destination;
             var approach=layout.DoorApproach(from);
             if (doorLock.Solved && (from-approach).sqrMagnitude<1f && map.Clear(from,approach))
             {
-                staffOpen=true;
-                if (staffDoorSound.clip) staffDoorSound.Play();
+                SetDoor(ref staffOpen, true, staffDoorSound);
             }
             return approach;
         }
 
-        void Coordinate(bool alerted,bool visible,float dt)
+        void Coordinate(bool alerted,bool visible,float dt,System.ReadOnlySpan<bool> contact)
         {
             bool pair=patrol[0].Ready && patrol[1].Ready;
             GatherClues(visible,dt);
             if (alerted && visible)
             {
-                lastSeen=Floor(transform.position);
+                var sighting=Floor(transform.position);
+                observedMotion=observedLastStep && dt>0 ?
+                    Vector3.Lerp(observedMotion,Vector3.ClampMagnitude((sighting-lastSeen)/dt,PlayerMotion.SprintSpeed),1-Mathf.Exp(-12*dt)) : default;
+                lastSeen=sighting;
                 leadTime=0;
             }
-            else if (alerted && leadTime>0 && playerLead) lastSeen=lead;
+            observedLastStep=alerted && visible;
+            // Quiet sounds are clues. A gunshot replaces the last known position.
+            var clue=leadTime>0 && (playerLead || !alerted) ? lead : lastSeen;
+            var predicted=clue+Vector3.ClampMagnitude(observedMotion*.45f,1.8f);
+            bool anticipate=alerted && !visible && leadTime<=0 && (predicted-clue).sqrMagnitude>.36f &&
+                map.Clear(clue,predicted);
             tactics.Assign(pair,alerted,lastSeen,patrol[0].Pivot.position,patrol[1].Pivot.position);
+            tactics.Advance(dt);
             Witness assigned=null;
             for(int i=0;i<patrol.Length;i++)
             {
                 var cop=patrol[i];
                 if (!cop.Ready) continue;
+                if (Lethal) foreach(var peer in patrol) if (peer!=cop) ObservePartner(cop,peer);
                 var pos=cop.Pivot.position;
-                if (alerted && tactics.Guard==i)
+                if (contact[i])
+                {
+                    cop.Order(Duty.Chase,lastSeen);
+                    continue;
+                }
+                if (alerted && !cop.SeesPlayer && sourcePriority>0 && leadTime<=0 && (pos-lastSeen).sqrMagnitude>1.1f)
+                {
+                    cop.Order(Duty.Chase,lastSeen);
+                    continue;
+                }
+                if (alerted && visible && tactics.Guard==i && !cop.SeesPlayer)
                 {
                     cop.Order(Duty.Guard,layout.GuardPost);
                     continue;
                 }
-                if (alerted && visible)
+                if (alerted && visible && !cop.SeesPlayer)
+                {
+                    // A radio update supplies a destination, never a firing solution.
+                    cop.Order(Duty.Investigate,lastSeen);
+                    continue;
+                }
+                if (alerted && cop.SeesPlayer)
                 {
                     var goal=lastSeen;
                     // The supporting cop approaches a free shoulder in open space.
                     var profile=cop.Profile;
                     var flank=goal;
                     bool clear=false;
-                    if (pair && tactics.Guard<0 && i==1 && profile.canFlank &&
+                    if (pair && tactics.Guard<0 && i==1 && profile.canFlank && !layout.Entering(pos,goal) &&
                         (pos-goal).sqrMagnitude>profile.closeDistance*profile.closeDistance)
                     {
                         var across=Vector3.Cross(Vector3.up,(goal-patrol[0].Pivot.position).normalized);
                         if (Vector3.Dot(pos-goal,across)<0) across=-across;
                         flank=goal+across*profile.flankOffset;
-                        clear=across.sqrMagnitude>.01f && map.Clear(goal,flank) && map.Clear(pos,flank);
+                        if (Lethal)
+                        {
+                            // Stay at pistol distance, keep the current shoulder while legal,
+                            // and try the other lane before collapsing onto the lead cop.
+                            var back=(pos-goal).normalized*Mathf.Min(3.5f,Vector3.Distance(pos,goal));
+                            var near=goal+back+across*profile.flankOffset;
+                            var far=goal+back-across*profile.flankOffset;
+                            if (cop.Assignment==Duty.Flank &&
+                                (far-cop.Destination).sqrMagnitude<(near-cop.Destination).sqrMagnitude)
+                                (near,far)=(far,near);
+                            bool Lane(Vector3 point) => !patrol[0].Reserves(point) &&
+                                map.Clear(pos,point) && map.Clear(goal,point);
+                            flank=Lane(near) ? near : far;
+                            clear=across.sqrMagnitude>.01f && Lane(flank);
+                        }
+                        else clear=across.sqrMagnitude>.01f && map.Clear(goal,flank) && map.Clear(pos,flank);
                     }
                     float detour=clear ? Vector3.Distance(pos,flank)-Vector3.Distance(pos,goal) : 0;
                     if (cop.Choice.Choose(profile,clear,dt,detour)) cop.Order(Duty.Flank,flank);
@@ -147,8 +257,12 @@ namespace RobAndRepeat
                     }
                 }
                 if (alerted || leadTime>0)
-                    cop.Search(layout,alerted?lastSeen:lead,leadId,alerted,pair && i==1 && tactics.Guard<0,doorLock.Solved,dt);
-                else cop.Order(Duty.Hold,pos);
+                {
+                    bool support=pair && i==1 && tactics.Guard<0;
+                    bool predict=anticipate && (support || !pair);
+                    cop.Search(layout,predict ? predicted : clue,leadId,alerted,support && !predict,doorLock.Solved,dt);
+                }
+                else cop.Patrol(layout,dt);
             }
         }
 
@@ -160,7 +274,22 @@ namespace RobAndRepeat
             internal Vector3 Destination { get; private set; }
             Witness rescue;
             float assisting,scan;
-            int searchStep,searchId;
+            int searchStep,searchId,patrolStep;
+            float stalled;
+
+            internal void Patrol(PursuitLayout layout,float dt)
+            {
+                if (Assignment!=Duty.Patrol) scan=stalled=0;
+                var goal=layout.PatrolPoint(patrolStep,side);
+                if ((Pivot.position-goal).sqrMagnitude<1.1f) scan+=dt;
+                if (scan>(side<0 ? .78f : 1.05f) || stalled>.85f)
+                {
+                    patrolStep++;
+                    scan=stalled=0;
+                    goal=layout.PatrolPoint(patrolStep,side);
+                }
+                Order(Duty.Patrol,goal);
+            }
             Vector3 origin;
             bool chasingLead;
 
@@ -197,13 +326,18 @@ namespace RobAndRepeat
                     chasingLead=pursuit;
                     origin=clue;
                     searchStep=support?1:0;
-                    scan=0;
+                    scan=stalled=0;
                 }
                 var goal=layout.SearchPoint(origin,searchStep,side,unlocked);
                 if ((Pivot.position-goal).sqrMagnitude<1.1f)
                 {
                     scan+=dt;
-                    if (scan>.48f && searchStep<2) { scan=0; searchStep++; }
+                }
+                if (scan>.48f || stalled>.75f)
+                {
+                    scan=stalled=0;
+                    searchStep=(searchStep+1)%3;
+                    goal=layout.SearchPoint(origin,searchStep,side,unlocked);
                 }
                 Order(pursuit || searchStep>0?Duty.Search:Duty.Investigate,goal);
             }
@@ -212,16 +346,19 @@ namespace RobAndRepeat
             {
                 var pos=Pivot.position;
                 if (Assignment==Duty.Hold) return 0;
-                var goal=shop.DoorRoute(pos,Destination);
+                var goal=this==shop.Security ? shop.StaffRoute(pos,Destination) : shop.DoorRoute(pos,Destination);
                 bool guarding=Assignment==Duty.Guard;
-                bool searching=Assignment is Duty.Search or Duty.Investigate;
+                bool searching=Assignment is Duty.Search or Duty.Investigate or Duty.Patrol;
                 // Once at a search point, stop steering toward it so the sight cone can sweep.
-                if (searching && goal==Destination && (pos-goal).sqrMagnitude<1.1f)
+                if (searching && goal==Destination && (pos-goal).sqrMagnitude<(this==shop.Security ? .2f : 1.1f))
                 {
                     Pivot.rotation*=Quaternion.Euler(0,side*125*dt,0);
                     return 0;
                 }
-                float run=Follow(shop.map,goal,other,dt,guarding ? .14f : .86f,searching ? Profile.searchSpeed : Profile.Speed);
+                bool shooting=shop.Lethal && Gun.Tracking;
+                float stop=guarding || this==shop.Security && Assignment!=Duty.Chase ? .14f : this!=shop.Security && shop.Lethal && SeesPlayer && Assignment==Duty.Chase ? 4f : .86f;
+                float run=Follow(shop,goal,other,dt,stop,searching ? Profile.searchSpeed : shooting ? Profile.Speed*.55f : Profile.Speed);
+                stalled=searching && run==0 ? stalled+dt : 0;
                 if (guarding && (pos-goal).sqrMagnitude<.4f)
                     Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.Euler(0,-31,0),480*dt);
                 if (rescue!=null)

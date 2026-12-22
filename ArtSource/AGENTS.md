@@ -4,3 +4,83 @@ Use Blender LTS with its bundled Python. Run `blender -b -t 2 -P ArtSource/store
 from the repository root. Keep sources here, export only the FBX to Resources,
 and preserve its Unity metadata. No external assets or credentials are needed.
 Check dimensions, drawer travel, collision and colors in the Prototype scene.
+
+## Level floor plans
+
+For each new level, keep the approved annotated overhead PNG in
+`ArtSource/FloorPlans/<LevelId>.png` alongside the model source. Update it when
+the layout changes. Include the entrance, room names, connections, dimensions,
+loot locations and initial NPC positions. Check the plan against the playable
+building in Unity. Keep these source assets out of Resources unless a screen
+actually uses them.
+
+Rebuild 8/12 Market with `blender -b -t 2 -P ArtSource/eight_twelve.py`.
+The office, safe, actors and cameras are placed at runtime. The checkout parts
+and street exit share Corner Shop's source geometry and runtime setup.
+
+## Room library
+
+Use the existing room size types and retain each branch's authored layout.
+Pair each room model with a Unity TextAsset in Assets/Resources/Rooms named
+<id>.room.json. RoomDefinition defines accepted dimensions in metres. X is
+right and Z is into the room. The origin is at the centre of the front edge,
+except the centre-pivot garage and CornerSales. The front field records that
+offset. Do not resize meshes to fit. Office dimensions include the side and
+rear walls around 3.6 m square clear space. Both office variants use the same
+threshold, with a 10 cm jamb. The large safe stays on the floor.
+
+Keep openings, solids, interaction points and customer stops local. Each shared
+wall belongs to one module. The hall owns the sales-to-hall wall. Restroom owns
+the divider beside Janitor. The office owns its doorway. The site owns the
+street, markers and moving till parts. Garage scene colliders and moving office
+parts retain their authored bindings. Room assembly uses matching opening roles,
+widths and fixed offsets. Keep 0.8 m clear at the threshold and at least 0.9 m
+of clear width. Leave at least 0.28 m on either side of customer route lines.
+
+Re-export the corresponding shop with its Blender script after geometry edits.
+room_export.py writes the room FBXs and the remaining site separately. Preserve
+all GUIDs. Run make test-edit and make test-play, check the assembled models
+against the approved plans and verify both sides of every connection.
+
+## Inventory items
+
+Deliver the world model and a transparent inventory thumbnail together for every
+item a player can carry. Follow Assets/AGENTS.md for variants, export locations
+and UI checks. Preserve the editable source for both.
+
+JewelryLoot.wav is the hold-E jewelry collection loop. In the jewelry gameplay
+pass, play one source at the target during active collection. Stop on release,
+interruption, lost focus, invalid target, full inventory or completion.
+
+JewelryDrop.wav is the shared jewelry drop one-shot. Play it once at the new
+world object's position after a successful inventory drop. Skip internal moves,
+stash transfers, discards, rejected drops and restored items.
+
+
+## Specialized bags
+
+Run `blender -b -t 3 --python-exit-code 1 -P ArtSource/bags.py` from the project
+root to regenerate the five additional FBXs and matching transparent thumbnails.
+The compact duffle keeps its original art. Match model extents in X, Y, Z order
+to the drop collider size in Assets/Resources/Loot/Bags.json. Verify the
+storefront, both inventory grids and physical drops in Play Mode.
+
+## Player cover
+
+Plan solid cover near primary loot and along the exit route of each robbery
+level. Mark usable faces on new or revised overhead plans. Leave a clear player
+approach on the protected side and check access from a second direction.
+Prefer solid counters near 1.09 m with room to stand and peek. For displays
+measure the permanent plinth separately from breakable glass. Keep collision
+and visible heights aligned. Mark the base with `"cover": true` in the room
+solid or collision part (for example `{"path": "Desk", "cover": true}`).
+For generated rooms set the flag in the generator and check the exported JSON.
+Follow Assets/AGENTS.md for the C-key and shot
+tests before accepting a layout.
+
+Keep freestanding aisle shelves, endcaps, counters and display cases low enough
+for standing cop vision and upper-body shots from both sides. Include stock,
+signs and intact glass when checking the top against the 1.46 m muzzle.
+Use 1.25 m for stocked aisles and read the height from the sales room JSON
+when generating the mesh. Mark those shelves for both browsing and cover.
+Full-height wall fixtures and separate equipment can still block sight.

@@ -6,19 +6,21 @@ namespace RobAndRepeat
     [System.Serializable]
     public sealed class ActorVision
     {
-        const float Range = 12f, HalfAngle = 55f;
+        internal const float Range = 12f;
+        const float HalfAngle = 55f;
         const float NoticeSeconds = 1.5f, ForgetSeconds = 1f, AlertSeconds = 1f;
         static readonly float MinDot = Mathf.Cos(HalfAngle * Mathf.Deg2Rad);
         public float Suspicion { get; private set; }
         public event System.Action Alerted;
+        internal event System.Action SuspicionStarted;
         public bool Confirmed { get; private set; }
         public float AlertRemaining { get; private set; }
 
-        public static bool CanSee(Vector3 eyes, Vector3 forward, Vector3 target, Collider observer, Collider subject=null)
+        public static bool CanSee(Vector3 eyes, Vector3 forward, Vector3 target, Collider observer, Collider subject=null,float range=Range)
         {
             Vector3 offset = target - eyes;
             float distance = offset.magnitude;
-            if (distance < .001f || distance > Range ||
+            if (distance < .001f || distance > range ||
                 Vector3.Dot(forward.normalized, offset) < MinDot * distance) return false;
 
             // The sight point lies inside the player's capsule. Raycast from it to
@@ -34,8 +36,10 @@ namespace RobAndRepeat
                 AlertRemaining = Mathf.Max(0, AlertRemaining - dt);
                 return false;
             }
+            bool calm = Suspicion == 0;
             Suspicion = Mathf.MoveTowards(Suspicion, visible ? 1 : 0,
                 dt / (visible ? noticeSeconds : ForgetSeconds));
+            if (calm && Suspicion > 0 && Suspicion < 1) SuspicionStarted?.Invoke();
             if (Suspicion < 1) return false;
             Confirm(alertSeconds);
             return true;

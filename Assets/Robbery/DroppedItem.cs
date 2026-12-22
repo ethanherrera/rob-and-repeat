@@ -17,11 +17,12 @@ namespace RobAndRepeat
                 foreach (var paint in ownedPaints) Destroy(paint);
         }
 
-        internal static Transform GarageModel(ItemInstance item) => item.IsDuffle
-            ? Resources.Load<GameObject>("CompactDuffle").transform
+        internal static Transform GarageModel(ItemInstance item) => item.IsBag
+            ? Resources.Load<GameObject>(item.Bag.model).transform
             : Resources.Load<GameObject>("CornerShop").transform.Find("Bundle0");
 
-        static Vector3 Size(ItemInstance item) => item.IsLockpick ? new Vector3(.20f,.035f,.21f) : item.IsZipTie ? new Vector3(.105f,.019f,.28f) : item.IsDuffle ? new Vector3(.574f,.26f,.30f) : new Vector3(.16f,.069f,.205f);
+        static Vector3 Size(ItemInstance item) => item.IsJewelry ? new Vector3(.22f,.07f,.22f) : item.IsMagazine ? new Vector3(.085f,.055f,.19f) :
+            item.IsBullet ? new Vector3(.095f,.045f,.08f) : item.IsLockpick ? new Vector3(.20f,.035f,.21f) : item.IsZipTie ? new Vector3(.105f,.019f,.28f) : item.IsBag ? item.Bag.size : new Vector3(.16f,.069f,.205f);
 
         internal static bool TryDrop(CharacterController player, ItemInstance content, Transform source, Transform root = null, Collider cashierBody = null)
         {
@@ -38,10 +39,11 @@ namespace RobAndRepeat
                     || Physics.CheckBox(point,size*.51f,rotation,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                     continue;
                 var drop = Spawn(player,content,source,root,cashierBody,point,rotation);
-                if (drop.IsDuffle)
+                var cue = ItemSounds.Resolve(content.definitionId, ItemAction.Drop);
+                if (cue != Cue.Silent)
                 {
-                    var zip = SpatialSound.Attach(drop.gameObject, "Audio/DuffleFull");
-                    if (zip.clip) zip.Play();
+                    var sound = SpatialSound.Attach(drop.gameObject, cue);
+                    if (sound.clip) sound.Play();
                 }
                 Physics.SyncTransforms();
                 return true;
@@ -49,23 +51,55 @@ namespace RobAndRepeat
             return false;
         }
 
+        static void FitPart(Transform model,Vector3 size,Vector3 center)
+        {
+            model.localRotation=Quaternion.identity;
+            var mesh=model.GetComponentInChildren<MeshRenderer>();
+            var scale=mesh.localBounds.size;
+            model.localScale=new Vector3(size.x/scale.x,size.y/scale.y,size.z/scale.z);
+            model.position+=center-mesh.bounds.center;
+        }
+
         static DroppedItem Spawn(CharacterController player, ItemInstance content, Transform source,
             Transform root, Collider cashierBody, Vector3 point, Quaternion rotation)
         {
-            bool duffle = content.IsDuffle;
+            bool duffle = content.IsBag;
+            if (duffle) source=GarageModel(content);
             var size = Size(content);
-            var item = new GameObject(content.IsTool ? "Dropped "+content.ToolLabel : duffle ? "Dropped duffle" : "Dropped cash");
+            var item = new GameObject(content.IsJewelry ? content.UnitName : content.IsAmmo ? "Dropped "+content.AmmoLabel : content.IsTool ? "Dropped "+content.ToolLabel : duffle ? "Dropped "+content.Bag.title : "Dropped cash");
             item.transform.SetParent(root,false);
             item.transform.SetPositionAndRotation(point,rotation);
+            if (content.IsJewelry) source=Resources.Load<GameObject>("Jewel"+content.definitionId).transform;
             if (content.IsTool) source=Resources.Load<GameObject>(content.IsLockpick?"Lockpicks":"ZipTies").transform;
+            if (content.IsAmmo)
+                source=Resources.Load<GameObject>("Parts/R19"+(content.IsBullet ? "Casing" :
+                    content.Rounds>0 ? "LoadedMagazine" : "EmptyMagazine")).transform;
             var model = Instantiate(source,item.transform,true);
             model.localPosition = Vector3.zero;
             model.rotation = rotation * source.rotation;
             model.gameObject.SetActive(true);
             // The garage uses the imported bundle directly, with its shop-space origin.
-            if (content.IsTool)
+            if (content.IsAmmo)
             {
-                foreach (Transform part in model)
+                // Imported weapon parts have different pivots. Fit their local bounds to a floor pickup.
+                if (content.IsMagazine) FitPart(model,size,point);
+                else
+                {
+                    // Assemble a small bundle from the pistol's brass and projectile meshes.
+                    var tip=Resources.Load<GameObject>("Parts/R19Projectile").transform;
+                    int count=Mathf.Min(content.Quantity,3);
+                    for (int i=0;i<count;i++)
+                    {
+                        var center=point+rotation*Vector3.right*((i-(count-1)*.5f)*.03f);
+                        var casing=i==0 ? model : Instantiate(source,item.transform,false);
+                        FitPart(casing,new Vector3(.027f,.027f,.053f),center-rotation*Vector3.forward*.012f);
+                        FitPart(Instantiate(tip,item.transform,false),new Vector3(.023f,.023f,.027f),center+rotation*Vector3.forward*.026f);
+                    }
+                }
+            }
+            else if (content.IsTool || content.IsJewelry)
+            {
+                if (content.IsTool) foreach (Transform part in model)
                     part.gameObject.SetActive(content.IsLockpick ? content.Quantity>1 || part.name=="HookPick" : (part.name=="ClosedTie")==(content.Quantity==1));
                 var meshes=model.GetComponentsInChildren<MeshRenderer>();
                 var bounds=meshes[0].bounds;
@@ -76,7 +110,7 @@ namespace RobAndRepeat
                 model.position += point - model.GetComponent<MeshRenderer>().bounds.center;
             item.AddComponent<BoxCollider>().size = size;
             var drop = item.AddComponent<DroppedItem>();
-            if (!root || content.IsTool) drop.ownedPaints = Store.ApplyPaints(model);
+            if (!root || duffle || content.IsJewelry || content.IsTool || content.IsAmmo) drop.ownedPaints = Store.ApplyPaints(content.IsAmmo ? item.transform : model);
             drop.Release(content,player,cashierBody);
             return drop;
         }

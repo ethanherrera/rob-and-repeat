@@ -1,0 +1,30 @@
+{
+  "model": "Rooms/BackHall",
+  "sizeType": "Corridor",
+  "width": 10.42,
+  "depth": 2,
+  "height": 3.36,
+  "front": 0,
+  "openings": [
+    {"role": "public", "edge": "front", "x": -4.11, "width": 2.0},
+    {"role": "staff", "edge": "front", "x": 3.28, "width": 1.08},
+    {"role": "restroom", "edge": "rear", "x": -3.35, "width": 1.08},
+    {"role": "janitor", "edge": "rear", "x": -0.01, "width": 1.08},
+    {"role": "office", "edge": "rear", "x": 3.31, "width": 0.98}
+  ],
+  "anchors": [
+    {"role": "publicPatrol", "x": -4.11, "y": 0, "z": 1},
+    {"role": "staffPatrol", "x": 3.28, "y": 0, "z": 1}
+  ],
+  "collisionParts": [],
+  "solids": [
+    {"label": "Roof", "x": 0.0, "z": 1, "width": 10.42, "depth": 2, "height": 0.14, "bottom": 3.36},
+    {"label": "Hall end", "x": -5.21, "z": 1, "width": 0.16, "depth": 2, "height": 3.36, "bottom": 0},
+    {"label": "East wall", "x": 5.26, "z": 1, "width": 0.16, "depth": 2, "height": 3.36, "bottom": 0},
+    {"label": "Wall", "x": -0.18, "z": 0, "width": 5.84, "depth": 0.16, "height": 3.36, "bottom": 0},
+    {"label": "Wall", "x": 4.565, "z": 0, "width": 1.49, "depth": 0.16, "height": 3.36, "bottom": 0},
+    {"label": "Lintel", "x": -4.11, "z": 0, "width": 2.04, "depth": 0.18, "height": 1.11, "bottom": 2.25},
+    {"label": "Lintel", "x": 3.28, "z": 0, "width": 1.1, "depth": 0.18, "height": 1.11, "bottom": 2.25}
+  ],
+  "routes": []
+}

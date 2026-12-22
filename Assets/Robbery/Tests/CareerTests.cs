@@ -36,7 +36,7 @@ namespace RobAndRepeat.Tests
                 Assert.AreEqual(0,grid.Value);
             }
             var pack=data.inventory.pack;
-            Assert.AreEqual(3,pack.Count);
+            Assert.AreEqual(5,pack.Count);
             Assert.AreEqual(5,pack.PickCount);
             Assert.AreEqual(5,pack.ItemAt(pack.ZipTieIndex).Quantity);
             Assert.AreEqual(1,data.inventory.stash.Count);
@@ -45,6 +45,21 @@ namespace RobAndRepeat.Tests
             Assert.IsNull(data.savedUtc);
             Assert.AreNotEqual(data.careerId,GameSaveData.NewCareer().careerId);
             Assert.IsFalse(File.Exists(Main));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TutorialChoiceAndProgressSurviveManualSave(bool enabled)
+        {
+            var data=GameSaveData.NewCareer();
+            data.tutorialEnabled=enabled;
+            data.lessons=Lesson.Move|Lesson.Pack;
+            Assert.IsTrue(saves.TrySave(data));
+            var saved=saves.Load(null);
+            Assert.AreEqual(enabled,saved.tutorialEnabled);
+            Assert.AreEqual(data.lessons,saved.lessons);
+            saved.lessons=(Lesson)(1<<29);
+            Assert.IsFalse(SaveValidator.Valid(saved));
         }
 
         [Test]
@@ -83,11 +98,29 @@ namespace RobAndRepeat.Tests
         public void EquipmentRoundTripsByDefinitionAndRejectsUnknownOrDuplicateWeapons()
         {
             var data=GameSaveData.NewCareer();
-            (data.slot1,data.slot2)=(data.slot2,data.slot1);
+            var gear=WeaponLoadout.Load(data);
+            var knife=data.slot1;
+            var pistol=data.slot2;
+            var magazine=data.equippedMagazine;
+            Assert.IsFalse(gear.Swap(data,1,1));
+            Assert.IsFalse(gear.Swap(data,1,3));
+            Assert.IsFalse(gear.Swap(data,2,0));
+            Assert.IsTrue(gear.Swap(data,1,2));
+            Assert.AreSame(pistol,data.slot1);
+            Assert.AreSame(knife,data.slot2);
+            Assert.AreSame(magazine,data.equippedMagazine);
+            Assert.AreEqual("R19 / Kitchen Knife / Fists",gear.Names);
             Assert.IsTrue(saves.TrySave(data));
             var restored=saves.Load(null);
             Assert.AreEqual(data.slot1.uuid,restored.slot1.uuid);
             Assert.AreEqual(data.slot1.definitionId,restored.slot1.definitionId);
+            Assert.AreEqual(knife.uuid,restored.slot2.uuid);
+            Assert.AreEqual(magazine.uuid,restored.equippedMagazine.uuid);
+            var loaded=WeaponLoadout.Load(restored);
+            Assert.AreEqual(1,loaded.Find(WeaponType.Pistol).Key);
+            Assert.AreEqual(2,loaded.Find(WeaponType.Knife).Key);
+            Assert.AreEqual(3,loaded.Find(WeaponType.Fists).Key);
+            Assert.AreEqual(1,WeaponLoadout.Load(GameSaveData.NewCareer()).Find(WeaponType.Knife).Key);
             restored.slot1.definitionId=restored.slot2.definitionId;
             Assert.IsFalse(SaveValidator.Valid(restored));
             restored.slot1.definitionId="unknown_weapon";
@@ -266,11 +299,137 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual("{}",File.ReadAllText(Main));
         }
 
+        [Test]
+        public void MagazineOwnershipSurvivesColdLoadAndRejectsDuplicateAndOverfilledRounds()
+        {
+            var data=GameSaveData.NewCareer();
+            var ammo=new PistolAmmo(data.inventory.pack,data.equippedMagazine);
+            ammo.Fire();
+            ammo.Reload();
+            data.equippedMagazine=ammo.Equipped;
+            Assert.IsTrue(saves.TrySave(data));
+            var loaded=new SaveManager(dir).Load(null);
+            Assert.AreEqual(JsonUtility.ToJson(data),JsonUtility.ToJson(loaded));
+            Assert.AreEqual(14,loaded.inventory.pack.ItemAt(3).Rounds);
+            loaded.equippedMagazine.extraIds.Add(Guid.NewGuid().ToString("D"));
+            Assert.IsFalse(SaveValidator.Valid(loaded));
+            loaded.equippedMagazine.PopId();
+            loaded.equippedMagazine.extraIds[0]=loaded.inventory.pack.ItemAt(3).extraIds[0];
+            Assert.IsFalse(SaveValidator.Valid(loaded));
+        }
+
+        [Test]
+        public void FormatOneGetsOneLoadedMagazineWithoutChangingGrid()
+        {
+            var data=GameSaveData.NewCareer();
+            data.inventory.pack.Discard(4);
+            data.inventory.pack.Discard(3);
+            data.gameVersion="legacy";
+            data.savedUtc=DateTime.UtcNow.ToString("O");
+            data.formatVersion=1;
+            var payload=JsonUtility.ToJson(data).Replace(",\"inserted\":["+JsonUtility.ToJson(data.equippedMagazine)+"]","");
+            StringAssert.DoesNotContain("inserted",payload);
+            var loaded=ReadLegacy(payload);
+            Assert.AreEqual(15,loaded.equippedMagazine.Rounds);
+            Assert.AreEqual(JsonUtility.ToJson(data.inventory),JsonUtility.ToJson(loaded.inventory));
+            Assert.IsTrue(SaveValidator.Valid(loaded));
+        }
+
+        [Test]
+        public void FormatTwoPreservesTheInsertedMagazineAndRounds()
+        {
+            var data=GameSaveData.NewCareer();
+            data.formatVersion=2;
+            data.gameVersion="legacy";
+            data.savedUtc=DateTime.UtcNow.ToString("O");
+            data.equippedMagazine.PopId();
+            var mag=JsonUtility.ToJson(data.equippedMagazine);
+            string payload=JsonUtility.ToJson(data).Replace("\"inserted\":["+mag+"]","\"equippedMagazine\":"+mag);
+            StringAssert.Contains("equippedMagazine",payload);
+            var loaded=ReadLegacy(payload);
+            Assert.AreEqual(mag,JsonUtility.ToJson(loaded.equippedMagazine));
+            Assert.IsTrue(SaveValidator.Valid(loaded));
+        }
+
+        GameSaveData ReadLegacy(string payload)
+        {
+            using var hash=System.Security.Cryptography.SHA256.Create();
+            var checksum=Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(payload)));
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Main,JsonUtility.ToJson(new LegacyEnvelope { payload=payload, checksum=checksum }));
+            return new SaveFileStore(dir).Load(out _);
+        }
+
+        [TestCase(JobOutcome.Died)]
+        [TestCase(JobOutcome.Busted)]
+        [TestCase(JobOutcome.Abandoned)]
+        public void LossClearsCarriedGearOnlyAndDoesNotMintAnEmptyMagazine(JobOutcome outcome)
+        {
+            var data=GameSaveData.NewCareer();
+            data.inventory.stash.Pack();
+            data.inventory.pack.Pack();
+            string stash=JsonUtility.ToJson(data.inventory.stash);
+            string knife=data.slot1.uuid, gun=data.slot2.uuid;
+            data.CompleteJob(outcome,data.inventory.pack,data.equippedMagazine);
+            Assert.IsTrue(saves.TrySave(data));
+            var loaded=new SaveManager(dir).Load(null);
+            Assert.AreEqual(knife,loaded.slot1.uuid);
+            Assert.AreEqual(gun,loaded.slot2.uuid);
+            Assert.AreEqual(stash,JsonUtility.ToJson(loaded.inventory.stash));
+            Assert.IsNull(loaded.equippedMagazine);
+            var pack=loaded.inventory.pack;
+            Assert.AreEqual(0,pack.Count);
+            var ammo=new PistolAmmo(pack,loaded.equippedMagazine,m=>loaded.equippedMagazine=m);
+            Assert.IsFalse(ammo.Fire());
+            Assert.IsFalse(ammo.CanReload);
+            pack.Receive(ItemInstance.LoadedMagazine());
+            Assert.IsTrue(ammo.Reload());
+            Assert.AreEqual(0,pack.Count);
+            Assert.AreEqual(15,loaded.equippedMagazine.Rounds);
+            Assert.IsTrue(SaveValidator.Valid(loaded));
+        }
+
+        [Test]
+        public void FenceRateAndCashStackSurviveManualSave()
+        {
+            var data=GameSaveData.NewCareer();
+            data.fenceRate=93;
+            var stash=data.inventory.stash;
+            stash.Discard(0);
+            stash.Pack();
+            stash.Pack();
+            stash.Receive(ItemInstance.Loot("Ruby",115));
+            var id=stash.ItemAt(0).cashIds[0];
+            Assert.IsTrue(saves.TrySave(data));
+            var loaded=new SaveManager(dir).Load(null);
+            Assert.AreEqual(93,new FenceMarket(loaded).Rate);
+            Assert.AreEqual(id,loaded.inventory.stash.ItemAt(0).cashIds[0]);
+            Assert.IsTrue(new FenceMarket(loaded).Sell(loaded));
+            Assert.IsTrue(saves.TrySave(loaded));
+            var restored=new SaveManager(dir).Load(null);
+            Assert.AreEqual(307,restored.inventory.stash.Value);
+            Assert.IsFalse(new FenceMarket(restored).Available);
+        }
+
+        [Test]
+        public void EmptyHandedEscapeKeepsExistingEquipment()
+        {
+            var data=GameSaveData.NewCareer();
+            string before=JsonUtility.ToJson(data);
+            data.CompleteJob(JobOutcome.Escaped,data.inventory.pack,data.equippedMagazine);
+            Assert.That(data.fenceRate,Is.InRange(70,130));
+            data.fenceRate=0;
+            Assert.AreEqual(before,JsonUtility.ToJson(data));
+        }
+
+        [Serializable] sealed class LegacyEnvelope { public string payload,checksum; }
+
         // An intentional schema change requires a migration decision and updated round-trip examples.
-        [TestCase(typeof(GameSaveData),"formatVersion careerId gameVersion savedUtc inventory garageDrops slot1 slot2 spareIssued")]
+        [TestCase(typeof(GameSaveData),"formatVersion careerId gameVersion savedUtc inventory garageDrops slot1 slot2 inserted spareIssued fenceRate tutorialEnabled lessons")]
         [TestCase(typeof(GarageInventory),"pack stash")]
         [TestCase(typeof(Backpack),"slots large items")]
-        [TestCase(typeof(ItemInstance),"uuid definitionId cashIds changeCount extraIds")]
+        [TestCase(typeof(ItemInstance),"uuid definitionId cashIds changeCount extraIds amount contents")]
+        [TestCase(typeof(ItemInstance.Entry),"kind value")]
         [TestCase(typeof(FloorItem),"item position rotation")]
         public void PersistentFieldsAreReviewed(Type type, string expected)
         {

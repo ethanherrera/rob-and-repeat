@@ -1,0 +1,97 @@
+{
+  "model": "Rooms/RoyaleHall",
+  "sizeType": "Corridor",
+  "width": 10.42,
+  "depth": 2,
+  "height": 3.36,
+  "front": 0,
+  "openings": [
+    {
+      "role": "private",
+      "edge": "front",
+      "x": -4.11,
+      "width": 2.0,
+      "locked": true,
+      "lock": "cylinder"
+    },
+    {
+      "role": "staff",
+      "edge": "front",
+      "x": 3.28,
+      "width": 1.08,
+      "locked": true,
+      "lock": "cylinder"
+    },
+    {
+      "role": "restroom",
+      "edge": "rear",
+      "x": -3.35,
+      "width": 1.08
+    },
+    {
+      "role": "janitor",
+      "edge": "rear",
+      "x": -0.01,
+      "width": 1.08
+    },
+    {
+      "role": "office",
+      "edge": "rear",
+      "x": 3.31,
+      "width": 0.98,
+      "locked": true,
+      "lock": "cylinder"
+    }
+  ],
+  "anchors": [
+    {
+      "role": "privatePatrol",
+      "x": -4.11,
+      "y": 0,
+      "z": 1
+    },
+    {
+      "role": "staffPatrol",
+      "x": 3.28,
+      "y": 0,
+      "z": 1
+    },
+    {
+      "role": "camera",
+      "x": 5.16,
+      "y": 2.81,
+      "z": 1
+    }
+  ],
+  "collisionParts": [],
+  "solids": [
+    {
+      "label": "Roof",
+      "x": 0.0,
+      "z": 1,
+      "width": 10.42,
+      "depth": 2,
+      "height": 0.14,
+      "bottom": 3.36
+    },
+    {
+      "label": "Hall end",
+      "x": -5.21,
+      "z": 1,
+      "width": 0.16,
+      "depth": 2,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "East wall",
+      "x": 5.26,
+      "z": 1,
+      "width": 0.16,
+      "depth": 2,
+      "height": 3.36,
+      "bottom": 0
+    }
+  ],
+  "routes": []
+}

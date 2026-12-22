@@ -7,24 +7,96 @@ namespace RobAndRepeat
     {
         public const string Lockpick = "lockpick", ZipTie = "zip_tie", Change = "cash_50";
         public const string Cash = "cash_100", Duffle = "duffle_small";
+        internal static bool IsTool(string id) => id is Lockpick or ZipTie;
+        public const string Magazine = "pistol_magazine", Bullet = "pistol_bullet";
         public const string Knife = "kitchen_knife", Pistol = "r19";
     }
 
+    public enum InventoryPrimary { None, DepositCash, LoadMagazine, Separate, CombineStacks }
+
+    // Computed from current contents, never serialized as part of a save.
+    public interface IInventoryItemControls
+    {
+        InventoryPrimary Primary { get; }
+        string PrimaryLabel { get; }
+        bool IsStackable { get; }
+        bool ShowCombineShortcut { get; }
+        bool CanSeparate { get; }
+        string SeparateLabel { get; }
+        bool CanRotate { get; }
+    }
+
     [Serializable]
-    public sealed class ItemInstance
+    public sealed class ItemInstance : IInventoryItemControls
     {
         public string uuid, definitionId;
-        // Full stacks precede $50 change in a duffle. Legacy saves contain only full stacks.
+        // Legacy compact duffles stored $100 stacks followed by $50 change.
         public int changeCount;
         public List<string> extraIds = new();
         public const int StackLimit = 10;
-        public int MaxQuantity => IsTool ? StackLimit : 1;
-        public int Quantity => 1+(extraIds?.Count ?? 0);
+        public const int MagazineSize = 15;
+        public bool IsMagazine => definitionId == ItemDefinition.Magazine;
+        public bool IsBullet => definitionId == ItemDefinition.Bullet;
+        public bool IsAmmo => IsMagazine || IsBullet;
+        public int Rounds => IsMagazine ? extraIds?.Count ?? 0 : IsBullet ? Quantity : 0;
+        public bool IsJewelry => Jewelry.Price(definitionId)>0;
+        public int amount;
+        [Serializable] public struct Entry { public string kind; public int value; }
+        public List<Entry> contents=new();
+        internal BagSpec Bag => BagCatalog.Get(definitionId);
+        internal bool IsBag => Bag!=null;
+        internal bool IsJewelBag => Bag?.jewelry==true;
+        internal int Capacity => Bag?.capacity ?? 0;
+        internal int Worth => Cash+JewelryValue;
+        public int JewelryValue => IsJewelBag ? Stored : IsJewelry ? (amount>0 ? amount : Jewelry.Price(definitionId))*Quantity : 0;
+        public int MaxQuantity => IsJewelry && amount==0 && Quantity>1 ? 20 : IsTool || IsBullet ? StackLimit : 1;
+        public const int CashLimit=200;
+        public bool IsStackable => IsCash || MaxQuantity>1;
+        public bool ShowCombineShortcut => IsStackable && Primary!=InventoryPrimary.CombineStacks;
+        public InventoryPrimary Primary => IsBullet ? InventoryPrimary.LoadMagazine :
+            !IsCash && IsStackable ? InventoryPrimary.CombineStacks :
+            IsCash || IsJewelry ? InventoryPrimary.DepositCash : CanSeparate ? InventoryPrimary.Separate : InventoryPrimary.None;
+        public string PrimaryLabel => Primary switch
+        {
+            InventoryPrimary.CombineStacks => "Combine stacks",
+            InventoryPrimary.LoadMagazine => "Move to magazine",
+            InventoryPrimary.DepositCash => IsJewelry ? "Move to jewelry bag" : "Move to duffle",
+            InventoryPrimary.Separate => SeparateLabel,
+            _ => null
+        };
+        public bool CanRotate => IsCash && !IsChange || IsBag && Bag.width!=Bag.height;
+        public bool CanSeparate => IsCash ? Cash>1 : IsMagazine ? Rounds>0 : IsBag ? Worth>0 : Quantity>1;
+        public string UnitName => IsJewelry ? Jewelry.Name(definitionId) : IsBullet ? "bullet" : IsLockpick ? "lockpick" : "zip tie";
+        public string SeparateLabel => IsCash ? "Split $"+(Cash/2) : IsMagazine ? "Withdraw 1 bullet" : IsBag ? "Withdraw $"+Withdrawal : "Separate 1 "+UnitName;
+        public string AmmoLabel => IsMagazine ? $"Pistol magazine ({Rounds}/15)" : $"Pistol bullets × {Quantity}";
+
+        internal static ItemInstance BulletStack()
+        {
+            var stack=Create(ItemDefinition.Bullet);
+            for (int i=1;i<StackLimit;i++) stack.extraIds.Add(Guid.NewGuid().ToString("D"));
+            return stack;
+        }
+
+        internal static ItemInstance LoadedMagazine()
+        {
+            var mag=Create(ItemDefinition.Magazine);
+            for (int i=0;i<MagazineSize;i++) mag.extraIds.Add(Guid.NewGuid().ToString("D"));
+            return mag;
+        }
+
+        internal string PopId()
+        {
+            if (extraIds.Count==0) return uuid;
+            string id=extraIds[^1];
+            extraIds.RemoveAt(extraIds.Count-1);
+            return id;
+        }
+        public int Quantity => IsMagazine ? 1 : 1+(extraIds?.Count ?? 0);
         public bool IsLockpick => definitionId==ItemDefinition.Lockpick;
-        public bool IsTool => IsZipTie || IsLockpick;
+        public bool IsTool => ItemDefinition.IsTool(definitionId);
         public string ToolName => IsLockpick ? "Lockpick" : "Zip tie";
         public string ToolLabel => Quantity==1 ? ToolName : ToolName+"s × "+Quantity;
-        internal bool CanMerge(ItemInstance other) => definitionId==other.definitionId && Quantity<MaxQuantity;
+        internal bool CanMerge(ItemInstance other) => IsCash ? other.IsCash && Cash<CashLimit : definitionId==other.definitionId && amount==other.amount && Quantity<MaxQuantity;
         // Returns true when the entire source stack moved. Otherwise its remainder stays in place.
         internal bool Merge(ItemInstance other)
         {
@@ -38,29 +110,116 @@ namespace RobAndRepeat
             extraIds.Add(other.uuid);
             return true;
         }
+        // Retain the original serialized key for all contained pickup IDs.
         public List<string> cashIds = new();
-        public bool IsDuffle => definitionId == ItemDefinition.Duffle;
+        public bool IsDuffle => Bag?.jewelry==false;
         public bool IsZipTie => definitionId == ItemDefinition.ZipTie;
         public bool IsChange => definitionId == ItemDefinition.Change;
         public bool IsCash => definitionId == ItemDefinition.Cash || IsChange;
-        public int Cash => IsDuffle ? cashIds.Count * Backpack.StackValue - changeCount * 50 :
-            IsChange ? 50 : definitionId == ItemDefinition.Cash ? Backpack.StackValue : 0;
-        public int Withdrawal => changeCount>0 ? 50 : Backpack.StackValue;
-
-        internal void Spend(int amount)
+        public int Cash => IsDuffle ? Stored : IsCash ? amount>0 ? amount : IsChange ? 50 : Backpack.StackValue : 0;
+        int Stored
         {
-            while (amount>0)
+            get
             {
-                int last=cashIds.Count-1;
-                if (changeCount>0) { changeCount--; cashIds.RemoveAt(last); amount-=50; }
-                else if (amount==50) { changeCount++; amount=0; }
-                else { cashIds.RemoveAt(last); amount-=Backpack.StackValue; }
+                if (contents==null || contents.Count==0) return cashIds.Count*100-changeCount*50;
+                int total=0;
+                foreach (var entry in contents) total+=entry.value;
+                return total;
             }
         }
-        internal int Free => Backpack.DuffleCapacity - Cash;
+        public int Withdrawal => cashIds.Count==0 ? 0 : IsDuffle ?
+            Math.Min(CashLimit,EntryAt(cashIds.Count-1).value) : EntryAt(cashIds.Count-1).value;
+        internal int Free => Capacity-Worth;
+        internal Entry EntryAt(int i)
+        {
+            if (contents!=null && contents.Count>0) return contents[i];
+            bool change=i>=cashIds.Count-changeCount;
+            return new Entry { kind=change ? ItemDefinition.Change : ItemDefinition.Cash, value=change ? 50 : 100 };
+        }
+        void ExpandLegacy()
+        {
+            contents??=new();
+            if (contents.Count!=0) return;
+            for (int i=0;i<cashIds.Count;i++)
+            {
+                bool change=i>=cashIds.Count-changeCount;
+                contents.Add(new Entry { kind=change ? ItemDefinition.Change : ItemDefinition.Cash, value=change ? 50 : 100 });
+            }
+            changeCount=0;
+        }
+        internal void StorePiece(ItemInstance piece)
+        {
+            ExpandLegacy();
+            cashIds.Add(piece.uuid);
+            contents.Add(new Entry { kind=piece.definitionId,value=piece.Worth-piece.Stored });
+            if (piece.cashIds.Count>0)
+            {
+                cashIds.AddRange(piece.cashIds);
+                contents.AddRange(piece.contents);
+            }
+        }
+        // A loose bundle stores its total in amount. Its root ID owns the
+        // difference after all the attached pickup IDs have been counted.
+        internal void AppendCash(ItemInstance piece)
+        {
+            int total=Cash+piece.Cash;
+            StorePiece(piece);
+            amount=total;
+        }
+
+        internal ItemInstance TakeCash(int dollars)
+        {
+            if (!IsCash || dollars<=0 || dollars>=Cash) throw new ArgumentOutOfRangeException();
+            ItemInstance result=null;
+            while (dollars>0)
+            {
+                int last=cashIds.Count-1;
+                int value=last<0 ? Cash : contents[last].value;
+                int take=Math.Min(dollars,value);
+                string id=null;
+                if (last>=0 && take==value) { id=cashIds[last]; RemoveLast(); }
+                else if (last>=0) contents[last]=new Entry { kind=contents[last].kind,value=value-take };
+                var part=Loot(ItemDefinition.Cash,take,id);
+                if (result==null) result=part;
+                else result.AppendCash(part);
+                amount=Cash-take;
+                dollars-=take;
+            }
+            return result;
+        }
+
+        internal void RemoveLast()
+        {
+            ExpandLegacy();
+            contents.RemoveAt(contents.Count-1);
+            cashIds.RemoveAt(cashIds.Count-1);
+        }
+        internal void Spend(int payment)
+        {
+            if (!IsDuffle || payment<0 || payment>Cash) throw new InvalidOperationException();
+            ExpandLegacy();
+            while (payment>0)
+            {
+                var last=contents[^1];
+                if (payment>=last.value) { payment-=last.value; RemoveLast(); }
+                else
+                {
+                    contents[^1]=new Entry { kind=ItemDefinition.Change,value=last.value-payment };
+                    return;
+                }
+            }
+        }
+
+        internal static ItemInstance Loot(string definition,int value,string id=null)
+        {
+            if (value<=0) throw new ArgumentOutOfRangeException(nameof(value));
+            var item=Create(definition,id);
+            item.amount=value;
+            return item;
+        }
 
         internal static ItemInstance Create(string definition, string id = null) =>
-            new() { uuid = id ?? Guid.NewGuid().ToString("D"), definitionId = definition };
+            new() { uuid = id ?? Guid.NewGuid().ToString("D"), definitionId = definition, amount=Jewelry.Price(definition) };
 
         internal static ItemInstance Duffle(int amount)
         {
@@ -75,12 +234,31 @@ namespace RobAndRepeat
         internal bool Valid(HashSet<Guid> seen, string required = null)
         {
             if (!Unique(uuid,seen) || cashIds == null) return false;
+            if (amount<0 || amount>1000000 || (amount!=0 && !IsCash && !IsJewelry)) return false;
+            if (contents is {Count:>0})
+            {
+                if ((!IsBag && !IsCash) || contents.Count!=cashIds.Count || changeCount!=0) return false;
+                int remaining=IsCash ? amount-1 : Capacity;
+                foreach (var entry in contents)
+                {
+                    if (entry.value<1 || entry.value>remaining) return false;
+                    if (IsJewelBag ? Jewelry.Price(entry.kind)==0 : entry.kind is not (ItemDefinition.Cash or ItemDefinition.Change)) return false;
+                    remaining-=entry.value;
+                }
+            }
+            else if (cashIds.Count>0 && definitionId!=ItemDefinition.Duffle) return false;
+            if (IsMagazine && (extraIds==null || Rounds>MagazineSize)) return false;
             if (Quantity>MaxQuantity) return false;
             if (extraIds!=null) foreach (string id in extraIds) if (!Unique(id,seen)) return false;
             if (changeCount<0 || changeCount>cashIds.Count || (!IsDuffle && changeCount!=0)) return false;
             if (required != null) return definitionId == required && cashIds.Count == 0;
-            if (!IsDuffle) return (IsCash || IsTool) && cashIds.Count == 0;
-            if (cashIds.Count > 20 || Cash > Backpack.DuffleCapacity) return false;
+            if (IsCash)
+            {
+                foreach (string id in cashIds) if (!Unique(id,seen)) return false;
+                return Cash<=CashLimit;
+            }
+            if (!IsBag) return (IsTool || IsAmmo || IsJewelry) && cashIds.Count == 0;
+            if (cashIds.Count > Capacity || Worth > Capacity) return false;
             foreach (string id in cashIds) if (!Unique(id,seen)) return false;
             return true;
         }

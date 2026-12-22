@@ -33,8 +33,29 @@ namespace RobAndRepeat
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) || hit.collider==witness.Body;
         }
 
-        readonly Vector2[] markers=new Vector2[5];
+        readonly Vector2[] markers=new Vector2[6+PoliceDispatch.MaxSquadSize];
         int markerCount;
+
+        void DrawConversation(float scale)
+        {
+            var speaker=store.Speaker;
+            if (speaker==null || !HeadVisible(speaker)) return;
+            var mouth=speaker.Mouth;
+            var pixel=view.WorldToScreenPoint(mouth);
+            if (pixel.z<.4f || pixel.z>11) return;
+            float side=Vector3.Dot(view.transform.right,store.Listener.Pivot.position-mouth)<0 ? -1 : 1;
+            var point=new Vector3(pixel.x-Screen.width*.5f,Screen.height*.5f-pixel.y)/scale;
+            var prior=GUI.matrix;
+            float size=Mathf.Clamp(5/pixel.z,.65f,1.25f);
+            for(int i=-1;i<=1;i++)
+            {
+                float length=(i==0 ? 11 : 7)+2*Mathf.Sin(Time.time*14+i);
+                GUI.matrix=prior*Matrix4x4.TRS(point,Quaternion.Euler(0,0,i*28),new Vector3(side*size,size,1));
+                Panel(6,-2.5f,length+2,5,Ink,2);
+                Panel(7,-1.5f,length,3,Paper,1.5f);
+            }
+            GUI.matrix=prior;
+        }
 
         void DrawAwareness(float scale,Store.Witness witness,int index)
         {

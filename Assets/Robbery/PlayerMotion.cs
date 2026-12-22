@@ -9,16 +9,17 @@ namespace RobAndRepeat
 
         internal void ResetStride() => progress = 0;
 
-        internal void Advance(Transform feet, Vector3 movement, float stepLength, bool sprint = false)
+        internal bool Advance(Transform feet, Vector3 movement, float stepLength, bool sprint = false)
         {
             movement.y = 0;
             float distance = movement.magnitude;
-            if (distance < .0001f) return;
+            if (distance < .0001f) return false;
             progress += distance / stepLength;
-            if (progress < 1f) return;
+            if (progress < 1f) return false;
             progress %= 1f;
-            if (!source) source = SpatialSound.Attach(feet.gameObject, "Audio/Footstep");
-            if (source.clip) source.PlayOneShot(source.clip, sprint ? .11f : .1f);
+            if (!source) source = SpatialSound.Attach(feet.gameObject, Cue.Footstep);
+            if (source.clip) source.PlayOneShot(source.clip, sprint ? 1.1f : 1f);
+            return true;
         }
     }
 
@@ -63,11 +64,15 @@ namespace RobAndRepeat
             {
                 jumped = false;
                 steps.ResetStride();
-                if (!landing) landing = SpatialSound.Attach(player.gameObject, "Audio/JumpLanding");
-                if (landing.clip) landing.PlayOneShot(landing.clip, .8f);
+                if (actor) actor.MovementSound(Store.SoundEvent.Landing);
+                if (!landing) landing = SpatialSound.Attach(player.gameObject, Cue.JumpLanding);
+                if (landing.clip) landing.PlayOneShot(landing.clip);
             }
             else if (!crouched && grounded && player.isGrounded && horizontal.sqrMagnitude > 0)
-                steps.Advance(player.transform, player.transform.position - before, sprinting ? 1.55f : 1.2f, sprinting);
+            {
+                bool stepped=steps.Advance(player.transform, player.transform.position - before, sprinting ? 1.55f : 1.2f, sprinting);
+                if (stepped && sprinting && actor) actor.MovementSound(Store.SoundEvent.Sprint);
+            }
             if ((hits & CollisionFlags.Above) != 0 && verticalSpeed > 0) verticalSpeed = 0;
             if ((hits & CollisionFlags.Below) != 0 && verticalSpeed < 0) verticalSpeed = -2f;
         }

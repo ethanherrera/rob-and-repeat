@@ -25,16 +25,21 @@ namespace RobAndRepeat
         public sealed class Item
         {
             public readonly WeaponType Type;
-            public readonly int Key;
-            public readonly string Binding, Name, Label, FullLabel, Model;
+            public int Key { get; private set; }
+            public string Binding { get; private set; }
+            public readonly string Name, Label, FullLabel, Model;
+            internal void Bind(int key)
+            {
+                Key=key;
+                Binding=key.ToString();
+            }
             public readonly Texture2D Icon;
             public readonly int Width;
 
             internal Item(WeaponType type,int key,string name,string fullName,string model,Texture2D icon,int width)
             {
                 Type=type;
-                Key=key;
-                Binding=key.ToString();
+                Bind(key);
                 Name=name;
                 Label=name.ToUpperInvariant();
                 FullLabel=string.IsNullOrWhiteSpace(fullName) ? Label : fullName.ToUpperInvariant();
@@ -47,7 +52,20 @@ namespace RobAndRepeat
         readonly List<Item> items = new();
         public IReadOnlyList<Item> Items => items;
         public string Bindings { get; }
-        public string Names { get; }
+        public string Names { get; private set; }
+
+        // Swap bindings without rebuilding the hand rigs or changing the weapon in hand.
+        internal bool Swap(GameSaveData career,int from,int to)
+        {
+            if (career==null || from==to || from is <1 or >2 || to is <1 or >2 ||
+                items.Count!=3 || items[0].Key!=1 || items[1].Key!=2) return false;
+            (career.slot1,career.slot2)=(career.slot2,career.slot1);
+            (items[0],items[1])=(items[1],items[0]);
+            items[0].Bind(1);
+            items[1].Bind(2);
+            Names=string.Join(" / ",items.ConvertAll(i=>i.Name));
+            return true;
+        }
         public Item Find(WeaponType type) => items.Find(item=>item.Type==type);
         static Config Catalog => JsonUtility.FromJson<Config>(Resources.Load<TextAsset>("WeaponLoadout").text);
 
@@ -69,6 +87,8 @@ namespace RobAndRepeat
                 first.Valid(seen,a.id) && second.Valid(seen,b.id);
         }
 
+        internal static string PistolModel => Array.Find(Catalog.weapons,e=>e.id==ItemDefinition.Pistol).model;
+
         internal static WeaponLoadout Load(GameSaveData career=null) => new(Catalog,career);
 
         public WeaponLoadout(string json) : this(JsonUtility.FromJson<Config>(json),null) { }
@@ -76,13 +96,16 @@ namespace RobAndRepeat
         WeaponLoadout(Config catalog,GameSaveData career)
         {
             var ids=career==null ? catalog.starter : new[]{career.slot1.definitionId,career.slot2.definitionId};
-            var entries=ids==null ? catalog.weapons :
+            var entries=ids==null ? catalog.weapons ?? Array.Empty<Entry>() :
                 Array.ConvertAll(ids,id=>Array.Find(catalog.weapons,e=>e.id==id));
             // One mount per supported rig. The third binding always puts both away.
-            foreach (var entry in entries ?? Array.Empty<Entry>())
+            for (int i=0;i<entries.Length;i++)
             {
+                var entry=entries[i];
                 if (entry!=null && entry.key==0) continue;
-                if (entry==null || entry.key is <1 or >2 || items.Exists(i=>i.Key==entry.key) ||
+                // Catalog keys seed the default UI. A career owns its numbered slots.
+                int key=career==null ? entry?.key ?? 0 : i+1;
+                if (entry==null || entry.key is <1 or >2 || items.Exists(item=>item.Key==key) ||
                     !Enum.TryParse<WeaponType>(entry.type,out var type) ||
                     type is not (WeaponType.Knife or WeaponType.Pistol) || Find(type)!=null ||
                     string.IsNullOrWhiteSpace(entry.name) || string.IsNullOrWhiteSpace(entry.model) ||
@@ -91,7 +114,7 @@ namespace RobAndRepeat
                 var icon=Resources.Load<Texture2D>(entry.icon);
                 var model=Resources.Load<GameObject>(entry.model);
                 if (!icon || !model) throw new ArgumentException("Missing weapon art for "+entry.name);
-                items.Add(new Item(type,entry.key,entry.name,entry.fullName,entry.model,icon,
+                items.Add(new Item(type,key,entry.name,entry.fullName,entry.model,icon,
                     entry.width>0 ? Mathf.Min(97,entry.width) : 80));
             }
             items.Sort((a,b)=>a.Key.CompareTo(b.Key));

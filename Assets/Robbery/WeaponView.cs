@@ -5,6 +5,8 @@ using UnityEngine.Rendering;
 namespace RobAndRepeat
 {
     // A camera-relative display model. The glove is the common origin for both slots.
+    // Resolve melee contact before the robbery controller evaluates arrest in LateUpdate.
+    [DefaultExecutionOrder(-10)]
     public sealed class WeaponView : MonoBehaviour
     {
         [SerializeField] Vector3 gripPosition = new(.19f, -.143f, .32f);
@@ -36,8 +38,10 @@ namespace RobAndRepeat
         float switchTime;
         bool switching;
         public bool Unarmed => selected == WeaponType.Fists;
+        internal PistolAmmo Ammo { get; set; }
         public bool PistolInHand => equipped == WeaponType.Pistol;
-        public bool HasGunEquipped => !switching && PistolInHand;
+        internal WeaponType ThreatWeapon => switching ? WeaponType.Fists : equipped;
+        public bool HasGunEquipped => ThreatWeapon==WeaponType.Pistol;
         Vector3 fromPosition;
         Quaternion fromRotation;
         static readonly Quaternion GunInHand = Quaternion.LookRotation(Vector3.back, Vector3.left);
@@ -53,21 +57,15 @@ namespace RobAndRepeat
         static readonly Vector3 Wrist = new(.062f, -.015f, .022f);
         static readonly Vector3 SleeveAxis = new(.158f, -.061f, .012f);
 
-        readonly List<AudioSource> shotSounds = new();
-        AudioSource switchSound, reloadSound;
-        AudioClip knifeSwitch, pistolSwitch, knifeMiss;
-        AudioClip pistolShot;
-        AudioClip casingDrop;
+        AudioSource switchSound, reloadSound, dryFire;
+        float stride, sway;
+        internal float GroundSpeed { get; set; }
 
         void OnEnable()
         {
-            if (!reloadSound) reloadSound = SpatialSound.Attach(gameObject, "Audio/PistolReload");
+            if (!dryFire) dryFire=SpatialSound.Attach(gameObject,Cue.PistolDryFire);
+            if (!reloadSound) reloadSound = SpatialSound.Attach(gameObject, Cue.PistolReload);
             if (!switchSound) switchSound = SpatialSound.Attach(gameObject);
-            if (!knifeMiss) knifeMiss = Resources.Load<AudioClip>("Audio/KnifeMiss");
-            if (!knifeSwitch) knifeSwitch = Resources.Load<AudioClip>("Audio/KnifeSwitch");
-            if (!pistolSwitch) pistolSwitch = Resources.Load<AudioClip>("Audio/PistolSwitch");
-            if (!casingDrop) casingDrop = Resources.Load<AudioClip>("Audio/CasingDrop");
-            if (!pistolShot) pistolShot = Resources.Load<AudioClip>("Audio/PistolShot");
 
             // A Play Mode script reload can leave an older model hierarchy alive.
             if (Loadout == null || modelVersion != CurrentModel || knife == null)
@@ -202,8 +200,9 @@ namespace RobAndRepeat
             switching = true;
             switchSound.Stop();
             if (Unarmed) return;
-            switchSound.clip = next == WeaponType.Pistol ? pistolSwitch : knifeSwitch;
-            if (switchSound.clip) switchSound.Play();
+            var cue = CombatSounds.Equip(next);
+            var clip = cue.Clip();
+            if (clip) switchSound.PlayOneShot(clip, cue.Gain());
         }
 
         void Equip()
@@ -217,7 +216,7 @@ namespace RobAndRepeat
 
         public void Reload()
         {
-            if (switching || firing || reloading || equipped != WeaponType.Pistol) return;
+            if (switching || firing || reloading || equipped != WeaponType.Pistol || Ammo?.CanReload!=true) return;
             reloadTime = 0;
             reloading = true;
             if (reloadSound.clip) reloadSound.Play();
@@ -234,6 +233,7 @@ namespace RobAndRepeat
         void EndReload(bool interrupted = true)
         {
             if (interrupted) reloadSound.Stop();
+            else if (reloading) Ammo.Reload();
             if (reloading) SampleMagazine(0);
             reloading = false;
             if (magazine) magazine.gameObject.SetActive(false);
@@ -284,46 +284,41 @@ namespace RobAndRepeat
             SetFireEffects(false);
         }
 
-        // Keep each tail at its original position even when the player turns or moves.
-        void PlayAt(AudioClip clip, Vector3 position, float volume)
-        {
-            var source = shotSounds.Find(sound => sound && !sound.isPlaying);
-            if (!source)
-            {
-                source = SpatialSound.Attach(new GameObject("Weapon sound"));
-                shotSounds.Add(source);
-            }
-            source.transform.position = position;
-            source.PlayOneShot(clip, volume);
-        }
-
         System.Collections.IEnumerator PlayCasingDrop(Vector3 ejection)
         {
             // CasingFX is camera-relative. Approximate its landing on the shop floor.
             var landing = ejection + transform.parent.right * .65f;
             landing.y = 0f;
             yield return new WaitForSeconds(Mathf.Sqrt(2f * Mathf.Max(0f, ejection.y) / 9.81f));
-            PlayAt(casingDrop, landing, .45f);
+            SpatialSound.PlayAt(Cue.CasingDrop, landing);
         }
 
-        public void PlayKnifeMiss()
+        public void PlayKnifeMiss(StrikeKind strike)
         {
             var eye = transform.parent.position;
-            if (knifeMiss) PlayAt(knifeMiss, eye + (transform.position - eye) / ViewScale, .9f);
+            SpatialSound.PlayAt(CombatSounds.Impact(strike, Contact.Miss), eye + (transform.position - eye) / ViewScale);
         }
 
         public bool TryFire()
         {
             if (equipped != WeaponType.Pistol || switching || reloading || Time.time < nextShot) return false;
+            if (Ammo?.Fire()!=true) return false;
             nextShot = Time.time + ShotInterval;
             firing = true;
             SetFireEffects(true);
             // Undo the first-person model compression around the camera.
             var eye = transform.parent.position;
-            if (pistolShot) PlayAt(pistolShot, eye + (flash.transform.position - eye) / ViewScale, 1f);
-            if (casingDrop) StartCoroutine(PlayCasingDrop(eye + (transform.position - eye) / ViewScale));
+            SpatialSound.PlayAt(Cue.PistolShot, eye + (flash.transform.position - eye) / ViewScale);
+            StartCoroutine(PlayCasingDrop(eye + (transform.position - eye) / ViewScale));
             Impact?.Invoke(StrikeKind.Bullet);
             return true;
+        }
+
+        internal void InterruptAttack()
+        {
+            if (firing) EndFire();
+            if (reloading) EndReload();
+            Begin(Motion.Idle);
         }
 
         public bool Attack(bool stab)
@@ -335,7 +330,11 @@ namespace RobAndRepeat
                 switching = false;
             }
             if (equipped == WeaponType.Pistol)
+            {
+                // Only a new trigger press clicks. Held fire calls TryFire directly.
+                if (!stab && !reloading && Ammo?.Loaded==0 && dryFire.clip) dryFire.Play();
                 return !stab && TryFire();
+            }
 
             Motion next = stab ? Motion.Stab : nextBackhand ? Motion.Backhand : Motion.Forehand;
             if (motion == Motion.Idle) Begin(next);
@@ -398,6 +397,13 @@ namespace RobAndRepeat
                 }
                 position = GunPosition;
                 rotation = GunPose;
+                // Model-only sway. Movement never displaces the center ray.
+                float pace=Mathf.Clamp01(GroundSpeed/PlayerMotion.SprintSpeed);
+                sway=Mathf.MoveTowards(sway,switching || reloading ? 0 : pace,Time.deltaTime*5);
+                stride=(stride+Time.deltaTime*pace*10f)%(Mathf.PI*2);
+                float lateral=sway*Mathf.Sin(stride);
+                position+=new Vector3(.009f*lateral,.005f*sway*Mathf.Sin(2*stride),0);
+                rotation=Quaternion.Euler(0,.45f*lateral,-1.25f*lateral)*rotation;
             }
             if (reloading) ReloadPose(ref position, ref rotation);
             if (switching) SwitchPose(ref position, ref rotation);

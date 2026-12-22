@@ -6,8 +6,11 @@ namespace RobAndRepeat
     [RequireComponent(typeof(Animator))]
     public sealed class CashierReactions : MonoBehaviour
     {
+        [SerializeField] bool jewelryWorker;
+        [SerializeField] bool femaleVoice;
+        internal bool JewelryWorker => jewelryWorker;
         Animator actor;
-        AudioSource hitGrunt, gasp, suspicion;
+        internal ActorSounds Voice { get; private set; }
         int remaining;
         bool holding, opening, arming, hiding;
         public bool IsPanicked { get; private set; }
@@ -18,9 +21,7 @@ namespace RobAndRepeat
         {
             actor = GetComponent<Animator>();
             var head = transform.Find("Torso/Head").gameObject;
-            hitGrunt = SpatialSound.Attach(head, "Audio/HitGrunt");
-            gasp = SpatialSound.Attach(head, "Audio/NpcGasp");
-            suspicion = SpatialSound.Attach(head, "Audio/NpcSuspicion");
+            Voice = new ActorSounds(head, femaleVoice);
             CarryPoint = transform.Find("Torso/HandR/CarryPoint");
             if (!CarryPoint)
                 foreach (var part in GetComponentsInChildren<Transform>())
@@ -40,7 +41,7 @@ namespace RobAndRepeat
             actor.CrossFadeInFixedTime("Base Layer." + state, fade, 0, 0f);
         }
 
-        public bool CanCompliment => !IsPanicked && !actor.IsInTransition(0) &&
+        public bool CanCompliment => !jewelryWorker && !IsPanicked && !actor.IsInTransition(0) &&
             actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Idle");
 
         public void Talk()
@@ -49,25 +50,11 @@ namespace RobAndRepeat
             actor.CrossFadeInFixedTime("Base Layer.Happy", .12f, 0, 0f);
         }
 
-        public void PlaySuspicion()
-        {
-            if (suspicion.clip && !suspicion.isPlaying) suspicion.Play();
-        }
-
         public void Threaten(bool direct = false, bool replay = false)
         {
             if (!IsPanicked || replay) PlayReaction("Gasp", .08f);
             else if (!direct) return;
-            suspicion.Stop();
-            if (gasp.clip) gasp.Play();
-        }
-
-        public void PlayHitGrunt()
-        {
-            suspicion.Stop();
-            if (!hitGrunt.clip) return;
-            hitGrunt.Stop();
-            hitGrunt.Play();
+            Voice.Gasp();
         }
 
         public void Attacked() => Threaten();
@@ -105,6 +92,14 @@ namespace RobAndRepeat
             }
         }
 
+        internal void Settle()
+        {
+            if (hiding || Recovering || opening || holding || arming) return;
+            IsPanicked=false;
+            actor.speed=1;
+            ShopWalk(false);
+        }
+
         public void ShopWalk(bool moving)
         {
             if (IsPanicked) return;
@@ -115,15 +110,24 @@ namespace RobAndRepeat
 
         public void SetFleeing(bool running) => actor.speed=running?1.85f:1f;
 
+        internal void EndRetreat() => PlayReaction("Panic");
         public void Walk() => PlayReaction("Walk");
 
         public void Comply(int count)
         {
-            if (hiding || count < 1 || remaining > 0) return;
+            if (jewelryWorker || hiding || count < 1 || remaining > 0) return;
             PlayReaction("OpenRegister");
             opening = true;
             remaining = count;
             actor.SetBool("Finished", false);
+        }
+
+        internal void ResumeCash(int count)
+        {
+            if (count<=0) return;
+            PlayReaction("TransferLeft",.06f);
+            remaining=count;
+            actor.SetBool("Finished",false);
         }
 
         public void Refuse()
@@ -133,7 +137,7 @@ namespace RobAndRepeat
 
         public void PressAlarm()
         {
-            if (hiding) return;
+            if (jewelryWorker || hiding) return;
             PlayReaction("Alarm");
             arming = true;
         }

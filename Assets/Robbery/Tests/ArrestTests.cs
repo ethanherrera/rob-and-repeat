@@ -37,17 +37,41 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void LosingOneOfficerSlowsProgressAndLosingBothClearsIt()
+        public void LeavingRangeRemovesOnlyThatCopsProgress()
         {
             var meter=new ArrestMeter();
-            meter.Advance(2,.5f);
+            meter.Advance(new[]{true,true},.5f);
             Assert.AreEqual(.375f,meter.Progress);
-            meter.Advance(1,.5f);
-            Assert.AreEqual(.625f,meter.Progress);
-            meter.Advance(0,0);
-            Assert.AreEqual(.625f,meter.Progress);
-            meter.Advance(0,.01f);
-            Assert.AreEqual(0,meter.Progress);
+            meter.Advance(new[]{true,false},.5f);
+            Assert.AreEqual(.4375f,meter.Progress);
+            meter.Advance(new[]{false,false},0);
+            Assert.AreEqual(.4375f,meter.Progress);
+            meter.Advance(new[]{false,false},.01f);
+            Assert.Zero(meter.Progress);
+        }
+
+        [Test]
+        public void InterruptPreservesUnequalContributionsAndAllowsImmediateRebuild()
+        {
+            var meter=new ArrestMeter();
+            meter.Advance(new[]{true,false},.2f);
+            meter.Advance(new[]{true,true},.8f);
+            Assert.AreEqual(.7f,meter.Progress,.0001f);
+            meter.Interrupt(0);
+            Assert.AreEqual(.3f,meter.Progress,.0001f);
+            meter.Advance(new[]{true,true},.4f);
+            meter.Interrupt(1);
+            Assert.AreEqual(.15f,meter.Progress,.0001f);
+        }
+
+        [Test]
+        public void LastMomentHitPreventsBusted()
+        {
+            var meter=new ArrestMeter();
+            meter.Advance(new[]{false,true},1.995f);
+            meter.Interrupt(1);
+            meter.Advance(new[]{false,true},.016f);
+            Assert.AreEqual(.008f,meter.Progress,.0001f);
         }
 
         [TestCase(1,2f)]
@@ -55,11 +79,12 @@ namespace RobAndRepeat.Tests
         public void ArrestFinishesOnceAndStaysFinal(int officers,float seconds)
         {
             var meter=new ArrestMeter();
-            meter.Advance(officers,seconds-.01f);
+            meter.Advance(new[]{true,officers==2},seconds-.01f);
             Assert.IsFalse(meter.Busted);
-            meter.Advance(officers,.011f);
+            meter.Advance(new[]{true,officers==2},.011f);
             Assert.IsTrue(meter.Busted);
-            meter.Advance(0,1);
+            meter.Interrupt(0);
+            meter.Advance(new[]{false,false},1);
             Assert.IsTrue(meter.Busted);
         }
     }

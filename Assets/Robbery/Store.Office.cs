@@ -4,9 +4,9 @@ namespace RobAndRepeat
 {
     public sealed partial class Store
     {
-        public enum OfficeTarget { None, OpenDoor, CloseDoor, OpenSafe, CloseSafe, Cash, PickDoor, PickSafe }
+        public enum OfficeTarget { None, OpenDoor, CloseDoor, OpenSafe, CloseSafe, Cash, PickDoor, PickSafe, Jewelry, Glass, GlassPanel }
         LockPuzzle doorLock, safeLock;
-        internal LockPuzzle Puzzle(OfficeTarget target) => target==OfficeTarget.PickSafe ? safeLock : doorLock;
+        internal LockPuzzle Puzzle(OfficeTarget target) => target==OfficeTarget.PickSafe ? safeLock : focusedDoorLock ?? doorLock;
         BoxCollider staffDoor, safeDoor, safeCash;
         Transform[] safeBundles;
         int safeRemaining;
@@ -14,37 +14,41 @@ namespace RobAndRepeat
         AudioSource staffDoorSound, safeDoorSound;
         public bool SafeEmpty => safeRemaining == 0;
 
+        static void SetDoor(ref bool state, bool open, AudioSource sound)
+        {
+            if (state == open) return;
+            state = open;
+            if (!sound.clip) return;
+            sound.Stop();
+            sound.Play();
+        }
+
+        BoxCollider OfficeBlock(string name,float x,float y,float z,float w,float h,float d) =>
+            Block(name,x+OfficeOffset.x,y,z+OfficeOffset.z,w,h,d);
+
         void BuildOffice()
         {
             doorLock=LockPuzzle.Roll();
             safeLock=LockPuzzle.Roll();
-            var room = Instantiate(Resources.Load<GameObject>("BackOffice"), root, false).transform;
-            room.position = new Vector3(4.08f,0,4.9f);
+            var room = PlaceRoom(officeRoom,officeOrigin,restricted:true);
+            if (Royale) BuildGlassPanel(room);
             var safe = Instantiate(Resources.Load<GameObject>("SafeSmall"), room, false).transform;
-            safe.position = new Vector3(5.1f,.45f,7.98f);
-            foreach (string part in new[]{"LeftWall","RightWall","BackWall","Desk","SwivelChair",
-                "FilingCabinet","StockRack","Radiator","WallShelves","CCTVMonitor","WindowBlinds","SafeStand"})
-                room.Find(part).gameObject.AddComponent<BoxCollider>();
-
-            Block("Office ceiling",4.08f,3.35f,6.7f,3.8f,.1f,3.6f);
-            Block("Back left",-.705f,1.65f,4.85f,8.59f,3.3f,.1f);
-            Block("Back right",5.275f,1.65f,4.85f,1.41f,3.3f,.1f);
-            Block("Lintel",4.08f,2.77f,4.85f,1,1.06f,.1f);
-            staffDoor = Hinged(room.Find("StaffDoor"),4.08f,1.13f,4.86f,.976f,2.22f,.08f);
-            staffDoorSound = SpatialSound.Attach(staffDoor.gameObject, "Audio/OfficeDoorOpen");
+            safe.position = officeOrigin+officeRoom.Point("SafeSmall");
+            staffDoor = Royale ? Leaf(room,"OFFICELeaf",6.1f,7.2f,.98f) : Hinged(room.Find("StaffDoor"),4.08f,1.13f,4.86f,.976f,2.22f,.08f);
+            staffDoorSound = SpatialSound.Attach(staffDoor.gameObject, Cue.OfficeDoorOpen);
             safeDoor = Hinged(safe.Find("Door"),5.12f,.764f,7.69f,.60f,.512f,.133f);
-            safeDoorSound = SpatialSound.Attach(safeDoor.gameObject, "Audio/SafeDoorOpen");
-            Block("Safe back",5.1f,.764f,8.212f,.62f,.572f,.066f);
+            safeDoorSound = SpatialSound.Attach(safeDoor.gameObject, Cue.SafeDoorOpen);
+            OfficeBlock("Safe back",5.1f,.764f,8.212f,.62f,.572f,.066f);
             foreach (int side in new[]{-1,1})
             {
-                Block("Safe side",5.1f+side*.28f,.764f,7.96f,.06f,.572f,.49f);
-                Block("Safe panel",5.1f,.764f+side*.253f,7.96f,.62f,.066f,.49f);
+                OfficeBlock("Safe side",5.1f+side*.28f,.764f,7.96f,.06f,.572f,.49f);
+                OfficeBlock("Safe panel",5.1f,.764f+side*.253f,7.96f,.62f,.066f,.49f);
             }
-            safeCash = Block("Safe cash",5.1f,.685f,7.91f,.37f,.276f,.22f);
+            safeCash = OfficeBlock("Safe cash",5.1f,.685f,7.91f,.37f,.276f,.22f);
             safeCash.isTrigger = true;
             var lamp = new GameObject("Office light").AddComponent<Light>();
             lamp.transform.SetParent(room,false);
-            lamp.transform.position = new Vector3(4.08f,2.9f,6.65f);
+            lamp.transform.position = OfficeOffset + new Vector3(4.08f,2.9f,6.65f);
             lamp.type = LightType.Point;
             lamp.range = 5;
             lamp.intensity = 5;
@@ -52,19 +56,19 @@ namespace RobAndRepeat
 
         void FillSafe()
         {
-            safeBundles = new Transform[bundles.Length];
+            safeBundles = new Transform[Budget.safe.count];
             safeRemaining = safeBundles.Length;
             for (int i=0; i<safeRemaining; i++)
             {
                 var stack = Instantiate(bundles[i], root, true);
-                stack.position = new Vector3(5.1f + (i%2 == 0 ? -.095f : .095f),.582f+.069f*(i/2),7.91f);
+                stack.position = OfficeOffset + new Vector3(5.1f + (i%2 == 0 ? -.095f : .095f),.582f+.069f*(i/2),7.91f);
                 safeBundles[i] = stack;
             }
         }
 
         BoxCollider Hinged(Transform hinge,float x,float y,float z,float w,float h,float d)
         {
-            var box = Block(hinge.name+" collision",x,y,z,w,h,d);
+            var box = OfficeBlock(hinge.name+" collision",x,y,z,w,h,d);
             // Preserve the imported mesh axis conversion underneath a world-up pivot.
             var pivot = new GameObject(hinge.name+" pivot").transform;
             pivot.SetParent(root,false);
@@ -88,20 +92,45 @@ namespace RobAndRepeat
             Physics.SyncTransforms();
         }
 
-        public OfficeTarget UpdateOffice(Ray ray, bool pressed, float dt, CharacterController player)
+        public OfficeTarget UpdateOffice(Ray ray, bool pressed, float dt, CharacterController player, bool dangerPressed=false)
         {
+            TargetTray=null;
+            if (Royale) CloseStaffPassages();
+            focusedDoorLock=null;
+            foreach (var leaf in doors) Swing(leaf.Box,leaf.Open ? leaf.Angle : 0,dt,player);
             Swing(staffDoor,staffOpen ? -90 : 0,dt,player);
             Swing(safeDoor,safeOpen ? -105 : 0,dt,player);
             if (!Physics.Raycast(ray,out var hit,2f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))
                 return OfficeTarget.None;
+            if (Royale)
+            {
+                if (hit.collider==glassPanel && !glassDisabled)
+                {
+                    if (!dangerPressed) return OfficeTarget.GlassPanel;
+                    glassDisabled=true;
+                    foreach (var device in glassDevices)
+                    {
+                        device.Find("Armed").GetComponent<Renderer>().enabled=false;
+                        device.Find("Disarmed").GetComponent<Renderer>().enabled=true;
+                    }
+                    SpatialSound.PlayAt(Cue.LockCodeSuccess,hit.point);
+                    return OfficeTarget.None;
+                }
+                if (panes.Contains(hit.collider))
+                {
+                    if (dangerPressed) BreakGlass(hit,ray.direction);
+                    return OfficeTarget.Glass;
+                }
+                var interaction=ShowroomTarget(hit.collider,pressed);
+                if (interaction!=OfficeTarget.None) return interaction;
+            }
             if (hit.collider == staffDoor)
             {
                 if (!doorLock.Solved) return OfficeTarget.PickDoor;
                 if (pressed)
                 {
-                    Noise(staffDoor.bounds.center,6);
-                    staffOpen = !staffOpen;
-                    if (staffDoorSound.clip) staffDoorSound.Play();
+                    EmitSound(SoundEvent.Door,staffDoor.bounds.center);
+                    SetDoor(ref staffOpen, !staffOpen, staffDoorSound);
                     if (staffOpen)
                     {
                         AlarmCashier();
@@ -115,13 +144,9 @@ namespace RobAndRepeat
                 if (!safeLock.Solved) return OfficeTarget.PickSafe;
                 if (pressed)
                 {
-                    Noise(safeDoor.bounds.center,5);
-                    safeOpen = !safeOpen;
-                    if (safeDoorSound.clip)
-                    {
-                        safeDoorSound.Stop();
-                        safeDoorSound.PlayOneShot(safeDoorSound.clip, .75f);
-                    }
+                    EmitSound(SoundEvent.Safe,safeDoor.bounds.center);
+                    SetDoor(ref safeOpen, !safeOpen, safeDoorSound);
+                    if (safeOpen) TriggerAlarm(safeDoor.bounds.center);
                 }
                 return safeOpen ? OfficeTarget.CloseSafe : OfficeTarget.OpenSafe;
             }

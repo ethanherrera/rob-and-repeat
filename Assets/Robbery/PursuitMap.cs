@@ -11,7 +11,7 @@ namespace RobAndRepeat
         readonly RectInt grid;
         readonly bool[] solid,seen;
         readonly int[] queue,parent;
-        readonly BoxCollider staff, safe;
+        readonly BoxCollider[] doors;
         readonly Bounds[] walls;
         int count;
         internal int Version { get; private set; }
@@ -21,7 +21,7 @@ namespace RobAndRepeat
         int Index(Vector3 p)=>Z(p.z)*Width+X(p.x);
         Vector3 Point(int i)=>new Vector3((i%Width+grid.xMin)*Cell,0,(i/Width+grid.yMin)*Cell);
 
-        public PursuitMap(RectInt grid,Transform root,BoxCollider door,BoxCollider safeDoor,Store.Witness[] people)
+        public PursuitMap(RectInt grid,Transform root,BoxCollider door,BoxCollider safeDoor,Store.Witness[] people,Store.Officer[] patrol,params BoxCollider[] extra)
         {
             if (grid.width<3 || grid.height<3) throw new System.ArgumentOutOfRangeException(nameof(grid));
             this.grid=grid;
@@ -33,15 +33,18 @@ namespace RobAndRepeat
             queue=new int[Count];
             parent=new int[Count];
             var boxes=root.GetComponentsInChildren<BoxCollider>();
-            walls=new Bounds[boxes.Length+2];
-            staff=door;
-            safe=safeDoor;
+            doors=new BoxCollider[extra.Length+2];
+            doors[0]=door;
+            doors[1]=safeDoor;
+            extra.CopyTo(doors,2);
+            walls=new Bounds[boxes.Length+doors.Length];
             foreach(var box in boxes)
             {
-                if (box.isTrigger || box==staff || box==safe || (Physics.DefaultRaycastLayers & (1<<box.gameObject.layer))==0) continue;
+                if (box.isTrigger || System.Array.IndexOf(doors,box)>=0 || (Physics.DefaultRaycastLayers & (1<<box.gameObject.layer))==0) continue;
                 bool actor=false;
                 foreach(var witness in people) actor|=box==witness.Body;
-                if (actor || box.bounds.max.y<.08f || box.bounds.min.y>1.85f) continue;
+                foreach(var cop in patrol) actor|=box==cop.Body;
+                if (actor || box.TryGetComponent<DroppedItem>(out _) || box.bounds.max.y<.08f || box.bounds.min.y>1.85f) continue;
                 var bounds=Expanded(box);
                 walls[count++]=bounds;
                 Mark(bounds,solid);
@@ -53,12 +56,13 @@ namespace RobAndRepeat
 
         internal void RefreshDoors()
         {
-            var door=Expanded(staff);
-            var vault=Expanded(safe);
-            if (walls[count]==door && walls[count+1]==vault) return;
-            walls[count]=door;
-            walls[count+1]=vault;
-            Version++;
+            for (int i=0;i<doors.Length;i++)
+            {
+                var bounds=Expanded(doors[i]);
+                if (walls[count+i]==bounds) continue;
+                walls[count+i]=bounds;
+                Version++;
+            }
         }
 
         static Bounds Expanded(BoxCollider box)
@@ -82,7 +86,7 @@ namespace RobAndRepeat
         {
             var ray=new Ray(from,to-from);
             float length=Vector3.Distance(from,to);
-            for(int i=0;i<count+2;i++)
+            for(int i=0;i<count+doors.Length;i++)
                 if (walls[i].IntersectRay(ray,out float d) && d<=length) return false;
             return true;
         }
@@ -93,8 +97,7 @@ namespace RobAndRepeat
         {
             if (Clear(from,goal)) return goal;
             System.Array.Copy(solid,seen,Count);
-            Mark(walls[count],seen);
-            Mark(walls[count+1],seen);
+            for (int i=0;i<doors.Length;i++) Mark(walls[count+i],seen);
             int start=Index(from), target=Index(goal), best=start, tail=1;
             float distance=(Point(start)-goal).sqrMagnitude;
             seen[start]=true;

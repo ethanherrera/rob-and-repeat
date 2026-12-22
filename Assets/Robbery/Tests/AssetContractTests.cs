@@ -19,11 +19,13 @@ namespace RobAndRepeat.Tests
             return part;
         }
 
-        [TestCase("A")]
-        [TestCase("B")]
-        public void BothCopRigsCanBeAssembled(string variant)
+        [TestCase("PatrolOfficer","A")]
+        [TestCase("PatrolOfficer","B")]
+        [TestCase("PatrolOfficerWoman","A")]
+        [TestCase("PatrolOfficerWoman","B")]
+        public void BothCopRigsCanBeAssembled(string resource,string variant)
         {
-            var model=Model("PatrolOfficer");
+            var model=Model(resource);
             foreach (var name in new[]{"Uniform","StunGun","Head"+variant})
                 Assert.IsTrue(Part(model,name).GetComponent<Renderer>(),name);
             foreach (var side in new[]{"L","R"})
@@ -31,10 +33,20 @@ namespace RobAndRepeat.Tests
                     Assert.IsTrue(Part(model,name).GetComponent<Renderer>(),name);
         }
 
-        [Test]
-        public void WitnessRigSupportsSightAndCarrying()
+        [TestCase("CashierActor")]
+        [TestCase("CashierWoman")]
+        [TestCase("CustomerWomanA")]
+        [TestCase("CustomerWomanB")]
+        [TestCase("CustomerWomanC")]
+        [TestCase("RoyaleAssociateA")]
+        [TestCase("RoyaleAssociateB")]
+        [TestCase("RoyaleAssociateWomanA")]
+        [TestCase("RoyaleAssociateWomanB")]
+        public void WitnessRigSupportsSightAndCarrying(string resource)
         {
-            var model=Model("CashierActor");
+            var model=Model(resource);
+            Assert.IsTrue(model.GetComponent<Animator>().runtimeAnimatorController);
+            Assert.AreEqual(resource.StartsWith("Royale"),model.GetComponent<CashierReactions>().JewelryWorker);
             Assert.IsTrue(model.GetComponent<CashierReactions>());
             Assert.IsTrue(Part(model,"Torso/Head").GetComponent<Renderer>());
             foreach (var side in new[]{"L","R"})

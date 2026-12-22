@@ -1,0 +1,19 @@
+{
+  "model": "Garage",
+  "sizeType": "Hideout",
+  "width": 6.4,
+  "depth": 7.6,
+  "height": 3.6,
+  "front": -3.8,
+  "openings": [
+    {"role": "exit", "edge": "rear", "x": 2.095, "width": 1.04}
+  ],
+  "anchors": [
+    {"role": "stash", "x": -2.72, "y": 0, "z": 0.61},
+    {"role": "typewriter", "x": 1.328, "y": 0, "z": -3.252},
+    {"role": "computer", "x": 2.7, "y": 0, "z": 0.91}
+  ],
+  "collisionParts": [],
+  "solids": [],
+  "routes": []
+}

@@ -17,12 +17,27 @@ namespace RobAndRepeat
         internal bool IsChest(Collider target) => target == chest;
         internal bool IsExit(Collider target) => target == exitDoor;
 
+        AudioSource typewriterReturn;
+
+        internal void PlaySaveSound()
+        {
+            if (!typewriterReturn)
+            {
+                var origin = new GameObject("Typewriter return");
+                origin.transform.SetParent(typewriter.transform, false);
+                origin.transform.position = (carriage ? carriage : typewriter).bounds.center;
+                typewriterReturn = SpatialSound.Attach(origin, Cue.TypewriterReturn);
+            }
+            if (typewriterReturn.clip) typewriterReturn.Play();
+        }
+
         void OnEnable()
         {
+            var room=RoomDefinition.Load("Garage");
             if (!chest)
             {
                 var anchor = new GameObject("Hard Co. storage chest");
-                anchor.transform.SetPositionAndRotation(new Vector3(-2.72f,0,.61f), Quaternion.Euler(0,-90,0));
+                anchor.transform.SetPositionAndRotation(room.Point("stash"), Quaternion.Euler(0,-90,0));
                 Instantiate(Resources.Load<GameObject>("HardCoStash"),anchor.transform,false);
                 chest = anchor.AddComponent<BoxCollider>();
                 chest.center = new Vector3(0,.382f,-.02f);
@@ -31,7 +46,7 @@ namespace RobAndRepeat
             if (!typewriter)
             {
                 var desk = new GameObject("Royale writing desk");
-                desk.transform.position = new Vector3(1.328f,0,-3.252f);
+                desk.transform.position = room.Point("typewriter");
                 Instantiate(Resources.Load<GameObject>("RoyaleDesk"),desk.transform,false);
                 BoxCollider Solid(Vector3 center, Vector3 size)
                 {
@@ -49,7 +64,7 @@ namespace RobAndRepeat
             if (!computer)
             {
                 var desk = Instantiate(Resources.Load<GameObject>("BananaDesk"),
-                    new Vector3(2.70f,0,.91f),Quaternion.Euler(0,-90,0));
+                    room.Point("computer"),Quaternion.Euler(0,-90,0));
                 var table = desk.AddComponent<BoxCollider>();
                 table.center = new Vector3(0,.39f,0);
                 table.size = new Vector3(1.60f,.78f,.78f);

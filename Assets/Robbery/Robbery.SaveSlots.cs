@@ -71,6 +71,7 @@ namespace RobAndRepeat
             {
                 if (saves.TryLoad(shown,out var loaded))
                 {
+                    GameSession.MarketSelected=false;
                     GameSession.Reattach(loaded);
                     travel.Begin(true);
                     return;
@@ -88,6 +89,7 @@ namespace RobAndRepeat
                 bool saved;
                 try { saved = saves.TrySave(career,shown); }
                 finally { career.garageDrops.Clear(); }
+                if (saved) garage.PlaySaveSound();
                 SlotFeedback(saved ? $"Game saved to slot {shown.Number:00}" : "Game save failed",!saved);
             }
             RefreshSlots();
