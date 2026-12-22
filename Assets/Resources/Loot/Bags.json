@@ -1,0 +1,100 @@
+{
+  "bags": [
+    {
+      "id": "duffle_small",
+      "title": "Compact duffle",
+      "model": "CompactDuffle",
+      "icon": "Duffle",
+      "width": 2,
+      "height": 2,
+      "capacity": 1000,
+      "price": 500,
+      "jewelry": false,
+      "size": {
+        "x": 0.574,
+        "y": 0.335,
+        "z": 0.305
+      }
+    },
+    {
+      "id": "duffle_standard",
+      "title": "Standard duffle",
+      "model": "StandardDuffle",
+      "icon": "StandardDuffle",
+      "width": 2,
+      "height": 3,
+      "capacity": 3000,
+      "price": 1500,
+      "jewelry": false,
+      "size": {
+        "x": 0.68,
+        "y": 0.39,
+        "z": 0.36
+      }
+    },
+    {
+      "id": "duffle_pro",
+      "title": "Pro duffle",
+      "model": "ProDuffle",
+      "icon": "ProDuffle",
+      "width": 3,
+      "height": 3,
+      "capacity": 7500,
+      "price": 4000,
+      "jewelry": false,
+      "size": {
+        "x": 0.79,
+        "y": 0.46,
+        "z": 0.42
+      }
+    },
+    {
+      "id": "jewel_pouch",
+      "title": "Jewelry pouch",
+      "model": "JewelPouch",
+      "icon": "JewelPouch",
+      "width": 1,
+      "height": 1,
+      "capacity": 500,
+      "price": 250,
+      "jewelry": true,
+      "size": {
+        "x": 0.23,
+        "y": 0.075,
+        "z": 0.17
+      }
+    },
+    {
+      "id": "jewel_roll",
+      "title": "Jewelry roll",
+      "model": "JewelRoll",
+      "icon": "JewelRoll",
+      "width": 1,
+      "height": 2,
+      "capacity": 2000,
+      "price": 1000,
+      "jewelry": true,
+      "size": {
+        "x": 0.3,
+        "y": 0.095,
+        "z": 0.15
+      }
+    },
+    {
+      "id": "jewel_case",
+      "title": "Jewelry case",
+      "model": "JewelCase",
+      "icon": "JewelCase",
+      "width": 2,
+      "height": 2,
+      "capacity": 6000,
+      "price": 3000,
+      "jewelry": true,
+      "size": {
+        "x": 0.44,
+        "y": 0.145,
+        "z": 0.3
+      }
+    }
+  ]
+}

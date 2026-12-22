@@ -1,0 +1,10 @@
+group,scenario,runs,people,moved_pct,dial_pct,shelter_pct,exited,surrendered,reports14,median_seconds,latest_seconds
+before,clear,12,48,0.0,100.0,77.1,0,0,12,10.3,12.15
+before,guard,12,48,0.0,100.0,77.1,0,0,12,10.3,12.15
+before,orders,12,48,16.7,0.0,0.0,0,40,0,,
+matched,clear,12,48,81.2,66.7,79.2,10,0,12,10.15,12.4
+matched,guard,12,48,58.3,70.8,100.0,0,0,11,10.82,14.9
+matched,orders,12,48,72.9,0.0,10.4,0,40,0,,
+all,clear,96,384,79.9,68.2,83.1,65,0,94,10.03,14.4
+all,guard,96,384,58.3,78.4,100.0,0,0,87,10.62,15.15
+all,orders,96,384,71.1,0.0,12.2,0,320,0,,

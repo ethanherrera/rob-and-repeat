@@ -1,0 +1,132 @@
+{
+  "model": "Rooms/RoyaleRestroom",
+  "sizeType": "Utility",
+  "width": 3.8,
+  "depth": 3.69,
+  "height": 3.36,
+  "front": 0,
+  "openings": [
+    {
+      "role": "restroom",
+      "edge": "front",
+      "x": -0.04,
+      "width": 1.08,
+      "locked": false
+    }
+  ],
+  "anchors": [
+    {
+      "role": "approach",
+      "x": -0.04,
+      "y": 0,
+      "z": 0.75
+    },
+    {
+      "role": "sink",
+      "x": 0.93,
+      "y": 0,
+      "z": 3.21
+    },
+    {
+      "role": "toilet",
+      "x": -1.05,
+      "y": 0,
+      "z": 2.86
+    }
+  ],
+  "collisionParts": [],
+  "solids": [
+    {
+      "label": "Roof",
+      "x": 0,
+      "z": 1.845,
+      "width": 3.8,
+      "depth": 3.69,
+      "height": 0.14,
+      "bottom": 3.36
+    },
+    {
+      "label": "Rear wall",
+      "x": 0,
+      "z": 3.63,
+      "width": 3.8,
+      "depth": 0.12,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Side wall",
+      "x": -1.855,
+      "z": 1.845,
+      "width": 0.09,
+      "depth": 3.69,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Entrance",
+      "x": -1.24,
+      "z": 0,
+      "width": 1.32,
+      "depth": 0.14,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Side wall",
+      "x": 1.855,
+      "z": 1.845,
+      "width": 0.09,
+      "depth": 3.69,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Entrance",
+      "x": 1.2,
+      "z": 0,
+      "width": 1.4,
+      "depth": 0.14,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Lintel",
+      "x": -0.04,
+      "z": 0,
+      "width": 1.08,
+      "depth": 0.16,
+      "height": 1.1,
+      "bottom": 2.26
+    },
+    {
+      "label": "Vanity",
+      "cover": true,
+      "x": 0.93,
+      "z": 3.21,
+      "width": 1.54,
+      "depth": 0.74,
+      "height": 0.94,
+      "bottom": 0
+    },
+    {
+      "label": "Divider",
+      "x": -0.29,
+      "z": 2.6,
+      "width": 0.105,
+      "depth": 1.92,
+      "height": 1.94,
+      "bottom": 0
+    },
+    {
+      "label": "Toilet",
+      "x": -1.05,
+      "z": 2.99,
+      "width": 0.62,
+      "depth": 1.03,
+      "height": 1.09,
+      "bottom": 0
+    }
+  ],
+  "routes": []
+}

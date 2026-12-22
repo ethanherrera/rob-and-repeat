@@ -18,6 +18,1061 @@ namespace RobAndRepeat.Tests
             owner.GetType().GetMethod(method,Private).Invoke(owner,args);
 
         [UnityTest]
+        public IEnumerator NewGameOffersTipsAndSkipWithIdenticalGear()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Current;
+            var background=InputSystem.settings.backgroundBehavior;
+#if UNITY_EDITOR
+            var editor=InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            var mouse=InputSystem.AddDevice<Mouse>();
+            try
+            {
+                foreach (bool skip in new[]{false,true})
+                {
+                    yield return SceneManager.LoadSceneAsync("MainMenu");
+                    yield return null;
+                    var game=Object.FindAnyObjectByType<Robbery>();
+                    void Press(Key key)
+                    {
+                        InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
+                        InputSystem.Update();
+                        Invoke(game,"UpdateTitle",keyboard,mouse);
+                        InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                        InputSystem.Update();
+                    }
+                    Press(Key.Enter);
+                    Assert.True(Read<bool>(game,"choosingTips"));
+                    Press(Key.Escape);
+                    Assert.False(Read<bool>(game,"choosingTips"));
+                    Press(Key.Enter);
+                    if (skip) Press(Key.RightArrow);
+                    Press(Key.Enter);
+                    double end=Time.realtimeSinceStartupAsDouble+15;
+                    while (SceneManager.GetActiveScene().name!="Garage" && Time.realtimeSinceStartupAsDouble<end)
+                        yield return null;
+                    Assert.AreEqual("Garage",SceneManager.GetActiveScene().name);
+                    yield return null;
+                    var home=Object.FindAnyObjectByType<Robbery>();
+                    var data=Read<GameSaveData>(home,"career");
+                    Assert.AreEqual(!skip,data.tutorialEnabled);
+                    Assert.AreEqual(5,data.inventory.pack.PickCount);
+                    Assert.IsTrue(data.inventory.pack.HasDuffle && data.inventory.stash.HasDuffle);
+                    Invoke(home,"TickTutorial",keyboard);
+                    Assert.AreEqual(skip?Lesson.None:Lesson.Move,Read<Lesson>(home,"currentTip"));
+                    Invoke(home,"EnterTutorialScreen",System.Enum.Parse(Read<object>(home,"mode").GetType(),"Stash"));
+                    Assert.AreEqual(skip?Lesson.None:Lesson.Stash,Read<Lesson>(home,"menuTip"));
+                    Invoke(home,"EnterTutorialScreen",System.Enum.Parse(Read<object>(home,"mode").GetType(),"Stash"));
+                    Assert.AreEqual(Lesson.None,Read<Lesson>(home,"menuTip"));
+                    var stash=Read<StashScreen>(home,"stash");
+                    stash.Show(data.inventory);
+                    Invoke(home,"SetMode",System.Enum.Parse(Read<object>(home,"mode").GetType(),"Stash"));
+                    void InStash(Key key)
+                    {
+                        InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
+                        InputSystem.Update();
+                        Invoke(home,"HandleInput",keyboard,mouse);
+                        InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                        InputSystem.Update();
+                    }
+                    string before=JsonUtility.ToJson(data.inventory);
+                    InStash(Key.F1);
+                    Assert.IsTrue(Read<bool>(home,"manual"));
+                    Assert.AreEqual(GuidePages.Stash,Read<int>(home,"guideIndex"));
+                    InStash(Key.Digit5);
+                    Assert.AreEqual(4,Read<int>(home,"stashPart"));
+                    InStash(Key.Escape);
+                    Assert.IsFalse(Read<bool>(home,"manual"));
+                    Assert.IsTrue(stash.Open);
+                    Assert.AreEqual(before,JsonUtility.ToJson(data.inventory));
+                }
+            }
+            finally
+            {
+                GameSession.Reattach(previous);
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior=background;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode=editor;
+#endif
+                Time.timeScale=1;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AbandonDuringPursuitCanCancelThenReturnWithStashAndWeapons()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Current;
+            var data=GameSaveData.NewCareer();
+            data.inventory.stash.Pack();
+            GameSession.Reattach(data);
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            var mode=Read<object>(game,"mode").GetType();
+            var shop=game.GetComponent<Store>();
+            shop.Dispatch.Report(Crime.Robbery);
+            shop.Dispatch.Advance(PoliceDispatch.ResponseSeconds);
+            shop.Dispatch.UpdatePursuit(true,true,false,.1f);
+            Assert.IsTrue(shop.ExitBlocked);
+            Invoke(game,"SetMode",System.Enum.Parse(mode,"Pause"));
+            var background=InputSystem.settings.backgroundBehavior;
+#if UNITY_EDITOR
+            var editorInput=InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            var mouse=InputSystem.AddDevice<Mouse>();
+            void Tick()
+            {
+                InputSystem.Update();
+                Invoke(game,"UpdatePauseMenu",keyboard,mouse);
+            }
+            void Press(Key key)
+            {
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
+                Tick();
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Tick();
+            }
+            void Click(float x,float y)
+            {
+                typeof(Robbery).GetField("menuPointer",Private).SetValue(game,new Vector2(x,y));
+                InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left));
+                Tick();
+                InputSystem.QueueStateEvent(mouse,new MouseState());
+                Tick();
+            }
+            try
+            {
+                string before=JsonUtility.ToJson(data);
+                string stash=JsonUtility.ToJson(data.inventory.stash);
+                var first=data.slot1;
+                var second=data.slot2;
+                Press(Key.DownArrow);
+                Press(Key.DownArrow);
+                Press(Key.DownArrow);
+                Press(Key.Enter);
+                Assert.IsTrue(Read<bool>(game,"confirmingLeave"));
+                Press(Key.Escape);
+                Assert.IsFalse(Read<bool>(game,"confirmingLeave"));
+                Assert.AreEqual(before,JsonUtility.ToJson(data));
+                Assert.Zero(Time.timeScale);
+                Click(0,136);
+                Assert.IsTrue(Read<bool>(game,"confirmingLeave"));
+                Click(115,75);
+                Assert.IsTrue(Read<JobTravel>(game,"travel").Loading);
+                double deadline=Time.realtimeSinceStartupAsDouble+15;
+                while (SceneManager.GetActiveScene().name!="Garage" && Time.realtimeSinceStartupAsDouble<deadline)
+                    yield return null;
+                Assert.AreEqual("Garage",SceneManager.GetActiveScene().name);
+                yield return null;
+                var home=Object.FindAnyObjectByType<Robbery>();
+                Assert.AreSame(data,Read<GameSaveData>(home,"career"));
+                Assert.Zero(data.inventory.pack.Count);
+                Assert.IsNull(data.equippedMagazine);
+                Assert.AreSame(first,data.slot1);
+                Assert.AreSame(second,data.slot2);
+                Assert.AreEqual(stash,JsonUtility.ToJson(data.inventory.stash));
+                var choices=(System.Array)typeof(Robbery).GetProperty("PauseChoices",Private).GetValue(home);
+                foreach (var choice in choices) Assert.AreNotEqual("Abandon",choice.ToString());
+            }
+            finally
+            {
+                GameSession.Reattach(previous);
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior=background;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode=editorInput;
+#endif
+                Time.timeScale=1;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PeptidesBrowseWithoutPurchasingOrSelling()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("Garage");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            var mode=Read<object>(game,"mode").GetType();
+            Invoke(game,"SetMode",System.Enum.Parse(mode,"Robme"));
+            var background=InputSystem.settings.backgroundBehavior;
+#if UNITY_EDITOR
+            var editorInput=InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            var mouse=InputSystem.AddDevice<Mouse>();
+            void Tick()
+            {
+                InputSystem.Update();
+                Invoke(game,"UpdateRobme",keyboard,mouse);
+            }
+            void Press(Key key)
+            {
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
+                Tick();
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Tick();
+            }
+            void Click(float x,float y)
+            {
+                typeof(Robbery).GetField("menuPointer",Private).SetValue(game,new Vector2(x,y));
+                InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left));
+                Tick();
+                InputSystem.QueueStateEvent(mouse,new MouseState());
+                Tick();
+            }
+            try
+            {
+                var data=Read<GameSaveData>(game,"career");
+                for (int i=0;i<3;i++) Assert.IsTrue(data.inventory.stash.AddDuffle(1000));
+                Assert.GreaterOrEqual(data.inventory.stash.Value,3000);
+                string before=JsonUtility.ToJson(data);
+                Click(-260,-370);
+                Assert.IsTrue(Read<bool>(game,"browsingPeptides"));
+                for (int i=0;i<4;i++)
+                {
+                    Assert.AreEqual(i,Read<int>(game,"peptide"));
+                    Click(490,60);
+                    Click(490,220);
+                    Press(Key.Enter);
+                    Press(Key.NumpadEnter);
+                    Assert.AreEqual(before,JsonUtility.ToJson(data));
+                    Press(Key.RightArrow);
+                }
+                Assert.AreEqual(0,Read<int>(game,"peptide"));
+                Click(-132,230);
+                Assert.AreEqual(3,Read<int>(game,"peptide"));
+                Press(Key.LeftArrow);
+                Assert.AreEqual(2,Read<int>(game,"peptide"));
+                Press(Key.Tab);
+                Assert.IsFalse(Read<bool>(game,"browsingPeptides"));
+                Assert.IsTrue(Read<bool>(game,"browsingGuide"));
+                Press(Key.Enter);
+                Assert.AreEqual(before,JsonUtility.ToJson(data));
+                Press(Key.Tab);
+                Assert.IsFalse(Read<bool>(game,"browsingGuide"));
+                Assert.IsNull(Read<FenceMarket>(game,"fence"));
+                Press(Key.Tab);
+                Assert.NotNull(Read<FenceMarket>(game,"fence"));
+                Press(Key.Tab);
+                Assert.IsTrue(Read<bool>(game,"browsingPeptides"));
+                Assert.IsNull(Read<FenceMarket>(game,"fence"));
+                Press(Key.Escape);
+                Assert.IsNull(game.FullscreenActivity);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior=background;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode=editorInput;
+#endif
+                Time.timeScale=1;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FullscreenActivitiesOwnTheFrameWithoutChangingSimulationRules()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            Assert.IsNull(game.FullscreenActivity);
+            foreach (LockPuzzle.Game kind in System.Enum.GetValues(typeof(LockPuzzle.Game)))
+            {
+                typeof(Robbery).GetField("activeLock",Private).SetValue(game,new LockPuzzle(kind));
+                Assert.IsNotNull(game.FullscreenActivity);
+                Assert.AreEqual(1f,Time.timeScale);
+                int before=game.Health;
+                game.TakeDamage(1,Vector3.back);
+                Assert.AreEqual(before-1,game.Health);
+                Invoke(game,"EndLock");
+                Assert.IsNull(game.FullscreenActivity);
+            }
+            yield return SceneManager.LoadSceneAsync("Garage");
+            yield return null;
+            game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            var mode=Read<object>(game,"mode").GetType();
+            Invoke(game,"SetMode",System.Enum.Parse(mode,"Robme"));
+            var computer=game.FullscreenActivity;
+            Assert.IsNotNull(computer);
+            Assert.IsFalse(Read<MenuBackdrop>(game,"backdrop").Capturing);
+            Assert.AreEqual(0f,Time.timeScale);
+            typeof(Robbery).GetField("fence",Private).SetValue(game,
+                new FenceMarket(Read<GameSaveData>(game,"career")));
+            Assert.AreSame(computer,game.FullscreenActivity);
+            Invoke(game,"ResumeGarage");
+            Assert.IsNull(game.FullscreenActivity);
+            Assert.AreEqual(1f,Time.timeScale);
+        }
+
+        [UnityTest]
+        public IEnumerator PairSharesFireAndPartnerTakesOverOnDamage()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            var shop=game.GetComponent<Store>();
+            var player=shop.GetComponentInParent<CharacterController>();
+            player.enabled=false;
+            player.transform.position=new Vector3(-1.35f,0,-10.8f);
+            player.enabled=true;
+            Invoke(shop,"ReportCrime",Crime.Killing);
+            shop.Dispatch.Advance(PoliceDispatch.ResponseSeconds);
+            for (int i=0;i<2;i++)
+            {
+                var cop=shop.patrol[i];
+                typeof(Store.Officer).GetField("elapsed",Private).SetValue(cop,4f);
+                cop.Pivot.gameObject.SetActive(true);
+                cop.Pivot.SetPositionAndRotation(new Vector3(-2.35f+i*2,0,-6.25f),Quaternion.Euler(0,180,0));
+                cop.Vision.Confirm(0);
+            }
+            void Step()
+            {
+                Physics.SyncTransforms();
+                Invoke(shop,"AdvancePolice",.02f);
+                Assert.IsFalse(shop.patrol[0].Gun.Tracking && shop.patrol[1].Gun.Tracking);
+            }
+            Step();
+            Assert.IsTrue(shop.patrol[0].Gun.Tracking);
+            var support=shop.patrol[1];
+            Assert.AreEqual(Store.Duty.Flank,support.Assignment);
+            Assert.IsTrue(support.Reserves(support.Destination));
+            Assert.IsFalse(shop.patrol[0].Reserves(support.Destination));
+            var lane=support.Destination;
+            Step();
+            Assert.Less(Vector3.Distance(lane,support.Destination),.3f);
+            shop.patrol[0].Health.Hit(StrikeKind.Bullet,false,false);
+            Step();
+            Assert.IsTrue(shop.patrol[1].Gun.Tracking);
+            for (int i=0;i<50;i++) Step();
+            Assert.Less(shop.patrol[1].Gun.Rounds,15);
+            Assert.AreEqual(15,shop.patrol[0].Gun.Rounds);
+        }
+
+        [UnityTest]
+        public IEnumerator MovingCopPivotsAndFiresAtCrossingPlayer()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            var shop=game.GetComponent<Store>();
+            var player=shop.GetComponentInParent<CharacterController>();
+            Invoke(shop,"ReportCrime",Crime.Killing);
+            shop.Dispatch.Advance(PoliceDispatch.ResponseSeconds);
+            var cop=shop.patrol[0];
+            typeof(Store.Officer).GetField("elapsed",Private).SetValue(cop,4f);
+            cop.Pivot.gameObject.SetActive(true);
+            cop.Vision.Confirm(0);
+            var start=new Vector3(-3.5f,0,-6.25f);
+            cop.Pivot.SetPositionAndRotation(start,Quaternion.Euler(0,180,0));
+            player.enabled=false;
+            player.transform.position=new Vector3(-2,0,-10.8f);
+            player.enabled=true;
+            Physics.SyncTransforms();
+            for (int i=0;i<55 && cop.Gun.Rounds==15;i++)
+            {
+                player.Move(Vector3.right*.05f);
+                Physics.SyncTransforms();
+                Invoke(shop,"AdvancePolice",.02f);
+            }
+            Assert.AreEqual(14,cop.Gun.Rounds);
+            Assert.IsTrue(cop.Moving);
+            Assert.Greater(Vector3.Distance(start,cop.Pivot.position),.3f);
+            Assert.Greater(Vector3.Dot(cop.Pivot.forward,(player.transform.position-cop.Pivot.position).normalized),.98f);
+            var grip=Read<Transform>(cop,"grip");
+            var elbows=Read<Transform[]>(cop,"forearms");
+            foreach (var elbow in elbows)
+                Assert.Less(Vector3.Distance(elbow.TransformPoint(0,-.315f,.06f),grip.position),.115f);
+            var wall=new GameObject("Full cover").AddComponent<BoxCollider>();
+            wall.transform.position=(player.transform.position+cop.Pivot.position)*.5f+Vector3.up;
+            wall.size=new Vector3(6,3,.1f);
+            Physics.SyncTransforms();
+            for (int i=0;i<22;i++) Invoke(shop,"AdvancePolice",.02f);
+            Assert.AreEqual(14,cop.Gun.Rounds);
+            Object.Destroy(wall.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator LethalEscalationStopsArrestsAndRespectsCoverAndMagazineOwnership()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            var shop=game.GetComponent<Store>();
+            var player=shop.GetComponentInParent<CharacterController>();
+            var ammo=Read<PistolAmmo>(game,"ammo");
+            int loaded=ammo.Loaded;
+            player.enabled=false;
+            player.transform.position=new Vector3(-1.35f,0,-10.8f);
+            player.enabled=true;
+            Invoke(shop,"ReportCrime",Crime.Assault);
+            shop.Dispatch.Advance(PoliceDispatch.ResponseSeconds);
+            var cop=shop.patrol[0];
+            var partner=shop.patrol[1];
+            foreach (var c in shop.patrol)
+            {
+                typeof(Store.Officer).GetField("elapsed",Private).SetValue(c,4f);
+                c.Pivot.gameObject.SetActive(true);
+                c.Vision.Confirm(0);
+            }
+            cop.Pivot.SetPositionAndRotation(new Vector3(-1.35f,0,-6.25f),Quaternion.Euler(0,180,0));
+            partner.Pivot.SetPositionAndRotation(new Vector3(3,0,-6.25f),Quaternion.identity);
+            Physics.SyncTransforms();
+            Invoke(shop,"AdvancePolice",.02f);
+            Assert.AreEqual(0,shop.Taser.Owner);
+            shop.Arrest.Advance(new[]{true,false},.6f);
+            var origin=player.bounds.center;
+            Assert.IsTrue(shop.Strike(new Ray(origin,cop.Pivot.position+Vector3.up-origin),StrikeKind.Bullet,out _));
+            Assert.AreEqual(Crime.Killing,shop.Dispatch.Heat);
+            Assert.AreEqual(-1,shop.Taser.Owner);
+            Assert.AreEqual(0,shop.Arrest.Progress);
+            Assert.IsFalse(cop.Weapon.gameObject.activeSelf);
+            Assert.IsTrue(Read<Transform>(cop,"pistol").gameObject.activeInHierarchy);
+            void Step(float dt) => Invoke(shop,"AdvancePistols",dt,true);
+            Step(.6f);
+            Step(.01f);
+            Assert.IsTrue(cop.Gun.Tracking);
+            partner.Pivot.position=new Vector3(-1.35f,0,-8);
+            Physics.SyncTransforms();
+            Step(1.1f);
+            Assert.IsFalse(cop.Gun.Tracking);
+            Assert.AreEqual(15,cop.Gun.Rounds);
+            partner.Pivot.position=new Vector3(3,0,-6.25f);
+            Physics.SyncTransforms();
+            var random=Random.state;
+            try
+            {
+                Random.InitState(42);
+                // Run the first 14 trigger pulls off target, then resolve the final shot in-world.
+                for (int i=0;i<600 && cop.Gun.Rounds>1;i++) cop.Gun.Advance(.1f,true);
+                Assert.AreEqual(1,cop.Gun.Rounds);
+                for (int i=0;i<40 && cop.Gun.Rounds>0;i++) Step(.1f);
+                Assert.AreEqual(CopPistol.Phase.Reload,cop.Gun.State);
+                Assert.IsTrue(cop.ReloadAudio.isPlaying);
+                Assert.AreEqual(1,cop.ReloadAudio.spatialBlend);
+                Assert.AreEqual(15,partner.Gun.Rounds);
+                int hp=game.Health;
+                Step(1.9f);
+                Assert.AreEqual(0,cop.Gun.Rounds);
+                Assert.AreEqual(hp,game.Health);
+                Step(.11f);
+                Assert.AreEqual(15,cop.Gun.Rounds);
+                Assert.AreEqual(CopPistol.Phase.Aim,cop.Gun.State);
+                for (int i=0;i<600 && game.Health>0;i++) Step(.1f);
+                Assert.AreEqual(0,game.Health);
+                Assert.AreEqual(JobOutcome.Died,Read<JobOutcome>(game,"outcome"));
+                Assert.AreEqual(15,partner.Gun.Rounds);
+                Assert.AreEqual(loaded,ammo.Loaded);
+            }
+            finally { Random.state=random; }
+        }
+
+        [UnityTest]
+        public IEnumerator HealthIsJobLocalAndDeathEndsTheRunOnce()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            var type=Read<object>(game,"mode").GetType();
+            // Headless tests have no camera renders to finish the arrival screen.
+            game.TakeDamage(25,Vector3.right);
+            Assert.AreEqual(100,game.Health);
+            Read<JobTravel>(game,"travel").Release();
+            game.TakeDamage(-1,Vector3.zero);
+            Assert.AreEqual(100,game.Health);
+            game.TakeDamage(75,Vector3.right);
+            Assert.AreEqual(25,game.Health);
+            Invoke(game,"SetMode",System.Enum.Parse(type,"Pause"));
+            game.TakeDamage(50,Vector3.left);
+            Assert.AreEqual(25,game.Health);
+            Invoke(game,"SetMode",System.Enum.Parse(type,"Playing"));
+            game.TakeDamage(50,Vector3.left);
+            Assert.AreEqual(0,game.Health);
+            Assert.AreEqual("Results",Read<object>(game,"mode").ToString());
+            game.EndJob(JobOutcome.Busted);
+            Assert.AreEqual(JobOutcome.Died,Read<JobOutcome>(game,"outcome"));
+            yield return SceneManager.LoadSceneAsync("Garage");
+            yield return null;
+            game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            game.TakeDamage(100,Vector3.left);
+            Assert.AreEqual(100,game.Health);
+        }
+
+        [UnityTest]
+        public IEnumerator TapLoadsOrCombinesAndHoldOnlySplits()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("Garage");
+            yield return null;
+            var background=InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            var editor=InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            var mouse=InputSystem.AddDevice<Mouse>();
+            try
+            {
+                foreach (bool inStash in new[]{ false,true })
+                {
+                    var data=GameSaveData.NewCareer().inventory;
+                    var pack=data.pack;
+                    var mag=pack.ItemAt(3);
+                    var bullets=pack.ItemAt(4);
+                    int sounds=0;
+                    var actions=new InventoryActions(_=>sounds++);
+                    var screen=new StashScreen(new InteractionUI(),_=>false,actions,()=>{});
+                    screen.Show(data);
+                    var hold=inStash ? Read<Withdrawal>(screen,"withdrawal") : new Withdrawal();
+                    Backpack grid=pack;
+                    int index=4;
+                    Vector2 point=new(-680,-350);
+                    void Tick(bool down,bool elapsed=false,bool shift=false)
+                    {
+                        InputSystem.QueueStateEvent(keyboard,down ? (shift ? new KeyboardState(Key.LeftShift,Key.E) : new KeyboardState(Key.E)) : new KeyboardState());
+                        InputSystem.Update();
+                        Assert.AreEqual(down,keyboard.eKey.isPressed,"keyboard state");
+                        if (elapsed) typeof(Withdrawal).GetField("start",Private).SetValue(hold,Time.unscaledTime-.41f);
+                        if (inStash) screen.Tick(keyboard,mouse,point);
+                        else
+                        {
+                            var command=InventoryInput.Read(keyboard,false);
+                            if (hold.Tick(grid,index,ref command,keyboard,mouse,false,actions,message=>Assert.Fail(message))) return;
+                            if (command==InventoryCommand.Transfer) actions.Primary(grid,index,out _);
+                            if (command==InventoryCommand.Combine) actions.Combine(grid,index,out _);
+                        }
+                    }
+                    Tick(true); Tick(false);
+                    Assert.AreEqual(10,bullets.Quantity,"Full magazine must not split a stack.");
+                    Assert.AreEqual(0,sounds);
+                    mag.extraIds.Clear();
+                    Tick(true);
+                    Assert.AreEqual(10,bullets.Quantity);
+                    Tick(true,true); Tick(true,true); Tick(false);
+                    Assert.AreEqual(8,bullets.Quantity,$"stash={inStash} sounds={sounds} rounds={mag.Rounds} selected={Read<int>(screen,"selected")}");
+                    Assert.AreEqual(0,mag.Rounds);
+                    Assert.AreEqual(2,sounds);
+                    // Combine the last single into the largest pile without touching the empty magazine.
+                    index=pack.Count-1;
+                    point=new Vector2(-576,-204)+((Vector2)pack[index].position+Vector2.one*.5f)*92;
+                    Tick(true,shift:true); Tick(false);
+                    Assert.AreEqual(9,bullets.Quantity);
+                    Assert.AreEqual(0,mag.Rounds);
+                    Assert.AreEqual(3,sounds);
+                    index=4;
+                    point=new Vector2(-576,-204)+((Vector2)pack[index].position+Vector2.one*.5f)*92;
+                    Tick(true); Tick(false);
+                    Assert.AreEqual(9,mag.Rounds);
+                    Assert.AreEqual(4,sounds);
+                    screen.Close();
+                    foreach (var tool in new[]{ItemDefinition.Lockpick,ItemDefinition.ZipTie})
+                    {
+                        grid=inStash ? data.stash : pack;
+                        if (inStash) Assert.IsTrue(pack.QuickTransfer(pack.SmallestStack(tool),grid));
+                        index=grid.SmallestStack(tool);
+                        Assert.GreaterOrEqual(index,0);
+                        var stack=grid.ItemAt(index);
+                        screen.Show(data);
+                        point=inStash ? new Vector2(-40,-204)+((Vector2)grid[index].position+Vector2.one*.5f)*80 : Vector2.zero;
+                        int before=sounds;
+                        Tick(true); Tick(false);
+                        Assert.AreEqual(before,sounds);
+                        Tick(true); Tick(true,true); Tick(false);
+                        Assert.AreEqual(4,stack.Quantity);
+                        var destination=grid.ItemAt(grid.Count-1);
+                        Assert.AreEqual(1,destination.Quantity);
+                        Tick(true); Tick(false);
+                        Assert.AreEqual(5,destination.Quantity);
+                        Assert.AreSame(destination,grid.ItemAt(grid.Count-1));
+                        Assert.AreEqual(before+2,sounds);
+                        screen.Close();
+                    }
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior=background;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode=editor;
+#endif
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RoyalePanelDisarmsEveryCaseButLeavesSafeCountdownRunning()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Selected;
+            try
+            {
+                GameSession.Selected=GameSession.Job.Royale;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                Physics.SyncTransforms();
+                var shop=Object.FindAnyObjectByType<Store>();
+                var player=shop.GetComponentInParent<CharacterController>();
+                var panel=Read<BoxCollider>(shop,"glassPanel");
+                var ray=new Ray(panel.bounds.center+Vector3.left,Vector3.right);
+                void CheckLights(bool armed)
+                {
+                    var devices=Read<System.Collections.Generic.List<Transform>>(shop,"glassDevices");
+                    Assert.AreEqual(15,devices.Count);
+                    foreach (var device in devices)
+                    {
+                        Assert.AreEqual(armed,device.Find("Armed").GetComponent<Renderer>().enabled);
+                        Assert.AreEqual(!armed,device.Find("Disarmed").GetComponent<Renderer>().enabled);
+                    }
+                }
+                Assert.AreEqual(Store.OfficeTarget.GlassPanel,shop.UpdateOffice(ray,true,0,player));
+                CheckLights(true);
+                Invoke(shop,"TriggerAlarm",Vector3.one);
+                Invoke(shop,"AdvanceAlarm",3f);
+                shop.UpdateOffice(ray,false,0,player,dangerPressed:true);
+                CheckLights(false);
+                foreach (float x in new[]{2.48f,-2.48f})
+                {
+                    var smash=new Ray(new Vector3(x,1.9f,-2.6f),Vector3.down);
+                    Assert.AreEqual(Store.OfficeTarget.Glass,shop.UpdateOffice(smash,false,0,player,true));
+                }
+                Invoke(shop,"AdvanceAlarm",6.9f);
+                Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+                Assert.IsNull(Read<AudioSource>(shop,"alarmSound"));
+                Invoke(shop,"AdvanceAlarm",.2f);
+                Assert.AreEqual(Crime.Robbery,shop.Dispatch.Heat);
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                shop=Object.FindAnyObjectByType<Store>();
+                CheckLights(true);
+            }
+            finally { GameSession.Selected=previous; }
+        }
+
+        [UnityTest]
+        public IEnumerator RoyaleWorkersHideAndGlassProtectsTheTray()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Selected;
+            try
+            {
+                GameSession.Selected=GameSession.Job.Royale;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var shop=Object.FindAnyObjectByType<Store>();
+                Assert.IsTrue(shop.Royale && shop.Ready && shop.HasRegister);
+                Assert.AreEqual(5,shop.Witnesses.Length);
+                foreach (var i in new[]{0,1})
+                {
+                    var worker=shop.Witnesses[i];
+                    Assert.IsTrue(worker.Actor.JewelryWorker);
+                    worker.Surrender(0);
+                    Assert.AreEqual(Store.WitnessActivity.Surrendered,worker.Activity);
+                }
+                Assert.IsFalse(shop.Directed || shop.DrawerOpened);
+                Physics.SyncTransforms();
+                var player=shop.GetComponentInParent<CharacterController>();
+                var ray=new Ray(new Vector3(2.48f,1.9f,-2.6f),Vector3.down);
+                Assert.AreEqual(Store.OfficeTarget.Glass,shop.UpdateOffice(ray,false,0,player));
+                Assert.AreEqual(Store.OfficeTarget.Glass,shop.UpdateOffice(ray,true,0,player));
+                Assert.AreEqual(Store.OfficeTarget.Glass,shop.UpdateOffice(ray,false,0,player,dangerPressed:true));
+                Assert.AreEqual(Crime.Robbery,shop.Dispatch.Heat);
+                Assert.IsFalse(Read<bool>(shop,"alarmTriggered"));
+                Assert.AreEqual("BuildingAlarm",Read<AudioSource>(shop,"alarmSound").clip.name);
+                Assert.AreEqual(Store.OfficeTarget.Jewelry,shop.UpdateOffice(ray,false,0,player));
+                var tray=shop.TargetTray;
+                Assert.IsTrue(tray.Loop.loop && tray.Loop.clip);
+                Assert.AreEqual("Solitaire",tray.Next);
+                var bag=new Backpack();
+                var full=new Backpack();
+                for (int i=0;i<12;i++) Assert.IsTrue(full.Pack());
+                Assert.IsFalse(tray.Take(full));
+                Assert.AreEqual("Solitaire",tray.Next);
+                Assert.IsTrue(tray.Take(bag));
+                Assert.IsFalse(tray.Take(bag));
+                Assert.AreEqual(102,bag.LootValue);
+                Assert.AreEqual(0,bag.Value);
+                var trays=Read<System.Collections.Generic.Dictionary<Collider,Store.Tray>>(shop,"trays");
+                Assert.AreEqual(14,trays.Count);
+                Assert.IsTrue(bag.Receive(ItemInstance.Create("jewel_case")));
+                Assert.IsTrue(bag.MoveToDuffle(0));
+                foreach (var t in trays.Values)
+                    while (t.Next!=null) Assert.IsTrue(t.Take(bag));
+                Assert.AreEqual(1,bag.Count);
+                Assert.AreEqual(66,bag.ItemAt(0).contents.Count);
+                Assert.AreEqual(6000,bag.LootValue);
+                Assert.IsTrue(bag.Move(0,Vector2Int.zero,false));
+                Assert.IsTrue(bag.Receive(ItemInstance.Create("duffle_standard")));
+                foreach (var source in new[]{shop.Budget.register,shop.Budget.safe})
+                    for (int i=0;i<source.count;i++)
+                        Assert.IsTrue(bag.Receive(ItemInstance.Loot(ItemDefinition.Cash,source.ValueAt(i))));
+                Assert.AreEqual(8000,shop.PotentialLoot);
+                Assert.AreEqual(shop.PotentialLoot,bag.LootValue);
+                Assert.AreEqual("S",new JobGrade(bag.LootValue,shop.PotentialLoot).Letter);
+                Assert.AreEqual(Store.OfficeTarget.PickDoor,shop.UpdateOffice(
+                    new Ray(new Vector3(6.07f,1,4.5f),Vector3.forward),false,0,player));
+                var staffPuzzle=shop.Puzzle(Store.OfficeTarget.PickDoor);
+                Assert.AreEqual(Store.OfficeTarget.PickDoor,shop.UpdateOffice(
+                    new Ray(new Vector3(-1.82f,1,4.5f),Vector3.forward),false,0,player));
+                Assert.AreNotSame(staffPuzzle,shop.Puzzle(Store.OfficeTarget.PickDoor));
+                Assert.AreEqual(Store.OfficeTarget.PickSafe,shop.UpdateOffice(
+                    new Ray(new Vector3(7.12f,.76f,9.1f),Vector3.forward),false,0,player));
+                // A second case cannot raise a fresh report after the response ends.
+                shop.Dispatch.Advance(PoliceDispatch.ResponseSeconds);
+                shop.Dispatch.UpdatePursuit(true,false,false,6);
+                Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+                var otherCase=new Ray(new Vector3(-2.48f,1.9f,-2.6f),Vector3.down);
+                Assert.AreEqual(Store.OfficeTarget.Glass,shop.UpdateOffice(otherCase,false,0,player,true));
+                Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+                Invoke(shop,"TriggerAlarm",new Vector3(7.12f,1,10));
+                Invoke(shop,"AdvanceAlarm",10.1f);
+                Assert.AreEqual(Crime.Robbery,shop.Dispatch.Heat);
+                shop.Dispatch.Advance(PoliceDispatch.ResponseSeconds-2);
+                Invoke(shop,"AdvancePolice",.1f);
+                var map=Read<PursuitMap>(shop,"map");
+                var goal=new Vector3(6.07f,0,4.4f);
+                var point=new Vector3(0,0,-7.8f);
+                for (int i=0;i<30 && point!=goal;i++) point=map.Next(point,goal);
+                Assert.AreEqual(goal,point);
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var retry=Object.FindAnyObjectByType<Store>();
+                Assert.IsTrue(retry.Royale);
+                Assert.AreEqual(Crime.None,retry.Dispatch.Heat);
+                Physics.SyncTransforms();
+                Assert.AreEqual(Store.OfficeTarget.Glass,retry.UpdateOffice(ray,false,0,retry.GetComponentInParent<CharacterController>()));
+            }
+            finally { GameSession.Selected=previous; }
+        }
+
+        [UnityTest]
+        public IEnumerator MarketKeepsLootAndRoutesAroundTheLockedOffice()
+        {
+            if (Application.productName!="RobAndRepeatRegression")
+                Assert.Ignore("Use make test-play to isolate career files.");
+            bool previous=GameSession.MarketSelected;
+            try
+            {
+                GameSession.MarketSelected=true;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var shop=Object.FindAnyObjectByType<Store>();
+                Assert.IsTrue(shop.Market && shop.Ready && shop.HasRegister);
+                Assert.AreEqual(4,shop.Witnesses.Length);
+                Assert.AreEqual(2400,shop.PotentialLoot);
+                Assert.AreEqual(8,Read<Transform[]>(shop,"safeBundles").Length);
+                Physics.SyncTransforms();
+                var door=Read<BoxCollider>(shop,"staffDoor");
+                var safe=Read<BoxCollider>(shop,"safeDoor");
+                var player=shop.GetComponentInParent<CharacterController>();
+                Assert.AreEqual(Store.OfficeTarget.PickDoor,shop.UpdateOffice(
+                    new Ray(door.bounds.center-Vector3.forward,Vector3.forward),false,0,player));
+                Assert.AreEqual(Store.OfficeTarget.PickSafe,shop.UpdateOffice(
+                    new Ray(safe.bounds.center-Vector3.forward,Vector3.forward),false,0,player));
+                var map=new PursuitMap(new EightTwelveLayout().Grid,Read<Transform>(shop,"root"),
+                    door,safe,shop.Witnesses,shop.patrol);
+                foreach (var goal in new[]{new Vector3(7.1f,0,6.5f),new Vector3(.42f,0,8.25f),
+                    new Vector3(3.8f,0,8.25f),new Vector3(6.35f,0,.3f)})
+                {
+                    var point=new Vector3(0,0,-7.8f);
+                    for (int i=0;i<30 && point!=goal;i++) point=map.Next(point,goal);
+                    Assert.AreEqual(goal,point);
+                }
+            }
+            finally { GameSession.MarketSelected=previous; }
+        }
+
+        [UnityTest]
+        public IEnumerator PatrolSplitsAndBothCopsCanFollowInside()
+        {
+            if (Application.productName!="RobAndRepeatRegression")
+                Assert.Ignore("Use make test-play to isolate career files and input devices.");
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var shop=Object.FindAnyObjectByType<Store>();
+            var player=shop.GetComponentInParent<CharacterController>();
+            var dispatch=Read<PoliceDispatch>(shop,"Dispatch");
+            var team=Read<System.Array>(shop,"patrol");
+            Transform Pivot(int i)=>Read<Transform>(team.GetValue(i),"Pivot");
+            void Move(Vector3 point)
+            {
+                player.enabled=false;
+                player.transform.position=point;
+                player.enabled=true;
+                Physics.SyncTransforms();
+            }
+            void Step(int frames)
+            {
+                for (int i=0;i<frames;i++)
+                {
+                    Physics.SyncTransforms();
+                    Invoke(shop,"AdvancePolice",1f/60);
+                }
+            }
+
+            Move(new Vector3(-7,.01f,6));
+            Invoke(shop,"ReportCrime",Crime.Assault);
+            dispatch.Advance(PoliceDispatch.ResponseSeconds-Store.Officer.ApproachSeconds);
+            Step(181);
+            var a=Pivot(0).position;
+            var b=Pivot(1).position;
+            Assert.IsTrue(Pivot(0).gameObject.activeSelf && Pivot(1).gameObject.activeSelf);
+            Assert.Greater(Vector3.Distance(a,b),.55f);
+            Step(90);
+            Assert.Greater(Vector3.Distance(a,Pivot(0).position)+Vector3.Distance(b,Pivot(1).position),.5f);
+            // Isolate the doorway test from the randomized entry routes.
+            foreach(var officer in shop.patrol) officer.Vision.ResetSight();
+
+            // Recreate a pursuit from the street into the shop with both cops on scene.
+            Move(new Vector3(0,.01f,1.4f));
+            for(int i=0;i<2;i++)
+            {
+                Pivot(i).SetPositionAndRotation(new Vector3(i==0?-.25f:1.4f,0,-6.2f),Quaternion.identity);
+                Read<ActorVision>(team.GetValue(i),"Vision").Confirm(0);
+            }
+            Step(165);
+            for(int i=0;i<2;i++)
+                Assert.Greater(Pivot(i).position.z,-4.7f,$"Cop {i} failed to enter at {Pivot(i).position}");
+
+            // Solid cop colliders must not obstruct their own arrest ray.
+            Step(210);
+            Assert.IsTrue(Read<ArrestMeter>(shop,"Arrest").Busted,"Cops must still complete arrests indoors");
+
+            // Exercise CharacterController.Move against every live role on clear pavement.
+            void CheckBody(BoxCollider body)
+            {
+                Assert.IsFalse(body.isTrigger);
+                // A glancing approach can slide along the box but must never enter it.
+                body.transform.rotation=Quaternion.Euler(0,35,0);
+                Physics.SyncTransforms();
+                body.transform.position+=new Vector3(0,1,-9)-body.bounds.center;
+                Move(new Vector3(0,.01f,-10.7f));
+                for(int frame=0;frame<40;frame++)
+                {
+                    player.Move(Vector3.forward*.09f);
+                    var center=player.bounds.center;
+                    Assert.Greater(Vector3.Distance(center,body.ClosestPoint(center)),.14f,body.name);
+                }
+                // Align the broad face with the approach so the controller cannot slide around a corner.
+                body.transform.rotation=Quaternion.identity;
+                Physics.SyncTransforms();
+                body.transform.position+=new Vector3(0,1,-9)-body.bounds.center;
+                Move(new Vector3(0,.01f,-10.7f));
+                for(int frame=0;frame<40;frame++) player.Move(Vector3.forward*.09f);
+                Assert.Less(player.transform.position.z,-9.25f,body.name);
+                body.enabled=false;
+            }
+            foreach(var officer in team) CheckBody(Read<BoxCollider>(officer,"Body"));
+            foreach(var witness in Read<System.Array>(shop,"Witnesses")) CheckBody(Read<BoxCollider>(witness,"Body"));
+        }
+
+        [UnityTest]
+        public IEnumerator DamageAndCoverRemoveOnlyOneCopsArrestProgress()
+        {
+            if (Application.productName!="RobAndRepeatRegression")
+                Assert.Ignore("Use make test-play to isolate career files and input devices.");
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var shop=Object.FindAnyObjectByType<Store>();
+            var player=shop.GetComponentInParent<CharacterController>();
+            var team=Read<System.Array>(shop,"patrol");
+            var meter=Read<ArrestMeter>(shop,"Arrest");
+            var dispatch=Read<PoliceDispatch>(shop,"Dispatch");
+            player.enabled=false;
+            player.transform.position=new Vector3(0,.01f,-9);
+            player.enabled=true;
+            Invoke(shop,"ReportCrime",Crime.Assault);
+            dispatch.Advance(PoliceDispatch.ResponseSeconds);
+            Transform Pivot(int i)=>Read<Transform>(team.GetValue(i),"Pivot");
+            for(int i=0;i<2;i++)
+            {
+                var cop=team.GetValue(i);
+                cop.GetType().GetField("elapsed",Private).SetValue(cop,4f);
+                Pivot(i).gameObject.SetActive(true);
+                Pivot(i).SetPositionAndRotation(new Vector3(i==0?-1:1,0,-9),Quaternion.identity);
+            }
+            void Step()
+            {
+                Physics.SyncTransforms();
+                Invoke(shop,"AdvancePolice",.02f);
+            }
+            Step();
+            Assert.AreEqual(.015f,meter.Progress,.0001f,"Contact works before either cop faces the player");
+            for(int i=0;i<25;i++) Step();
+            float both=meter.Progress;
+            Assert.AreEqual(.39f,both,.001f);
+            var origin=player.bounds.center;
+            // Isolate per-cop progress. A reported attack now escalates the entire team.
+            shop.patrol[0].Health.Hit(StrikeKind.Bullet,false,false);
+            Assert.AreEqual(both/2,meter.Progress,.001f);
+            Step();
+            Assert.AreEqual(both/2+.015f,meter.Progress,.001f);
+            var wall=new GameObject("Contact obstruction").AddComponent<BoxCollider>();
+            wall.transform.position=Vector3.Lerp(origin,Pivot(1).position+Vector3.up,.5f);
+            wall.size=new Vector3(.05f,3,1);
+            Step();
+            Assert.AreEqual(.0175f,meter.Progress,.001f,"Cover clears only the blocked cop");
+            wall.enabled=false;
+            Step();
+            var health=(ActorHealth)team.GetValue(0).GetType().GetProperty("Health",Private).GetValue(team.GetValue(0));
+            health.Hit(StrikeKind.Stab,true,false);
+            Assert.AreEqual(.0075f,meter.Progress,.001f);
+            Object.Destroy(wall.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator TaserChecksCoverDodgeCooldownAndRecovery()
+        {
+            if (Application.productName!="RobAndRepeatRegression")
+                Assert.Ignore("Use make test-play to isolate career files and input devices.");
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var shop=Object.FindAnyObjectByType<Store>();
+            var player=shop.GetComponentInParent<CharacterController>();
+            var team=Read<System.Array>(shop,"patrol");
+            var cop=team.GetValue(0);
+            var pivot=Read<Transform>(cop,"Pivot");
+            var vision=Read<ActorVision>(cop,"Vision");
+            var shot=Read<Taser>(shop,"Taser");
+            var status=Read<PlayerStatus>(shop,"Status");
+            var dispatch=Read<PoliceDispatch>(shop,"Dispatch");
+            void Move(float x)
+            {
+                player.enabled=false;
+                player.transform.position=new Vector3(x,.01f,-10.8f);
+                player.enabled=true;
+                Physics.SyncTransforms();
+            }
+            void Tick(float dt) => Invoke(shop,"AdvanceTaser",true,dt);
+            Move(-1.35f);
+            Invoke(shop,"ReportCrime",Crime.Robbery);
+            dispatch.Advance(PoliceDispatch.ResponseSeconds);
+            cop.GetType().GetField("elapsed",Private).SetValue(cop,4f);
+            pivot.gameObject.SetActive(true);
+            pivot.SetPositionAndRotation(new Vector3(-1.35f,0,-6.25f),Quaternion.Euler(0,180,0));
+            vision.Confirm(0);
+            Physics.SyncTransforms();
+            Invoke(shop,"AdvancePolice",.02f);
+            Assert.AreEqual(0,shot.Owner);
+            Tick(.5f);
+            var cover=new GameObject("Test cover").AddComponent<BoxCollider>();
+            cover.transform.position=new Vector3(-1.35f,1,-8);
+            Physics.SyncTransforms();
+            Tick(.2f);
+            Assert.AreEqual(0,shot.Owner,"Cover must not restart a charge");
+            Tick(.51f);
+            Assert.IsFalse(status.Stunned);
+            Assert.AreEqual(-1,shot.Owner);
+            cover.enabled=false;
+            for (int i=0;i<60;i++) Tick(1f/60);
+            Assert.AreEqual(-1,shot.Owner,"A blocked shot must recharge");
+            Tick(4.1f);
+            Tick(.9f);
+            Assert.IsTrue(shot.Committed);
+            Move(-.25f);
+            Tick(.32f);
+            Assert.IsFalse(status.Stunned);
+            Assert.AreEqual(5,Read<float>(cop,"Recharge"));
+            Move(-1.35f);
+            Tick(4.9f);
+            Assert.AreEqual(-1,shot.Owner);
+            Tick(.2f);
+            Assert.AreEqual(0,shot.Owner);
+            Tick(.9f);
+            cover.enabled=true;
+            Physics.SyncTransforms();
+            Tick(.32f);
+            Assert.IsFalse(status.Stunned,"Cover must intercept a committed shot");
+            cover.enabled=false;
+            Tick(5.1f);
+            var controller=shop.GetComponent<Robbery>();
+            var bag=Read<Backpack>(controller,"bag");
+            int picks=bag.PickCount;
+            typeof(Robbery).GetField("activeLock",Private).SetValue(controller,LockPuzzle.Roll());
+            typeof(Robbery).GetField("elapsed",Private).SetValue(controller,.4f);
+            typeof(Robbery).GetField("tieElapsed",Private).SetValue(controller,.8f);
+            for (int i=0;i<60;i++) Invoke(controller,"AdvanceEncounter",1f/60);
+            Assert.AreEqual(0,shot.Owner);
+            Assert.Greater(Read<ArrestMeter>(shop,"Arrest").Progress,0,"The shooter closes into arrest range during windup");
+            for (int i=0;i<14;i++) Invoke(controller,"AdvanceEncounter",1f/60);
+            Assert.IsTrue(status.Stunned);
+            Assert.IsNull(Read<LockPuzzle>(controller,"activeLock"));
+            Assert.AreEqual(picks,bag.PickCount);
+            Assert.Zero(Read<float>(controller,"elapsed"));
+            Assert.Zero(Read<float>(controller,"tieElapsed"));
+            var loop=Read<AudioSource>(shop,"crackle");
+            Assert.IsTrue(loop.loop);
+            Assert.AreEqual(Read<AudioSource>(shop,"charge").volume*.2f,loop.volume,.001f);
+            Tick(2.1f);
+            Assert.IsFalse(status.Stunned);
+            Assert.IsFalse(loop.isPlaying);
+            Assert.IsFalse(status.Vulnerable);
+            pivot.position=new Vector3(-1.35f,0,-6.25f);
+            Physics.SyncTransforms();
+            Tick(3);
+            Assert.IsTrue(status.Vulnerable);
+            Assert.AreEqual(0,shot.Owner);
+            Invoke(shop,"ReportCrime",Crime.Assault);
+            var second=team.GetValue(1);
+            var partner=Read<Transform>(second,"Pivot");
+            second.GetType().GetField("elapsed",Private).SetValue(second,4f);
+            partner.gameObject.SetActive(true);
+            partner.SetPositionAndRotation(new Vector3(-1.35f,0,-8f),Quaternion.Euler(0,180,0));
+            Read<ActorVision>(second,"Vision").Confirm(0);
+            Physics.SyncTransforms();
+            Tick(.01f);
+            Assert.AreEqual(0,shot.Owner,"A partner crossing the firing line must not steal the charge");
+            Tick(1.21f);
+            Assert.IsFalse(status.Stunned,"The partner blocks the discharge");
+            partner.position=new Vector3(-3,0,-6.25f);
+            Tick(5.1f);
+            Physics.SyncTransforms();
+            Invoke(shop,"AdvancePolice",.01f);
+            Assert.AreEqual(0,shot.Owner);
+            var health=(ActorHealth)cop.GetType().GetProperty("Health",Private).GetValue(cop);
+            health.Hit(StrikeKind.Bullet,false,true);
+            Tick(.1f);
+            Assert.AreEqual(-1,shot.Owner);
+            Invoke(shop,"ReportCrime",Crime.Killing);
+            Tick(1.6f);
+            Invoke(shop,"AdvancePolice",.01f);
+            Assert.AreEqual(-1,shot.Owner,"Heat 3 cancels tasers");
+            Tick(1.21f);
+            Assert.IsFalse(status.Stunned);
+            Assert.AreEqual(0,shop.Arrest.Progress);
+            Object.Destroy(cover.gameObject);
+        }
+
+        [UnityTest]
         public IEnumerator NewCareerReturnsFromInventoryAndHandlesRepeatDispatch()
         {
             if (Application.productName!="RobAndRepeatRegression")
@@ -57,13 +1112,50 @@ namespace RobAndRepeat.Tests
                 Press(Key.Tab);
                 Assert.AreEqual("Backpack",Read<object>(garage,"mode").ToString());
                 Assert.AreEqual(0,Time.timeScale);
+                var view=Read<WeaponView>(garage,"weapons");
+                var career=Read<GameSaveData>(garage,"career");
+                var original=JsonUtility.ToJson(career.inventory);
+                var first=new Vector2(-510,-90);
+                var second=new Vector2(-510,170);
+                void Pointer(Vector2 position,bool down)
+                {
+                    typeof(Robbery).GetField("menuPointer",Private).SetValue(garage,position);
+                    InputSystem.QueueStateEvent(mouse,down ? new MouseState().WithButton(MouseButton.Left) : new MouseState());
+                    InputSystem.Update();
+                    Invoke(garage,"HandleInput",keyboard,mouse);
+                }
+                Pointer(first,true); Pointer(new Vector2(-210,-110),false);
+                Assert.AreEqual(ItemDefinition.Knife,career.slot1.definitionId);
+                Pointer(second,true); Press(Key.Escape); Pointer(first,false);
+                Assert.AreEqual(ItemDefinition.Knife,career.slot1.definitionId);
+                Pointer(first,true); Pointer(second,false);
+                Assert.AreEqual(ItemDefinition.Pistol,career.slot1.definitionId);
+                Assert.AreEqual(WeaponType.Pistol,view.Loadout.Items[0].Type);
+                Assert.AreEqual(WeaponType.Fists,view.SelectedSlot);
+                Assert.AreEqual(original,JsonUtility.ToJson(career.inventory));
+                Pointer(Vector2.zero,false);
+                InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Right));
+                InputSystem.Update();
+                Invoke(garage,"HandleInput",keyboard,mouse);
+                Assert.AreEqual(-1,Read<int>(garage,"pendingDiscard"));
+                InputSystem.QueueStateEvent(mouse,new MouseState());
+                InputSystem.Update();
                 Press(Key.Q);
                 Assert.GreaterOrEqual(Read<int>(garage,"pendingDiscard"),0);
                 Press(Key.Escape);
                 Assert.AreEqual(-1,Read<int>(garage,"pendingDiscard"));
+                Assert.AreEqual("Backpack",Read<object>(garage,"mode").ToString());
+                Press(Key.Q);
                 Press(Key.Tab);
+                Assert.AreEqual(-1,Read<int>(garage,"pendingDiscard"));
                 Assert.AreEqual("Playing",Read<object>(garage,"mode").ToString());
                 Assert.AreEqual(1,Time.timeScale);
+                Press(Key.Digit1);
+                Assert.AreEqual(WeaponType.Pistol,view.SelectedSlot);
+                Press(Key.Digit2);
+                Assert.AreEqual(WeaponType.Knife,view.SelectedSlot);
+                Press(Key.Digit3);
+                Assert.AreEqual(WeaponType.Fists,view.SelectedSlot);
             }
             finally
             {
@@ -92,8 +1184,11 @@ namespace RobAndRepeat.Tests
             shop.transform.position=new Vector3(0,1.62f,-2.6f);
             Physics.SyncTransforms();
             Invoke(shop,"ReportCrime",Crime.Assault);
-            dispatch.Advance(5);
-            Step(245);
+            dispatch.Advance(PoliceDispatch.ResponseSeconds-Store.Officer.ApproachSeconds);
+            Step(181);
+            Pivot(1).SetPositionAndRotation(new Vector3(0,0,-6.2f),Quaternion.identity);
+            Physics.SyncTransforms();
+            Step(65);
             Assert.IsTrue(dispatch.Pursued);
             var fallen=team.GetValue(0);
             var health=(ActorHealth)fallen.GetType().GetProperty("Health",Private).GetValue(fallen);
@@ -101,15 +1196,24 @@ namespace RobAndRepeat.Tests
             Read<BoxCollider>(fallen,"Body").enabled=false;
             shop.transform.position=new Vector3(-7,1.62f,2);
             Physics.SyncTransforms();
-            Step(190);
+            dispatch.UpdatePursuit(true,false,false,13.99f);
+            Step(2);
             Assert.AreEqual(Crime.None,dispatch.Heat);
-            Assert.AreNotSame(fallen,team.GetValue(0));
-            Assert.IsFalse(Pivot(1).gameObject.activeSelf);
+            Assert.AreSame(fallen,team.GetValue(0));
+            Assert.IsTrue(Pivot(1).gameObject.activeSelf);
+            var survivor=shop.patrol[1];
+            Assert.IsFalse(survivor.Vision.Confirmed);
+            shop.transform.position=Pivot(1).position+Vector3.up*1.62f+Vector3.right;
+            Physics.SyncTransforms();
+            Step(90);
+            Assert.AreEqual(Crime.None,dispatch.Heat);
+            Assert.Zero(shop.Arrest.Progress);
+            Assert.AreEqual(-1,shop.Taser.Owner);
+            Assert.AreEqual(Store.Duty.Patrol,survivor.Assignment);
             Invoke(shop,"ReportCrime",Crime.Robbery);
-            Step(490);
-            Assert.AreEqual(1,dispatch.Requested);
-            Assert.IsTrue(Pivot(0).gameObject.activeSelf);
-            Assert.IsFalse(Pivot(1).gameObject.activeSelf);
+            Assert.IsTrue(dispatch.OnScene);
+            Assert.AreSame(survivor,shop.patrol[1]);
+            Assert.IsTrue(shop.patrol[0].Health.Dead);
         }
     }
 }

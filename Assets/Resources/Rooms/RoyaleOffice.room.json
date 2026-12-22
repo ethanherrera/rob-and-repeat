@@ -1,0 +1,155 @@
+{
+  "model": "Rooms/RoyaleOffice",
+  "sizeType": "Office",
+  "width": 3.8,
+  "depth": 3.7,
+  "height": 3.3,
+  "front": 0,
+  "canopyProjection": 0.41,
+  "openings": [
+    {
+      "role": "office",
+      "edge": "front",
+      "x": 0,
+      "width": 0.98,
+      "locked": true,
+      "lock": "cylinder"
+    }
+  ],
+  "anchors": [
+    {
+      "role": "approach",
+      "x": 0,
+      "y": 0,
+      "z": 0.75
+    },
+    {
+      "role": "SafeSmall",
+      "x": 1.02,
+      "y": 0.45,
+      "z": 3.08
+    },
+    {
+      "role": "camera",
+      "x": 1.36,
+      "y": 2.76,
+      "z": 3.425
+    },
+    {
+      "role": "glassPanel",
+      "x": 1.8,
+      "y": 1.55,
+      "z": 1.65
+    },
+    {
+      "role": "appraisalTray",
+      "x": 0.001,
+      "y": 0.926,
+      "z": 2.78
+    }
+  ],
+  "collisionParts": [],
+  "solids": [
+    {
+      "label": "Roof",
+      "x": 0,
+      "z": 1.85,
+      "width": 3.8,
+      "depth": 3.7,
+      "height": 0.14,
+      "bottom": 3.36
+    },
+    {
+      "label": "Rear wall",
+      "x": 0,
+      "z": 3.64,
+      "width": 3.8,
+      "depth": 0.12,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Side wall",
+      "x": -1.855,
+      "z": 1.85,
+      "width": 0.09,
+      "depth": 3.7,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Entrance",
+      "x": -1.195,
+      "z": -0.1,
+      "width": 1.41,
+      "depth": 0.14,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Side wall",
+      "x": 1.855,
+      "z": 1.85,
+      "width": 0.09,
+      "depth": 3.7,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Entrance",
+      "x": 1.195,
+      "z": -0.1,
+      "width": 1.41,
+      "depth": 0.14,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Lintel",
+      "x": 0,
+      "z": -0.1,
+      "width": 0.98,
+      "depth": 0.16,
+      "height": 1.1,
+      "bottom": 2.26
+    },
+    {
+      "label": "Appraisal bench",
+      "cover": true,
+      "x": -0.63,
+      "z": 2.93,
+      "width": 2.04,
+      "depth": 0.91,
+      "height": 0.85,
+      "bottom": 0
+    },
+    {
+      "label": "Chair",
+      "x": -0.62,
+      "z": 1.956,
+      "width": 0.68,
+      "depth": 0.68,
+      "height": 1.32,
+      "bottom": 0
+    },
+    {
+      "label": "Safe cabinet",
+      "x": 1.02,
+      "z": 3.077,
+      "width": 1.07,
+      "depth": 0.77,
+      "height": 0.45,
+      "bottom": 0
+    },
+    {
+      "label": "Records",
+      "x": 1.035,
+      "z": 3.26,
+      "width": 1.16,
+      "depth": 0.4,
+      "height": 1.1,
+      "bottom": 1.38
+    }
+  ],
+  "routes": []
+}

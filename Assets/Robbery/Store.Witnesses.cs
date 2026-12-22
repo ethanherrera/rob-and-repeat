@@ -4,7 +4,7 @@ namespace RobAndRepeat
 {
     public sealed partial class Store
     {
-        internal enum WitnessActivity { None, Scripted, HandlingCash, Surrendered, Restrained, Fleeing, Gone }
+        internal enum WitnessActivity { None, Scripted, HandlingCash, Surrendered, Restrained, Sheltering, Fleeing, Gone }
 
         internal sealed partial class Witness
         {
@@ -23,7 +23,8 @@ namespace RobAndRepeat
             readonly Transform left, right;
             readonly Renderer face;
             readonly Vector3[] route;
-            readonly bool counterDuty;
+            internal readonly CivilianMind Mind;
+            bool counterDuty => Mind.CanServe;
             int stop;
             // A repeat order always restores this person's full interval.
             readonly float surrenderSeconds;
@@ -48,14 +49,22 @@ namespace RobAndRepeat
                 left=Head.Find("EyeL");
                 right=Head.Find("EyeR");
                 Parts=actor.GetComponentsInChildren<MeshRenderer>();
-                Vision.Alerted+=SpatialSound.PlayAlert;
-                Call=new WitnessCall(Sample(Profile.callDelay));
+                actor.Voice.Listen(Vision);
+                Call=new WitnessCall(UnityEngine.Random.value,UnityEngine.Random.value);
                 rightArm=new Arm(actor.transform,"R",pivot);
                 leftArm=new Arm(actor.transform,"L",pivot);
                 route=path;
-                this.counterDuty=counterDuty;
+
                 actor.PrepareNeutralWalk();
                 wait=Sample(Profile.initialWait);
+                // Independent rhythms without consuming extra loot or combat random draws.
+                temperament=Mathf.InverseLerp(Profile.surrender.x,Profile.surrender.y,surrenderSeconds);
+                var role=counterDuty ? CivilianRole.Cashier : actor.JewelryWorker ? CivilianRole.Associate : CivilianRole.Shopper;
+                // Mix existing independent draws without perturbing the loot or combat RNG stream.
+                float roll=Mathf.Repeat(Mathf.InverseLerp(Profile.initialWait.x,Profile.initialWait.y,wait)+temperament,1);
+                Mind=new CivilianMind(role,roll,temperament);
+                // With short stops, check a stocked shelf before the first social trip.
+                attentionTime=Employee ? .4f+temperament*1.6f : 0;
             }
 
             // The cashier rig has separate animated meshes for each limb. Redirect
@@ -72,7 +81,7 @@ namespace RobAndRepeat
                     side=Mathf.Sign(Vector3.Dot(upper.position-pivot.position,pivot.right));
                 }
 
-                internal void Pose(Transform pivot,Renderer face,Transform phone,float lift,float swing)
+                internal void Pose(Transform pivot,Renderer face,Transform phone,float lift,float swing,float inspect=0,bool sprint=false,float guard=0)
                 {
                     var shoulder=upper.position;
                     var outward=pivot.right*side;
@@ -89,12 +98,38 @@ namespace RobAndRepeat
                         phone.SetPositionAndRotation(wrist-outward*.049f+Vector3.up*.04f,
                             pivot.rotation*Quaternion.Euler(-12,0,0));
                     }
+                    else if (sprint)
+                    {
+                        var drive=Quaternion.AngleAxis(swing,pivot.right);
+                        elbow=shoulder+outward*.055f+drive*(Vector3.down*.26f-forward*.04f);
+                        wrist=elbow+drive*(forward*.225f+Vector3.up*.06f)-outward*.04f;
+                    }
+                    else if (guard>0)
+                    {
+                        elbow=shoulder+outward*.075f+forward*.15f-Vector3.up*.22f;
+                        wrist=elbow+forward*(.19f-.11f*guard)+Vector3.up*(.13f+.12f*guard)-outward*.04f;
+                    }
+                    else if (inspect>0)
+                    {
+                        // Raise a hand toward the shelf, keeping both joints within reach.
+                        elbow=Vector3.Lerp(elbow,shoulder+outward*.025f-Vector3.up*.20f+forward*.17f,inspect);
+                        wrist=Vector3.Lerp(wrist,shoulder-outward*.08f-Vector3.up*.07f+forward*.41f,inspect);
+                    }
                     var oldUpper=lower.position-shoulder;
                     var oldLower=hand.position-lower.position;
                     Aim(upper,oldUpper,elbow-shoulder);
                     Aim(lower,oldLower,wrist-elbow);
                     lower.position=elbow;
                     hand.position=wrist;
+                    if (sprint)
+                        hand.rotation=Quaternion.AngleAxis(-side*78,wrist-elbow)*
+                            Quaternion.FromToRotation(oldLower,wrist-elbow)*hand.rotation;
+                    else if (guard>0)
+                    {
+                        elbow=shoulder+outward*.075f+forward*.15f-Vector3.up*.22f;
+                        wrist=elbow+forward*(.19f-.11f*guard)+Vector3.up*(.13f+.12f*guard)-outward*.04f;
+                    }
+                    else if (inspect>0) hand.rotation=Quaternion.AngleAxis(88*inspect,pivot.right)*hand.rotation;
                 }
 
                 static void Aim(Transform part,Vector3 from,Vector3 to)
@@ -126,11 +161,18 @@ namespace RobAndRepeat
                 }
                 if (handset) handset.gameObject.SetActive(phone);
                 if (Health.Dead || Time.deltaTime<=0) return;
+                if (!phone && Call.Panicked) ExpressFear();
                 if (phone) rightArm.Pose(Pivot,face,handset,Call.Reach,0);
+                else if (InConversation && !Call.Panicked)
+                {
+                    float gesture=Gesturing ? .46f+.19f*Mathf.Sin(Time.time*9) : 0;
+                    rightArm.Pose(Pivot,face,null,0,0,gesture);
+                    leftArm.Pose(Pivot,face,null,0,0);
+                }
                 else if (route!=null && !Call.Panicked && (!counterDuty || wait<=0))
                 {
-                    float swing=wait<=0 ? Mathf.Sin(Time.time*7.54f)*.083f : .012f*Mathf.Sin(Time.time*2);
-                    rightArm.Pose(Pivot,face,null,0,swing);
+                    float swing=wait<=0 && !watching ? Mathf.Sin(Time.time*7.54f)*.083f : .012f*Mathf.Sin(Time.time*2+temperament*5);
+                    rightArm.Pose(Pivot,face,null,0,swing,inspect);
                     leftArm.Pose(Pivot,face,null,0,-swing);
                 }
             }
@@ -141,6 +183,14 @@ namespace RobAndRepeat
                 return ActorVision.CanSee(eyes,Vector3.ProjectOnPlane(eyes-Head.position,Vector3.up),point,Body,subject);
             }
 
+            internal void ObserveDanger(Transform player,float dt)
+            {
+                if (!Call.Panicked && Mind.Fear<=0) return;
+                bool seen=Call.Panicked && Sees(player.position);
+                bool watched=seen && Vector3.Dot(player.forward,(Head.position-player.position).normalized)>.68f;
+                Mind.Sense(dt,seen,player.position,watched,Call.Panicked && Call.Known!=Crime.None);
+            }
+
             bool replayingGasp;
 
             internal void Alarm(Crime crime=Crime.Robbery)
@@ -148,6 +198,15 @@ namespace RobAndRepeat
                 if (Health.Dead || Gone) return;
                 bool alreadyPanicked=Call.Panicked;
                 if (!Call.Alarm(crime)) return;
+                StopRetreat();
+                CancelHelp();
+                planned=false;
+                retryExit=0;
+                Mind.Startle();
+                recoveringIncident=watching=false;
+                inspect=0;
+                alarmAge=0;
+                if (Activity==WitnessActivity.Sheltering) StandUp();
                 // Never interrupt a register order, surrender or restraint with a standing clip.
                 if (alreadyPanicked && (Activity!=WitnessActivity.None || Actor.Recovering)) return;
                 replayingGasp=alreadyPanicked;
@@ -157,14 +216,23 @@ namespace RobAndRepeat
 
             internal void Surrender(int taken)
             {
-                if (Fleeing) Actor.SetFleeing(false);
+                CancelHelp();
+                shuffling=false;
+                refusedFor=complianceAge=0;
+                pressure=1;
+                returning=false;
+                StopRetreat();
+                planned=true;
+                if (Fleeing) StopFlight();
                 Alarm();
                 replayingGasp=false;
                 Call.Threaten(surrenderSeconds);
+                Mind.Reset();
                 if (handset) handset.gameObject.SetActive(false);
                 // Refresh compliance without restarting an order or reopening the register.
                 if (PerformingOrder) return;
                 if (firstOrder==null) { TakeCover(); return; }
+                if (Activity==WitnessActivity.Sheltering) StandUp();
                 var start=firstOrder;
                 firstOrder=null;
                 Activity=WitnessActivity.Scripted;
@@ -176,34 +244,52 @@ namespace RobAndRepeat
                 Activity=active ? WitnessActivity.HandlingCash : WitnessActivity.Scripted;
             }
 
-            internal void TakeCover()
+            AudioSource clothing;
+            internal void TakeCover(bool voluntary=false)
             {
-                Activity=WitnessActivity.Surrendered;
+                if (Activity is not (WitnessActivity.Surrendered or WitnessActivity.Sheltering))
+                {
+                    if (!clothing) clothing=SpatialSound.Attach(Body.gameObject,Cue.ClothRustle);
+                    if (clothing.clip && !clothing.isPlaying) clothing.Play();
+                }
+                Activity=voluntary ? WitnessActivity.Sheltering : WitnessActivity.Surrendered;
                 Actor.TakeCover();
                 Body.size=new Vector3(.69f,1.05f,.69f);
                 Body.center=Vector3.down*.445f;
             }
 
             internal bool Restrained => Activity==WitnessActivity.Restrained;
+            internal bool BeingTied { get; private set; }
+            bool CanRestrain => !Health.Dead && Activity==WitnessActivity.Surrendered && Call.Compliance>0;
+
+            internal bool BeginRestraint() => BeingTied=CanRestrain;
+            internal void CancelRestraint() => BeingTied=false;
+
             internal bool Restrain(Backpack pack)
             {
-                if (Health.Dead || Activity!=WitnessActivity.Surrendered || Call.Compliance<=0 || !pack.UseZipTie()) return false;
+                CancelRestraint();
+                if (!CanRestrain || !pack.UseZipTie()) return false;
                 Located=false;
                 Activity=WitnessActivity.Restrained;
                 return true;
             }
 
-            internal bool AdvanceCall(float dt)
+            internal bool AdvanceCall(Store shop,float dt)
             {
-                if (Restrained || Fleeing || Gone) return false;
+                if (BeingTied || Restrained || Fleeing || Gone) return false;
                 if (replayingGasp && Actor.InPanic) replayingGasp=false;
-                bool complete=Call.Tick(dt,replayingGasp || PerformingOrder || Actor.Recovering);
+                // Free witnesses reach immediately, even during the initial gasp.
+                bool busy=PerformingOrder || Actor.Recovering || Activity==WitnessActivity.Sheltering ||
+                    Refusing || helping!=null || scavenging;
+                bool complete=Call.Tick(dt,busy,ComplianceRate(shop));
                 if (Activity==WitnessActivity.Surrendered && Call.Compliance<=0)
                 {
-                    Activity=WitnessActivity.None;
-                    Actor.Recover();
+                    returning=true;
+                    planned=false;
+                    alarmAge=.5f;
+                    StandUp();
                 }
-                if (Activity!=WitnessActivity.Surrendered && Body.size!=standingSize)
+                if (Activity is not (WitnessActivity.Surrendered or WitnessActivity.Sheltering) && Body.size!=standingSize)
                 {
                     float height=Actor.Recovering ?
                         Mathf.Clamp(Head.position.y-Pivot.position.y+.35f,1.05f,standingSize.y) : standingSize.y;
@@ -214,19 +300,40 @@ namespace RobAndRepeat
             }
 
             // Each route stays in a separate clear aisle. Stops store x, facing yaw, z.
-            internal void Browse(float dt,Vector3 player)
+            internal void Browse(Store shop,float dt,Vector3 player)
             {
-                if (route==null || Call.Panicked) return;
+                if (route==null || Call.Panicked || this==shop.visitor || this==shop.host) return;
+                if (watching!=(Vision.Suspicion>0))
+                {
+                    watching=!watching;
+                    if (wait<=0) Actor.ShopWalk(!watching);
+                }
+                if (watching) return;
                 if (wait>0)
                 {
                     // Finish a compliment and stay facing anything suspicious.
-                    if (counterDuty && (!Actor.CanCompliment || Vision.Suspicion>0)) return;
+                    if (counterDuty && !Actor.CanCompliment) return;
                     wait-=dt;
                     if (wait>0) return;
                     stop=(stop+1)%route.Length;
                     Actor.ShopWalk(true);
                 }
                 var target=route[stop];
+                if (Returning || Actor.JewelryWorker)
+                {
+                    if (!Travel(shop,Floor(target),dt,Actor.JewelryWorker)) return;
+                    if (!Actor.JewelryWorker)
+                    {
+                        var rest=Quaternion.Euler(0,target.y,0);
+                        Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,rest,260*dt);
+                        if (Quaternion.Angle(Pivot.rotation,rest)>5) return;
+                    }
+                    Returning=false;
+                    Actor.ShopWalk(false);
+                    wait=Sample(Profile.browseWait);
+                    if (!Employee) { glance=0; attentionTime=0; }
+                    return;
+                }
                 var position=Pivot.position;
                 var delta=new Vector3(target.x,0,target.z)-position;
                 bool arrived=delta.sqrMagnitude<.0001f;
@@ -251,31 +358,38 @@ namespace RobAndRepeat
                 }
                 Actor.ShopWalk(false);
                 wait=Sample(Profile.browseWait);
+                if (!Employee) { glance=0; attentionTime=0; }
             }
         }
 
-        internal readonly Witness[] Witnesses=new Witness[3];
-        readonly CashierReactions[] shoppers=new CashierReactions[2];
+        internal Witness[] Witnesses;
+        CashierReactions[] shoppers;
 
         void SetUpWitnesses()
         {
-            dial=SpatialSound.Attach(gameObject,"Audio/PhoneDial");
-            dial.spatialBlend=0;
-            dial.loop=true;
+            dial=SpatialSound.Attach(gameObject, Cue.PhoneDial);
             // Short trips to either side of the till, always returning to serve.
-            var counterRoute=new[]{CounterStart,WorkPoint,new Vector3(1.08f,-18,1.87f),WorkPoint};
-            Witnesses[0]=new Witness(Cashier,mover,cashierBody,counterRoute,StartRegisterOrder,counterDuty:true);
-            AddCustomer(1,new[]{new Vector3(-2.5f,90,-.88f),new(-2.5f,-90,1.42f),
-                new(-2.5f,180,2.91f),new(-2.5f,90,.32f)});
-            AddCustomer(2,new[]{new Vector3(1.68f,180,-1.28f),new(3.82f,180,-1.25f),
-                new(3.82f,0,-3.27f),new(.71f,0,-3.27f)});
+            var counterRoute=new[]{CounterStart,WorkPoint,CheckoutOffset+new Vector3(1.08f,-18,1.87f),WorkPoint};
+            Witnesses[0]=Royale ? new Witness(Cashier,mover,cashierBody,new[]{CounterStart,CounterStart+Vector3.left*1.7f,CounterStart,new Vector3(6.07f,0,6.2f),new Vector3(6.1f,0,8.65f),new Vector3(6.1f,0,6.15f)}) :
+                new Witness(Cashier,mover,cashierBody,counterRoute,StartRegisterOrder,counterDuty:true);
+            for (int i=0;i<sales.routes.Length;i++)
+            {
+                var stops=sales.routes[i].stops;
+                var path=new Vector3[stops.Length];
+                for (int j=0;j<path.Length;j++)
+                    path[j]=salesOrigin+new Vector3(stops[j].x,stops[j].yaw,stops[j].z);
+                if (Royale && i==0)
+                    path=new[]{path[0],path[1],new Vector3(-1.82f,0,6.2f),new Vector3(1.8f,0,6.1f),new Vector3(-1.82f,0,6.2f),path[1]};
+                AddCustomer(i+1,path);
+            }
+            CastCivilians();
         }
 
         void AddCustomer(int index,Vector3[] path)
         {
             var actor=shoppers[index-1];
             var first=path[0];
-            var pivot=new GameObject("Customer "+index).transform;
+            var pivot=new GameObject(actor.JewelryWorker ? "Royale associate" : "Customer "+index).transform;
             pivot.SetParent(root,false);
             pivot.position=new Vector3(first.x,0,first.z);
             actor.transform.position=pivot.position;
@@ -294,11 +408,25 @@ namespace RobAndRepeat
         }
 
         // Fixed world distance, rounded up from the original shop diagonal.
-        internal const float InteractionRange=14f;
-        internal Witness Target(Ray ray)
+        internal const float InteractionRange=14f, KnifeThreatRange=2.5f;
+
+        // Target already caps aimed orders at 14 m. Only the knife needs a shorter
+        // reach. Use floor distance so kneeling does not change that reach.
+        internal bool CanIntimidate(Witness target,WeaponType weapon) =>
+            CanThreatenAt(target.Pivot.position,weapon);
+
+        internal bool CanThreatenAt(Vector3 position,WeaponType weapon) =>
+            weapon==WeaponType.Pistol || weapon==WeaponType.Knife &&
+                Floor(position-transform.position).sqrMagnitude<=KnifeThreatRange*KnifeThreatRange;
+
+        internal Witness Target(Ray ray) => AimAtActor(ray,out _);
+
+        internal Witness AimAtActor(Ray ray,out bool guard)
         {
+            guard=false;
             if (!Physics.Raycast(ray,out var hit,InteractionRange,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))
                 return null;
+            guard=Security!=null && Security.Ready && !GuardHostile && hit.collider==Security.Body;
             var target=BodyOwner(hit.collider);
             return target!=null && !target.Health.Dead ? target : null;
         }
@@ -306,15 +434,36 @@ namespace RobAndRepeat
         void WitnessEvent(Vector3 point,Crime crime=Crime.Robbery, Collider subject=null)
         {
             foreach (var w in Witnesses)
-                if (!w.Gone && !w.Health.Dead && w.Call.Known<crime && w.Sees(point,subject)) w.Alarm(crime);
+                if (!w.Gone && !w.Health.Dead && w.Sees(point,subject))
+                {
+                    w.Call.NewOffense(crime,Dispatch.Heat);
+                    if (w.Call.Known>=crime) continue;
+                    w.Alarm(crime);
+                    w.NoticeDisturbance(point);
+                }
+            if (GuardSees(point,subject)) AlertSecurity(point,crime);
             ObserveCrime(point,crime,subject);
         }
 
         public void ReactToAttack(bool gunshot, Vector3 weaponPosition)
         {
-            Noise(weaponPosition,gunshot?26:4);
+            if (gunshot)
+            {
+                // A live player shot reports itself, even with no surviving callers.
+                ReportCrime(Crime.Assault);
+                Dispatch.BreakSilence();
+                recentShot=1.8f;
+                EmitSound(SoundEvent.Gunshot,weaponPosition);
+                return;
+            }
+            // Melee is visible to witnesses, but the swing gives no hearing clue.
+            if (GuardSees(weaponPosition)) AlertSecurity(weaponPosition,Crime.Robbery);
             foreach (var w in Witnesses)
-                if (!w.Gone && !w.Health.Dead && (gunshot || w.Sees(weaponPosition))) w.Alarm();
+                if (!w.Gone && !w.Health.Dead && w.Sees(weaponPosition))
+                {
+                    w.Alarm();
+                    w.NoticeDisturbance(weaponPosition);
+                }
         }
 
         AudioSource dial;
@@ -324,30 +473,68 @@ namespace RobAndRepeat
             if (dial) dial.Stop();
         }
 
-        internal void ObserveWeapon(bool gunVisible,Vector3 gunPosition,float dt)
+        internal void ObserveWeapon(WeaponType equipped,Vector3 weaponPosition,float dt,bool picking=false)
         {
             if (dt<=0) return;
+            if (Dispatch.Requested==0 || Dispatch.Remaining>Officer.ApproachSeconds)
+                foreach (var person in Witnesses)
+                    if (!person.Gone && !person.Health.Dead && person.Call.Panicked)
+                    {
+                        RefreshNavigation();
+                        break;
+                    }
+            nextEscape=Mathf.Max(0,nextEscape-dt);
+            recentShot=Mathf.Max(0,recentShot-dt);
+            ObservePatrolOffense(equipped,weaponPosition,picking,dt);
+            ObserveSecurity(equipped,weaponPosition,picking,dt);
             AdvancePolice(dt);
+            AdvanceAlarm(dt);
+            SocialStep(dt);
+            bool trespassing=Restricted(transform.position);
             Crime report=Dispatch.Heat;
             foreach (var w in Witnesses)
             {
-                if (w.Health.Dead || w.Gone) continue;
-                if (w.Fleeing) { w.Flee(this,dt); continue; }
-                w.Browse(dt,transform.position);
+                if (w.Health.Dead || w.Gone || w.BeingTied) continue;
+                if (w.Fleeing)
+                {
+                    w.Call.Acknowledge(Dispatch.Heat);
+                    w.Flee(this,dt);
+                    continue;
+                }
+                w.ObserveDanger(transform,dt);
+                bool armed=CanIntimidate(w,equipped);
+                w.ObservePressure(this,armed,dt);
+                w.Browse(this,dt,transform.position);
+                w.Attend(this,dt,transform.position);
                 var vision=w.Vision;
-                bool calm=vision.Suspicion==0;
-                if (vision.Advance(gunVisible && !vision.Confirmed && w.Sees(gunPosition),dt,w.Profile.noticeSeconds)) w.Alarm();
-                else if (calm && vision.Suspicion>0) w.Actor.PlaySuspicion();
+                // One shared meter. Seeing multiple violations never adds time twice.
+                bool weapon=armed && !vision.Confirmed && w.Sees(weaponPosition);
+                bool suspicious=weapon || (!vision.Confirmed && (picking || trespassing) && w.Sees(transform.position));
+                float notice=w.Profile.noticeSeconds*(weapon || picking ? 1f : 1.6f);
+                if (vision.Advance(suspicious,dt,notice))
+                {
+                    w.Alarm();
+                    w.Mind.Hear(weapon ? weaponPosition : transform.position);
+                }
                 foreach (var other in Witnesses)
                 {
                     if (other==w || other.Gone) continue;
-                    if (other.Health.Dead && w.Call.Known<Crime.Killing && w.Sees(other.Head.position))
+                    if (w.Call.Panicked && !other.Health.Dead &&
+                        (other.Fleeing || other.Refusing || other.Activity==WitnessActivity.Surrendered) &&
+                        w.Sees(other.Head.position,other.Body)) w.SeePeer(other);
+                    if (other.Health.Dead && !other.reportedDeath && w.Call.Known<Crime.Killing && w.Sees(other.Head.position))
+                    {
                         w.Alarm(Crime.Killing);
-                    else if (!w.Call.Panicked && other.Call.Panicked && w.Sees(other.Head.position,other.Body))
+                        w.NoticeDisturbance(other.Head.position);
+                    }
+                    else if (!w.Call.Panicked && other.SpreadsAlarm && w.Sees(other.Head.position,other.Body))
+                    {
                         w.Alarm();
+                        w.NoticeDisturbance(other.Head.position);
+                    }
                 }
                 w.Call.Acknowledge(Dispatch.Heat);
-                if (w.AdvanceCall(dt) && w.Call.Known>report)
+                if (w.AdvanceCall(this,dt) && w.Call.Known>report)
                 {
                     report=w.Call.Known;
                     Investigate(w.Pivot.position,false);
@@ -357,8 +544,9 @@ namespace RobAndRepeat
             bool anyCalling=false;
             foreach (var w in Witnesses)
             {
-                if (w.Gone || w.Fleeing) continue;
+                if (w.Gone || w.Fleeing || w.BeingTied) continue;
                 w.Call.Acknowledge(Dispatch.Heat);
+                if (!w.Health.Dead) w.Respond(this,dt);
                 anyCalling |= !w.Health.Dead && w.Call.Calling;
                 w.Pose();
             }
@@ -368,10 +556,14 @@ namespace RobAndRepeat
             else if (!audible && dial.isPlaying) dial.Stop();
         }
 
-        internal void Threaten(Witness target,int taken)
+        internal void Threaten(Witness target,int taken,WeaponType weapon=WeaponType.Pistol)
         {
-            if (target==null || target.Restrained || target.Health.Dead) return;
-            target.Surrender(taken);
+            if (target==null || target.BeingTied || target.Restrained || target.Health.Dead || target.Gone || !CanIntimidate(target,weapon)) return;
+            if (!target.Resist(this,weapon))
+            {
+                target.Surrender(taken);
+                if (target.Mind.CanServe) ResumeTransfer();
+            }
             WitnessEvent(target.Head.position);
         }
     }

@@ -1,0 +1,21 @@
+Unity 6000.7.1f1 | 2026-12-21 | isolated project | 60 Hz except stated rate trials
+Final balanced run reproduced all 50,000 raw records on repeat.
+pilot 50000 records, SHA-256 of uncompressed CSV 5d2aa878048ec5b13b0a859d6fac15315d912d41996352e7d10f0acd808ae72e
+intermediate 50000 records, SHA-256 of uncompressed CSV 1367ce70077f4aad5768386b79dd982eef87e4d6273afc95d616b5fc045d7050
+balanced 50000 records, SHA-256 of uncompressed CSV cebc392642932f4ebbcf1e35a469cd51761c0c09f79bbb7ab1776fdbaa123577
+EditMode result=Passed total=225 passed=225 failed=0 skipped=0
+CapsuleRejectsMissesAndTracksLivePosition Passed
+Measure(1) Passed
+Measure(2) Passed
+Measure(4) Passed
+Measure(8) Passed
+Measure(16) Passed
+PermissionRotatesAndRecoversAfterDamageAndCover Passed
+TrackingMatchesAcrossFrameRates Passed
+PlayMode result=Passed total=19 passed=19 failed=0 skipped=0
+LethalEscalationStopsArrestsAndRespectsCoverAndMagazineOwnership Passed
+MovingCopPivotsAndFiresAtCrossingPlayer Passed
+PairSharesFireAndPartnerTakesOverOnDamage Passed
+Earlier Play Mode failures resolved during the pass
+Cover request gated shooting before a retreat was chosen. Gate now uses active retreat only.
+Shot dispersion changed torso angle. Hands now track the firing direction independently.

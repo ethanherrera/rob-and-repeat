@@ -6,7 +6,7 @@ namespace RobAndRepeat
 {
     public sealed partial class Store : MonoBehaviour
     {
-        public GameObject RegisterSpeaker => registerBody.gameObject;
+        AudioSource registerSound;
         public Vector3 CashPosition(bool safe, bool counter, int taken) =>
             safe ? safeBundles[safeRemaining - 1].position :
             counter ? bundles[collected].position : bundles[taken + CounterStacks].position;
@@ -18,9 +18,12 @@ namespace RobAndRepeat
         BoxCollider registerBase, registerBody, cashTray, drawerFront;
         public bool HasRegister => exitBadge != null && duffleModel != null && staffDoor != null && digits != null && till != null && registerBase != null && registerBody != null && cashTray != null && drawerFront != null;
         Transform[] bundles = new Transform[8];
-        public int RegisterStacks => bundles.Length;
+        internal LootBudget Budget { get; private set; }
+        public int RegisterStacks => Budget.register.count;
+        internal int CashAmount(bool safe,bool pileTarget,int taken) => safe ?
+            Budget.safe.ValueAt(safeRemaining-1) : Budget.register.ValueAt(pileTarget ? collected : taken+CounterStacks);
         // Counter piles reuse the register bundles. Count each source only once.
-        public int PotentialLoot => (RegisterStacks + safeBundles.Length) * Backpack.StackValue;
+        public int PotentialLoot => Budget.Total;
         Material[] materialsToRelease;
         Transform root, duffleModel;
         float travel;
@@ -28,7 +31,7 @@ namespace RobAndRepeat
         public CashierReactions Cashier { get; private set; }
         BoxCollider cashierBody;
 
-        internal static Material[] ApplyPaints(Transform root)
+        internal static Material[] ApplyPaints(Transform root, CashierReactions[] customers=null,Transform security=null)
         {
             var paints = new Dictionary<string, Material>();
             foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
@@ -37,12 +40,38 @@ namespace RobAndRepeat
                 for (int i = 0; i < materials.Length; i++)
                 {
                     string name = materials[i].name;
+                    if (security && renderer.transform.IsChildOf(security))
+                        name=name switch
+                        {
+                            "Swatch_315477"=>"Swatch_D3B77E",
+                            "Swatch_1A304D"=>"Swatch_382B36",
+                            "Swatch_517698"=>"Swatch_8F623C",
+                            _=>name
+                        };
+                    // Resolve the uniform swatch before pooling materials so hit flashes can restore it.
+                    if (customers != null && name=="Swatch_205451")
+                    {
+                        for (int j=0;j<customers.Length;j++)
+                            if (renderer.transform.IsChildOf(customers[j].transform))
+                                name = (j-(customers[0].JewelryWorker ? 1 : 0)) switch { 0 => "Swatch_BA4331", 1 => "Swatch_446690", _ => "Swatch_D19A37" };
+                    }
                     if (!paints.TryGetValue(name, out var paint))
                     {
                         string code = name.Replace("Swatch_", "");
                         bool lit = code.StartsWith("L");
                         ColorUtility.TryParseHtmlString("#" + code.TrimStart('L'), out var color);
                         paint = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                        if (code=="7CCADD")
+                        {
+                            color.a=.16f;
+                            paint.SetFloat("_Surface",1);
+                            paint.SetFloat("_SrcBlend",(float)BlendMode.SrcAlpha);
+                            paint.SetFloat("_DstBlend",(float)BlendMode.OneMinusSrcAlpha);
+                            paint.SetFloat("_ZWrite",0);
+                            paint.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                            paint.renderQueue=3000;
+                            paint.SetShaderPassEnabled("ShadowCaster",false);
+                        }
                         paint.color = color;
                         paint.SetFloat("_Smoothness", .18f);
                         if (lit)
@@ -72,25 +101,53 @@ namespace RobAndRepeat
                 prop.transform.Find("PanJoint").Rotate(Vector3.up,pan,Space.World);
             }
 
-            Mount("Sales floor camera",new Vector3(4.8f,2.92f,1.9f),-90,-37);
-            Mount("Back office camera",new Vector3(5.44f,2.76f,8.5f),180,24);
+            Mount("Sales floor camera",salesOrigin+sales.Point("camera"),-90,-37);
+            Mount("Back office camera",officeOrigin+officeRoom.Point("camera"),180,24);
         }
+
+        // Each level slot rolls independently without consuming loot or AI randomness.
+        readonly System.Random cast=new();
+        bool RollFemale() => cast.Next(3)==0;
 
         void Awake()
         {
-            root = Object.Instantiate(Resources.Load<GameObject>("CornerShop")).transform;
-            root.Find("Clerk").gameObject.SetActive(false);
-            Cashier = Instantiate(Resources.Load<GameObject>("CashierActor"), root, false)
-                .GetComponent<CashierReactions>();
+            Budget=LootBudget.Load(GameSession.Selected);
+            Royale = GameSession.Selected==GameSession.Job.Royale;
+            Market = GameSession.MarketSelected || Royale;
+            layout = Royale ? new RoyaleLayout() : Market ? new EightTwelveLayout() : new CornerShopLayout();
+            root = Instantiate(Resources.Load<GameObject>(Royale ? "RoyaleSite" : Market ? "EightTwelve" : "CornerShop")).transform;
+            BuildRooms();
+            shoppers = new CashierReactions[sales.routes.Length];
+            Witnesses = new Witness[shoppers.Length+1];
+            if (!Market) root.Find("Clerk").gameObject.SetActive(false);
+            bool womanAtCounter=RollFemale();
+            CashierReactions Spawn(string model) =>
+                Instantiate(Resources.Load<GameObject>(model),root,false).GetComponent<CashierReactions>();
+            Cashier = Spawn(Royale
+                ? (womanAtCounter ? "RoyaleAssociateWomanA" : "RoyaleAssociateA")
+                : (womanAtCounter ? "CashierWoman" : "CashierActor"));
             Cashier.transform.position = CounterStart;
             for (int i=0;i<shoppers.Length;i++)
-                shoppers[i]=Instantiate(Resources.Load<GameObject>("CashierActor"),root,false).GetComponent<CashierReactions>();
+            {
+                if (Royale && i==0)
+                    shoppers[i]=Spawn(RollFemale() ? "RoyaleAssociateWomanB" : "RoyaleAssociateB");
+                else
+                {
+                    int slot=Royale ? i-1 : i;
+                    shoppers[i]=Spawn(RollFemale() ? "CustomerWoman"+(char)('A'+slot%3) : "CashierActor");
+                }
+            }
             BuildOffice();
-            PlaceSecurityCameras();
+            if (!Royale) PlaceSecurityCameras();
             duffleModel = Instantiate(Resources.Load<GameObject>("CompactDuffle"),root,false).transform;
             SetUpPolice();
-            materialsToRelease = ApplyPaints(root);
-            foreach (var officer in patrol) officer.Pivot.gameObject.SetActive(false);
+            if (Royale) SetUpSecurity();
+            materialsToRelease = ApplyPaints(root,Market ? shoppers : null,Security?.Pivot);
+            foreach (var officer in patrol)
+            {
+                officer.EquipPistol(false);
+                officer.Pivot.gameObject.SetActive(false);
+            }
             duffleModel.gameObject.SetActive(false);
             // The FBX parts share the shop origin. Turn the whole station around
             // the counter centre, keeping interaction surfaces in the same frame.
@@ -111,17 +168,14 @@ namespace RobAndRepeat
             }
 
             BuildStreet();
-            Block("Ceiling", 0,3.36f,0,9.7f,.12f,9.7f);
             FillSafe();
-            Block("Coolers", -.58f,1.1f,4.13f,8,2.2f,1.31f);
-            foreach (int side in new[]{-1,1})
-            {
-                Block("Wall", side*4.85f,1.6f,0,.1f,3.2f,9.7f);
-                Block("Window", side*2.85f,1.5f,-4.8f,3.9f,3,.12f);
-            }
-            foreach (var x in new[]{-3.55f,-1.46f})
-                Block("Shelves",x,.8f,.62f,.96f,1.6f,3.78f);
-            Block("Counter",2.71f,.54f,.25f,4.19f,1.09f,.99f);
+            if (Market) BuildMarket();
+            SetUpCheckout();
+            if (RegisterStacks<bundles.Length) UpdateDrawer(false,0,0);
+        }
+
+        void SetUpCheckout()
+        {
             cashierBody = Block("Cashier body",CounterStart.x,.97f,CounterStart.z,.71f,1.94f,.45f);
             SetUpCashier();
             SetUpWitnesses();
@@ -131,6 +185,7 @@ namespace RobAndRepeat
             registerBody = TillBlock("Till body",1.53f,1.33f,.18f,.81f,.13f,.58f);
             TillBlock("Keypad",1.53f,1.46f,.24f,.79f,.13f,.48f).transform.rotation = Quaternion.Euler(-17,0,0);
             TillBlock("Display",1.53f,1.56f,.414f,.78f,.31f,.17f);
+            registerSound = SpatialSound.Attach(registerBody.gameObject, Cue.RegisterOpen);
             // The moving drawer must not push a player standing against the counter.
             cashTray = TillBlock("Cash tray",1.53f,1.161f,.15f-DrawerTravel,.798f,.107f,.536f);
             drawerFront = TillBlock("Drawer front",1.53f,1.174f,-.135f-DrawerTravel,.82f,.144f,.036f);
@@ -143,9 +198,10 @@ namespace RobAndRepeat
             sun.transform.rotation = Quaternion.Euler(22, -18, 0);
             sun.color = new Color(1,.71f,.47f);
             sun.intensity = 2.2f;
-            foreach (float x in new[]{-2.6f,1.5f})
-                foreach (float z in new[]{-2f,1.5f})
+            foreach (float x in Market ? new[]{-4.6f,.6f,6f} : new[]{-2.6f,1.5f})
+                foreach (float z in Market ? new[]{-3f,1.1f,3.9f,6.2f,9.1f} : new[]{-2f,1.5f})
                 {
+                    if (Market && z>5 && (x<0 || (x>5 && z>8))) continue;
                     var lamp = new GameObject("Fluorescent").AddComponent<Light>();
                     lamp.transform.SetParent(root);
                     lamp.transform.position = new Vector3(x,2.92f,z);
@@ -154,12 +210,12 @@ namespace RobAndRepeat
                     lamp.intensity = 4;
                     lamp.color = new Color(1,.97f,.9f);
                 }
-            Sign("CORNER SHOP",0,2.98f,-5.025f,.044f,new Color(.06f,.23f,.21f));
-            Sign("COLD DRINKS", -.6f,2.97f,4.795f,.059f,new Color(.06f,.23f,.21f));
+            if (!Market) Sign("CORNER SHOP",0,2.98f,-5.025f,.044f,new Color(.06f,.23f,.21f));
+            if (!Market) Sign("COLD DRINKS", -.6f,2.97f,4.795f,.059f,new Color(.06f,.23f,.21f));
             var display = Sign("0.00",1.53f,1.629f,.307f,.011f,new Color(.65f,1,.43f));
             display.SetParent(till, true);
             digits = display.GetComponent<Renderer>();
-            till.SetPositionAndRotation(new Vector3(3.06f,0,.50f), Quaternion.Euler(0,180,0));
+            till.SetPositionAndRotation(CheckoutOffset+new Vector3(3.06f,0,.50f), Quaternion.Euler(0,180,0));
         }
 
         static readonly Vector3 ExitPoint = new(1.2f,0,-9.7f);
@@ -168,7 +224,7 @@ namespace RobAndRepeat
         public bool AtExit(Vector3 position) =>
             Vector3.ProjectOnPlane(position - ExitPoint,Vector3.up).sqrMagnitude <= .93f * .93f;
 
-        void BuildStreet()
+        void BuildPerimeter()
         {
             // One continuous surface from the sales floor to the outer curbs.
             Block("Ground",0,-.1f,.65f,18.6f,.2f,25);
@@ -180,7 +236,11 @@ namespace RobAndRepeat
                 Block("Parking lamp",x,2,-9,.1f,4,.1f);
             foreach (float z in new[]{-2.7f,3.3f,6.4f})
                 Block("Street lamp",7.6f,1.47f,z,.08f,2.94f,.08f);
-            Block("Shop lintel",0,2.96f,-4.8f,1.8f,.78f,.17f);
+        }
+
+        void BuildStreet()
+        {
+            if (!Market) BuildPerimeter();
             root.Find("ExitRing").position = ExitPoint;
             exitBadge = new GameObject("Street exit").transform;
             exitBadge.SetParent(root,false);
@@ -257,13 +317,15 @@ namespace RobAndRepeat
         public void UpdateDrawer(bool open, int taken, float dt)
         {
             if (dt > 0 && Directed) AdvanceCashier(dt);
+            bool closed = travel == 0;
             travel = Mathf.MoveTowards(travel, open ? DrawerTravel : 0, dt * 2.6f);
+            if (closed && travel > 0 && registerSound.clip) registerSound.Play();
             drawer.localPosition = Vector3.back * travel;
             for (int i = 0; i < bundles.Length; i++)
             {
                 // A stopped transfer can leave loot in both the drawer and the pile.
                 bool visible = i < placed ? i >= collected : i >= taken + CounterStacks;
-                bundles[i].gameObject.SetActive(visible);
+                bundles[i].gameObject.SetActive(visible && i<RegisterStacks);
             }
             cashTray.enabled = drawerFront.enabled = travel >= DrawerTravel;
         }
@@ -273,6 +335,7 @@ namespace RobAndRepeat
 
         void OnDestroy()
         {
+            if (shard) Destroy(shard);
             if (chirp) Destroy(chirp);
             if (worldText) Destroy(worldText);
             if (materialsToRelease == null) return;

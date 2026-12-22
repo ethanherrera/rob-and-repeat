@@ -19,6 +19,10 @@ crosshair, bottom-centred prompts, keycaps, buttons, grid cells and menu pointer
 Keep the existing Barlow fonts, JobUI art, palette and reference-space scaling.
 Extend the shared control when a pattern changes so both locations stay aligned.
 
+Use the red F prompt for hostile or destructive world actions such as threatening
+a civilian or smashing glass. Use InteractionUI.Prompt with danger: true for a
+single action. Keep E for ordinary interactions and hold-to-collect.
+
 Match behaviour as well as appearance. Show the actual binding and action, keep
 hover and click targets aligned, and activate buttons on release inside the
 pressed control. Preserve focus, cursor capture, pause and cancellation rules.
@@ -38,7 +42,79 @@ handling, pause/settings UI and audio. Keep job objectives and encounters local
 to the shop. The chest adds a second grid to inventory management. Avoid a
 separate hideout implementation of standard player controls.
 
+## Inventory controls
+
+- Declare item capabilities and contextual labels through IInventoryItemControls
+  and execute them through IInventoryActions. Keep both grids and the shared
+  Controls menu synchronized. Use computed properties so bindings never enter
+  the save format. Future consumables use E to use, equipment uses E to equip,
+  and containers use E to withdraw one. Offer hold only for separable contents.
+- LMB selects, dragging moves, stacks or deposits into the targeted container.
+  Shift + LMB transfers between stash and pack. R rotates non-square items.
+  Automatic stacking fills the largest partial stack first. Automatic deposits
+  prefer the fullest compatible container with space.
+- G drops a recoverable item. Q requests discard and Q again confirms it.
+  Right-click has no inventory action. Esc cancels the current action or closes
+  the screen. Tab closes without confirming. Keep gameplay RMB attacks intact.
+
+- Every item with MaxQuantity above one uses the same IsStackable interface.
+  One E press moves only the highlighted source into one destination in the
+  current grid. Pick the fullest other compatible stack, magazine or duffle
+  with room. Keep overflow in the source slot. Never repack unrelated piles.
+  Hold E separates one at a time. Lockpicks and zip ties use the default.
+  Preserve UUIDs, stack limits and intentional splits until the player combines.
+- Shift + E always combines the highlighted stack with the fullest matching
+  loose stack. Bypass containers and never fall back to the primary action.
+  Show this shortcut in both grids whenever IsStackable is true and E has
+  another purpose, including any future stackable item that can be packed.
+  For bullets show E Move to magazine, Shift + E Combine stacks and Hold E
+  Separate 1 bullet. Use Withdrawal for tap and hold timing.
+- On a short tap, run the primary action once on release. After 0.4 seconds,
+  split one unit and repeat at that interval. Never transfer on release after
+  a hold, failed split or cancellation. A failed transfer must not split.
+  Keep explicit mouse actions independent. For items without a distinct
+  primary action, tap still withdraws or separates one and hold repeats.
+- Test both grids, including changed selection, no available destination,
+  and releasing after a split. Emit sound only for successful changes.
+
+## Sound design
+
+For every new gameplay or UI capability, check existing audio first. Tell Ethan
+which cues can be reused and which sounds to source, with the trigger and any
+important playback details such as repetition, interruption and spatial placement.
+
+- Register WAVs under Resources/Audio with matching Cue names in AudioCatalog.
+  Include .meta files and use Git LFS. Never reference a local sample library
+  at runtime. Reuse a suitable clip until a distinct recording is supplied.
+- Resolve a cue from the completed action. Use an item-specific override first,
+  then its category, then the shared action default. Null inherits and Cue.Silent
+  explicitly suppresses playback. Put overrides in the resolver so a new screen
+  cannot change what an item sounds like. Keep clip references out of save data.
+- Route backpack and stash commands through InventoryActions for pointer and
+  keyboard input. Item moves, merges and rotations inherit ItemPickup. Emit once
+  per successful change or batch. Keep previews, retries, unchanged placements,
+  cancellations, failed actions, simulations and restoration silent. A duffle
+  reaching capacity is a separate event. Play physical drops only after spawn.
+- Use ActorSounds for each actor's head and sight transitions, CombatSounds for
+  equip and impact outcomes, Footsteps for movement and SetDoor for door changes.
+  Share these paths across player and NPC interactions where applicable. Resolve
+  an impact once. Dead flesh still counts as flesh and cannot award another kill.
+- Use SpatialSound for effects and SceneMusic for music and exit stingers.
+  Keep world sources at the actor or contact point. Center UI and player alerts.
+  Preserve per-actor grunts, shared pickup and weapon-switch interruption, the
+  three-second alert cooldown and the independent volume controls. Stop loops
+  on exit or cancellation. Never derive gameplay Noise from playback or volume.
+- Extend AudioTests and AudioPlaybackTests for new defaults, overrides and
+  exceptions. Run make test-edit and make test-play in isolation. Check both
+  input paths, distance, facing, repetition, interruption and slider behavior
+  when relevant. State which results were heard and which were automated.
+
 ## Save coverage
+
+Apply the root AGENTS.md save-file review to every change here. Check whether
+the player should keep the affected state after extraction, a failed job and
+a manual save followed by a restart. Include changes to defaults and item
+definitions that could alter how old saves load.
 
 Follow PERSISTENCE.md for gameplay changes. Update CareerTests when the serialized
 field list changes. Test old saves, new saves and rejected data before shipping a
@@ -46,3 +122,34 @@ schema change. Keep PlayerPrefs for settings and read-only legacy migration.
 Never test writes against a player's live career.
 
 Use “Discard” for permanent item removal in player-facing text. Reserve “Drop” for placing gear on the ground where it can still be picked up.
+
+## Playable levels
+
+When adding or revising a level, preserve its annotated overhead floor plan as
+a project asset following ArtSource/AGENTS.md. Check the garage job selection,
+retry, civilian routes, police navigation, loot and extraction for each layout.
+
+## Inventory item assets
+
+Every inventory item needs a physical pickup/drop model and a matching transparent
+PNG thumbnail under Resources/JobUI. Include both when mocking new items.
+Use the same silhouette, materials, angle, padding and scale as comparable items.
+Keep labels, quantity badges, backgrounds and keycaps in the shared UI. Include
+single and stacked artwork when the stack changes appearance. Keep source art
+in ArtSource, pair imported files with .meta files, and check footprint, rotation,
+drag previews, backpack and stash at actual inventory size before shipping.
+
+## Player cover in robbery levels
+
+Design a reachable solid cover position near each primary loot area and along
+the way out. Mark it on new or revised floor plans. Use physical surfaces that
+match the visible furniture. Attach CoverSurface to the solid BoxCollider or set
+`"cover": true` on its room solid or collision part. Keep display names out of
+gameplay decisions. Extend PlayerCoverTests for each new job. Consider both
+sides, corners and an alternate angle. Leave movement and civilian routes clear.
+C must allow a player close to the protected face to hide the camera and capsule
+below the solid top. Standing should let the player see over a low counter.
+Test incoming shots and sight across a counter at 3 m, the exposed side, moving
+away while crouched, overhead clearance and jumping. A broken glass pane must
+never be required to provide cover above the remaining base. Keep protection
+directional through geometry. Do not grant a general damage immunity.

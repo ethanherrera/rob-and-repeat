@@ -71,6 +71,7 @@ namespace RobAndRepeat
             {
                 if (saves.TryLoad(shown,out var loaded))
                 {
+                    GameSession.MarketSelected=false;
                     GameSession.Reattach(loaded);
                     travel.Begin(true);
                     return;

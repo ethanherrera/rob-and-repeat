@@ -8,11 +8,17 @@ namespace RobAndRepeat
         static readonly Rect BuyArea = new(320,196,316,72);
         static readonly Rect LeaveComputer = new(504,-394,196,54);
         Texture2D robmePage, tiePage;
-        int product;
+        int product,bagChoice;
+        BagSpec SelectedBag => BagCatalog.All[bagChoice];
+        static Rect BagTab(int index) => new(-634+index*100,188,93,92);
         Texture2D pickPage;
         bool shoppingTools => product!=0;
         bool shoppingPicks => product==2;
-        static readonly Rect BagsTab=new(-165,-308,200,56), TiesTab=new(45,-308,155,56), PicksTab=new(210,-308,178,56);
+        bool shoppingAmmo => product>=3;
+        bool shoppingMagazine => product==4;
+        static readonly string[] ProductNames={"Bags","Zip tie","Lockpick","Bullets","Magazine"};
+        static readonly string[] ProductIds={ItemDefinition.Duffle,ItemDefinition.ZipTie,ItemDefinition.Lockpick,ItemDefinition.Bullet,ItemDefinition.Magazine};
+        static Rect ProductTab(int index) => new(-407+index*165,-308,157,56);
         float deliveredUntil;
 
         void UpdateRobme(Keyboard key, Mouse mouse)
@@ -29,14 +35,116 @@ namespace RobAndRepeat
                 ResumeGarage();
                 return;
             }
-            if (key.digit1Key.wasPressedThisFrame || Click(BagsTab)) { product=0; deliveredUntil=0; return; }
-            if (key.digit2Key.wasPressedThisFrame || Click(TiesTab)) { product=1; deliveredUntil=0; return; }
-            if (key.digit3Key.wasPressedThisFrame || Click(PicksTab)) { product=2; deliveredUntil=0; return; }
+            var current=browsingGuide ? GuideTab : browsingPeptides ? PeptideTab : fence!=null ? FenceTab : ShopTab;
+            var next=key.tabKey.wasPressedThisFrame
+                ? (current==ShopTab ? FenceTab : current==FenceTab ? PeptideTab : current==PeptideTab ? GuideTab : ShopTab)
+                : Click(ShopTab) ? ShopTab : Click(FenceTab) ? FenceTab : Click(PeptideTab) ? PeptideTab : Click(GuideTab) ? GuideTab : current;
+            if (next!=current)
+            {
+                browsingGuide=next==GuideTab;
+                OpenGuide(false);
+                browsingPeptides=next==PeptideTab;
+                fence=next==FenceTab ? new FenceMarket(career) : null;
+                fenceReceipt=null;
+                deliveredUntil=0;
+                pressedButton=null;
+                if (menuClick) menuClick.Play();
+                return;
+            }
+            if (browsingGuide) { UpdateGuide(key,mouse); return; }
+            if (browsingPeptides) { BrowsePeptides(key,Click); return; }
+            if (fence!=null)
+            {
+                if (fence.Available && (Click(SellAll) || key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame))
+                {
+                    pressedButton=null;
+                    if (fence.Sell(career))
+                    {
+                        fenceReceipt=Money(fence.Payout)+" added to stash";
+                        PlayItem(Cue.ItemPickup);
+                    }
+                    fence=new FenceMarket(career);
+                }
+                return;
+            }
+            for (int i=0;i<ProductNames.Length;i++)
+                if (key[(Key)((int)UnityEngine.InputSystem.Key.Digit1+i)].wasPressedThisFrame || Click(ProductTab(i)))
+                {
+                    product=i;
+                    deliveredUntil=0;
+                    return;
+                }
+            if (product==0)
+            {
+                int direction=key.leftArrowKey.wasPressedThisFrame ? -1 : key.rightArrowKey.wasPressedThisFrame ? 1 : 0;
+                if (direction!=0)
+                {
+                    bagChoice=(bagChoice+direction+BagCatalog.All.Length)%BagCatalog.All.Length;
+                    deliveredUntil=0;
+                    return;
+                }
+                for (int i=0;i<BagCatalog.All.Length;i++)
+                    if (Click(BagTab(i))) { bagChoice=i; deliveredUntil=0; pressedButton=null; return; }
+            }
             if (!Click(BuyArea) && !key.enterKey.wasPressedThisFrame && !key.numpadEnterKey.wasPressedThisFrame) return;
             pressedButton = null;
-            if (!(shoppingPicks ? career.inventory.BuyLockpick() : shoppingTools ? career.inventory.BuyZipTie() : career.inventory.BuyDuffle())) return;
-            PlayPickup(transform.position);
+            if (!(shoppingAmmo ? career.inventory.BuyAmmo(shoppingMagazine) : shoppingPicks ? career.inventory.BuyLockpick() : shoppingTools ? career.inventory.BuyZipTie() : career.inventory.BuyBag(SelectedBag))) return;
+            var definition = product==0 ? SelectedBag.id : ProductIds[product];
+            PlayItem(ItemSounds.Resolve(definition, ItemAction.Collect));
             deliveredUntil = Time.unscaledTime + ToastDuration;
+        }
+
+        void DrawBagPage()
+        {
+            var spec=SelectedBag;
+            var cream=new Color32(255,236,197,255);
+            var sand=new Color32(224,202,159,255);
+            Panel(-466,-391,925,48,new Color32(8,18,17,255),4);
+            Text(-438,-391,830,48,"www.robme.shop / gear / bags",18,Muted,Left);
+            Panel(-720,-219,1440,551,cream);
+            Panel(-634,-176,598,350,sand,12);
+            GUI.DrawTexture(new Rect(-600,-173,530,338),spec.Art,ScaleMode.ScaleToFit);
+            for (int i=0;i<BagCatalog.All.Length;i++)
+            {
+                var r=BagTab(i);
+                Panel(r.x,r.y,r.width,r.height,i==bagChoice ? Dark : r.Contains(menuPointer)?Yellow:sand,7);
+                GUI.DrawTexture(new Rect(r.x+5,r.y+4,r.width-10,r.height-8),BagCatalog.All[i].Art,ScaleMode.ScaleToFit);
+            }
+            Text(-634,282,598,35,"Choose a bag     /     Left and right arrows",18,Dark,TextAnchor.MiddleCenter);
+            Text(36,-165,600,40,spec.jewelry?"J E W E L R Y    /    R O B M E":"C A S H    /    R O B M E",17,new Color32(144,30,17,255),Left,heavy);
+            Text(36,-130,615,95,spec.title.ToUpperInvariant(),64,Dark,Left,headline);
+            Text(36,-28,605,96,spec.jewelry ? "Stores jewelry only. Each piece keeps its value.\nHold E in your inventory to withdraw a piece." :
+                "Stores cash only. Bundles fill this bag automatically.\nHold E in your inventory to withdraw a bundle.",23,Dark,Left);
+            Panel(36,88,600,2,sand);
+            Text(36,99,600,48,Money(spec.capacity)+" CAPACITY      •      "+spec.width+" × "+spec.height+" CELLS",23,Dark,Left,heavy);
+        }
+
+        void DrawAmmoPage()
+        {
+            var cream=new Color32(255,236,197,255);
+            Panel(-466,-391,925,48,new Color32(8,18,17,255),4);
+            Text(-438,-391,830,48,"www.robme.shop / gear / "+(shoppingMagazine?"magazine":"bullets"),18,Muted,Left);
+            Panel(-720,-219,1440,551,cream);
+            Panel(-634,-176,598,467,new Color32(224,202,159,255),12);
+            for (int i=0;i<3 && !shoppingMagazine;i++)
+                InteractionUI.AmmoArt(new Rect(-651+i*140,-96,350,350),false,1);
+            if (shoppingMagazine) InteractionUI.AmmoArt(new Rect(-573,-157,475,475),true,0);
+            Text(-606,240,520,50,shoppingMagazine?"R-19   /   EMPTY":"R-19   /   10 ROUNDS",18,Dark,Left,heavy);
+            Text(36,-165,600,40,"P I S T O L    /    R - 1 9",17,new Color32(144,30,17,255),Left,heavy);
+            Text(36,-130,615,95,shoppingMagazine?"PISTOL MAGAZINE":"PISTOL BULLETS",68,Dark,Left,headline);
+            Text(36,-28,605,96,shoppingMagazine ? "Holds 15 pistol rounds. Sold empty.\nDrag bullets onto it to load." :
+                "Drag these 10 loose rounds onto a magazine\nto load it.",25,Dark,Left);
+            Panel(36,88,600,2,new Color32(202,180,142,255));
+            Text(36,99,600,48,shoppingMagazine?"0 / 15 EMPTY      •      1 × 1":"10 PER STACK      •      1 × 1",23,Dark,Left,heavy);
+        }
+
+        sealed class ComputerActivity : IFullscreenActivity
+        {
+            public void Draw(Robbery game,float halfW,float halfH)
+            {
+                game.DrawRobme(halfW,halfH);
+                game.DrawMenuPointer();
+            }
         }
 
         void DrawRobme(float halfW,float halfH)
@@ -46,12 +154,23 @@ namespace RobAndRepeat
             if (!tiePage) tiePage=Resources.Load<Texture2D>("JobUI/RobmeZipTie");
             if (!pickPage) pickPage=Resources.Load<Texture2D>("JobUI/RobmeLockpick");
             GUI.DrawTexture(new Rect(-720,-405,1440,810),shoppingPicks ? pickPage : shoppingTools ? tiePage : robmePage);
-            controls.Button(BagsTab,"1","Cash duffle",shoppingTools?Slate:Yellow,BagsTab.Contains(menuPointer),light:!shoppingTools,center:true);
-            controls.Button(TiesTab,"2","Zip tie",product==1?Yellow:Slate,TiesTab.Contains(menuPointer),light:product==1,center:true);
-            controls.Button(PicksTab,"3","Lockpick",shoppingPicks?Yellow:Slate,PicksTab.Contains(menuPointer),light:shoppingPicks,center:true);
+            if (browsingGuide) { DrawGuide(); DrawBrowser(); return; }
+            if (browsingPeptides) { DrawPeptides(); DrawBrowser(); return; }
+            if (fence!=null) { DrawFence(); DrawBrowser(); return; }
+            if (shoppingAmmo) DrawAmmoPage();
+            if (product==0) DrawBagPage();
+            DrawBrowser();
+            // Cover the baked-in tagline behind the extended product row.
+            Panel(-421,-308,260,56,new Color32(198,61,0,255));
+            for (int i=0;i<ProductNames.Length;i++)
+            {
+                var tab=ProductTab(i);
+                controls.Button(tab,(i+1).ToString(),ProductNames[i],product==i ? Yellow : Slate,
+                    tab.Contains(menuPointer),light:product==i,center:true);
+            }
             var inventory = career.inventory;
-            int price = shoppingTools ? GarageInventory.ToolPrice : inventory.DufflePrice;
-            var status = shoppingTools ? inventory.QuoteTool(shoppingPicks,out _,out _) : inventory.QuoteDuffle(out _);
+            int price = shoppingMagazine ? GarageInventory.MagazinePrice : shoppingAmmo ? GarageInventory.BulletPrice : shoppingTools ? GarageInventory.ToolPrice : inventory.Price(SelectedBag);
+            var status = shoppingAmmo ? inventory.QuoteAmmo(shoppingMagazine) : shoppingTools ? inventory.QuoteTool(shoppingPicks,out _,out _) : inventory.QuoteBag(SelectedBag,out _);
             bool available = status == GarageInventory.PurchaseStatus.Ready;
             Text(526,-329,110,100,Money(inventory.stash.Value),32,Paper,Right,headline);
             Text(36,196,264,72,price==0 ? "FREE" : Money(price),58,Dark,Left,headline);
@@ -61,14 +180,14 @@ namespace RobAndRepeat
             string hint = status switch
             {
                 GarageInventory.PurchaseStatus.InsufficientCash => "You need "+Money(price-inventory.stash.Value)+" more in your stash.",
-                GarageInventory.PurchaseStatus.NoSpace => shoppingPicks ? "Make room for a lockpick in your stash." : shoppingTools ? "Make room for a zip tie in your stash." : "Make room for a 2 × 2 duffle in your stash.",
-                _ => shoppingTools ? "Stacks up to 10 per slot. Delivered to your stash." : price==0 ? "No duffles in your backpack or stash? This one’s free." : "Pay with stash cash. Delivery to your stash is instant."
+                GarageInventory.PurchaseStatus.NoSpace => shoppingAmmo ? "Make room in your stash." : shoppingPicks ? "Make room for a lockpick in your stash." : shoppingTools ? "Make room for a zip tie in your stash." : "Make room for a "+SelectedBag.width+" × "+SelectedBag.height+" bag in your stash.",
+                _ => shoppingMagazine ? "Bullets sold separately. Delivered to your stash." : shoppingTools ? "Stacks up to 10 per slot. Delivered to your stash." : price==0 ? "No duffles in your backpack or stash? This one’s free." : "Pay with stash cash. Delivery to your stash is instant."
             };
             Text(36,273,600,42,hint,20,available ? Dark : new Color32(164,54,39,255),Left);
             if (Time.unscaledTime < deliveredUntil)
             {
                 Panel(36,155,600,36,new Color32(210,235,211,255),5);
-                Text(48,155,570,36,shoppingPicks ? "Lockpick added to stash" : shoppingTools ? "Zip tie added to stash" : "Cash duffle added to stash",19,Dark,Left,heavy);
+                Text(48,155,570,36,shoppingMagazine ? "Empty magazine added to stash" : shoppingAmmo ? "10 bullets added to stash" : shoppingPicks ? "Lockpick added to stash" : shoppingTools ? "Zip tie added to stash" : SelectedBag.title+" added to stash",19,Dark,Left,heavy);
             }
         }
     }

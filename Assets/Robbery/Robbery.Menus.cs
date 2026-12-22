@@ -8,7 +8,15 @@ namespace RobAndRepeat
 
         static readonly string[] ControlKeys={"WASD","SHIFT","C","SPACE","E","F",null,"LMB / RMB","R","TAB","ESC"};
         static readonly string[] ControlNames={"Move","Toggle sprint while moving forward","Toggle crouch","Jump",
-            "Interact / hold to collect","Threaten civilian",null,"Primary / secondary attack","Reload","Backpack","Pause"};
+            "Interact / hold to collect","Threaten / smash glass",null,"Fire or swing / knife stab","Reload","Backpack","Pause"};
+
+        static readonly (string key,string action)[] InventoryBindings={
+            ("LMB","Select item"), ("DRAG LMB","Move, stack, deposit or swap weapons"), ("SHIFT + LMB","Quick transfer in stash"),
+            ("E","Combine, deposit or withdraw one"), ("HOLD E","Repeat withdrawal or split stack"),
+            ("SHIFT + E","Combine matching stacks only"),
+            ("R","Rotate item"), ("G","Drop on the ground"), ("Q","Discard · press Q again to confirm"),
+            ("ESC","Cancel action or close"), ("TAB","Close inventory")
+        };
 
         WeaponLoadout titleLoadout;
         bool settingsOpen;
@@ -153,14 +161,25 @@ namespace RobAndRepeat
             }
             if (controlsOpen)
             {
-                Card(-405,-377,810,754);
-                GUI.DrawTexture(new Rect(-365,-337,74,9),stripes);
-                Text(-365,-311,720,74,"CONTROLS",64,Paper,Left,headline);
+                if (manual) { DrawGuide(); return; }
+                Card(-630,-377,1260,754);
+                controls.Button(OpenManual,"F1","Illustrated controls",Slate,OpenManual.Contains(menuPointer),center:true);
+                GUI.DrawTexture(new Rect(-589,-337,74,9),stripes);
+                Text(-589,-317,720,70,"CONTROLS",58,Paper,Left,headline);
+                Text(-589,-247,540,30,"GAMEPLAY",17,Yellow,Left,heavy);
+                Text(32,-247,540,30,"INVENTORY",17,Yellow,Left,heavy);
+                Panel(0,-239,1,474,Slate);
                 var gear=weapons ? weapons.Loadout : (titleLoadout ??= WeaponLoadout.Load());
                 for (int i=0;i<ControlKeys.Length;i++)
                 {
-                    Key(-365,-205+i*43,ControlKeys[i] ?? gear.Bindings);
-                    Text(-215,-228+i*43,560,46,ControlNames[i] ?? gear.Names,21,Paper,Left);
+                    Key(-589,-190+i*41,ControlKeys[i] ?? gear.Bindings);
+                    Text(-429,-213+i*41,419,46,ControlNames[i] ?? gear.Names,20,Paper,Left);
+                }
+                for (int i=0;i<InventoryBindings.Length;i++)
+                {
+                    var binding=InventoryBindings[i];
+                    Key(32,-190+i*41,binding.key);
+                    Text(192,-213+i*41,410,46,binding.action,20,Paper,Left);
                 }
                 DrawOptionsBack();
                 return;
@@ -170,12 +189,13 @@ namespace RobAndRepeat
 
         void DrawReceipt()
         {
-            if (Busted)
+            if (outcome!=JobOutcome.Escaped)
             {
                 Card(-310,-179,620,358);
                 Panel(-267,-139,78,8,Coral);
-                Text(-270,-128,540,106,"BUSTED",90,Coral,Left,headline);
-                Text(-267,-15,545,40,"You were arrested. You lost this job’s haul.",23,Paper,Left,heavy);
+                Text(-270,-128,540,106,outcome==JobOutcome.Busted ? "BUSTED" : "KILLED",90,Coral,Left,headline);
+                Text(-267,-24,545,40,"You lost everything you carried except your weapons.",20,Paper,Left,heavy);
+                Text(-267,10,545,40,"Your stash is safe.",20,Mint,Left,heavy);
                 if (ActionButton(new Rect(-267,68,328,66),"ENTER","Return to garage",Yellow,true)) LeaveResults(true);
                 else if (ActionButton(new Rect(73,68,194,66),"R","Play again",Slate)) LeaveResults(false);
                 return;
@@ -185,7 +205,7 @@ namespace RobAndRepeat
             GUI.DrawTexture(new Rect(-270,-331,540,662),receipt,ScaleMode.StretchToFill,true,0,
                 Tint(new Color32(255,247,225,255)),0,0);
             Text(-211,-284,246,39,"ROB & REPEAT",29,Dark,Left,headline);
-            Text(29,-284,182,39,"C O R N E R   S H O P",15,Dark,Right,heavy);
+            Text(29,-284,182,39,GameSession.JobName,15,Dark,Right,heavy);
             for (int x=-211;x<208;x+=10)
             {
                 Panel(x,-223,6,2,Slate);
@@ -197,20 +217,21 @@ namespace RobAndRepeat
             Text(119,-205,92,23,"G R A D E",13,Paper,TextAnchor.MiddleCenter,heavy);
             Text(119,-188,92,69,grade.Letter,63,grade.Letter=="S" ? Yellow : Paper,TextAnchor.MiddleCenter,headline);
             Text(-211,-212,323,55,grade.Passed ? "ROBBERY COMPLETE" : "ROBBERY FAILED",39,Dark,Left,headline);
+            bool jewels=store.Royale || bag.LootValue!=bag.Value;
             string loot = Money(System.Math.Max(0,JobHaul))+" / "+Money(store.PotentialLoot);
             Text(-211,-162,319,36,grade.Passed ? "Loot taken   "+loot+"   ·   "+grade.Percent+"%" : "Loot taken   "+loot,
                 19,Dark,Left,heavy);
-            Text(-211,-116,290,31,"Loose cash × "+loose,19,Dark,Left);
-            Text(-211,-84,290,31,"Cash in duffles",19,Dark,Left);
-            Text(75,-116,136,31,Money(looseCash),20,Dark,Right,heavy);
-            Text(75,-84,136,31,Money(bag.Value-looseCash),20,Dark,Right,heavy);
+            Text(-211,-116,290,31,jewels?"Cash":"Loose cash × "+loose,19,Dark,Left);
+            Text(-211,-84,290,31,jewels?"Jewelry":"Cash in duffles",19,Dark,Left);
+            Text(75,-116,136,31,Money(jewels?bag.Value:looseCash),20,Dark,Right,heavy);
+            Text(75,-84,136,31,Money(jewels?bag.LootValue-bag.Value:bag.Value-looseCash),20,Dark,Right,heavy);
             StopwatchIcon(-199,-28,.8f,Dark,new Color32(255,240,204,255));
             Text(-176,-48,240,40,"Robbery time",20,Dark,Left);
             Text(55,-55,156,54,RobberyTime,36,Dark,Right,headline);
             Text(-211,13,116,88,"N E T",15,Slate,Left,heavy);
-            Text(-88,10,299,96,Money(JobHaul),77,Dark,Right,headline);
+            Text(-88,10,299,96,Money(JobHaul),JobHaul>=10000?60:77,Dark,Right,headline);
             if (startingCash > 0)
-                Text(-211,103,422,42,"Backpack total " + Money(bag.Value) + "   /   Started with " + Money(startingCash),19,Slate);
+                Text(-211,103,422,42,"Backpack total " + Money(bag.LootValue) + "   /   Started with " + Money(startingCash),19,Slate);
             if (ActionButton(new Rect(-220,188,440,59),"ENTER","Return to garage",Yellow,true)) LeaveResults(true);
             if (ActionButton(new Rect(-103,255,206,52),"R","Play again",new Color32(255,241,206,255),true)) LeaveResults(false);
         }

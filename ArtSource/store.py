@@ -11,6 +11,14 @@ group = 'Shop'
 ink, steel, cream, white = '242938','596269','EBD7AC','FCF4DC'
 pine, orange, wood = '205451','D96532','986543'
 glow = 'LFFF7DC'
+def aisle_height(room):
+    # Use the same top for the mesh, line of sight, gunfire and crouch cover.
+    import json
+    data = json.loads((Path.cwd() / f'Assets/Resources/Rooms/{room}.room.json').read_text())
+    heights = {s['height'] for s in data['solids'] if s['label'] == 'Shelves'}
+    top, = heights
+    return top
+
 def add(vertices, faces, color):
     v,f,c = parts[group]
     n=len(v)
@@ -40,6 +48,7 @@ def rings(x,z,levels,col,n=10):
 
 # Floor, walls, shopfront, parking lot and twilight skyline.
 box(0,-.09,0,22,.15,28,'595359')
+group='CornerSales'
 for i in range(16):
     for j in range(16):
         box(-4.5+.6*i,-.023,-4.5+.6*j,.597,.045,.597,rng.choice(['C9BDA9','D3C5B0','CCBFA9']))
@@ -52,6 +61,7 @@ for z in [-4.78,-3.02,-1.26,.5,2.26]:
     box(4.79,1.65,z,.14,1.66,.087,ink)
 for y in [.86,1.15,2.42]:
     box(4.79,y,-1.26,.11,.06,7.1,ink)
+group='Shop'
 for i in range(13):
     h=1.2+.5*sin(i*3.4)
     box(10,h/2,i*1.55-7,1.8,h,1.56,'39354C')
@@ -61,6 +71,7 @@ for z in [-2.7,3.3,6.4]:
     box(7.6,1.47,z,.067,2.94,.067,ink)
     box(7.48,2.95,z,.42,.083,.19,'LFFBA6A')
     box(7.6,.01,z,3.5,.02,.09,cream)
+group='CornerSales'
 # BackOfficeLarge supplies the rest of the wall and the staff doorway.
 box(-1.31,1.65,4.85,6.98,3.3,.1,cream)
 for y,h,col in [(.42,.84,pine),(2.67,.22,pine),(2.49,.06,orange),(.08,.15,ink)]:
@@ -85,6 +96,7 @@ for side in [-1,1]:
     for i in range(4):box(side*(.9+1.3*i),1.55,-4.8,.09,3.1,.19,ink)
 box(0,2.96,-4.8,1.8,.7,.15,pine)
 box(0,2.58,-4.8,1.8,.09,.17,ink)
+group='Shop'
 box(0,.0,-5.55,12,.04,1.45,'AAA399')
 for i in range(-6,7):
     box(i*2.4,.002,-9,.09,.01,4,cream)
@@ -94,6 +106,7 @@ for i in range(-6,7):
 for x in [-4,3.7]:
     box(x,2,-9,.09,4,.09,ink)
     box(x,4,-9,.6,.12,.42,'LFFB368')
+group='CornerSales'
 # Coolers
 colors=['C74130','DB9434','307879','A54757','628736','485D97']
 for x in [-3.9,-2.57,-1.24,.09,1.42,2.75]:
@@ -109,10 +122,11 @@ for x in [-3.9,-2.57,-1.24,.09,1.42,2.75]:
             box(a,y+.136,3.62,.078,.044,.008,cream)
     box(x+.55,1.13,3.47,.04,.47,.04,steel)
 # Two stocked aisles
+top=aisle_height("CornerSales")
 for x in [-3.55,-1.46]:
     for z in [-.3,1.55]:
-        box(x,.72,z,.08,1.44,1.84,steel)
-        for j in range(4):
+        box(x,(top-.05)/2,z,.08,top-.05,1.84,steel)
+        for j in range(3):
             y=.13+j*.357
             box(x,y,z,.92,.045,1.84,cream)
             box(x,y-.03,z,.93,.04,1.84,orange)
@@ -127,8 +141,9 @@ for x in [-3.55,-1.46]:
                     box(a,y+h*.38,b-.095,.094,.05,.01,orange)
                     for t in range(3):
                         box(a+side*.135,y+h*.32+t*.018,b-.045,.012,.009,.056-.012*t,white)
-        box(x,.8,z-.929,.93,1.55,.034,pine)
-        for j in range(3):box(x,1.27-j*.155,z-.953,.69-j*.12,.083,.02,[orange,white,cream][j])
+        box(x,(top-.05)/2,z-.929,.93,top-.05,.034,pine)
+        box(x,top-.025,z-.013,.93,.05,1.866,cream)
+        for j in range(3):box(x,top-.24-j*.155,z-.953,.69-j*.12,.083,.02,[orange,white,cream][j])
 # Counter and staff-facing register
 box(2.71,.515,.25,4.06,1.03,.83,pine)
 for i in range(49):box(.73+i*.082,.51,-.18,.022,.93,.022,'306662')
@@ -286,4 +301,5 @@ for name,(vertices,faces,cols) in parts.items():
         edge.limit_method='ANGLE'
         edge.angle_limit=.7
 out=Path(__file__).resolve().parents[1]/'Assets/Resources/CornerShop.fbx'
-bpy.ops.export_scene.fbx(filepath=str(out),object_types={'MESH'},axis_forward='-Z',axis_up='Y',bake_anim=False)
+exec((Path(__file__).with_name('room_export.py')).read_text())
+export_site('CornerShop',{'CornerSales':(0,0,['CornerSales'])})

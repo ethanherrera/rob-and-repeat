@@ -1,0 +1,170 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace RobAndRepeat.Tests
+{
+    public class SecurityTests
+    {
+        GameSession.Job previous;
+        Store shop;
+        CharacterController player;
+        [UnitySetUp]
+        public IEnumerator Load()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Isolated Play Mode only");
+            previous=GameSession.Selected;
+            GameSession.Selected=GameSession.Job.Royale;
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            shop=Object.FindAnyObjectByType<Store>();
+            player=shop.GetComponentInParent<CharacterController>();
+            Physics.SyncTransforms();
+        }
+        [TearDown] public void Restore() => GameSession.Selected=previous;
+        void Step(WeaponType weapon=WeaponType.Fists)
+        {
+            const float dt=.05f;
+            Physics.SyncTransforms();
+            shop.UpdateOffice(new Ray(Vector3.up*20,Vector3.up),false,dt,player);
+            shop.ObserveWeapon(weapon,shop.transform.position,dt);
+        }
+        [Test]
+        public void BackroomRoundsReturnToSalesAndConversationsAlternate()
+        {
+            var guard=shop.Security;
+            bool office=false,returned=false,service=false,shoppers=false,reply=false;
+            int staff=0,back=0;
+            Store.Witness first=null;
+            for(int i=0;i<1600;i++)
+            {
+                Step();
+                var pos=guard.Pivot.position;
+                if (pos.z>8 && pos.x>4.3f) office=true;
+                if (office && pos.z<4) returned=true;
+                for(int j=0;j<shop.Witnesses.Length;j++)
+                {
+                    var w=shop.Witnesses[j];
+                    if (!w.Mind.Staff) Assert.IsFalse(shop.Restricted(w.Pivot.position));
+                    else if (w.Pivot.position.z>5.65f) staff|=1<<j;
+                    else if (w.Pivot.position.z<4.6f) back|=staff & (1<<j);
+                }
+                var speaker=shop.Speaker;
+                if (speaker!=null)
+                {
+                    if (speaker.Mind.Staff || shop.Listener.Mind.Staff) service=true;
+                    else shoppers=true;
+                    if (first==null) first=speaker;
+                    else if (first==shop.Listener) reply=true;
+                }
+                if (returned && back==3 && service && shoppers && reply) break;
+            }
+            Assert.IsTrue(office && returned,"Guard must visit the office and return");
+            Assert.AreEqual(3,back,$"Visits {staff}, positions {shop.Witnesses[0].Pivot.position} and {shop.Witnesses[1].Pivot.position}");
+            Assert.IsTrue(service && shoppers && reply,"Both pair types take turns");
+            Assert.IsFalse(shop.Puzzle(Store.OfficeTarget.PickDoor).Solved);
+            Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+        }
+        [UnityTest]
+        public IEnumerator AllStoresHaveBothConversationsAndDangerInterrupts()
+        {
+            foreach(var job in new[]{GameSession.Job.Corner,GameSession.Job.Market,GameSession.Job.Royale})
+            {
+                GameSession.Selected=job;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                shop=Object.FindAnyObjectByType<Store>();
+                player=shop.GetComponentInParent<CharacterController>();
+                Assert.AreEqual(job==GameSession.Job.Royale,shop.Security!=null);
+                bool service=false,shoppers=false;
+                for(int i=0;i<1300;i++)
+                {
+                    if (i%2==0) foreach(var w in shop.Witnesses) w.Actor.GetComponent<Animator>().Update(.1f);
+                    Step();
+                    if (shop.Speaker==null) continue;
+                    if (shop.Speaker.Mind.Staff || shop.Listener.Mind.Staff) service=true;
+                    else shoppers=true;
+                    if (service && shoppers) break;
+                }
+                Assert.IsTrue(service && shoppers,$"{job} service {service}, customers {shoppers}");
+                shop.ReactToAttack(true,shop.transform.position);
+                Step();
+                Assert.IsNull(shop.Speaker);
+            }
+        }
+
+        [Test]
+        public void GuardWarnsBeforeEscalationAndInvestigatesNearbyNoise()
+        {
+            var g=shop.Security;
+            player.enabled=false;
+            player.transform.position=new Vector3(3,0,6.15f);
+            player.enabled=true;
+            g.Pivot.SetPositionAndRotation(new Vector3(1,0,6.15f),Quaternion.LookRotation(Vector3.right));
+            Step();
+            Assert.IsTrue(shop.Warning);
+            Assert.IsFalse(shop.GuardHostile);
+            player.enabled=false;
+            player.transform.position=new Vector3(0,0,-9);
+            player.enabled=true;
+            for(int i=0;i<25;i++) Step();
+            Assert.IsFalse(shop.Warning);
+            Assert.IsFalse(shop.GuardHostile);
+            shop.EmitSound(Store.SoundEvent.Sprint,g.Pivot.position+Vector3.right*2);
+            Step();
+            Assert.AreEqual(Store.Duty.Investigate,g.Assignment);
+            Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+        }
+
+        [Test]
+        public void GuardUsesSharedTaserAndIsNotACopLoss()
+        {
+            var g=shop.Security;
+            g.Pivot.SetPositionAndRotation(new Vector3(0,0,-6),Quaternion.Euler(0,180,0));
+            player.enabled=false;
+            player.transform.position=new Vector3(0,0,-10);
+            player.enabled=true;
+            Physics.SyncTransforms();
+            bool charged=false;
+            for(int i=0;i<45;i++)
+            {
+                g.Pivot.position=new Vector3(0,0,-6);
+                Step(WeaponType.Pistol);
+                charged|=shop.Taser.Owner==Store.SecuritySlot;
+            }
+            Assert.IsTrue(charged);
+            Assert.IsTrue(shop.GuardHostile);
+            Physics.SyncTransforms();
+            Assert.IsTrue(shop.Strike(new Ray(g.Body.bounds.center+Vector3.up*2,Vector3.down),StrikeKind.Bullet,out _));
+            Assert.IsTrue(g.Health.Dead);
+            Assert.AreNotEqual(Store.SecuritySlot,shop.Taser.Owner);
+            shop.Dispatch.OfficerDown();
+            Assert.AreEqual(Crime.Killing,shop.Dispatch.Heat);
+        }
+
+        [Test]
+        public void ThreatFailsAndGuardCanArrestBeforeCopsArrive()
+        {
+            var guard=shop.Security;
+            guard.Pivot.SetPositionAndRotation(player.transform.position+Vector3.forward*1.1f,Quaternion.Euler(0,180,0));
+            Physics.SyncTransforms();
+            shop.AimAtActor(new Ray(guard.Body.bounds.center-Vector3.forward*.8f,Vector3.forward),out bool aimed);
+            Assert.IsTrue(aimed);
+            shop.ComplimentSecurity();
+            Step();
+            Assert.IsFalse(shop.GuardHostile);
+            shop.ThreatenSecurity();
+            Assert.IsTrue(shop.GuardHostile);
+            for(int i=0;i<12;i++) Step();
+            Assert.Greater(shop.Arrest.Progress,0);
+            guard.Health.Hit(StrikeKind.Swing,false,false);
+            Assert.Zero(shop.Arrest.Progress);
+            for(int i=0;i<42;i++) Step();
+            Assert.IsTrue(shop.Arrest.Busted);
+            Assert.AreEqual(Crime.Robbery,shop.Dispatch.Heat);
+            Assert.IsFalse(shop.Dispatch.OnScene);
+        }
+    }
+}

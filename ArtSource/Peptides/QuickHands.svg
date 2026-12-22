@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 300"><g transform="rotate(0 110 150)">
+<path fill="#081616" opacity=".38" d="M55 84L84 61V28H163V70L188 95V265L170 281H58L42 264V98Z" transform="translate(6 5)"/>
+<path fill="#bee2dd" d="M70 38H150V69L180 91V254L167 269H53L40 254V91L70 69Z"/>
+<path fill="#628686" d="M144 46V75L166 96V251L157 265H167L180 254V91L150 69V46Z"/>
+<path fill="#284444" d="M80 53H140V74L168 97V248L158 259H62L52 248V97L80 74Z"/>
+<path fill="#70ebbb" d="M52 111H168V248L158 259H62L52 248Z"/>
+<path fill="#000" opacity=".22" d="M52 114H168V245H52Z"/><path fill="#fff" opacity=".48" d="M52 106H168V115H52Z"/>
+<path fill="#192525" d="M40 125H180V230H40Z"/><path fill="#36403e" d="M40 125H58V230H40Z"/><path fill="#091617" d="M160 125H180V230H160Z"/>
+<path fill="#70ebbb" fill-rule="evenodd" d="M34 3L10 35H27L22 57L51 22H34Z" transform="translate(80 135)"/><text x="110" y="215" fill="#fff3db" text-anchor="middle" style="font:italic 800 16px Barlow Condensed;letter-spacing:1px">QUICK HANDS</text>
+<path fill="#dddeda" d="M65 28H155V58L143 63H77L65 58Z"/><path fill="#859693" d="M137 28H155V58L137 63Z"/><path fill="#70ebbb" d="M61 15L70 9H150L159 15V39H61Z"/><path fill="#fff" opacity=".35" d="M61 15L70 9H150L159 15Z"/><path fill="#000" opacity=".24" d="M140 15H159V39H140Z"/><path fill="#fff" opacity=".62" d="M76 65L87 67L63 97V125H50V94Z M50 230H63V250H50Z"/>
+</g></svg>

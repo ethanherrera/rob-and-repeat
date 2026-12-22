@@ -1,0 +1,12 @@
+<style>
+@font-face{font-family:sign;src:url(../../Assets/Resources/JobUI/BarlowCondensed-ExtraBoldItalic.ttf)}
+@font-face{font-family:body;src:url(../../Assets/Resources/JobUI/Barlow-ExtraBold.ttf)}
+body{margin:0;padding:48px 57px;background:#112224;color:#fff4db;font:23px body}header{display:flex;align-items:center;justify-content:space-between}h1{font:80px sign;margin:0}aside{color:#ffc854;letter-spacing:3px;font-size:20px}main,footer{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin:27px 0 35px}article{position:relative;background:#e6dfcd;height:429px;color:#162a2c;border-radius:10px;text-align:center;overflow:hidden}img{width:100%;height:330px;object-fit:contain;filter:drop-shadow(0 12px 7px #14262436)}h2{font:39px sign;margin:-2px 0 5px}p{font-size:18px;margin:0;color:#41605a}b{position:absolute;top:17px;left:18px;font-size:18px;background:#192e2d;color:#ffcf61;padding:5px 11px;border-radius:4px}footer{grid-template-columns:repeat(6,1fr);margin-top:17px}footer article{background:#213738;color:#fff3d7;height:241px;font-size:20px}footer img{height:167px;width:80%;margin:15px auto 11px;display:block}section{display:flex;justify-content:space-between;color:#ffca54;font-size:20px;letter-spacing:2px}
+</style>
+<header><h1>JEWELRY STORE</h1><aside>ROB & REPEAT　 /　 CONCEPT 01</aside></header><main></main>
+<section><span>LOOT　 /　 INVENTORY ART</span><span>06 PIECES</span></section><footer></footer>
+<script>
+let cards=[['Pedestal','HERO PLINTH','0.55 × 0.55 × 1.37 m'],['Counter','DISPLAY COUNTER','1.20 × 0.60 × 1.10 m'],['Island','DOUBLE-SIDED ISLAND','1.80 × 0.70 × 1.10 m'],['Broken','SMASHED COUNTER','Front pane removed']]
+document.querySelector('main').innerHTML=cards.map(([n,t,d],i)=>'<article><img src="'+n+'.png"><b>0'+(i+1)+'</b><h2>'+t+'</h2><p>'+d+'</p></article>').join('')
+document.querySelector('footer').innerHTML=[['Solitaire','Diamond ring'],['Emerald','Emerald pendant'],['Royale','Royale watch'],['Ruby','Ruby earrings'],['Bangle','Gold bangle'],['Pearls','Sapphire pearls']].map(([n,t])=>'<article><img src="'+n+'.png">'+t+'</article>').join('')
+</script>

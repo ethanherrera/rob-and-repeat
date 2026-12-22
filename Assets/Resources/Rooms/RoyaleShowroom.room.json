@@ -1,0 +1,680 @@
+{
+  "model": "Rooms/RoyaleShowroom",
+  "sizeType": "LargeRetail",
+  "width": 16,
+  "depth": 10,
+  "height": 3.36,
+  "canopyWidth": 16.26,
+  "canopyProjection": 0.3,
+  "front": 0,
+  "openings": [
+    {
+      "role": "street",
+      "edge": "front",
+      "x": 0,
+      "width": 2.08
+    },
+    {
+      "role": "private",
+      "edge": "rear",
+      "x": -1.32,
+      "width": 2.0,
+      "locked": true,
+      "lock": "cylinder"
+    },
+    {
+      "role": "staff",
+      "edge": "rear",
+      "x": 6.07,
+      "width": 1.08,
+      "locked": true,
+      "lock": "cylinder"
+    }
+  ],
+  "anchors": [
+    {
+      "role": "register",
+      "x": 3.83,
+      "y": 1.1,
+      "z": 7.9
+    },
+    {
+      "role": "cashier",
+      "x": 3.83,
+      "y": 0,
+      "z": 9
+    },
+    {
+      "role": "alarmButton",
+      "x": 4.18,
+      "y": 0.937,
+      "z": 8.312
+    },
+    {
+      "role": "camera",
+      "x": 4.55,
+      "y": 2.82,
+      "z": 9.88
+    },
+    {
+      "role": "cameraWest",
+      "x": -6.88,
+      "y": 2.82,
+      "z": 9.88
+    },
+    {
+      "role": "cameraSide",
+      "x": -7.82,
+      "y": 2.84,
+      "z": 5
+    }
+  ],
+  "collisionParts": [],
+  "solids": [
+    {
+      "label": "Ceiling",
+      "x": 0,
+      "z": 5,
+      "width": 16.2,
+      "depth": 10,
+      "height": 0.14,
+      "bottom": 3.36
+    },
+    {
+      "label": "Checkout",
+      "cover": true,
+      "x": 3.83,
+      "z": 7.9,
+      "width": 1.27,
+      "depth": 0.74,
+      "height": 1.1,
+      "bottom": 0
+    },
+    {
+      "label": "Wall",
+      "x": -8.06,
+      "z": 5,
+      "width": 0.14,
+      "depth": 10,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Window",
+      "x": -4.54,
+      "z": 0,
+      "width": 6.92,
+      "depth": 0.2,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Wall display",
+      "x": -7.7,
+      "z": 1.25,
+      "width": 0.61,
+      "depth": 2.11,
+      "height": 2.8,
+      "bottom": 0
+    },
+    {
+      "label": "Wall display",
+      "x": -7.7,
+      "z": 3.75,
+      "width": 0.61,
+      "depth": 2.11,
+      "height": 2.8,
+      "bottom": 0
+    },
+    {
+      "label": "Wall display",
+      "x": -7.7,
+      "z": 6.25,
+      "width": 0.61,
+      "depth": 2.11,
+      "height": 2.8,
+      "bottom": 0
+    },
+    {
+      "label": "Wall display",
+      "x": -7.7,
+      "z": 8.75,
+      "width": 0.61,
+      "depth": 2.11,
+      "height": 2.8,
+      "bottom": 0
+    },
+    {
+      "label": "Wall",
+      "x": 8.06,
+      "z": 5,
+      "width": 0.14,
+      "depth": 10,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Window",
+      "x": 4.54,
+      "z": 0,
+      "width": 6.92,
+      "depth": 0.2,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Wall display",
+      "x": 7.7,
+      "z": 1.25,
+      "width": 0.61,
+      "depth": 2.11,
+      "height": 2.8,
+      "bottom": 0
+    },
+    {
+      "label": "Wall display",
+      "x": 7.7,
+      "z": 3.75,
+      "width": 0.61,
+      "depth": 2.11,
+      "height": 2.8,
+      "bottom": 0
+    },
+    {
+      "label": "Wall display",
+      "x": 7.7,
+      "z": 6.25,
+      "width": 0.61,
+      "depth": 2.11,
+      "height": 2.8,
+      "bottom": 0
+    },
+    {
+      "label": "Wall display",
+      "x": 7.7,
+      "z": 8.75,
+      "width": 0.61,
+      "depth": 2.11,
+      "height": 2.8,
+      "bottom": 0
+    },
+    {
+      "label": "Wall",
+      "x": -5.16,
+      "z": 10,
+      "width": 5.68,
+      "depth": 0.16,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Wall",
+      "x": 2.605,
+      "z": 10,
+      "width": 5.85,
+      "depth": 0.16,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Wall",
+      "x": 7.305,
+      "z": 10,
+      "width": 1.39,
+      "depth": 0.16,
+      "height": 3.36,
+      "bottom": 0
+    },
+    {
+      "label": "Lintel",
+      "x": 0,
+      "z": 0,
+      "width": 2.08,
+      "depth": 0.18,
+      "height": 1.12,
+      "bottom": 2.24
+    },
+    {
+      "label": "Lintel",
+      "x": -1.32,
+      "z": 10,
+      "width": 2,
+      "depth": 0.18,
+      "height": 1.12,
+      "bottom": 2.24
+    },
+    {
+      "label": "Lintel",
+      "x": 6.07,
+      "z": 10,
+      "width": 1.08,
+      "depth": 0.18,
+      "height": 1.12,
+      "bottom": 2.24
+    },
+    {
+      "label": "Island",
+      "cover": true,
+      "x": -5,
+      "z": 3,
+      "width": 0.7,
+      "depth": 1.8,
+      "height": 0.8049999999999999,
+      "bottom": 0
+    },
+    {
+      "label": "Island",
+      "cover": true,
+      "x": -5,
+      "z": 6.42,
+      "width": 0.7,
+      "depth": 1.8,
+      "height": 0.8049999999999999,
+      "bottom": 0
+    },
+    {
+      "label": "Pedestal",
+      "cover": true,
+      "x": -2.48,
+      "z": 2.2,
+      "width": 0.55,
+      "depth": 0.55,
+      "height": 0.9000000000000001,
+      "bottom": 0
+    },
+    {
+      "label": "Pedestal",
+      "cover": true,
+      "x": -2.48,
+      "z": 5.32,
+      "width": 0.55,
+      "depth": 0.55,
+      "height": 0.9000000000000001,
+      "bottom": 0
+    },
+    {
+      "label": "Island",
+      "cover": true,
+      "x": 5,
+      "z": 3,
+      "width": 0.7,
+      "depth": 1.8,
+      "height": 0.8049999999999999,
+      "bottom": 0
+    },
+    {
+      "label": "Island",
+      "cover": true,
+      "x": 5,
+      "z": 6.42,
+      "width": 0.7,
+      "depth": 1.8,
+      "height": 0.8049999999999999,
+      "bottom": 0
+    },
+    {
+      "label": "Pedestal",
+      "cover": true,
+      "x": 2.48,
+      "z": 2.2,
+      "width": 0.55,
+      "depth": 0.55,
+      "height": 0.9000000000000001,
+      "bottom": 0
+    },
+    {
+      "label": "Pedestal",
+      "cover": true,
+      "x": 2.48,
+      "z": 5.32,
+      "width": 0.55,
+      "depth": 0.55,
+      "height": 0.9000000000000001,
+      "bottom": 0
+    },
+    {
+      "label": "Pedestal",
+      "cover": true,
+      "x": 0,
+      "z": 5.33,
+      "width": 0.55,
+      "depth": 0.55,
+      "height": 0.9000000000000001,
+      "bottom": 0
+    },
+    {
+      "label": "Counter",
+      "cover": true,
+      "x": -6.37,
+      "z": 7.9,
+      "width": 1.2,
+      "depth": 0.6,
+      "height": 0.815,
+      "bottom": 0
+    },
+    {
+      "label": "Counter",
+      "cover": true,
+      "x": -5.16,
+      "z": 7.9,
+      "width": 1.2,
+      "depth": 0.6,
+      "height": 0.815,
+      "bottom": 0
+    },
+    {
+      "label": "Counter",
+      "cover": true,
+      "x": -3.95,
+      "z": 7.9,
+      "width": 1.2,
+      "depth": 0.6,
+      "height": 0.815,
+      "bottom": 0
+    },
+    {
+      "label": "Counter",
+      "cover": true,
+      "x": 1.38,
+      "z": 7.9,
+      "width": 1.2,
+      "depth": 0.6,
+      "height": 0.77,
+      "bottom": 0
+    },
+    {
+      "label": "Counter",
+      "cover": true,
+      "x": 2.59,
+      "z": 7.9,
+      "width": 1.2,
+      "depth": 0.6,
+      "height": 0.77,
+      "bottom": 0
+    }
+  ],
+  "routes": [
+    {
+      "stops": [
+        {
+          "x": -5,
+          "z": 9,
+          "yaw": 0
+        },
+        {
+          "x": -3.7,
+          "z": 9,
+          "yaw": 0
+        }
+      ]
+    },
+    {
+      "stops": [
+        {
+          "x": 3.65,
+          "z": 2,
+          "yaw": 90
+        },
+        {
+          "x": 3.65,
+          "z": 6,
+          "yaw": -90
+        }
+      ]
+    },
+    {
+      "stops": [
+        {
+          "x": -3.7,
+          "z": 6,
+          "yaw": 90
+        },
+        {
+          "x": -3.7,
+          "z": 2,
+          "yaw": -90
+        }
+      ]
+    },
+    {
+      "stops": [
+        {
+          "x": 1.35,
+          "z": 4,
+          "yaw": 90
+        },
+        {
+          "x": 1.35,
+          "z": 1,
+          "yaw": -90
+        }
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "stackId": "case-01",
+      "target": "Island JewelryStack",
+      "asset": "Island",
+      "x": -5,
+      "z": 3,
+      "y": 0.045,
+      "yaw": 90,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-02",
+      "target": "Island JewelryStack",
+      "asset": "Island",
+      "x": -5,
+      "z": 6.42,
+      "y": 0.045,
+      "yaw": 90,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-03",
+      "target": "Pedestal JewelryStack",
+      "asset": "Pedestal",
+      "x": -2.48,
+      "z": 2.2,
+      "y": 0,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-04",
+      "target": "Pedestal JewelryStack",
+      "asset": "Pedestal",
+      "x": -2.48,
+      "z": 5.32,
+      "y": 0,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-05",
+      "target": "Island JewelryStack",
+      "asset": "Island",
+      "x": 5,
+      "z": 3,
+      "y": 0.045,
+      "yaw": 90,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-06",
+      "target": "Island JewelryStack",
+      "asset": "Island",
+      "x": 5,
+      "z": 6.42,
+      "y": 0.045,
+      "yaw": 90,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-07",
+      "target": "Pedestal JewelryStack",
+      "asset": "Pedestal",
+      "x": 2.48,
+      "z": 2.2,
+      "y": 0,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-08",
+      "target": "Pedestal JewelryStack",
+      "asset": "Pedestal",
+      "x": 2.48,
+      "z": 5.32,
+      "y": 0,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-09",
+      "target": "Pedestal JewelryStack",
+      "asset": "Pedestal",
+      "x": 0,
+      "z": 5.33,
+      "y": 0,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-10",
+      "target": "Counter JewelryStack",
+      "asset": "Counter",
+      "x": -6.37,
+      "z": 7.9,
+      "y": 0.045,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-11",
+      "target": "Counter JewelryStack",
+      "asset": "Counter",
+      "x": -5.16,
+      "z": 7.9,
+      "y": 0.045,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-12",
+      "target": "Counter JewelryStack",
+      "asset": "Counter",
+      "x": -3.95,
+      "z": 7.9,
+      "y": 0.045,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-13",
+      "target": "Counter JewelryStack",
+      "asset": "Counter",
+      "x": 1.38,
+      "z": 7.9,
+      "y": 0,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    },
+    {
+      "stackId": "case-14",
+      "target": "Counter JewelryStack",
+      "asset": "Counter",
+      "x": 2.59,
+      "z": 7.9,
+      "y": 0,
+      "yaw": 0,
+      "breakablePanels": [
+        "top",
+        "front",
+        "left",
+        "right",
+        "rear"
+      ]
+    }
+  ]
+}

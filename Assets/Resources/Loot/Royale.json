@@ -1,0 +1,82 @@
+{
+  "register": {
+    "count": 8,
+    "dollars": 500
+  },
+  "safe": {
+    "count": 8,
+    "dollars": 1500
+  },
+  "cases": [
+    {
+      "id": "case-01",
+      "count": 9,
+      "dollars": 810
+    },
+    {
+      "id": "case-02",
+      "count": 9,
+      "dollars": 810
+    },
+    {
+      "id": "case-03",
+      "count": 1,
+      "dollars": 102
+    },
+    {
+      "id": "case-04",
+      "count": 1,
+      "dollars": 102
+    },
+    {
+      "id": "case-05",
+      "count": 9,
+      "dollars": 810
+    },
+    {
+      "id": "case-06",
+      "count": 9,
+      "dollars": 810
+    },
+    {
+      "id": "case-07",
+      "count": 1,
+      "dollars": 102
+    },
+    {
+      "id": "case-08",
+      "count": 1,
+      "dollars": 102
+    },
+    {
+      "id": "case-09",
+      "count": 1,
+      "dollars": 102
+    },
+    {
+      "id": "case-10",
+      "count": 5,
+      "dollars": 450
+    },
+    {
+      "id": "case-11",
+      "count": 5,
+      "dollars": 450
+    },
+    {
+      "id": "case-12",
+      "count": 5,
+      "dollars": 450
+    },
+    {
+      "id": "case-13",
+      "count": 5,
+      "dollars": 450
+    },
+    {
+      "id": "case-14",
+      "count": 5,
+      "dollars": 450
+    }
+  ]
+}

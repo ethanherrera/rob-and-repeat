@@ -41,6 +41,50 @@ namespace RobAndRepeat
             GUI.Label(rect,key,Style(heavy,size,ink,TextAnchor.MiddleCenter));
         }
 
+        internal void HoldButton(Rect r,IInventoryItemControls item,bool hover)
+        {
+            Panel(r.x,r.y,r.width,r.height,hover ? Color.Lerp(Slate,Paper,.15f) : Slate,6);
+            bool compact=r.width<240;
+            float center=r.x+(compact ? 25 : 33);
+            float inset=compact ? 49 : 66;
+            GUI.Label(new Rect(center-31,r.y+1,62,17),item.Primary==InventoryPrimary.Separate ? "TAP / HOLD" : "HOLD",Style(heavy,10,Yellow,TextAnchor.MiddleCenter));
+            Keycap(new Rect(center-16,r.y+18,32,26),"E",Paper,Dark,16);
+            GUI.Label(new Rect(r.x+inset,r.y,r.width-inset-6,r.height),item.SeparateLabel,Style(body,compact ? 17 : 18,Paper,TextAnchor.MiddleLeft));
+        }
+
+        internal void AmmoIcon(Rect r,ItemInstance item)
+        {
+            AmmoArt(r,item.IsMagazine,item.Rounds);
+            var badge=new Rect(r.xMax-62,r.yMax-31,54,23);
+            Panel(badge.x,badge.y,54,23,Chip,4);
+            GUI.Label(badge,item.IsMagazine ? item.Rounds+"/15" : "×"+item.Quantity,Style(heavy,15,Paper,TextAnchor.MiddleCenter));
+        }
+
+        internal static void AmmoArt(Rect r,bool magazine,int rounds)
+        {
+            float s=r.width/100f;
+            var old=GUI.matrix;
+            GUI.matrix=old*Matrix4x4.TRS(r.center+Vector2.down*5*s,Quaternion.Euler(0,0,25),new Vector3(s,s,1));
+            Color brass=new Color32(241,184,77,255);
+            if (magazine)
+            {
+                Panel(-16,-32,32,62,Chip,4);
+                Panel(-14,-30,24,58,Muted,3);
+                Panel(-10,-27,18,53,Slate,2);
+                Panel(-18,25,36,8,Chip,2);
+                if (rounds>0) Panel(-13,-36,26,7,brass,3);
+                for (int i=0;i<5;i++) Panel(-4,-22+i*9,5,5,rounds>i*3 ? brass : Chip,2);
+            }
+            else
+            {
+                Panel(-9,-32,18,31,new Color32(208,114,62,255),9);
+                Panel(-11,-12,22,34,brass,1);
+                Panel(-7,-11,4,32,Paper,1);
+                Panel(-12,24,24,5,brass,1);
+            }
+            GUI.matrix=old;
+        }
+
         internal void Hint(float x,float y,string key,string title,bool danger=false,int size=21)
         {
             Key(x,y,key,false,danger);
@@ -54,12 +98,14 @@ namespace RobAndRepeat
             return Mathf.Ceil(text) + (key == null ? 0 : KeyWidth(key)+12);
         }
 
-        internal void Prompt(float y,string title)
+        internal void Prompt(float y,string title,bool danger=false)
         {
-            float width = ContentWidth("E",title,21);
+            string key=danger ? "F" : "E";
+            int size=danger ? 23 : 21;
+            float width = ContentWidth(key,title,size);
             float panel = Mathf.Max(220,width+52);
             Panel(-panel/2,y-36,panel,72,Chip,9);
-            Hint(-width/2,y,"E",title);
+            Hint(-width/2,y,key,title,danger,size);
         }
 
         internal void Button(Rect r,string key,string title,Color fill,bool hover,

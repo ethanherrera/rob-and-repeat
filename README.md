@@ -46,12 +46,39 @@ on the counter. Once the drawer is empty he panics briefly, then hides in the ba
 
 To rob the till yourself, go behind the counter, aim at the drawer front and press E. Once the drawer
 is fully out, aim down at the cash or the top of the tray and hold E to
-take one $100 stack every 0.75 seconds. Release E or look away to stop. Six of the eight stacks fill the backpack.
+take one bundle every 0.75 seconds. Release E or look away to stop.
+Safes and exposed jewelry use the same timing. Press F to smash a display pane.
 
-Press Tab to pause and manage the bag. Drag a stack to move it, press R while
-dragging to rotate it. Hover over a stack and press Q or right-click to
-review a discard. Press Q to confirm permanent removal or Esc to cancel.
-Press Tab again to resume. Leave through the front doorway behind the starting
+Each level has a budget in `Assets/Resources/Loot`. Register and safe counts can
+range from 1 to 8. Each case ID has its own count and value, up to the number
+of display mounts (1 pedestal, 5 counter, 9 island). The first pickups by index
+receive any remaining dollars, one each. Fewer pickups leave unused mounts empty.
+The physical count sets collection time. The dollar total sets the S threshold.
+
+On the garage computer, select Bags and click a thumbnail or use the arrow keys.
+The shop deducts cash from the stash and delivers an empty bag there. Only the
+compact cash duffle qualifies for the existing free replacement. Bag prices,
+footprints and monetary limits live in `Assets/Resources/Loot/Bags.json`.
+
+Press Tab to manage the backpack. Drag one weapon card onto the other to swap
+keys 1 and 2. Weapons stay equipped and cannot enter either inventory grid.
+Save at the typewriter to keep the new order. Fists always stay on 3.
+
+In the backpack or stash, left-click to select
+or drag to move, combine stacks or deposit into a specific container. R rotates
+rectangular items. Shift-click to transfer between the backpack and stash.
+
+Tap E to move the selected lockpicks or zip ties into the fullest matching
+stack with space. Cash and jewelry target the largest matching bag with room for the whole pickup. Ties favor the fullest bag. Bullets target the fullest available magazine. Each tap fills just one destination in that grid.
+Any excess stays in the original slot. Tap E on a container to withdraw one unit.
+Press Shift + E on any stackable item to combine loose stacks directly,
+bypassing containers even when they have room.
+Hold E to repeatedly withdraw or separate one unit, including loose bullets.
+Release to stop.
+
+G drops an item for pickup. Q opens a discard prompt and Q again confirms
+permanent removal. Esc cancels the current action or closes the inventory.
+Tab closes without confirming. Leave through the front doorway behind the starting
 position at any time, even with $0. Press Enter to play again.
 
 ## Open on macOS

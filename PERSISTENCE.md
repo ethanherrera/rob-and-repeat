@@ -2,7 +2,7 @@
 
 Launch opens the main menu. New Game creates a fresh garage session with a
 duffle, five lockpicks and five zip ties in the backpack, a spare duffle
-in the stash, no money, no drops and fists
+in the stash, a loaded R-19, one loaded spare, ten loose rounds, no money, no drops and fists
 selected. It never writes a slot. Load Game only appears when a readable slot
 exists. It loads the chosen snapshot in the garage. Returning to the main menu
 requires confirmation and discards unsaved progress.
@@ -20,29 +20,48 @@ session in memory. There is no mid-job resume.
 | Slot picker, confirmations, feedback | Session-only | Robbery.SaveSlots reads the three file summaries on open and after changes |
 | Career ID, format version, game version, UTC timestamp | Persistent | GameSaveData and SaveManager |
 | Backpack and Hard Co. stash | Persistent | GarageInventory stores both grids with item order, cell positions and orientation |
-| Duffles and cash | Persistent | ItemInstance owns a UUID. A duffle stores cash UUIDs with $100 stacks first and $50 change last. changeCount defaults to zero for old saves |
+| Fence rate | Persistent | GameSaveData.fenceRate stores one whole percentage for all jewelry in the stash. Missing or zero in format 3 means 100%. Otherwise validate 70–130. Roll once on job completion, including death, arrest, abandonment and empty escape. Keep the roll on return, browser reopen and manual save/load. |
+| Fence quote and browser tab | Derived and session-only | Value all loose and bagged stash jewelry together, round once to whole dollars and exclude carried and dropped items. A sale exchanges the entire lot for cash only if payment fits after removal. Jewelry bags stay in the stash. Only the typewriter saves the result. |
+| Loose cash stacks | Persistent | Cap loose stacks at $200. The root amount is the total. Attached cashIds and contents preserve additional pickup IDs and values, with a positive remainder owned by the root. A partial split creates an ID only for a newly cut fragment. Existing single pickups and legacy change keep their values and footprints. Deposit flattens the components into a cash duffle. |
+| Royale jewelry | Persistent | New pieces occupy one cell each. Preserve the pickup UUID, definition and amount in either grid, inside jewelry bags and on the garage floor. Format 3 jewelry without an amount keeps its historical appraisal and existing stacks of up to 20 IDs. New pickups cannot merge with those stacks. |
+| Local security and civilian routines | Job-only | Royale starts with one living guard. Patrol destinations, temporary staff door swings, investigations, pending radio reports, warnings, arrest contributions, browsing and conversation partners reset on entry. No inventory, access credentials or permanent perks are granted. |
+| Royale displays and doors | Job-only | Rebuild intact panes, tray contents, physics debris, worker reactions and lock puzzles from the room assets on each visit. |
+| Duffles and cash | Persistent | Each bag keeps its tier ID and ordered pickup UUIDs in cashIds. The parallel contents entries record kind and whole-dollar value for both categories. Reject mismatched lengths, categories, nonpositive entries, duplicates and over-capacity bags. Legacy compact bags expand their $100 stacks and trailing $50 change on first mutation. Legacy loose cash with no amount retains its $100 or $50 value. These additive fields keep format 3. |
 | Starter spare issued | Persistent | GameSaveData prevents a second grant after the original is moved or discarded |
-| Weapon instances | Persistent | GameSaveData owns two UUIDs and definition IDs. Keep old IDs in WeaponLoadout.json when changing the starter pair. Key 0 hides an owned weapon |
-| Active weapon | Session-only | WeaponLoadout.json maps saved IDs to models, HUD artwork and bindings. Each level starts unarmed in slot 3. Older format 1 saves may contain selectedSlot, which Unity ignores |
+| Weapon instances | Persistent | GameSaveData.slot1 and slot2 own ordered weapon instances. Dragging between weapon slots swaps these references in the active career, including during jobs. The order survives failure and travel. The next manual save records it. Key 0 hides a catalog entry. Keep old definition IDs available. |
+| Tutorial | Persistent | New Game asks whether to enable tips. GameSaveData stores tutorialEnabled and lessons with each manual save. Format 3 defaults missing fields to off and no lessons. Home records completion of the first job. Unknown lesson bits are invalid. Active cards, timers and guide navigation are session-only. |
+| Job loss | Session-only until manual save | Abandoning from pause returns directly to the garage without saving. Abandonment, arrest and death discard the entire pack and inserted magazine before retry or return. Keep weapons, weapon IDs and stash. Escaping with zero loot still keeps equipment. |
+| Gunplay feedback | Session-only | Recoil, movement sway, impact marks, debris and dry-fire playback reset with the scene. No extra shots or item changes. |
+| Player health | Session-only | Each scene starts at 100. Damage and hit feedback expire on scene change. Death uses the failed job inventory rules. |
+| Player cover | Derived | While crouched, the current room furniture and player position determine capsule and eye height. No cover flag or transform is saved. |
+| Sprint stamina | Session-only | PlayerStamina starts full on each garage or job entry. Paused menus freeze recovery. |
+| Pistol ammunition | Persistent | GameSaveData.inserted stores zero or one magazine outside the grid. Each magazine owns up to 15 round UUIDs in extraIds. Loose bullets stack to 10 including the root ID. The job copies the pack and inserted magazine, and commits both only on escape. Reload swaps with the fullest spare only if it has more rounds than the inserted magazine. The HUD total counts only rounds in the inserted magazine and carried spares. |
+| Withdrawal hold and reload animation | Session-only | Cancel on interruption. No unfinished transfer is serialized. |
+| Active weapon | Session-only | WeaponLoadout.json maps saved IDs to models and HUD artwork. Saved slot order assigns keys 1 and 2. Each level starts unarmed in slot 3. Older format 1 saves may contain selectedSlot, which Unity ignores |
 | Garage drops | Persistent | FloorItem stores the item and world pose. Manual saves capture floor items. Confirming departure discards them from the session. Reloading the prior save still restores its snapshot |
 | Unsaved garage changes and successful extractions | Session-only | GameSession carries the current career across scene changes |
-| Police response | Job-only | Only completed reports or direct police observations set Heat. The dispatch clock, witness knowledge, officers and Heat reset with the shop. Ignore the retired heat field in old saves. |
+| Pickup distribution | Job-only | Read the selected Loot budget on entry. The register and counter share one source. Refresh pickups on replay. Budget edits never reprice extracted items. |
+| Job selection | Session-only | GameSession keeps the selected layout for travel, retry and garage return. Starting or loading a career defaults to Corner Shop. No save format change. |
+| Building alarm | Job-only | Royale's glass sensors start armed each visit. The first armed break reports immediately once. The office panel disables every sensor without reversing reports or affecting the separate safe alarm. First safe opening starts a 10-second gameplay delay. It sounds once, reports Heat 1 if needed and resets on a new visit. |
+| Police response | Job-only | Completed reports, building alarms and direct police observations set Heat. Wave schedules, incident losses, hiding progress, neutral patrols, the dispatch clock, witness knowledge, officers, their firing permission, aim samples, cover reservations, suppression, partner awareness, search motion estimates, R-19 magazine counts and reload timers, taser charges, cooldowns, player stun, immunity and Heat reset with the shop. Ignore the retired heat field in old saves. |
 | Shop backpack | Job-only working copy | Robbery copies the pack at entry and commits it to the session on extraction, including empty escapes. |
 | Exit warning and re-entry guard | Session-only | Cancel keeps all drops. Step off the exit and return to try again |
-| Shop drops, register, safe, civilian awareness, compliance, police calls, grades and timers | Job-only | Rebuilt by the shop scene |
+| Shop drops, register, safe, civilian awareness, glances, shelter, recovery, evacuation, compliance, police calls, grades and timers | Job-only | Rebuilt by the shop scene |
 | Menu selection, notifications, animation and physics velocity | Session-only | Scene controllers reset these on scene load |
+| Audio playback | Derived | AudioCatalog resolves project clips from gameplay outcomes. Scene sources, voice channels and interruption timers are transient. Loading inventory or floor items emits no cues. |
 | Audio, mouse sensitivity and notification visibility | Settings | PlayerPrefs independent of the typewriter |
 | Zip ties | Persistent | One UUID per tie. Each 1 × 1 stack holds the first UUID and up to nine extraIds. A completed restraint consumes one tie from the job backpack. Restraints end with the job. |
 | Lockpicks | Persistent | Each 1 × 1 stack stores up to ten unique IDs using the existing item format. Older saves have no picks and need no migration. One pick is spent per mistake and per unlock. |
 | Staff door and safe locks | Job-only | The shop rolls each puzzle and its layout on load. Backing out keeps the lock and completed steps. A solved lock stays openable without another pick. |
-| Robme purchases | Session-only until manual save | GarageInventory pays from stash cash and delivers duffles, $50 zip ties or $50 lockpicks to the stash. No purchase history. |
-| Cash on person and hideout value | Derived | Backpack.Value for each grid. Floor items do not count toward either |
+| Peptides preview | Session-only | Selected catalog page resets when opening the computer. Purchases disabled. No perk ownership, effects or save fields. |
+| Robme purchases | Session-only until manual save | GarageInventory pays from stash cash and delivers cash or jewelry bags, $50 zip ties, $50 lockpicks, $50 ten-round stacks or $100 empty magazines to the stash. No purchase history. |
+| Cash on person and hideout value | Derived | Backpack.Value counts spendable cash only. Backpack.LootValue includes appraised jewelry for the pack display and grading. Floor items do not count toward either |
 
 ## Storage and compatibility
 
 SaveFileStore uses the Saves directory below Application.persistentDataPath.
 The JSON envelope contains a payload string and a SHA-256 checksum for accidental
-corruption. It is local data, without authentication or encryption. Format 1
+corruption. It is local data, without authentication or encryption. Format 3 allows an absent magazine. Format 2 imports the original magazine and all bullet IDs. Format 1 and legacy inventory imports receive one full inserted magazine without changing grid contents. Format 3
 uses stable definition keys and UUIDs. Slot 1 keeps the original career.json.
 Slots 2 and 3 use career-2.json and career-3.json. Each has a matching .tmp and
 .backup.json. The writer flushes the temporary file, reads it back, verifies the

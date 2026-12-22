@@ -9,6 +9,7 @@ namespace RobAndRepeat
     public sealed class SaveFileStore
     {
         [Serializable] sealed class Envelope { public string payload, checksum; }
+        [Serializable] sealed class FormatTwo { public ItemInstance equippedMagazine=null; }
         readonly string directory, primary, backup, staging;
         public SaveFileStore(string directory, int slot = 1)
         {
@@ -42,6 +43,18 @@ namespace RobAndRepeat
             var data = JsonUtility.FromJson<GameSaveData>(file.payload);
             if (data != null && data.formatVersion > GameSaveData.CurrentVersion)
                 throw new NotSupportedException("Career requires a newer game version");
+            if (data?.formatVersion==2)
+            {
+                var magazine=JsonUtility.FromJson<FormatTwo>(file.payload).equippedMagazine;
+                if (magazine==null) throw new InvalidDataException("Missing magazine");
+                data.equippedMagazine=magazine;
+                data.formatVersion=GameSaveData.CurrentVersion;
+            }
+            if (data?.formatVersion==1)
+            {
+                data.equippedMagazine=ItemInstance.LoadedMagazine();
+                data.formatVersion=GameSaveData.CurrentVersion;
+            }
             if (!SaveValidator.Valid(data) || string.IsNullOrEmpty(data.gameVersion) ||
                 !DateTime.TryParseExact(data.savedUtc,"O",System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.RoundtripKind,out _))

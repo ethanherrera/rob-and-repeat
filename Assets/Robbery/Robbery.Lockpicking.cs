@@ -10,33 +10,32 @@ namespace RobAndRepeat
         float coreRotation;
         float missUntil;
         AudioSource lockSound, unlockSound, pinSound;
-        AudioClip lockTone, codeSuccess;
+        AudioClip lockTone;
+        AudioSource codeSuccess;
         AudioSource digitSound, breakSound;
 
         void PlayBrokenPick()
         {
             if (!breakSound)
             {
-                breakSound=SpatialSound.Attach(gameObject,"Audio/LockpickBreak");
-                breakSound.spatialBlend=0f;
+                breakSound=SpatialSound.Attach(gameObject, Cue.LockpickBreak);
             }
-            if (breakSound.clip) breakSound.PlayOneShot(breakSound.clip,.35f);
+            if (breakSound.clip) breakSound.PlayOneShot(breakSound.clip);
         }
 
         void PlayDigit(bool completed)
         {
             if (!digitSound)
             {
-                digitSound=SpatialSound.Attach(gameObject,"Audio/LockDigit");
-                digitSound.spatialBlend=0f;
-                codeSuccess=Resources.Load<AudioClip>("Audio/LockCodeSuccess");
+                digitSound=SpatialSound.Attach(gameObject, Cue.LockDigit);
+                codeSuccess=SpatialSound.Attach(gameObject, Cue.LockCodeSuccess);
             }
             if (digitSound.clip)
             {
                 digitSound.Stop();
-                digitSound.PlayOneShot(digitSound.clip,.5f);
+                digitSound.PlayOneShot(digitSound.clip);
             }
-            if (completed && codeSuccess) digitSound.PlayOneShot(codeSuccess);
+            if (completed && codeSuccess.clip) codeSuccess.Play();
         }
         float nextTick;
         int lastLight=-1;
@@ -52,13 +51,10 @@ namespace RobAndRepeat
             }
             if (!pickTurn)
             {
-                pickTurn=SpatialSound.Attach(gameObject,"Audio/LockpickTurn");
-                pickTurn.spatialBlend=0f;
-                pickTurn.loop=true;
+                pickTurn=SpatialSound.Attach(gameObject, Cue.LockpickTurn);
             }
             if (pickTurn.clip && !pickTurn.isPlaying)
             {
-                pickTurn.pitch=1.5f;
                 pickTurn.Play();
             }
         }
@@ -67,8 +63,7 @@ namespace RobAndRepeat
         {
             if (!lockSound)
             {
-                lockSound=SpatialSound.Attach(gameObject);
-                lockSound.spatialBlend=0;
+                lockSound=SpatialSound.Attach(gameObject, AudioRoute.Hud);
                 var samples=new float[4410];
                 for (int i=0;i<samples.Length;i++)
                     samples[i]=.24f*Mathf.Sin(i*2*Mathf.PI*440/44100)*Mathf.Exp(-i/950f);
@@ -120,6 +115,9 @@ namespace RobAndRepeat
                 int picksBefore=bag.PickCount;
                 bool enteringDigit=puzzle.Kind==LockPuzzle.Game.Memory && puzzle.Ready && picksBefore>0;
                 var result=puzzle.Press(bag);
+                if (picksBefore>0)
+                    store.EmitSound(result is LockPuzzle.Result.Miss or LockPuzzle.Result.Empty ?
+                        Store.SoundEvent.BrokenPick : Store.SoundEvent.Pick,transform.position);
                 if (result==LockPuzzle.Result.Miss || (result==LockPuzzle.Result.Empty && picksBefore>0))
                     PlayBrokenPick();
                 if (enteringDigit) PlayDigit(result==LockPuzzle.Result.Unlocked);
@@ -129,8 +127,7 @@ namespace RobAndRepeat
                 {
                     if (!pinSound)
                     {
-                        pinSound=SpatialSound.Attach(gameObject,"Audio/LockpickPin");
-                        pinSound.spatialBlend=0f;
+                        pinSound=SpatialSound.Attach(gameObject, Cue.LockpickPin);
                     }
                     if (pinSound.clip) pinSound.Play();
                 }
@@ -142,8 +139,7 @@ namespace RobAndRepeat
                     {
                         if (!unlockSound)
                         {
-                            unlockSound=SpatialSound.Attach(gameObject,"Audio/LockpickSuccess");
-                            unlockSound.spatialBlend=0f;
+                            unlockSound=SpatialSound.Attach(gameObject, Cue.LockpickSuccess);
                         }
                         if (lockSound) lockSound.Stop();
                         if (unlockSound.clip) unlockSound.Play();
@@ -183,6 +179,14 @@ namespace RobAndRepeat
             "Hold A or D to rotate. Set each pin\nwhen the dial turns green.",
             "Watch the four-digit code. Use A and D\nto select each number in order."};
 
+        sealed class LockpickingActivity : IFullscreenActivity
+        {
+            public void Draw(Robbery game,float halfW,float halfH)
+            {
+                if (Event.current.type==EventType.Repaint) game.DrawLock(halfW,halfH);
+            }
+        }
+
         void DrawLock(float halfW,float halfH)
         {
             var puzzle=activeLock;
@@ -191,11 +195,7 @@ namespace RobAndRepeat
             bool sweet=puzzle.Kind==LockPuzzle.Game.SweetSpot;
             Panel(-halfW,-halfH,halfW*2,halfH*2,new Color32(5,16,19,196));
             Panel(-halfW,-halfH,halfW*2,88,Dark);
-            if (store.Dispatch.Heat==Crime.None) Text(44-halfW,-halfH,360,88,"ROB & REPEAT",37,Paper,Left,headline);
-            else Text(44-halfW,-halfH,485,88,"HEAT "+(int)store.Dispatch.Heat+"   "+ResponseStatus+
-                (store.Dispatch.OnScene?"":"  "+ResponseTime),25,Yellow,Left,heavy);
-            StopwatchIcon(-54,44-halfH,1,Yellow,Dark);
-            Text(-30,-halfH,128,88,RobberyTime,37,Paper,Left,headline);
+            Text(44-halfW,-halfH,360,88,"ROB & REPEAT",37,Paper,Left,headline);
             Text(halfW-340,-halfH,295,88,office==Store.OfficeTarget.PickSafe?"OFFICE SAFE":"STAFF DOOR",32,Paper,Right,headline);
             DrawDial(puzzle);
             Card(30,-235,565,470);
@@ -224,29 +224,8 @@ namespace RobAndRepeat
             Panel(-halfW,halfH-88,halfW*2,88,Dark);
             GUI.DrawTexture(new Rect(34-halfW,halfH-80,70,72),picksIcon,ScaleMode.ScaleToFit);
             Text(114-halfW,halfH-88,300,88,"Lockpicks  × "+bag.PickCount,24,Paper,Left,heavy);
-            if (store.Arrest.Progress>0)
-            {
-                var matrix=GUI.matrix;
-                GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(0,halfH-85,0),Quaternion.identity,Vector3.one*.78f);
-                DrawArrest(0);
-                GUI.matrix=matrix;
-            }
-            else if (store.Dispatch.Heat==Crime.None && store.NoticeRemaining>0)
-                DrawDispatchNotice(halfH-72);
-            else Text(-320,halfH-88,640,88,"One pick per miss  •  One pick to unlock",21,Muted);
+            Text(-320,halfH-88,640,88,"One pick per miss  •  One pick to unlock",21,Muted);
             Hint(halfW-216,halfH-44,"ESC","Back out");
-            // Keep the most urgent call visible without covering the dial.
-            float progress=-1;
-            foreach (var w in store.Witnesses)
-                if (!w.Gone && !w.Fleeing && !w.Health.Dead && w.Call.Calling && (markerModes[(int)MarkerType.Calling]==MarkerMode.Always ||
-                    markerModes[(int)MarkerType.Calling]==MarkerMode.Visible && HeadVisible(w)))
-                    progress=Mathf.Max(progress,w.Call.RingProgress);
-            if (progress>=0)
-            {
-                GUI.DrawTexture(new Rect(110,22-halfH,42,42),callIcon,ScaleMode.ScaleToFit,true,0,Tint(Coral),0,0);
-                Panel(163,40-halfH,164,9,Slate,4);
-                Panel(163,40-halfH,164*progress,9,Coral,4);
-            }
         }
 
         void DrawDial(LockPuzzle puzzle)

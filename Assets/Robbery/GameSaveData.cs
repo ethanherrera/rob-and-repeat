@@ -15,13 +15,36 @@ namespace RobAndRepeat
     [Serializable]
     public sealed class GameSaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 3;
         public int formatVersion;
         public string careerId, gameVersion, savedUtc;
         public GarageInventory inventory;
         public List<FloorItem> garageDrops;
         public ItemInstance slot1, slot2;
+        // Unity inline serialization turns null objects into default instances.
+        // An array with zero or one entry distinguishes a missing mag from an empty one.
+        [SerializeField] ItemInstance[] inserted;
+        public ItemInstance equippedMagazine
+        {
+            get => inserted?.Length==1 ? inserted[0] : null;
+            set => inserted=value==null ? Array.Empty<ItemInstance>() : new[]{value};
+        }
+
+        internal bool ValidMagazine(HashSet<Guid> seen) => inserted!=null &&
+            (inserted.Length==0 || (inserted.Length==1 && inserted[0]?.Valid(seen,ItemDefinition.Magazine)==true));
+
+        internal void CompleteJob(JobOutcome outcome,Backpack carried,ItemInstance magazine)
+        {
+            if (tutorialEnabled) lessons|=Lesson.Home;
+            fenceRate=FenceMarket.Roll(new System.Random());
+            bool escaped=outcome==JobOutcome.Escaped;
+            inventory.pack=escaped ? carried : new Backpack();
+            equippedMagazine=escaped ? magazine : null;
+        }
+        public int fenceRate; // Zero is par for new and pre-market saves.
         public bool spareIssued;
+        public bool tutorialEnabled;
+        [SerializeField] internal Lesson lessons;
         public static GameSaveData NewCareer()
         {
             var data = new GameSaveData {
@@ -37,6 +60,9 @@ namespace RobAndRepeat
                 data.inventory.pack.Receive(ItemInstance.Create(ItemDefinition.ZipTie));
             }
             data.inventory.stash.AddDuffle(0);
+            data.equippedMagazine=ItemInstance.LoadedMagazine();
+            data.inventory.pack.Receive(ItemInstance.LoadedMagazine());
+            data.inventory.pack.ReceiveStack(ItemInstance.BulletStack());
             return data;
         }
 
@@ -51,8 +77,9 @@ namespace RobAndRepeat
         public static bool Valid(GameSaveData data)
         {
             var seen = new HashSet<Guid>();
-            if (data == null || data.formatVersion != GameSaveData.CurrentVersion ||
+            if (data == null || (data.lessons & ~Lesson.All)!=0 || data.fenceRate!=0 && (data.fenceRate<70 || data.fenceRate>130) || data.formatVersion != GameSaveData.CurrentVersion ||
                 !ItemInstance.Unique(data.careerId,seen) ||
+                !data.ValidMagazine(seen) ||
                 !WeaponLoadout.ValidPair(data.slot1,data.slot2,seen) ||
                 data.inventory?.pack?.Valid(false,seen) != true ||
                 data.inventory.stash?.Valid(true,seen) != true || data.garageDrops == null) return false;

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace RobAndRepeat
 {
     [System.Serializable]
-    public sealed class Backpack
+    public sealed partial class Backpack
     {
         public const int Columns = 4, Rows = 3, StackValue = 100;
         [SerializeField] List<RectInt> slots = new();
@@ -48,6 +48,16 @@ namespace RobAndRepeat
                 if (items[i].definitionId==definition && (best<0 || items[i].Quantity<items[best].Quantity)) best=i;
             return best;
         }
+
+        // One press moves only the selected stack. Overflow stays in its original slot.
+        internal bool CombineStacks(int index)
+        {
+            if (index<0 || index>=Count || !items[index].IsStackable) return false;
+            int destination=items[index].IsCash ? CashTarget(index) : LargestStack(items[index].definitionId,index);
+            if (destination<0) return false;
+            return MergeInto(this,index,slots[destination].position);
+        }
+
         public bool UseZipTie() => UseTool(ZipTieIndex);
         public bool UsePick() => UseTool(SmallestStack(ItemDefinition.Lockpick));
         bool UseTool(int i)
@@ -60,9 +70,10 @@ namespace RobAndRepeat
 
         int MergeTarget(ItemInstance item,Vector2Int cell)
         {
-            if (item.MaxQuantity==1) return -1;
+            if (!item.IsStackable) return -1;
             for (int i=0;i<Count;i++)
-                if (items[i]!=item && slots[i].Contains(cell) && items[i].CanMerge(item)) return i;
+                if (items[i]!=item && slots[i].Contains(cell) && (items[i].CanMerge(item) ||
+                    (item.IsBullet && items[i].IsMagazine && items[i].Rounds<ItemInstance.MagazineSize))) return i;
             return -1;
         }
 
@@ -72,27 +83,51 @@ namespace RobAndRepeat
         {
             int dest=target.MergeTarget(items[index],cell);
             if (dest<0) return false;
-            if (target.items[dest].Merge(items[index])) Discard(index);
+            var destination=target.items[dest];
+            if (destination.IsCash)
+            {
+                if (MergeCash(destination,items[index])) Discard(index);
+                return true;
+            }
+            if (destination.IsMagazine ? FillMagazine(items[index],destination) : destination.Merge(items[index])) Discard(index);
             return true;
         }
 
         // Pickups and quick transfers are atomic. Check overflow space before moving any IDs.
-        bool ReceiveStack(ItemInstance item)
+        internal bool ReceiveStack(ItemInstance item,bool autoLoad=false)
         {
             int room=0;
+            if (autoLoad && item.IsBullet)
+                foreach (var mag in items) if (mag.IsMagazine) room+=ItemInstance.MagazineSize-mag.Rounds;
             foreach (var stack in items)
                 if (stack.CanMerge(item)) room+=stack.MaxQuantity-stack.Quantity;
             if (room<item.Quantity && Used==Width*Height) return false;
-            foreach (var stack in items)
-                if (stack.CanMerge(item) && stack.Merge(item)) return true;
+            int dest;
+            if (autoLoad && item.IsBullet)
+                while ((dest=MagazineIndex(false))>=0)
+                    if (FillMagazine(item,items[dest])) return true;
+            while ((dest=LargestStack(item.definitionId))>=0)
+                if (items[dest].Merge(item)) return true;
             return PlaceSquare(item);
         }
 
-        internal void GiveChange(int index,Vector2Int cell)
+        internal void GiveChange(int index,Vector2Int cell,int remainder=50)
         {
+            items[index].TakeCash(items[index].Cash-remainder);
             items[index].definitionId=ItemDefinition.Change;
+            items[index].amount=remainder;
             slots[index]=new RectInt(cell,Vector2Int.one);
         }
+        internal int LootValue
+        {
+            get
+            {
+                int total=Value;
+                foreach (var item in items) total+=item.JewelryValue;
+                return total;
+            }
+        }
+
         public int Value
         {
             get
@@ -103,40 +138,58 @@ namespace RobAndRepeat
             }
         }
 
-        void Deposit(ItemInstance target, ItemInstance stack)
+        [field: System.NonSerialized] internal BagSpec LastFilled { get; private set; }
+        void Deposit(ItemInstance target,ItemInstance piece)
         {
-            if (stack.IsChange) { target.cashIds.Add(stack.uuid); target.changeCount++; }
-            else target.cashIds.Insert(target.cashIds.Count-target.changeCount,stack.uuid);
-            if (target.Free == 0) DuffleFilled?.Invoke();
+            target.StorePiece(piece);
+            if (target.Free!=0) return;
+            LastFilled=target.Bag;
+            try { DuffleFilled?.Invoke(); }
+            finally { LastFilled=null; }
         }
 
-        ItemInstance At(int index) => index >= 0 && index < items.Count && items[index].IsDuffle ? items[index] : null;
-        public bool IsDuffle(int index) => At(index) != null;
+        ItemInstance At(int index) => index>=0 && index<items.Count && items[index].IsBag ? items[index] : null;
+        public bool IsDuffle(int index) => At(index)?.IsDuffle==true;
+        internal bool IsBag(int index) => At(index)!=null;
+        internal bool IsLoot(int index) => index>=0 && index<Count && (items[index].IsCash || items[index].IsJewelry);
         public int StoredAt(int index) => At(index)?.Cash ?? 0;
-        public bool CanDeposit(int source,int target) =>
-            IsCash(source) && IsDuffle(target) && items[target].Free>=items[source].Cash;
+        public bool CanDeposit(int source,int target) => CanDeposit(source,this,target);
+        internal bool CanDeposit(int source,Backpack destination,int target) =>
+            IsLoot(source) && destination?.At(target) is ItemInstance bag && items[source].Quantity==1 &&
+            bag.IsJewelBag==items[source].IsJewelry && (bag.IsDuffle ? bag.Free>0 : bag.Free>=items[source].Worth);
 
-        public bool HasDuffle => items.Exists(item => item.IsDuffle);
-        public bool CanPack => PreferredDuffle() != null || FindSpace(out _);
-
-        ItemInstance PreferredDuffle(int amount=StackValue, bool mostRoom=false)
+        internal bool DepositAt(int source,Backpack destination,int target)
         {
-            ItemInstance best = null;
+            if (!CanDeposit(source,destination,target)) return false;
+            var piece=items[source];
+            var bag=destination.items[target];
+            if (piece.Cash>bag.Free) piece=piece.TakeCash(bag.Free);
+            else Discard(source);
+            destination.Deposit(bag,piece);
+            return true;
+        }
+
+        public bool HasDuffle => items.Exists(item=>item.IsDuffle);
+        internal bool HasBagFor(ItemInstance piece) => items.Exists(item=>item.IsBag && item.IsJewelBag==piece.IsJewelry);
+        public bool CanPack => CanPackAmount(StackValue);
+        internal bool CanPackAmount(int amount) => Preferred(false,amount)!=null || LooseRoom(amount);
+
+        ItemInstance Preferred(bool jewelry,int amount)
+        {
+            ItemInstance best=null;
             foreach (var bag in items)
-                if (bag.IsDuffle && bag.Free >= amount && (best == null || (mostRoom ? bag.Free > best.Free : bag.Cash > best.Cash)))
-                    best = bag;
+                if (bag.IsBag && bag.IsJewelBag==jewelry && bag.Free>=amount &&
+                    (best==null || bag.Capacity>best.Capacity || bag.Capacity==best.Capacity && bag.Worth>best.Worth))
+                    best=bag;
             return best;
         }
 
-        public bool MoveToDuffle(int source, int? destination = null)
+        public bool MoveToDuffle(int source,int? destination=null)
         {
-            if (!IsCash(source)) return false;
-            var stack=items[source];
-            var target = destination.HasValue ? At(destination.Value) : PreferredDuffle(stack.Cash,mostRoom:true);
-            if (target == null || target.Free < stack.Cash) return false;
-            Discard(source);
-            Deposit(target,stack);
-            return true;
+            if (!IsLoot(source)) return false;
+            var piece=items[source];
+            int target=destination ?? items.IndexOf(Preferred(piece.IsJewelry,piece.IsCash ? 1 : piece.Worth));
+            return DepositAt(source,this,target);
         }
 
         public bool AddDuffle(int cash)
@@ -148,11 +201,11 @@ namespace RobAndRepeat
 
         internal bool Receive(ItemInstance item)
         {
-            if (item.MaxQuantity>1) return ReceiveStack(item);
-            if (item.IsCash)
+            if (item.MaxQuantity>1) return ReceiveStack(item,true);
+            if (item.IsCash || item.IsJewelry)
             {
-                var bag = PreferredDuffle(item.Cash);
-                if (bag == null) return PackLoose(item);
+                var bag=Preferred(item.IsJewelry,item.Worth);
+                if (bag==null) return item.IsCash ? ReceiveLoose(item) : PlaceSquare(item);
                 Deposit(bag,item);
                 return true;
             }
@@ -161,11 +214,12 @@ namespace RobAndRepeat
 
         bool PlaceSquare(ItemInstance item)
         {
-            int size=item.IsDuffle ? 2 : 1;
-            for (int y = 0; y <= Height - size; y++)
-                for (int x = 0; x <= Width - size; x++)
+            var size=item.Bag?.Cells ?? Vector2Int.one;
+            for (int turn=0;turn<(size.x==size.y?1:2);turn++,size=new Vector2Int(size.y,size.x))
+            for (int y=0;y<=Height-size.y;y++)
+                for (int x=0;x<=Width-size.x;x++)
                 {
-                    var area = new RectInt(x,y,size,size);
+                    var area=new RectInt(x,y,size.x,size.y);
                     if (!Fits(area)) continue;
                     items.Add(item);
                     slots.Add(area);
@@ -179,10 +233,16 @@ namespace RobAndRepeat
             var bag = At(index);
             if (bag == null || bag.cashIds.Count == 0) return false;
             int last = bag.cashIds.Count-1;
-            bool change=bag.changeCount>0;
-            if (!PackLoose(ItemInstance.Create(change ? ItemDefinition.Change : ItemDefinition.Cash,bag.cashIds[last]))) return false;
-            if (change) bag.changeCount--;
-            bag.cashIds.RemoveAt(last);
+            var entry=bag.EntryAt(last);
+            if (bag.IsDuffle && entry.value>ItemInstance.CashLimit)
+            {
+                if (!PackLoose(ItemInstance.Loot(ItemDefinition.Cash,ItemInstance.CashLimit))) return false;
+                bag.Spend(ItemInstance.CashLimit);
+                return true;
+            }
+            var piece=ItemInstance.Loot(entry.kind,entry.value,bag.cashIds[last]);
+            if (!(piece.IsCash ? ReceiveLoose(piece) : PlaceSquare(piece))) return false;
+            bag.RemoveLast();
             return true;
         }
 
@@ -211,6 +271,54 @@ namespace RobAndRepeat
         }
 
         public bool Pack() => Receive(ItemInstance.Create(ItemDefinition.Cash));
+
+        int CashTarget(int except=-1)
+        {
+            int best=-1;
+            for (int i=0;i<Count;i++)
+                if (i!=except && items[i].IsCash && items[i].Cash<ItemInstance.CashLimit &&
+                    (best<0 || items[i].Cash>items[best].Cash)) best=i;
+            return best;
+        }
+
+        static bool MergeCash(ItemInstance target,ItemInstance source)
+        {
+            int room=ItemInstance.CashLimit-target.Cash;
+            bool entire=source.Cash<=room;
+            target.AppendCash(entire ? source : source.TakeCash(room));
+            return entire;
+        }
+
+        bool LooseRoom(int amount,bool change=false)
+        {
+            foreach (var stack in items)
+                if (stack.IsCash) amount-=ItemInstance.CashLimit-stack.Cash;
+            return amount<=0 || amount<=ItemInstance.CashLimit && (change ? Used<Width*Height : FindSpace(out _));
+        }
+
+        bool ReceiveLoose(ItemInstance item)
+        {
+            if (!LooseRoom(item.Cash,item.IsChange)) return false;
+            int target;
+            while ((target=CashTarget())>=0)
+                if (MergeCash(items[target],item)) return true;
+            return PackLoose(item);
+        }
+
+        internal bool ReceivePayout(int dollars)
+        {
+            while (dollars>0)
+            {
+                var bag=Preferred(false,1);
+                int value=Mathf.Min(dollars,ItemInstance.CashLimit);
+                if (bag!=null) value=Mathf.Min(value,bag.Free);
+                var piece=ItemInstance.Loot(ItemDefinition.Cash,value);
+                if (bag!=null) Deposit(bag,piece);
+                else if (!ReceiveLoose(piece)) return false;
+                dollars-=value;
+            }
+            return true;
+        }
 
         bool PackLoose(ItemInstance item)
         {
@@ -280,13 +388,19 @@ namespace RobAndRepeat
         public bool QuickTransfer(int index, Backpack target)
         {
             if (target == null || target == this || index < 0 || index >= Count) return false;
-            if (items[index].MaxQuantity>1)
+            if (items[index].IsCash)
             {
-                if (!target.Receive(items[index])) return false;
+                if (!target.ReceiveLoose(items[index])) return false;
                 Discard(index);
                 return true;
             }
-            for (int turn = 0; turn < (IsDuffle(index) ? 1 : 2); turn++)
+            if (items[index].MaxQuantity>1)
+            {
+                if (!target.ReceiveStack(items[index])) return false;
+                Discard(index);
+                return true;
+            }
+            for (int turn = 0; turn < (items[index].CanRotate ? 2 : 1); turn++)
                 for (int y = 0; y < target.Height; y++)
                     for (int x = 0; x < target.Width; x++)
                         if (Transfer(index, target, new Vector2Int(x,y), turn == 1)) return true;
@@ -299,7 +413,7 @@ namespace RobAndRepeat
             // Give the larger footprints first choice. Failed transfers stay in place.
             for (int pass = 0; pass < 2; pass++)
                 for (int i = Count - 1; i >= 0; i--)
-                    if (IsDuffle(i) == (pass == 0)) QuickTransfer(i, target);
+                    if (IsBag(i) == (pass == 0)) QuickTransfer(i, target);
             return before - Count;
         }
 
@@ -316,8 +430,8 @@ namespace RobAndRepeat
             {
                 if (items[i] == null || !items[i].Valid(seen)) return false;
                 var r = slots[i];
-                if (!Fits(r, i) || (IsDuffle(i) ? r.width != 2 || r.height != 2 :
-                    items[i].IsTool || items[i].IsChange ? r.width!=1 || r.height!=1 :
+                if (!Fits(r, i) || (items[i].Bag is BagSpec spec ? r.size!=spec.Cells && r.size!=new Vector2Int(spec.height,spec.width) :
+                    items[i].IsJewelry || items[i].IsTool || items[i].IsAmmo || items[i].IsChange ? r.width!=1 || r.height!=1 :
                     !((r.width == 2 && r.height == 1) || (r.width == 1 && r.height == 2)))) return false;
             }
             return true;

@@ -1,6 +1,6 @@
 namespace RobAndRepeat
 {
-    public enum JobOutcome { Escaped, Died, Busted }
+    public enum JobOutcome { Escaped, Died, Busted, Abandoned }
 
     public readonly struct JobGrade
     {

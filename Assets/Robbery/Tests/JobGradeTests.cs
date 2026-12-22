@@ -4,6 +4,30 @@ namespace RobAndRepeat.Tests
 {
     public sealed class JobGradeTests
     {
+        [Test]
+        public void JewelrySurvivesEscapeAndSaveWithoutBecomingCash()
+        {
+            var data=GameSaveData.NewCareer();
+            var pack=new Backpack();
+            foreach (var id in new[]{"Solitaire","Emerald","Royale","Ruby","Bangle","Pearls"})
+            {
+                Assert.IsNotNull(Jewelry.Icon(id));
+                Assert.IsNotNull(UnityEngine.Resources.Load<UnityEngine.GameObject>("Jewel"+id));
+                Assert.IsTrue(pack.Receive(ItemInstance.Create(id)));
+                Assert.IsTrue(data.inventory.stash.Receive(ItemInstance.Create(id)));
+                Assert.IsTrue(data.inventory.stash.Receive(ItemInstance.Create(id)));
+                Assert.AreEqual(Cue.JewelryDrop,ItemSounds.Resolve(id,ItemAction.Drop));
+            }
+            data.CompleteJob(JobOutcome.Escaped,pack,null);
+            var json=UnityEngine.JsonUtility.ToJson(data);
+            var copy=UnityEngine.JsonUtility.FromJson<GameSaveData>(json);
+            Assert.IsTrue(SaveValidator.Valid(copy));
+            Assert.AreEqual(json,UnityEngine.JsonUtility.ToJson(copy));
+            Assert.AreEqual(4400,copy.inventory.pack.LootValue);
+            Assert.AreEqual(8800,copy.inventory.stash.LootValue);
+            Assert.AreEqual(0,copy.inventory.stash.Value);
+        }
+
         [TestCase(-100, 1600, "F", 0)]
         [TestCase(0, 0, "F", 0)]
         [TestCase(0, 1600, "F", 0)]
@@ -31,6 +55,7 @@ namespace RobAndRepeat.Tests
 
         [TestCase(JobOutcome.Died)]
         [TestCase(JobOutcome.Busted)]
+        [TestCase(JobOutcome.Abandoned)]
         public void FailedOutcomeOverridesEvenAFullHaul(JobOutcome outcome)
         {
             var grade = new JobGrade(1600,1600,outcome);
