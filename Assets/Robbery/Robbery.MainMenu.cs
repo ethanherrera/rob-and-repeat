@@ -9,10 +9,10 @@ namespace RobAndRepeat
         Texture2D titleArt, titleShade;
         bool choosingSave, confirmingLeave, changingScene;
         int menuIndex, optionIndex;
-        enum MenuChoice { NewGame, LoadGame, Settings, Controls, Quit, Resume, Abandon, MainMenu }
+        enum MenuChoice { NewGame, LoadGame, Settings, Graphics, Controls, Quit, Resume, Abandon, MainMenu }
         MenuChoice[] titleChoices;
-        static readonly MenuChoice[] GarageChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.MainMenu};
-        static readonly MenuChoice[] JobChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.Abandon,MenuChoice.MainMenu};
+        static readonly MenuChoice[] GarageChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.MainMenu};
+        static readonly MenuChoice[] JobChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Abandon,MenuChoice.MainMenu};
         MenuChoice[] PauseChoices => store ? JobChoices : GarageChoices;
         bool AbandonSelected => !titleScreen && store && PauseChoices[menuIndex]==MenuChoice.Abandon;
         static string MenuLabel(MenuChoice choice) => choice switch
@@ -23,7 +23,8 @@ namespace RobAndRepeat
             MenuChoice.Abandon => "Abandon Robbery",
             MenuChoice.MainMenu => "Main Menu",
             MenuChoice.Resume => "Resume",
-            MenuChoice.Settings => "Settings",
+            MenuChoice.Settings => "Game Settings",
+            MenuChoice.Graphics => "Graphics Settings",
             _ => "Controls"
         };
         static readonly Rect CancelLeave = new(-262,45,214,60);
@@ -69,8 +70,8 @@ namespace RobAndRepeat
             GameSession.Reattach(null);
             RefreshSlots();
             titleChoices = System.Array.Exists(slots,s => s.Data != null)
-                ? new[]{MenuChoice.NewGame,MenuChoice.LoadGame,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.Quit}
-                : new[]{MenuChoice.NewGame,MenuChoice.Settings,MenuChoice.Controls,MenuChoice.Quit};
+                ? new[]{MenuChoice.NewGame,MenuChoice.LoadGame,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Quit}
+                : new[]{MenuChoice.NewGame,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Quit};
             titleArt = Resources.Load<Texture2D>("JobUI/MainMenu");
             titleShade = new Texture2D(128,1,TextureFormat.RGBA32,false) {wrapMode=TextureWrapMode.Clamp};
             for (int x=0;x<128;x++)
@@ -81,7 +82,7 @@ namespace RobAndRepeat
         void ResetPauseMenu()
         {
             menuIndex = optionIndex = 0;
-            settingsOpen = controlsOpen = confirmingLeave = false;
+            graphicsOpen = settingsOpen = controlsOpen = confirmingLeave = false;
             pressedButton = null;
         }
 
@@ -102,8 +103,8 @@ namespace RobAndRepeat
         }
 
         Rect ChoiceArea(int i) => titleScreen
-            ? new Rect(-623,-30+i*62+(i==titleChoices.Length-1 ? 12 : 0),326,58)
-            : new Rect(-262,(store ? -103 : -68)+i*70,524,58);
+            ? new Rect(-623,-42+i*58+(i==titleChoices.Length-1 ? 8 : 0),365,54)
+            : new Rect(-262,PauseTop+167+i*66,524,56);
 
         void UpdateTitle(Keyboard key,Mouse mouse)
         {
@@ -209,7 +210,12 @@ namespace RobAndRepeat
                         saveNoticeUntil=0;
                         break;
                     case MenuChoice.Resume: SetMode(ScreenMode.Playing); break;
-                    case MenuChoice.Settings: settingsOpen=true; optionIndex=0; break;
+                    case MenuChoice.Settings:
+                    case MenuChoice.Graphics:
+                        graphicsOpen=choices[i]==MenuChoice.Graphics;
+                        settingsOpen=true;
+                        optionIndex=0;
+                        break;
                     case MenuChoice.Controls: controlsOpen=true; break;
                     case MenuChoice.Abandon:
                     case MenuChoice.Quit:
@@ -246,7 +252,7 @@ namespace RobAndRepeat
                     GUI.matrix=prior;
                     Text(rect.xMax-56,rect.y-2,40,58,">",32,Dark,TextAnchor.MiddleCenter,heavy);
                 }
-                Text(rect.x+22,rect.y,270,rect.height,MenuLabel(titleChoices[i]).ToUpperInvariant(),33,active?Dark:Paper,Left,headline);
+                Text(rect.x+22,rect.y,rect.width-80,rect.height,MenuLabel(titleChoices[i]).ToUpperInvariant(),33,active?Dark:Paper,Left,headline);
             }
             Key(-606,351,"↑"); Key(-567,351,"↓");
             Text(-523,332,100,38,"Navigate",18,Paper,Left);
@@ -271,10 +277,12 @@ namespace RobAndRepeat
         void DrawOptionsBack() => controls.Button(OptionsBack,"ESC",titleScreen?"Back":"Back to pause",
             Slate,OptionsBack.Contains(menuPointer),center:true);
 
+        float PauseTop => -235-(PauseChoices.Length-4)*33;
+
         void DrawPauseChoices()
         {
             var choices=PauseChoices;
-            float top=-235-(choices.Length-4)*35;
+            float top=PauseTop;
             Card(-300,top,600,-2*top);
             float width=garage?100:162;
             Panel(-262,top+34,width,34,Yellow,4);

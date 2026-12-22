@@ -19,7 +19,7 @@ namespace RobAndRepeat
         };
 
         WeaponLoadout titleLoadout;
-        bool settingsOpen;
+        bool settingsOpen, graphicsOpen;
         const string CameraKey = "Sensitivity.Camera";
         // Preserve the original stash slider value across upgrades.
         const string MenuSensitivityKey = "Sensitivity.Inventory";
@@ -36,36 +36,63 @@ namespace RobAndRepeat
         static readonly Rect[] Tracks = { MasterTrack, EffectsTrack, MusicTrack, CameraTrack, MenuTrack };
 
         static readonly string[] NotificationNames={"Downed","Zip-tied","Suspicion & alert","Calls to cops","Handling cash"};
-        static Rect NotificationRow(int index) => new(35,-234+index*82,470,64);
+        int SliderCount => graphicsOpen ? 0 : Tracks.Length;
+        int ChoiceCount => graphicsOpen ? DisplaySettings.Names.Length : markerModes.Length;
+        Rect SettingRow(int i) => graphicsOpen ? new Rect(-269,-210+i*87,538,67) : new Rect(35,-234+i*82,470,64);
 
-        void ChangeNotification(int index,int step)
+        void ChangeChoice(int index,int step)
         {
-            optionIndex=Tracks.Length+index;
+            optionIndex=SliderCount+index;
+            if (menuClick) menuClick.Play();
+            if (graphicsOpen)
+            {
+                DisplaySettings.Change(index,step);
+                return;
+            }
             int value=((int)markerModes[index]+step+3)%3;
             markerModes[index]=(MarkerMode)value;
             PlayerPrefs.SetInt(MarkerKey((MarkerType)index),value);
         }
 
-        void DrawNotifications()
+        void DrawChoices()
         {
-            Text(35,-324,470,72,"NOTIFICATIONS",43,Paper,Left,headline);
-            for (int i=0;i<markerModes.Length;i++)
+            for (int i=0;i<ChoiceCount;i++)
             {
-                var row=NotificationRow(i);
-                bool active=optionIndex==Tracks.Length+i || row.Contains(menuPointer);
+                var row=SettingRow(i);
+                bool active=optionIndex==SliderCount+i;
+                string name=graphicsOpen ? DisplaySettings.Names[i] : NotificationNames[i];
+                string value=graphicsOpen ? DisplaySettings.Value(i) : markerModes[i] switch
+                {
+                    MarkerMode.Visible=>"Visible only", MarkerMode.Always=>"Always", _=>"Off"
+                };
                 Panel(row.x,row.y,row.width,row.height,Slate,6);
                 if (active) Panel(row.x,row.y+10,4,row.height-20,Yellow,2);
-                Text(row.x+20,row.y,230,row.height,NotificationNames[i],21,Paper,Left);
-                string value=markerModes[i] switch { MarkerMode.Visible=>"Visible only", MarkerMode.Always=>"Always", _=>"Off" };
-                Text(row.xMax-209,row.y,188,row.height,"<   "+value+"   >",20,active?Yellow:Mint,TextAnchor.MiddleCenter,heavy);
+                Text(row.x+20,row.y,230,row.height,name,21,Paper,Left);
+                var color=active?Yellow:Mint;
+                Text(row.xMax-209,row.y,35,row.height,"<",20,color,TextAnchor.MiddleCenter,heavy);
+                Text(row.xMax-174,row.y,130,row.height,value,20,color,TextAnchor.MiddleCenter,heavy);
+                Text(row.xMax-44,row.y,35,row.height,">",20,color,TextAnchor.MiddleCenter,heavy);
             }
-            Text(35,179,470,32,"Visible only shows markers above people in sight.",18,Muted,Left);
-            Text(35,210,470,32,"Always includes off-screen directions.",18,Muted,Left);
+        }
+
+        void DrawGraphics()
+        {
+            Card(-306,-368,612,736);
+            GUI.DrawTexture(new Rect(-269,-338,74,9),stripes);
+            Text(-269,-324,538,72,"GRAPHICS SETTINGS",55,Paper,Left,headline);
+            DrawChoices();
+            Text(-269,138,538,35,DisplaySettings.Description(optionIndex),19,Muted,Left);
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            Text(-269,185,538,35,"Cmd + F   Toggle fullscreen",19,Mint,Left,heavy);
+#elif UNITY_EDITOR
+            Text(-269,185,538,35,"Display changes apply in the standalone game.",18,Mint,Left);
+#endif
+            DrawOptionsBack();
         }
 
         void CloseSettings()
         {
-            settingsOpen=false;
+            graphicsOpen=settingsOpen=false;
             pressedButton=null;
             PlayerPrefs.Save();
         }
@@ -73,26 +100,29 @@ namespace RobAndRepeat
         void UpdateSettingsSliders(UnityEngine.InputSystem.Mouse mouse)
         {
             var key = UnityEngine.InputSystem.Keyboard.current;
-            optionIndex = StepMenu(key,optionIndex,Tracks.Length+markerModes.Length);
+            optionIndex = StepMenu(key,optionIndex,SliderCount+ChoiceCount);
             int direction = (key.rightArrowKey.wasPressedThisFrame ? 1 : 0) - (key.leftArrowKey.wasPressedThisFrame ? 1 : 0);
-            for (int i=0;i<markerModes.Length;i++)
+            for (int i=0;i<ChoiceCount;i++)
             {
-                var row=NotificationRow(i);
+                var row=SettingRow(i);
+                if (!pressedButton.HasValue && mouse.delta.ReadValue()!=Vector2.zero && row.Contains(menuPointer))
+                    optionIndex=SliderCount+i;
                 if (!MenuClick(row,mouse)) continue;
-                ChangeNotification(i,menuPointer.x>=row.xMax-209 && menuPointer.x<row.xMax-115 ? -1 : 1);
+                ChangeChoice(i,menuPointer.x>=row.xMax-209 && menuPointer.x<row.xMax-115 ? -1 : 1);
                 pressedButton=null;
                 return;
             }
             if (mouse.leftButton.wasReleasedThisFrame && pressedButton.HasValue &&
                 System.Array.IndexOf(Tracks,pressedButton.Value)<0 && pressedButton!=OptionsBack) pressedButton=null;
-            if (direction!=0 && optionIndex>=Tracks.Length)
-                ChangeNotification(optionIndex-Tracks.Length,direction);
+            if (direction!=0 && optionIndex>=SliderCount)
+                ChangeChoice(optionIndex-SliderCount,direction);
             else if (direction!=0)
             {
                 float current = optionIndex switch {0=>SpatialSound.Master,1=>SpatialSound.Effects,
                     2=>MusicLevel,3=>cameraLevel,_=>menuLevel};
                 SetOption(Tracks[optionIndex],Mathf.Clamp01(current + direction*.01f));
             }
+            if (graphicsOpen) return;
             var button=mouse.leftButton;
             if (button.wasPressedThisFrame)
             {
@@ -146,11 +176,15 @@ namespace RobAndRepeat
         {
             if (settingsOpen)
             {
+                if (graphicsOpen) { DrawGraphics(); return; }
                 Card(-542,-368,1084,736);
                 Panel(0,-310,1,550,Slate);
-                DrawNotifications();
+                Text(35,-324,470,72,"NOTIFICATIONS",43,Paper,Left,headline);
+                DrawChoices();
+                Text(35,179,470,32,"Visible only shows markers above people in sight.",18,Muted,Left);
+                Text(35,210,470,32,"Always includes off-screen directions.",18,Muted,Left);
                 GUI.DrawTexture(new Rect(-505,-338,74,9),stripes);
-                Text(-505,-324,470,72,"SETTINGS",58,Paper,Left,headline);
+                Text(-505,-324,470,72,"GAME SETTINGS",58,Paper,Left,headline);
                 DrawSlider(MasterTrack,"Master volume",SpatialSound.Master);
                 DrawSlider(EffectsTrack,"Sound effects",SpatialSound.Effects);
                 DrawSlider(MusicTrack,"Music",MusicLevel);

@@ -49,7 +49,7 @@ session in memory. There is no mid-job resume.
 | Shop drops, register, safe, civilian awareness, glances, shelter, recovery, evacuation, compliance, police calls, grades and timers | Job-only | Rebuilt by the shop scene |
 | Menu selection, notifications, animation and physics velocity | Session-only | Scene controllers reset these on scene load |
 | Audio playback | Derived | AudioCatalog resolves project clips from gameplay outcomes. Scene sources, voice channels and interruption timers are transient. Loading inventory or floor items emits no cues. |
-| Audio, mouse sensitivity and notification visibility | Settings | PlayerPrefs independent of the typewriter |
+| Display mode, window dimensions, 3D resolution scale, MSAA, VSync, audio, mouse sensitivity and notification visibility | Settings | PlayerPrefs independent of the typewriter |
 | Zip ties | Persistent | One UUID per tie. Each 1 × 1 stack holds the first UUID and up to nine extraIds. A completed restraint consumes one tie from the job backpack. Restraints end with the job. |
 | Lockpicks | Persistent | Each 1 × 1 stack stores up to ten unique IDs using the existing item format. Older saves have no picks and need no migration. One pick is spent per mistake and per unlock. |
 | Staff door and safe locks | Job-only | The shop rolls each puzzle and its layout on load. Backing out keeps the lock and completed steps. A solved lock stays openable without another pick. |

@@ -127,6 +127,7 @@ namespace RobAndRepeat
 
         void Start()
         {
+            DisplaySettings.ConfigureCamera(GetComponent<Camera>());
             LoadNotifications();
             cameraLevel = Mathf.Clamp01(PlayerPrefs.GetFloat(CameraKey,.5f));
             menuLevel = Mathf.Clamp01(PlayerPrefs.GetFloat(MenuSensitivityKey,.5f));
@@ -396,6 +397,14 @@ namespace RobAndRepeat
             if (key == null || mouse == null) return;
 #if UNITY_EDITOR
             if (store && key.f3Key.wasPressedThisFrame) showTactics=!showTactics;
+#endif
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            if ((key.leftCommandKey.isPressed || key.rightCommandKey.isPressed) && key.fKey.wasPressedThisFrame)
+            {
+                DisplaySettings.Change(0,1);
+                PlayerPrefs.Save();
+                return;
+            }
 #endif
             if (!PointerCaptured)
             {
