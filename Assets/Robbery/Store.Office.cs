@@ -145,7 +145,7 @@ namespace RobAndRepeat
                     if (dangerPressed) BreakGlass(hit,ray.direction);
                     return OfficeTarget.Glass;
                 }
-                var interaction=ShowroomTarget(hit.collider,pressed,pack);
+                var interaction=ShowroomTarget(hit.collider,pressed,pack,ray);
                 if (interaction!=OfficeTarget.None) return interaction;
             }
             if (hit.collider == staffDoor)
@@ -171,7 +171,18 @@ namespace RobAndRepeat
                 {
                     EmitSound(SoundEvent.Safe,safeDoor.bounds.center);
                     SetDoor(ref safeOpen, !safeOpen, safeDoorSound);
-                    if (safeOpen) TriggerAlarm(safeDoor.bounds.center);
+                    if (safeOpen)
+                    {
+                        var raid=RaidFacts.Active;
+                        raid?.OpenSafe(this);
+                        if(raid?.Special(this) is string id)
+                        {
+                            var item=ItemInstance.Create(id);
+                            DroppedItem.PlaceMissionItem(player,item,root,safeCash.bounds.center+Vector3.up*.51f);
+                            raid.Issue(item);
+                        }
+                        TriggerAlarm(safeDoor.bounds.center);
+                    }
                 }
                 return safeOpen ? OfficeTarget.CloseSafe : OfficeTarget.OpenSafe;
             }

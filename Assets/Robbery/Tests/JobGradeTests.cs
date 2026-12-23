@@ -23,8 +23,8 @@ namespace RobAndRepeat.Tests
             var copy=UnityEngine.JsonUtility.FromJson<GameSaveData>(json);
             Assert.IsTrue(SaveValidator.Valid(copy));
             Assert.AreEqual(json,UnityEngine.JsonUtility.ToJson(copy));
-            Assert.AreEqual(4400,copy.inventory.pack.LootValue);
-            Assert.AreEqual(8800,copy.inventory.stash.LootValue);
+            Assert.AreEqual(790,copy.inventory.pack.LootValue);
+            Assert.AreEqual(1580,copy.inventory.stash.LootValue);
             Assert.AreEqual(0,copy.inventory.stash.Value);
         }
 

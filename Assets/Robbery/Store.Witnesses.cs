@@ -76,12 +76,69 @@ namespace RobAndRepeat
             {
                 readonly Transform upper, lower, hand;
                 readonly float side;
+                readonly bool mirror;
                 internal Arm(Transform actor,string suffix,Transform pivot)
                 {
+                    mirror=suffix=="L";
                     upper=actor.Find("Torso/Sleeve"+suffix);
                     lower=actor.Find("Torso/Forearm"+suffix);
                     hand=actor.Find("Torso/Hand"+suffix);
                     side=Mathf.Sign(Vector3.Dot(upper.position-pivot.position,pivot.right));
+                }
+
+                MeshFilter palm;
+                Mesh open,closed;
+                Vector3 restScale;
+                MeshRenderer[] digits;
+                internal void Relax()
+                {
+                    if (!palm || palm.sharedMesh==open) return;
+                    palm.sharedMesh=open;
+                    hand.localScale=restScale;
+                    foreach(var part in digits) part.enabled=true;
+                }
+                internal void Grip(Quaternion basis)
+                {
+                    if (!palm)
+                    {
+                        palm=hand.GetComponent<MeshFilter>();
+                        open=palm.sharedMesh;
+                        restScale=hand.localScale;
+                        closed=Resources.Load<GameObject>("ResistanceGrip").GetComponentInChildren<MeshFilter>().sharedMesh;
+                        digits=hand.GetComponentsInChildren<MeshRenderer>();
+                    }
+                    if (palm.sharedMesh!=closed)
+                    {
+                        palm.sharedMesh=closed;
+                        foreach(var part in digits) if (part.transform!=hand) part.enabled=false;
+                    }
+                    hand.rotation=basis*Quaternion.Euler(0,180,0);
+                    var scale=hand.lossyScale;
+                    hand.localScale=Vector3.Scale(hand.localScale,new Vector3((mirror?-1:1)/scale.x,1/scale.y,1/scale.z));
+                }
+
+                internal Vector3 Reach(Transform pivot,Vector3 bend,Vector3 target,Vector3? support=null)
+                {
+                    Vector3 Offset(Vector3 v) => -pivot.right*side*v.x
+                        +Vector3.up*v.y-pivot.forward*v.z;
+                    // The exported left limb is mirrored. Positive R and negative L are inward.
+                    if (mirror) { bend.x=-bend.x; target.x=-target.x; }
+                    var elbow=upper.position+Offset(bend);
+                    var wrist=support??(upper.position+Offset(target));
+                    if (support.HasValue)
+                    {
+                        var axis=(wrist-upper.position).normalized;
+                        var pole=Vector3.ProjectOnPlane(elbow-upper.position,axis).normalized;
+                        float half=Vector3.Distance(upper.position,wrist)*.5f;
+                        elbow=(upper.position+wrist)*.5f+pole*Mathf.Sqrt(Mathf.Max(0,.29f*.29f-half*half));
+                    }
+                    var from=hand.position-lower.position;
+                    Aim(upper,lower.position-upper.position,elbow-upper.position);
+                    Aim(lower,from,wrist-elbow);
+                    lower.position=elbow;
+                    hand.position=wrist;
+                    hand.rotation=Quaternion.FromToRotation(from,wrist-elbow)*hand.rotation;
+                    return wrist;
                 }
 
                 internal void Pose(Transform pivot,Renderer face,Transform phone,float lift,float swing,float inspect=0,bool sprint=false,float guard=0)
@@ -149,6 +206,7 @@ namespace RobAndRepeat
             Transform handset;
             internal void Pose()
             {
+                if (Fighting) { FightPose(); return; }
                 bool phone=Dialing;
                 if (phone && !handset)
                 {
@@ -196,11 +254,16 @@ namespace RobAndRepeat
 
             bool replayingGasp;
 
+            internal Vector3? ShotLocation;
             internal void Alarm(Crime crime=Crime.Robbery)
             {
+#if UNITY_EDITOR || DEBUG
+                if(DebugSettings.Current?.Silent==true) return;
+#endif
                 if (Health.Incapacitated || Gone) return;
                 bool alreadyPanicked=Call.Panicked;
                 if (!Call.Alarm(crime)) return;
+                ShotLocation=null;
                 source=null;
                 runFromBody=false;
                 hesitation=0;
@@ -223,6 +286,8 @@ namespace RobAndRepeat
 
             internal void Surrender(int taken)
             {
+                Relinquish();
+                EndFight();
                 CancelHelp();
                 runFromBody=false;
                 hesitation=0;
@@ -256,6 +321,7 @@ namespace RobAndRepeat
             AudioSource clothing;
             internal void TakeCover(bool voluntary=false)
             {
+                EndFight();
                 if (Activity is not (WitnessActivity.Surrendered or WitnessActivity.Sheltering))
                 {
                     if (!clothing) clothing=SpatialSound.Attach(Body.gameObject,Cue.ClothRustle);
@@ -452,9 +518,13 @@ namespace RobAndRepeat
 
         void WitnessEvent(Vector3 point,Crime crime=Crime.Robbery, Collider subject=null,Evidence evidence=null)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Silent==true) return;
+#endif
             foreach (var w in Witnesses)
                 if (!w.Gone && !w.Health.Incapacitated && w.Sees(point,subject))
                 {
+                    if (w.Sees(transform.position)) w.Identify();
                     if (evidence!=null) { w.Recognize(this,evidence,point); continue; }
                     w.Call.NewOffense(crime,Dispatch.Heat);
                     if (w.Call.Known>=crime) continue;
@@ -475,11 +545,12 @@ namespace RobAndRepeat
 
         public void ReactToAttack(bool gunshot, Vector3 weaponPosition)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Silent==true) return;
+#endif
             if (gunshot)
             {
-                // A shot outdoors or in any district shop supplies a single location fix.
-                if (CityShop) CityReport(Crime.Assault,city.CityPoint(weaponPosition));
-                Dispatch.BreakSilence();
+                if (!CityShop) Dispatch.BreakSilence();
                 recentShot=1.8f;
                 EmitSound(SoundEvent.Gunshot,weaponPosition);
                 return;
@@ -489,6 +560,7 @@ namespace RobAndRepeat
             foreach (var w in Witnesses)
                 if (!w.Gone && !w.Health.Incapacitated && w.Sees(weaponPosition))
                 {
+                    w.Identify();
                     w.Alarm();
                     w.NoticeDisturbance(weaponPosition);
                 }
@@ -503,6 +575,15 @@ namespace RobAndRepeat
 
         internal void ObserveWeapon(WeaponType equipped,Vector3 weaponPosition,float dt,bool picking=false)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Silent==true)
+            {
+                Status.Advance(dt);
+                foreach(var w in Witnesses)
+                    if(!w.Gone && !w.Health.Incapacitated && !w.Down) w.Browse(this,dt,transform.position);
+                return;
+            }
+#endif
             if (dt<=0) return;
             if (CityShop || Dispatch.Requested==0 || Dispatch.Remaining>Officer.ApproachSeconds)
                 foreach (var person in Witnesses)
@@ -544,6 +625,7 @@ namespace RobAndRepeat
                 if (!inspecting) w.Browse(this,dt,transform.position);
                 if (!inspecting && vision.Advance(suspicious,dt,notice))
                 {
+                    w.Identify();
                     w.Alarm();
                     w.Mind.Hear(weapon ? weaponPosition : transform.position);
                 }
@@ -561,8 +643,9 @@ namespace RobAndRepeat
                     }
                 }
                 w.Call.Acknowledge(LocalReports);
+                if (w.Fight(this,dt,equipped)) continue;
                 if (!w.AdvanceCall(this,dt)) continue;
-                if (w.source!=null && w.source.Severity==w.Call.Known) CompleteReport(w);
+                if (CityShop || w.source!=null && w.source.Severity==w.Call.Known) CompleteReport(w);
                 else if (w.Call.Known>report)
                 {
                     report=w.Call.Known;
@@ -575,7 +658,7 @@ namespace RobAndRepeat
             {
                 if (w.Gone || w.Fleeing || w.BeingTied) continue;
                 w.Call.Acknowledge(LocalReports);
-                if (!w.Health.Incapacitated) w.Respond(this,dt);
+                if (!w.Health.Incapacitated && !w.Fighting) w.Respond(this,dt);
                 anyCalling |= w.Dialing;
                 w.Pose();
             }
@@ -588,7 +671,7 @@ namespace RobAndRepeat
         internal void Threaten(Witness target,int taken,WeaponType weapon=WeaponType.Pistol)
         {
             if (target==null || target.BeingTied || target.Restrained || target.Health.Incapacitated || target.Gone || !CanIntimidate(target,weapon)) return;
-            if (!target.Resist(this,weapon))
+            if (!target.Defend(weapon) && (target.Resistance!=null || !target.Resist(this,weapon)))
             {
                 target.Surrender(taken);
                 if (target.Mind.CanServe) ResumeTransfer();

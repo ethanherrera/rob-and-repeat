@@ -4,8 +4,7 @@ Launch opens the main menu. New Game creates a fresh garage session with a
 duffle, five lockpicks, five zip ties, five ibuprofen and five adrenaline shots in the backpack, a spare duffle
 in the stash, a loaded R-19, one loaded spare, ten loose rounds, no money, no drops and fists
 selected. It never writes a slot. Load Game only appears when a readable slot
-exists. It loads the chosen snapshot in the garage. Returning to the main menu
-requires confirmation and discards unsaved progress.
+exists. It loads the chosen snapshot in the garage. Only the garage offers Main Menu. Leaving a robbery early requires confirming Abandon Robbery, which applies the normal loss rules and returns to the garage. Returning to the main menu from there requires confirmation and discards unsaved progress.
 
 The Royale typewriter has three independent local save slots. Tab switches
 between Save and Load. Loading from the garage replaces the running session
@@ -16,15 +15,23 @@ session in memory. There is no mid-job resume.
 
 | State | Lifetime | Owner and restore rule |
 |---|---|---|
+| Missions, milestones and display | Persistent | GameSaveData.progress holds earned objective IDs in completion order. Prerequisites, Pro duffle access, distinctions and trophy ownership derive from them. Displayed IDs must be earned trophies. Do not renumber existing Objective values. |
+| Raid attribution | Job only | RaidFacts holds shop references, source by loot UUID, issued objective UUIDs, unique safe openings, office picks and unresolved combat events. Recheck carried contents before CompleteJob takes the inventory. Job access items, including the ledger and crown, never enter the saved pack. |
+| Unclaimed gear | Persistent | Grants identify the completion, definition, quantity and claim status. Simulate one line on a detached stash. Commit the new grid and claim flag together in memory. A failed line remains available indefinitely. Items receive real UUIDs at claim. Saving and reloading restores both sides together. |
+| Career counters and kill history | Persistent | Per-slot raid results, money flows, bests and latest 64 kills. Kill rows hold raid number, elapsed seconds, store type, NPC role, strike and head hit. Totals outlive the bounded history. No device ID, player name, raw input or network delivery. Deleting the slot removes the records. |
+| Net worth and pause pages | Derived or session only | Value uses garage holdings, inventory cash, jewelry at base value and priced gear. Pending rewards and trophies excluded. In a raid show the last garage holdings until settlement. Tab selection, item origins and navigation never write a save. |
+| Developer console | Scene-only overrides, diagnostic layers and history. Gameplay commands mark the current in-memory career unsavable until New Game or Load Game. Never serialize this flag to disk. |
 | Title screen and pause navigation | Session-only | Robbery.MainMenu starts a fresh session or opens a selected snapshot |
 | Slot picker, confirmations, feedback | Session-only | Robbery.SaveSlots reads the three file summaries on open and after changes |
 | Career ID, format version, game version, UTC timestamp | Persistent | GameSaveData and SaveManager |
 | Backpack and Hard Co. stash | Persistent | GarageInventory stores both grids with item order, cell positions and orientation |
 | Fence rate | Persistent | GameSaveData.fenceRate stores one whole percentage for all jewelry in the stash. Missing or zero in format 3 means 100%. Otherwise validate 70–130. Roll once on job completion, including death, arrest, abandonment and empty escape. Keep the roll on return, browser reopen and manual save/load. |
-| Fence quote and browser tab | Derived and session-only | Value all loose and bagged stash jewelry together, round once to whole dollars and exclude carried and dropped items. A sale exchanges the entire lot for cash only if payment fits after removal. Jewelry bags stay in the stash. Only the typewriter saves the result. |
+| Fence quote and browser tab | Derived and session-only | Selection and quantity reset on reopening. Sell only the selected kind and quantity from loose stash pieces first, then stashed bags. Use actual stored values, round once per sale and commit only if the payment fits after removal. Preserve unsold UUIDs and exclude carried and dropped items. Jewelry bags stay in the stash. Only the typewriter saves the result. |
 | Loose cash stacks | Persistent | Cap loose stacks at $200. The root amount is the total. Attached cashIds and contents preserve additional pickup IDs and values, with a positive remainder owned by the root. A partial split creates an ID only for a newly cut fragment. Existing single pickups and legacy change keep their values and footprints. Deposit flattens the components into a cash duffle. |
-| Royale jewelry | Persistent | New pieces occupy one cell each. Preserve the pickup UUID, definition and amount in either grid, inside jewelry bags and on the garage floor. Format 3 jewelry without an amount keeps its historical appraisal and existing stacks of up to 20 IDs. New pickups cannot merge with those stacks. |
+| Royale jewelry | Persistent | Each new piece occupies one cell and stores its catalog appraisal at generation. Jewelry bags count pieces (6, 22 or 66). Existing format 3 data uses the same fields. Over-capacity bags fail validation and require a fresh career, with no automatic rewrite. Preserve the pickup UUID, definition and amount in either grid, inside jewelry bags and on the garage floor. Format 3 jewelry without an amount keeps its historical appraisal and existing stacks of up to 20 IDs. New pickups cannot merge with those stacks. |
 | Body discovery | Job-only | One dispatch owns reported groups across all district sites. Snapshot nearby victims on the first successful report. Remember membership through movement and Heat clearance. Discard discovery, search and report state on job exit. |
+| Civilian resistance | Job-only | Roll one ticket for the entire visit. Identity, nerve, combat decisions, held models and animation progress end with the job. A drawn weapon moves from its owner to a safe drop on surrender. If placement fails, it remains searchable. |
+| Recovered civilian equipment | Persistent after escape and manual save | Loose kitchen knives and R19s occupy one cell as spare weapons. They do not replace either equipped slot. Existing UUID, definition and magazine round IDs travel through pockets, floor, pack and stash. Format 3 already represents these fields, so no migration is required. |
 | NPC pockets and staff access | Job-only | Each civilian and spawned responder owns a 3 × 2 grid. Searching, restraint, knockout, death and dragging keep the same items. Unconsciousness lasts for the job. Ragdoll positions and the active drag never enter a save. Retained bodies keep their remaining contents. Mission Bend keeps each store’s pockets and unlocked doors while switching sites. Royale staff keys and keycards are single-cell job items. On escape, remove them before adopting the pack. Never accept them in a career file. Existing slots need no migration. |
 | Pocket proceeds | Persistent after escape and manual save | Cash, tools and bullets use ordinary item IDs, stack and container rules. Failed jobs lose the carried items as usual. Opening pockets and the current selection are transient. |
 | Local security and civilian routines | Job-only | Royale starts with one living guard. Patrol destinations, temporary staff door swings, investigations, pending radio reports, warnings, arrest contributions, browsing and conversation partners reset on entry. Permanent perks are not granted. |
@@ -44,10 +51,10 @@ session in memory. There is no mid-job resume.
 | Active weapon | Session-only | WeaponLoadout.json maps saved IDs to models and HUD artwork. Saved slot order assigns keys 1 and 2. Each level starts unarmed in slot 3. Older format 1 saves may contain selectedSlot, which Unity ignores |
 | Garage drops | Persistent | FloorItem stores the item and world pose. Manual saves capture floor items. Confirming departure discards them from the session. Reloading the prior save still restores its snapshot |
 | Unsaved garage changes and successful extractions | Session-only | GameSession carries the current career across scene changes |
-| Pickup distribution | Job-only | Read the selected Loot budget on entry. The register and counter share one source. Refresh pickups on replay. Budget edits never reprice extracted items. |
+| Pickup distribution | Job-only | Read the selected Loot budget on entry. The register and counter share one source. Generate Royale case contents once per outing from a local random seed and slot tables. Preserve the starting total for grading through collection and district travel. Bag inspection, selection and page are transient. Refresh pickups on replay. Budget edits never reprice extracted items. |
 | San Rosario navigation | Session-only | One optional waypoint per visit, discarded on exit. Compass and map positions derive from the player and district layout. No save fields. |
-| San Rosario free roam | Job-only | Three independent shops share one run, backpack, magazine, timer, combined loot budget and outcome. Both exits require zero Heat and no arrest. Apply normal extraction, floor-drop confirmation, failure, abandonment and fence roll rules once for the district. Weapon binding changes remain local to the visit. Only a subsequent garage typewriter save persists the career. No schema change. |
-| San Rosario police | Job-only | One district owns Heat, reports, officer roster, search and reinforcement clocks, last confirmed sighting, per-officer contact and pursuit ranks, temporary search assignments and recently checked locations, arrest and stun state. Alarm circuits and witness calls belong to their building. Street routes derive from collision geometry and current doors. Rebuild all on retry or exit. |
+| San Rosario free roam | Job-only | Three independent shops share one run, backpack, magazine, timer, combined loot budget and outcome. Each visit starts randomly at Parking or Garden Path. Only the opposite exit accepts extraction, with zero Heat and no arrest. The route is discarded on return. Apply normal extraction, floor-drop confirmation, failure, abandonment and fence roll rules once for the district. Weapon binding changes remain local to the visit. Only a subsequent garage typewriter save persists the career. No schema change. |
+| San Rosario police | Job-only | One district owns Heat, reports, pending gunshot locations, foot response delay, officer roster, search and reinforcement clocks, last confirmed sighting, per-officer contact and pursuit ranks, reported shop zones and on-site warning clocks, temporary search assignments and recently checked locations, arrest and stun state. Alarm circuits and witness calls belong to their building. Reported zones and warnings clear with the incident. Exterior patrol routes derive from storefront geometry and current doors. Rebuild all on retry or exit. |
 | Job selection | Session-only | GameSession keeps the selected layout for travel, retry and garage return. Starting or loading a career defaults to Corner Shop. No save format change. |
 | Building alarm | Job-only | Royale's glass sensors start armed each visit. The first armed break reports immediately once. The office panel disables every sensor without reversing reports or affecting the separate safe alarm. First safe opening starts a 10-second gameplay delay. It sounds once, reports Heat 1 if needed and resets on a new visit. |
 | Police response | Job-only | Completed reports, building alarms and direct police observations set Heat. Wave schedules, incident losses, hiding progress, neutral patrols, the dispatch clock, witness knowledge, officers, their firing permission, aim samples, cover reservations, suppression, partner awareness, search motion estimates, R-19 magazine counts and reload timers, taser charges, cooldowns, player stun, immunity and Heat reset with the shop. Ignore the retired heat field in old saves. |
@@ -68,7 +75,10 @@ session in memory. There is no mid-job resume.
 
 SaveFileStore uses the Saves directory below Application.persistentDataPath.
 The JSON envelope contains a payload string and a SHA-256 checksum for accidental
-corruption. It is local data, without authentication or encryption. Format 3 allows an absent magazine. Format 2 imports the original magazine and all bullet IDs. Format 1 and legacy inventory imports receive one full inserted magazine without changing grid contents. Format 3
+corruption. It is local data, without authentication or encryption. Format 4 adds career progression. At Ethan’s request the unreleased
+formats 1 through 3 appear as empty slots and are never migrated. The game
+does not import PlayerPrefs inventory. Existing files are only replaced when
+the player chooses to save to that slot. Future versions stay protected. Format 4
 uses stable definition keys and UUIDs. Slot 1 keeps the original career.json.
 Slots 2 and 3 use career-2.json and career-3.json. Each has a matching .tmp and
 .backup.json. The writer flushes the temporary file, reads it back, verifies the
@@ -77,10 +87,7 @@ never replaces a good backup. Temporary files are never loaded.
 
 SaveManager checks the displayed career ID and UTC timestamp again before writing,
 loading or deleting. An unreadable slot stays protected while others remain usable.
-A recovered backup is marked in the picker. When no career exists, SaveMigrator
-can import RobAndRepeat.Inventory.v1 from PlayerPrefs. The first confirmed deletion
-writes a legacy-retired marker so deleting all slots cannot resurrect old progress.
-The marker contains no career data.
+A recovered backup is marked in the picker. The old inventory reader remains available for historical tests only.
 
 ## Adding a feature
 

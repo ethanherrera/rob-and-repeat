@@ -43,6 +43,16 @@ namespace RobAndRepeat
             [Range(.5f,2)] public float resolve=1;
         }
 
+        [System.Serializable]
+        public sealed class Resistance
+        {
+            [Range(0,100)] public int marketTickets=3,royaleTickets=10;
+            [Range(0,100)] public int fists=60,marketPistol=3,royalePistol=12;
+            [Range(.1f,1)] public float accuracy=.57f;
+            [Min(.1f)] public float aimLag=.31f, approachSpeed=2.65f;
+        }
+
+        public Resistance resistance=new();
         public Crowd crowd=new();
         public TaserProfile taser=new();
         public Civilian customer, cashier;

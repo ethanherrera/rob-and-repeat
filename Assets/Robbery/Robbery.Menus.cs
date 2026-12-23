@@ -24,9 +24,11 @@ namespace RobAndRepeat
         // Preserve the original stash slider value across upgrades.
         const string MenuSensitivityKey = "Sensitivity.Inventory";
         float cameraLevel, menuLevel;
-        // Equal slider travel halves or doubles the original speed.
+        // Both sliders show 1x at the midpoint and span half to double the default.
         static float Sensitivity(float level) => Mathf.Pow(2f,2f*level-1f);
-        float MenuSpeed => 3f * Sensitivity(menuLevel);
+        internal static float CameraSpeed(float level) => .12f * Sensitivity(level);
+        internal static float PointerSpeed(float level) => 3.4f * Sensitivity(level);
+        float MenuSpeed => PointerSpeed(menuLevel);
 
         static readonly Rect MasterTrack = new(-505,-182,470,44);
         static readonly Rect EffectsTrack = new(-505,-90,470,44);
@@ -174,6 +176,7 @@ namespace RobAndRepeat
 
         void DrawPause()
         {
+            if(journal) { DrawJournal();return; }
             if (settingsOpen)
             {
                 if (graphicsOpen) { DrawGraphics(); return; }
@@ -223,6 +226,13 @@ namespace RobAndRepeat
 
         void DrawReceipt()
         {
+            if(facts?.summary!=null)
+            {
+                Panel(287,-143,374,198,Dark,10);
+                Text(310,-126,325,41,"MISSION COMPLETE",25,Mint,Left,headline);
+                Text(310,-84,325,61,facts.summary,29,Paper,Left,heavy);
+                Wrapped(310,-21,320,59,"See missions and rewards in the garage.",19,Muted);
+            }
             if (outcome!=JobOutcome.Escaped)
             {
                 Card(-310,-179,620,358);

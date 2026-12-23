@@ -6,6 +6,7 @@ a separate implementation decision.
 
 | Question | Evidence and decision |
 |---|---|
+| When can a civilian fight back? | [Civilian resistance](AI/CivilianResistance.md) |
 | How do civilians respond and recover? | [Civilian behavior](AI/Civilians.md) |
 | Can this actor see or remember me? | [Perception](AI/Perception.md) |
 | Why do both cops fire together? | [Squad coordination](AI/SquadCoordination.md) |

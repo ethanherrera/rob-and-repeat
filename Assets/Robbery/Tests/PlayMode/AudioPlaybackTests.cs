@@ -67,6 +67,55 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
+        public IEnumerator HeatOverridesBothMusicTracksUntilFullyClear()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Selected;
+            try
+            {
+                foreach (GameSession.Job job in System.Enum.GetValues(typeof(GameSession.Job)))
+                {
+                    GameSession.Selected=job;
+                    yield return SceneManager.LoadSceneAsync("Prototype");
+                    yield return null;
+                    var game=Object.FindAnyObjectByType<Robbery>();
+                    var dispatch=Read<Store>(game,"store").Dispatch;
+                    var mix=Read<SceneMusic.AlternatingLoops>(game,"districtMusic");
+                    var first=Read<AudioSource>(mix,"current");
+                    var second=Read<AudioSource>(mix,"next");
+                    var drums=Read<AudioSource>(mix,"drums");
+                    Assert.False(drums.isPlaying);
+                    mix.Advance(122-Read<float>(mix,"elapsed"));
+                    Assert.True(first.isPlaying && second.isPlaying);
+                    dispatch.Report(Crime.Robbery,true);
+                    yield return null;
+                    Assert.True(drums.isPlaying && drums.loop);
+                    Assert.False(first.isPlaying || second.isPlaying);
+                    mix.Level=.32f;
+                    Assert.AreEqual(.32f*SceneMusic.Gain,drums.volume,.0001f);
+                    drums.time=2;
+                    dispatch.Report(Crime.Assault);
+                    yield return null;
+                    Assert.Greater(drums.time,1f);
+                    dispatch.UpdatePursuit(false,false,false,PoliceDispatch.QuietSeconds(Crime.Assault));
+                    yield return null;
+                    Assert.True(dispatch.Cooling && drums.isPlaying);
+                    Assert.AreEqual(122,Read<float>(mix,"elapsed"),.001f);
+                    dispatch.UpdatePursuit(false,false,false,PoliceDispatch.QuietSeconds(Crime.Robbery));
+                    yield return null;
+                    Assert.False(drums.isPlaying);
+                    Assert.True(first.isPlaying && second.isPlaying);
+                    dispatch.Report(Crime.Robbery,true);
+                    yield return null;
+                    Assert.True(drums.isPlaying);
+                    mix.Stop();
+                    Assert.False(drums.isPlaying || first.isPlaying || second.isPlaying);
+                }
+            }
+            finally { GameSession.Selected=previous; }
+        }
+
+        [UnityTest]
         public IEnumerator FleeingStepsBrakeAndCoverAreLocalOneShots()
         {
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");

@@ -86,6 +86,7 @@ namespace RobAndRepeat
             sparkSeconds=Mathf.Max(0,sparkSeconds-dt);
             foreach (var cop in Responders) cop.Recharge=Mathf.Max(0,cop.Recharge-dt);
             if (!suspect) suspect=GetComponentInParent<CharacterController>();
+            if (CityShop && city.Perimeter>=0) alerted=false;
             if (!suspect || (!alerted && !GuardHostile) || !Status.Vulnerable)
             {
                 if (Taser.Owner>=0) CancelAim();

@@ -85,6 +85,9 @@ namespace RobAndRepeat
             }
             else
             {
+#if UNITY_EDITOR || DEBUG
+                if(career.DebugTainted) { SlotFeedback("Cheats used   Load a clean save to save again",true); return; }
+#endif
                 DroppedItem.CaptureGarage(career);
                 bool saved;
                 try { saved = saves.TrySave(career,shown); }

@@ -70,12 +70,16 @@ namespace RobAndRepeat
 
         void ObserveCrime(Vector3 point,Crime crime,Collider subject,Evidence evidence)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Silent==true) return;
+#endif
             if (crime<=Dispatch.Heat && evidence==null) return;
             foreach(var officer in patrol)
                 if (!officer.Health.Incapacitated && officer.Pivot.gameObject.activeInHierarchy &&
                     ActorVision.CanSee(officer.Head.position+Vector3.up*.18f,officer.Head.forward,point,officer.Body,subject))
                 {
                     if (evidence!=null) ReportBody(evidence,point);
+                    else if (CityShop) CityReport(crime,city.CityPoint(point));
                     else ReportCrime(crime);
                     return;
                 }
@@ -95,6 +99,9 @@ namespace RobAndRepeat
 
         void ObservePatrolOffense(WeaponType weapon,Vector3 point,bool picking,float dt)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Silent==true) return;
+#endif
             if (Dispatch.Heat!=Crime.None || !LocalPatrol) return;
             bool restricted=picking || Restricted(transform.position);
             foreach(var cop in patrol)
@@ -160,6 +167,15 @@ namespace RobAndRepeat
                 AdvanceSecurity(dt);
                 contact[SecuritySlot]=GuardHostile && Security.InArrestRadius(transform.parent.position);
             }
+
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.NoCops==true)
+            {
+                AdvanceTaser(false,dt);
+                Arrest.Advance(contact,dt);
+                return;
+            }
+#endif
             if (CityShop)
             {
                 AdvanceCity(dt,contact);
@@ -251,6 +267,7 @@ namespace RobAndRepeat
             var before=Dispatch.Heat;
             var incident=Dispatch.Peak;
             if (GuardWatching) Dispatch.BreakSilence();
+            if (CityShop && city.AtReportedShop(city.CityPoint(transform.position))) suspicious=true;
             bool cleared=Dispatch.UpdatePursuit(confirmed,visible,Arrest.Progress>0,CityShop ? dt*CityPursuit.CoolingRate(before) : dt,suspicious || GuardWatching || soundPause>0);
             soundPause=Mathf.Max(0,soundPause-dt);
             if (before==Dispatch.Heat) return;
@@ -480,6 +497,7 @@ namespace RobAndRepeat
             }
 
             CitySight citySight;
+            internal bool InView { get; private set; }
             internal void Observe(Store shop,float dt,Vector3 target,bool tracking=false)
             {
                 float travel=Mathf.Clamp(ApproachSeconds-elapsed,0,dt);
@@ -490,7 +508,8 @@ namespace RobAndRepeat
                     Follow(shop,goal,null,travel,.35f,4.25f);
                 }
                 if (elapsed<ApproachSeconds) return;
-                SeesPlayer=ActorVision.CanSee(Head.position+Vector3.up*.18f,Head.forward,target,Body,range:shop.CityShop ? citySight.Range : tracking ? Mathf.Infinity : ActorVision.Range);
+                SeesPlayer=ActorVision.CanSee(Head.position+Vector3.up*.18f,Head.forward,target,Body,null,shop.CityShop ? citySight.Range : tracking ? Mathf.Infinity : ActorVision.Range,shop.CityShop && this!=shop.Security ? shop.city : null);
+                InView=SeesPlayer;
                 if (shop.CityShop) SeesPlayer=citySight.Track(SeesPlayer,tracking,Vector3.Distance(Eyes,target),dt);
                 Vision.Advance(SeesPlayer,dt,Profile.noticeSeconds,Profile.alertSeconds);
             }

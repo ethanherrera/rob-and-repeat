@@ -77,6 +77,9 @@ namespace RobAndRepeat
 
         void LateUpdate()
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Freeze==true) return;
+#endif
             if (!shoppingWalk || IsPanicked || !actor.enabled) return;
             // Walk can be requested after Animator evaluation, while Idle is still current.
             if (returningToIdle && !actor.IsInTransition(0) && actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Idle"))

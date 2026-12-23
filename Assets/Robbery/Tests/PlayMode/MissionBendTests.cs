@@ -28,6 +28,55 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
+        public IEnumerator StorefrontPanesFollowTheDistrictWithoutBlockingEntrances()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Selected;
+            try
+            {
+                GameSession.Selected=GameSession.Job.MissionBend;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var city=Object.FindAnyObjectByType<MissionBend>();
+                var player=city.GetComponentInParent<CharacterController>();
+                foreach(var site in new[]{"corner","market","jewelry","corner"})
+                {
+                    var point=city.DebugPoint(site,out float yaw);
+                    player.enabled=false;
+                    player.transform.position=point;
+                    player.enabled=true;
+                    city.Approach(player,ref yaw);
+                    Physics.SyncTransforms();
+                    var root=(Transform)typeof(Store).GetField("root",Private).GetValue(city.Active);
+                    int panes=0;
+                    foreach(var renderer in root.GetComponentsInChildren<MeshRenderer>())
+                    {
+                        if(renderer.name!="Storefront glass") continue;
+                        panes++;
+                        Assert.True(renderer.sharedMaterial.shader.isSupported);
+                        Assert.IsNull(renderer.GetComponent<Collider>());
+                        Assert.Greater(renderer.bounds.size.y,1.5f);
+                        var normal=renderer.transform.forward;
+                        Assert.True(Physics.Raycast(renderer.bounds.center-normal*.4f,normal,out var hit,.8f));
+                        Assert.That(hit.collider.name,Is.EqualTo("Window").Or.EqualTo("Wall"));
+                        foreach(var direction in new[]{normal,-normal})
+                        {
+                            var origin=renderer.bounds.center-direction*.4f;
+                            city.Active.FirstSurface(new Ray(origin,direction),StrikeKind.Bullet,out bool stopped,out _,out var impact);
+                            Assert.True(stopped,site);
+                            Assert.AreSame(hit.collider,impact.collider,site);
+                            Assert.False((bool)typeof(Store).GetMethod("ClearShot",Private).Invoke(city.Active,
+                                new object[]{city.Roster[0],origin,origin+direction*.8f}),site);
+                        }
+                    }
+                    Assert.AreEqual(site=="corner"?3:site=="market"?2:0,panes,site);
+                    Assert.False(Physics.Raycast(new Vector3(0,1.5f,-5.3f),Vector3.forward,1),site);
+                }
+            }
+            finally { GameSession.Selected=previous; }
+        }
+
+        [UnityTest]
         public IEnumerator SanRosarioCombinesShopsBlocksBothHotExitsAndCommitsOnlyOnSuccess()
         {
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
@@ -81,7 +130,13 @@ namespace RobAndRepeat.Tests
                     var weapons=Object.FindAnyObjectByType<WeaponView>();
                     Assert.IsNotNull(weapons);
                     var player=game.GetComponentInParent<CharacterController>();
-                    Assert.Less(Vector3.Distance(player.transform.position,MissionBend.Spawn),.35f);
+                    var run=game.GetComponent<MissionBend>();
+                    Assert.That(run.Spawn,Is.EqualTo(MissionBend.Parking).Or.EqualTo(MissionBend.Garden));
+                    Assert.Less(Vector3.Distance(run.CityPoint(player.transform.position),run.Spawn),.35f);
+                    Assert.False(run.AtExit(run.Spawn));
+                    Assert.True(run.AtExit(run.Spawn==MissionBend.Parking ? MissionBend.Garden : MissionBend.Parking));
+                    Assert.AreEqual(run.Extraction==MissionBend.Parking,GameObject.Find("Parking Exit")!=null);
+                    Assert.AreEqual(run.Extraction==MissionBend.Garden,GameObject.Find("Garden Exit")!=null);
                     ((JobTravel)Read("travel")).Release();
                     typeof(Robbery).GetField("hasFocus",Private).SetValue(game,true);
                     Assert.IsNull(Read("waypoint"));
@@ -100,13 +155,19 @@ namespace RobAndRepeat.Tests
                         Press(Key.Tab);
                         Assert.AreEqual("Map",Read("mode").ToString());
                         var left=new MouseState().WithButton(MouseButton.Left);
+                        var bank=new Vector2(-490,66);
+                        Pointer(bank,left);
+                        Pointer(bank,new MouseState());
+                        Assert.AreEqual(Robbery.Plan(MissionBend.BankEntrance),Read("waypoint"));
+                        Pointer(Vector2.zero,new MouseState().WithButton(MouseButton.Right));
+                        Pointer(Vector2.zero,new MouseState());
                         var parking=new Vector2(-490,45);
                         Pointer(parking,left);
                         Pointer(Vector2.zero,new MouseState());
                         Assert.IsNull(Read("waypoint"),"Release outside the pressed row must cancel.");
                         Pointer(parking,left);
                         Pointer(parking,new MouseState());
-                        Assert.AreEqual(Robbery.Plan(MissionBend.Parking),Read("waypoint"));
+                        Assert.AreEqual(Robbery.Plan(run.Extraction),Read("waypoint"));
                         Press(Key.Escape);
                         Assert.AreEqual("Playing",Read("mode").ToString());
                         Assert.AreEqual(1,Time.timeScale);
@@ -252,15 +313,22 @@ namespace RobAndRepeat.Tests
                     if (exit==Vector3.zero)
                     {
                         Press(Key.Escape);
-                        for(int i=0;i<4;i++) Press(Key.DownArrow);
+                        Press(Key.DownArrow);
+                        Press(Key.Enter);
+                        Assert.IsTrue((bool)Read("journal"));
+                        Assert.AreEqual(0,Time.timeScale);
+                        Press(Key.Escape);
+                        for(int i=0;i<3;i++) Press(Key.DownArrow);
                         Press(Key.Enter);
                         Assert.IsTrue((bool)Read("confirmingLeave"));
                         Press(Key.Enter);
                     }
                     else
                     {
+                        if (exit==MissionBend.Parking)
+                            typeof(Store).GetMethod("SoundAlarm",Private).Invoke(shop,new object[]{Vector3.zero});
                         player.enabled=false;
-                        player.transform.position=game.GetComponent<MissionBend>().WorldPoint(exit)+Vector3.up*.13f;
+                        player.transform.position=run.WorldPoint(run.Extraction)+Vector3.up*.13f;
                         player.enabled=true;
                         Physics.SyncTransforms();
                         Assert.AreNotEqual(Crime.None,shop.Dispatch.Heat);

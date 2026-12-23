@@ -6,3 +6,5 @@
 - [Civilian replays](civilian-replays.md) checks shop reactions, reporting and escape across seeds.
 
 - [Private Mac alpha](mac-alpha.md) covers Developer ID signing, notarization, packaging, uploading, verifying and rolling back a restricted itch.io build.
+
+- [Developer console](../Docs/DeveloperConsole.md) lists debug commands, presets and save restrictions. Regenerate with `python3 runbooks/console-reference.py` after a registry edit, then run `python3 runbooks/console-reference.py --check`. A nonzero exit means the reference needs regeneration or the registry has an unreadable or duplicate entry. Correct the registry and regenerate. Review the diff and run the isolated Unity regression checks above. No credentials are needed. The generator reports the verified command count in the terminal and keeps no separate logs.

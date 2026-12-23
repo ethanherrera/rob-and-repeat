@@ -137,6 +137,7 @@ namespace RobAndRepeat
                     EndLock();
                     if (won)
                     {
+                        facts?.Pick(store,office==Store.OfficeTarget.PickDoor);
                         if (!unlockSound)
                         {
                             unlockSound=SpatialSound.Attach(gameObject, Cue.LockpickSuccess);

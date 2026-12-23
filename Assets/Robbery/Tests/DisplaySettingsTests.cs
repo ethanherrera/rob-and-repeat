@@ -5,6 +5,15 @@ namespace RobAndRepeat.Tests
 {
     public class DisplaySettingsTests
     {
+        [TestCase(0f,.06f,1.7f)]
+        [TestCase(.5f,.12f,3.4f)]
+        [TestCase(1f,.24f,6.8f)]
+        public void CameraAndMenuScaleAroundTheirDefaults(float level,float camera,float pointer)
+        {
+            Assert.AreEqual(camera,Robbery.CameraSpeed(level),.00001f);
+            Assert.AreEqual(pointer,Robbery.PointerSpeed(level),.00001f);
+        }
+
         [Test]
         public void WindowStartsAtEightyPercentAndRemembersManualResize()
         {

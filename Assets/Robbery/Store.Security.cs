@@ -36,6 +36,8 @@ namespace RobAndRepeat
             {
                 if (guardSource!=null)
                     ReportBody(guardSource,CityShop ? city.WorldPoint(guardReportPoint) : guardReportPoint);
+                else if (CityShop && guardReport==Crime.Assault)
+                    CityReport(guardReport,guardReportPoint,fromCaller:true);
                 else ReportCrime(guardReport);
                 if (!CityShop || city.Active==this) radio.Play();
             }
@@ -71,6 +73,9 @@ namespace RobAndRepeat
 
         void AlertSecurity(Vector3 point,Crime crime)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Silent==true) return;
+#endif
             if (Security==null || !Security.Ready) return;
             Security.Vision.Confirm(Security.Profile.alertSeconds);
             guardQuiet=inspectLead=nod=0;
@@ -78,6 +83,7 @@ namespace RobAndRepeat
             if (crime<=LocalReports || crime<=guardReport) return;
             if (guardReport==Crime.None) reportDelay=1.5f;
             guardSource=null;
+            guardReportPoint=CityShop ? city.CityPoint(point) : point;
             guardReport=crime;
         }
 

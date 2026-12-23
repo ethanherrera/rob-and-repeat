@@ -109,10 +109,14 @@ namespace RobAndRepeat
 
         public bool TrySave(GameSaveData data, Slot shown)
         {
+#if UNITY_EDITOR || DEBUG
+            if(data?.DebugTainted==true) return false;
+#endif
             if (data == null || !Unchanged(shown,out _)) return false;
             string version = data.gameVersion, timestamp = data.savedUtc;
             try
             {
+                data.progress.AppraiseCareer(data);
                 data.gameVersion = Application.version;
                 data.savedUtc = DateTime.UtcNow.ToString("O");
                 files[shown.Number-1].Write(data);
@@ -143,12 +147,12 @@ namespace RobAndRepeat
         internal static string JobName => Selected==Job.MissionBend ? "SAN ROSARIO" : Selected==Job.Royale ? "ROYALE" : MarketSelected ? "8/12 MARKET" : "CORNER SHOP";
         static SaveManager manager;
         internal static SaveManager Saves => manager ??= new SaveManager(Path.Combine(Application.persistentDataPath,"Saves"));
-        internal static GameSaveData Current => current ??= Saves.Load(PlayerPrefs.HasKey(SaveMigrator.LegacyKey)
-            ? PlayerPrefs.GetString(SaveMigrator.LegacyKey) : null);
+        internal static GameSaveData Current => current ??= Saves.Load(null);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
         {
+            RaidFacts.Active=null;
             current = null;
             MarketSelected = false;
             manager = null;

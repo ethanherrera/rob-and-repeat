@@ -179,6 +179,9 @@ namespace RobAndRepeat
 
         void AdvanceCashier(float dt)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Freeze==true) return;
+#endif
             switch (task)
             {
                 case Task.Stalling:

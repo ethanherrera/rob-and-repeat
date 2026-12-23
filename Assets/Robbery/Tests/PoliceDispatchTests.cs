@@ -5,6 +5,26 @@ namespace RobAndRepeat.Tests
     public class PoliceDispatchTests
     {
         [Test]
+        public void OfficerIconsOnlyShowSustainedSuspicionAndBriefDetection()
+        {
+            var vision=new ActorVision();
+            bool Marker()=>Robbery.OfficerMarker(vision,.75f);
+            Assert.False(Marker());
+            vision.Advance(true,.05f,.75f);
+            Assert.False(Marker());
+            vision.Advance(true,.1f,.75f);
+            Assert.True(Marker());
+            vision.Confirm(.55f);
+            Assert.True(Marker());
+            for(int i=0;i<120;i++)
+            {
+                vision.Advance(i%2==0,.05f);
+                if(i>=12) Assert.False(Marker());
+            }
+            Assert.True(vision.Confirmed);
+        }
+
+        [Test]
         public void ABriefDistantGlimpseAfterCoverDoesNotResumePursuit()
         {
             CitySight sight=default;
@@ -31,17 +51,19 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void HeadMarkerIgnoresBriefBearingChangesAndResetsForReplacements()
+        public void MarkersKeepABearingUntilClearAndResetForReplacements()
         {
             Robbery.MarkerTrack track=default;
             var actor=new object();
             var p=UnityEngine.Vector2.zero;
-            Assert.True(track.Place(actor,true,ref p,0,false));
-            Assert.False(track.Place(actor,false,ref p,.02f,false));
-            Assert.True(track.Place(actor,true,ref p,.04f,false));
-            Assert.False(track.Place(actor,false,ref p,.08f,false));
-            Assert.True(track.Place(actor,false,ref p,.21f,false));
-            Assert.True(track.Place(new object(),true,ref p,.22f,false));
+            Assert.True(track.Above(actor,true,0));
+            track.Place(actor,true,ref p,0);
+            Assert.False(track.Above(actor,false,.02f));
+            track.Place(actor,false,ref p,.02f);
+            Assert.False(track.Above(actor,true,.04f));
+            Assert.True(track.Above(actor,true,.15f));
+            Assert.False(track.Above(actor,false,.16f));
+            Assert.True(track.Above(new object(),true,.17f));
         }
 
         [Test]

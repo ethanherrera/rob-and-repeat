@@ -46,6 +46,7 @@ namespace RobAndRepeat
 
             void BeginFlight(bool evacuating=false)
             {
+                if (Fighting) EndFight();
                 if (handset) handset.gameObject.SetActive(false);
                 Activity=WitnessActivity.Fleeing;
                 Located=running=false;

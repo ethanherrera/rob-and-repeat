@@ -85,11 +85,11 @@ namespace RobAndRepeat.Tests
             Move(MissionBend.Garden);
             Alarm(shops[0]);
             city.Dispatch.Report(Crime.Assault);
-            Step(140);
+            Step(170);
             Assert.AreEqual(Crime.Assault,city.Dispatch.Heat);
             Assert.AreEqual(3,Count());
             Assert.AreEqual(city.Address(shops[0]),city.Lead);
-            Step(110);
+            Step(210);
             Assert.AreEqual(Crime.Robbery,city.Dispatch.Heat);
             Step(100);
             Assert.AreEqual(Crime.None,city.Dispatch.Heat);
@@ -165,7 +165,7 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(shops[0].PotentialLoot+shops[1].PotentialLoot+shops[2].PotentialLoot,city.PotentialLoot);
             Move(MissionBend.Garden);
             Alarm(shops[0]);
-            Step(20);
+            Step(85);
             Assert.AreEqual(2,Count());
             var cop=city.Roster[0];
             var start=city.CityPoint(cop.Pivot.position);
@@ -175,13 +175,25 @@ namespace RobAndRepeat.Tests
             Move(city.Address(shops[2])+Vector3.back*13);
             Assert.AreSame(shops[2],city.Active);
             Assert.Less(Vector3.Distance(start,city.CityPoint(cop.Pivot.position)),.01f);
+            var support=city.CityPoint(city.Roster[1].Pivot.position);
+            bool hidden=city.CanRetire(support);
             Alarm(shops[1]);
+            bool redeployed=!city.Roster[1].Ready;
+            if (!hidden) Assert.False(redeployed);
             Assert.AreEqual(Crime.Robbery,city.Dispatch.Heat);
             Assert.AreEqual(city.Address(shops[1]),city.Lead);
-            Step(30);
+            for(int i=0;i<85;i++)
+            {
+                var target=city.StreetLead;
+                bool waiting=!city.Roster[1].Ready;
+                Step(1);
+                if (waiting && city.Roster[1].Ready)
+                    Assert.That(Vector3.Distance(city.Roster[1].Origin,target),Is.InRange(31.99f,76f));
+            }
             Assert.AreEqual(2,Count());
             Assert.Greater(Vector3.Distance(start,city.CityPoint(cop.Pivot.position)),1);
-            Assert.Less(Vector3.Distance(city.CityPoint(city.Roster[1].Pivot.position),city.Lead),65);
+            if (!redeployed)
+                Assert.That(Vector3.Distance(city.CityPoint(city.Roster[1].Pivot.position),support),Is.InRange(1f,30f));
         }
 
         [Test]
@@ -215,7 +227,9 @@ namespace RobAndRepeat.Tests
             Move(MissionBend.Garden);
             Alarm(shops[0]);
             city.Dispatch.Report(Crime.Lockdown);
-            Step(1);
+            Step(59);
+            Assert.Zero(Count());
+            Step(3);
             Assert.AreEqual(1,Count());
             Step(320);
             Assert.AreEqual(8,Count());
@@ -231,12 +245,66 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void GunfireDispatchesAtTheStreetAndNeverSpawnsAnOfficerInView()
+        public void UnheardGunshotDoesNotAlertDispatch()
+        {
+            Move(MissionBend.Garden);
+            city.Active.ReactToAttack(true,city.transform.position);
+            Step(160);
+            Assert.AreEqual(Crime.None,city.Dispatch.Heat);
+            Assert.Zero(Count());
+        }
+
+        [Test]
+        public void HearingAShotRequiresACompletedCallEvenAfterChangingShops()
+        {
+            var shot=city.Address(shops[0])+Vector3.back*10;
+            Move(shot);
+            city.Active.ReactToAttack(true,city.transform.position);
+            Assert.AreEqual(Crime.Assault,shops[0].Witnesses[0].Call.Known);
+            Assert.AreEqual(Crime.None,city.Dispatch.Heat);
+            Move(city.Address(shops[1])+Vector3.forward*9);
+            Step(55);
+            Assert.AreEqual(Crime.None,city.Dispatch.Heat);
+            Step(70);
+            Assert.AreEqual(Crime.Assault,city.Dispatch.Heat);
+            Assert.Less(Vector3.Distance(shot,city.Lead),.1f);
+            Assert.False(city.AtReportedShop(city.Address(shops[0])));
+        }
+
+        [Test]
+        public void InterruptedGunshotCallsDoNotReachDispatch()
+        {
+            Move(city.Address(shops[0])+Vector3.back*10);
+            city.Active.ReactToAttack(true,city.transform.position);
+            foreach(var witness in shops[0].Witnesses) witness.Call.Threaten(30);
+            Move(city.Address(shops[1])+Vector3.forward*9);
+            Step(150);
+            Assert.AreEqual(Crime.None,city.Dispatch.Heat);
+            Assert.AreEqual(0,Count());
+        }
+
+        [Test]
+        public void DirectOfficerSightReportsGunfireImmediately()
+        {
+            var point=city.Address(shops[0])+Vector3.back*9;
+            Move(point);
+            city.Active.SpawnCity(0,city.WorldPoint(point+Vector3.back*4),city.WorldPoint(point));
+            Physics.SyncTransforms();
+            city.Active.ReactToAttack(true,city.transform.position);
+            Assert.AreEqual(Crime.Assault,city.Dispatch.Heat);
+            Assert.True(city.Dispatch.Pursued);
+        }
+
+        [Test]
+        public void StreetReportDelaysTheWaveAndNeverSpawnsAnOfficerInView()
         {
             var here=city.transform.position;
-            city.Active.ReactToAttack(true,here);
+            city.Report(city.CityPoint(here),true);
+            city.Dispatch.Report(Crime.Assault,true);
+            Step(59);
+            Assert.Zero(Count());
             Assert.AreEqual(Crime.Assault,city.Dispatch.Heat);
-            Assert.Less(Vector3.Distance(city.Lead,MissionBend.Spawn),.3f);
+            Assert.Less(Vector3.Distance(city.Lead,city.Spawn),.3f);
             var camera=city.GetComponent<Camera>();
             for(int i=0;i<120 && Count()<3;i++)
             {
@@ -244,7 +312,7 @@ namespace RobAndRepeat.Tests
                 Step(1);
                 if (Count()<=prior) continue;
                 var cop=city.Roster[prior];
-                Assert.Greater(Vector3.Distance(here,cop.Pivot.position),15);
+                Assert.Greater(Vector3.Distance(here,cop.Pivot.position),MissionBend.SpawnClearance-.5f);
                 var screen=camera.WorldToViewportPoint(cop.Eyes);
                 if (screen.z>0 && screen.x>0 && screen.x<1 && screen.y>0 && screen.y<1)
                 {
@@ -256,22 +324,121 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void RemoteCallFinishesAndOfficersEnterTheReportedShop()
+        public void RemoteCallBringsOfficersToTheFrontWithoutEntering()
         {
             var caller=shops[0].Witnesses[1];
             caller.Alarm();
             Move(MissionBend.Garden);
-            Step(110);
+            Step(125);
             Assert.AreEqual(Crime.Robbery,city.Dispatch.Heat);
             Assert.AreEqual(city.Address(shops[0]),city.Lead);
-            bool entered=false;
-            for(int i=0;i<225 && !entered;i++)
+            bool arrived=false;
+            for(int i=0;i<240;i++)
             {
                 Step(1);
                 foreach(var c in city.Roster)
-                    if (c.Ready && shops[0].Inside(city.CityPoint(c.Pivot.position))) entered=true;
+                {
+                    if (!c.Ready) continue;
+                    var p=city.CityPoint(c.Pivot.position);
+                    Assert.AreEqual(-1,city.Interior(p));
+                    arrived|=Vector3.Distance(p,city.PerimeterFocus)<12;
+                }
             }
-            Assert.True(entered,"Street response failed to cross the Corner Shop doorway");
+            Assert.True(arrived);
+        }
+
+        [Test]
+        public void ReportedSitesHoldHeatEvenBehindCoverAndReleaseOnLeaving()
+        {
+            var centre=city.Address(shops[0]);
+            Move(centre+Vector3.forward*15);
+            Alarm(shops[0]);
+            Assert.True(city.AtReportedShop(centre+Vector3.right*18));
+            Assert.False(city.AtReportedShop(centre+Vector3.right*18.1f));
+            Assert.False(city.AtReportedShop(city.Address(shops[1])));
+            Step(260);
+            Assert.AreEqual(Crime.Robbery,city.Dispatch.Heat);
+            Assert.False(city.Dispatch.Cooling);
+            Assert.False(city.Arrest.Busted);
+            Move(MissionBend.Garden);
+            Step(20);
+            Assert.True(city.Dispatch.Cooling);
+            Move(centre+Vector3.forward*15);
+            Step(1);
+            Assert.False(city.Dispatch.Cooling);
+            Move(MissionBend.Garden);
+            Step(110);
+            Assert.AreEqual(Crime.None,city.Dispatch.Heat);
+            Assert.False(city.AtReportedShop(centre));
+        }
+
+        [Test]
+        public void TwoReportsKeepBothZonesUntilHeatClears()
+        {
+            Move(MissionBend.Garden);
+            Alarm(shops[0]);
+            Alarm(shops[1]);
+            Assert.True(city.AtReportedShop(city.Address(shops[0])));
+            Assert.True(city.AtReportedShop(city.Address(shops[1])));
+            Assert.False(city.AtReportedShop(city.Address(shops[2])));
+            Step(355);
+            Assert.AreEqual(Crime.None,city.Dispatch.Heat);
+            Assert.False(city.AtReportedShop(city.Address(shops[0])));
+            Assert.False(city.AtReportedShop(city.Address(shops[1])));
+        }
+
+        [Test]
+        public void StreetReportDoesNotInventAStoreAndAttackingEndsTheWarning()
+        {
+            city.Report(city.Spawn,true);
+            Assert.AreEqual(-1,city.Perimeter);
+            foreach(var shop in shops) Assert.False(city.AtReportedShop(city.Address(shop)));
+            var centre=city.Address(shops[0]);
+            city.Report(centre,false);
+            city.Dispatch.Report(Crime.Killing,true);
+            Assert.False(city.FireAllowed);
+            city.OfficerAttacked(city.WorldPoint(centre));
+            Assert.True(city.FireAllowed);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void DistrictPoliceHoldOutsideEachStore(int site)
+        {
+            var centre=city.Address(shops[site]);
+            Move(centre);
+            Alarm(shops[site]);
+            Step(260);
+            Assert.AreEqual(site,city.Perimeter);
+            Assert.False(city.Dispatch.Cooling);
+            Assert.AreEqual(2,Count());
+            Assert.Zero(city.Arrest.Progress);
+            Assert.False(city.Status.Stunned);
+            for(int i=0;i<MissionBend.Capacity;i++)
+            {
+                Assert.True(city.Routes.Open(city.Post(i)),"Blocked post "+i);
+                if(city.Roster[i].Ready)
+                    Assert.AreEqual(-1,city.Interior(city.CityPoint(city.Roster[i].Pivot.position)));
+            }
+        }
+
+        [Test]
+        public void WindowHasAWarningPeriodAndSolidBase()
+        {
+            var centre=city.Address(shops[0]);
+            Move(centre+new Vector3(-2,0,-4));
+            Alarm(shops[0]);
+            city.Dispatch.Report(Crime.Killing);
+            var post=city.WorldPoint(centre+new Vector3(-2,0,-10));
+            city.Active.SpawnCity(0,post,player.transform.position);
+            var officer=city.Roster[0];
+            Assert.True(ActorVision.CanSee(post+Vector3.up*1.5f,Vector3.forward,player.transform.position+Vector3.up*1.5f,officer.Body,null,16,city));
+            Assert.False(ActorVision.CanSee(post+Vector3.up*.4f,Vector3.forward,player.transform.position+Vector3.up*.4f,officer.Body,null,16,city));
+            city.TickPerimeter(7.9f);
+            Assert.False(city.FireAllowed);
+            city.TickPerimeter(.2f);
+            Assert.True(city.FireAllowed);
         }
 
         [Test]
@@ -279,7 +446,7 @@ namespace RobAndRepeat.Tests
         {
             Move(new Vector3(0,0,-8));
             Alarm(shops[0]);
-            Step(1);
+            Step(63);
             var cop=city.Roster[0];
             cop.Pivot.SetPositionAndRotation(new Vector3(0,0,-7),Quaternion.Euler(0,180,0));
             Step(46);
@@ -299,11 +466,12 @@ namespace RobAndRepeat.Tests
             var mix=(SceneMusic.AlternatingLoops)typeof(Robbery).GetField("districtMusic",Private).GetValue(game);
             mix.Advance(125);
             Alarm(shops[0]);
+            mix.Advance(0,true);
             game.TakeDamage(Robbery.MaxHealth,Vector3.zero);
             Assert.AreEqual(JobOutcome.Died,typeof(Robbery).GetField("outcome",Private).GetValue(game));
             Assert.AreEqual(0,GameSession.Current.inventory.pack.Count);
             foreach(var audio in game.GetComponents<AudioSource>())
-                if (audio.clip==Cue.MissionBendSolo.Clip() || audio.clip==Cue.ExitWithCash.Clip())
+                if (audio.clip==Cue.MissionBendSolo.Clip() || audio.clip==Cue.ExitWithCash.Clip() || audio.clip==Cue.CornerStoreMusic.Clip())
                     Assert.False(audio.isPlaying);
         }
 
@@ -312,7 +480,7 @@ namespace RobAndRepeat.Tests
         {
             Move(MissionBend.Garden);
             Alarm(shops[0]);
-            Step(22);
+            Step(85);
             var first=city.Roster[0];
             var second=city.Roster[1];
             first.Health.Hit(StrikeKind.Bullet,true,true);
@@ -327,7 +495,7 @@ namespace RobAndRepeat.Tests
         [Test]
         public void SearchSharesClearedGroundAndDoesNotFollowHiddenMovement()
         {
-            var lead=city.Address(shops[0]);
+            var lead=city.Address(shops[0])+Vector3.back*10;
             var from=lead+Vector3.back*28;
             for(int slot=0;slot<4;slot++)
                 city.Active.SpawnCity(slot,city.WorldPoint(from+Vector3.right*slot),city.WorldPoint(lead));
@@ -347,9 +515,10 @@ namespace RobAndRepeat.Tests
             Assert.True(Vector3.Distance(next,one)>=2.5f || !city.Routes.Clear(one,next));
             var replacement=city.Goal(3,3,from);
             Assert.True(Vector3.Distance(replacement,one)>=2.5f || !city.Routes.Clear(one,replacement));
-            city.Noise(city.WorldPoint(city.Address(shops[1])));
+            var street=city.Address(shops[1])+Vector3.forward*10;
+            city.Noise(city.WorldPoint(street));
             city.Observe(false,.05f);
-            Assert.AreEqual(city.Address(shops[1]),city.Goal(0,0,from));
+            Assert.AreEqual(street,city.Goal(0,0,from));
         }
 
         [Test]
@@ -378,7 +547,7 @@ namespace RobAndRepeat.Tests
             Move(MissionBend.Garden);
             Alarm(shops[0]);
             Move(new Vector3(0,0,-8));
-            Step(1);
+            Step(63);
             var cop=city.Roster[0];
             cop.Pivot.SetPositionAndRotation(new Vector3(0,0,-5.7f),Quaternion.Euler(0,180,0));
             Step(20);

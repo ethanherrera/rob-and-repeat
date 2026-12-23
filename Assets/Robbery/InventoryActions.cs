@@ -10,6 +10,7 @@ namespace RobAndRepeat
         // Null inherits. Silent is a deliberate override, including for an entire category.
         internal static Cue Resolve(string id, ItemAction action)
         {
+            if (action==ItemAction.Drop && id is ItemDefinition.Knife or ItemDefinition.Pistol) return Cue.ImpactMetal;
             if (action==ItemAction.Drop && BagCatalog.Get(id)!=null) return Cue.DuffleFull;
             if (action==ItemAction.Drop && Jewelry.Price(id)>0) return Cue.JewelryDrop;
             Cue? specific = (id, action) switch
@@ -75,6 +76,15 @@ namespace RobAndRepeat
             int moved = from.StashAll(to);
             if (moved > 0) play(ItemSounds.Resolve(null, ItemAction.Move));
             return moved;
+        }
+
+        internal bool TakePiece(Backpack from,int index,int entry,Backpack to,int target=-1,Vector2Int? cell=null)
+        {
+            if (index<0 || index>=from.Count || entry<0 || entry>=from.ItemAt(index).cashIds.Count) return false;
+            string id=from.ItemAt(index).EntryAt(entry).kind;
+            if (!from.TakePiece(index,entry,to,target,cell)) return false;
+            play(ItemSounds.Resolve(id,ItemAction.Collect));
+            return true;
         }
 
         internal bool DepositAt(Backpack from,int index,Backpack to,int target)

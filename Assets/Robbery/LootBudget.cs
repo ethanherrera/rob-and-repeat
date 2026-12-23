@@ -25,18 +25,17 @@ namespace RobAndRepeat
             }
         }
         public Source register,safe;
-        public Source[] cases;
-        internal int Total
+        [Serializable] internal sealed class Display
         {
-            get
-            {
-                int total=register.dollars+safe.dollars;
-                foreach (var tray in cases) total+=tray.dollars;
-                return total;
-            }
+            public string id;
+            public string[] slots;
         }
+        public Display[] cases;
+        [NonSerialized] internal int jewelryTotal;
+        internal int Total => register.dollars+safe.dollars+jewelryTotal;
 
-        internal Source Case(string id) => Array.Find(cases,c=>c.id==id);
+        internal Display Case(string id) => Array.Find(cases,c=>c.id==id)
+            ?? throw new InvalidOperationException("Missing display "+id);
         internal static LootBudget Load(GameSession.Job job)
         {
             var data=JsonUtility.FromJson<LootBudget>(Resources.Load<TextAsset>("Loot/"+job).text);

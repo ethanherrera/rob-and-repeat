@@ -18,6 +18,38 @@ namespace RobAndRepeat
         internal bool IsExit(Collider target) => target == exitDoor;
 
         AudioSource typewriterReturn;
+        BoxCollider cabinet;
+        GameObject[] trophies;
+        Material[] finishes;
+        internal bool IsCabinet(Collider target)=>target==cabinet;
+
+        internal void SyncCollection(MissionCareer progress)
+        {
+            if(!cabinet)
+            {
+                var shelf=new GameObject("Trophy wall");
+                shelf.transform.SetPositionAndRotation(new Vector3(2.8f,0,-1.47f),Quaternion.Euler(0,90,0));
+                Instantiate(Resources.Load<GameObject>("TrophyCabinet"),shelf.transform,false);
+                cabinet=shelf.AddComponent<BoxCollider>();
+                cabinet.size=new Vector3(2.16f,1.5f,.51f);
+                cabinet.center=new Vector3(0,1.49f,0);
+                trophies=new GameObject[Robbery.Trophies.Length];
+                for(int i=0;i<trophies.Length;i++)
+                {
+                    var obj=Instantiate(Resources.Load<GameObject>(Robbery.TrophyModels[i]),shelf.transform,false);
+                    obj.transform.localPosition=new Vector3(i==3?0:(i-1)*.64f,i==3?.889f:1.54f,0);
+                    trophies[i]=obj;
+                }
+                finishes=Store.ApplyPaints(shelf.transform);
+            }
+            for(int i=0;i<trophies.Length;i++) trophies[i].SetActive(progress.displayed.Contains(Robbery.Trophies[i]));
+        }
+
+        void OnDestroy()
+        {
+            if(finishes!=null) foreach(var paint in finishes) if(paint) Destroy(paint);
+            if(cabinet) Destroy(cabinet.gameObject);
+        }
 
         internal void PlaySaveSound()
         {
@@ -34,6 +66,7 @@ namespace RobAndRepeat
         void OnEnable()
         {
             var room=RoomDefinition.Load("Garage");
+            SyncCollection(GameSession.Current.progress);
             if (!chest)
             {
                 var anchor = new GameObject("Hard Co. storage chest");

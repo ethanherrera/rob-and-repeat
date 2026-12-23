@@ -60,8 +60,16 @@ namespace RobAndRepeat
             return MergeInto(this,index,slots[destination].position);
         }
 
-        public bool UseZipTie() => UseTool(ZipTieIndex);
-        public bool UsePick() => UseTool(SmallestStack(ItemDefinition.Lockpick));
+        public bool UseZipTie() =>
+#if UNITY_EDITOR || DEBUG
+            DebugSettings.Current?.Tools==true ||
+#endif
+            UseTool(ZipTieIndex);
+        public bool UsePick() =>
+#if UNITY_EDITOR || DEBUG
+            DebugSettings.Current?.Tools==true ||
+#endif
+            UseTool(SmallestStack(ItemDefinition.Lockpick));
         internal bool UseTool(int i)
         {
             if (!IsTool(i)) return false;
@@ -158,7 +166,7 @@ namespace RobAndRepeat
         public bool CanDeposit(int source,int target) => CanDeposit(source,this,target);
         internal bool CanDeposit(int source,Backpack destination,int target) =>
             IsLoot(source) && destination?.At(target) is ItemInstance bag && items[source].Quantity==1 &&
-            bag.IsJewelBag==items[source].IsJewelry && (bag.IsDuffle ? bag.Free>0 : bag.Free>=items[source].Worth);
+            bag.IsJewelBag==items[source].IsJewelry && bag.Free>0;
 
         internal bool DepositAt(int source,Backpack destination,int target)
         {
@@ -180,8 +188,8 @@ namespace RobAndRepeat
         {
             ItemInstance best=null;
             foreach (var bag in items)
-                if (bag.IsBag && bag.IsJewelBag==jewelry && bag.Free>=amount &&
-                    (best==null || bag.Capacity>best.Capacity || bag.Capacity==best.Capacity && bag.Worth>best.Worth))
+                if (bag.IsBag && bag.IsJewelBag==jewelry && bag.Free>=(jewelry ? 1 : amount) &&
+                    (best==null || bag.Capacity>best.Capacity || bag.Capacity==best.Capacity && bag.Occupied>best.Occupied))
                     best=bag;
             return best;
         }
@@ -230,15 +238,43 @@ namespace RobAndRepeat
             return false;
         }
 
+        internal bool TakePiece(int index,int entryIndex,Backpack destination,int target=-1,Vector2Int? cell=null)
+        {
+            var bag=At(index);
+            if (bag?.IsJewelBag!=true || destination==null || entryIndex<0 || entryIndex>=bag.cashIds.Count) return false;
+            var entry=bag.EntryAt(entryIndex);
+            var piece=ItemInstance.Loot(entry.kind,entry.value,bag.cashIds[entryIndex]);
+            if (target>=0)
+            {
+                var other=destination.At(target);
+                if (other==bag || other?.IsJewelBag!=true || other.Free<1) return false;
+                bag.RemoveEntry(entryIndex);
+                destination.Deposit(other,piece);
+                return true;
+            }
+            if (cell.HasValue)
+            {
+                var area=new RectInt(cell.Value,Vector2Int.one);
+                if (!destination.Fits(area)) return false;
+                destination.Import(area,piece);
+            }
+            else if (!destination.PlaceSquare(piece)) return false;
+            bag.RemoveEntry(entryIndex);
+            return true;
+        }
+
         public bool Withdraw(int index)
         {
             var bag = At(index);
             if (bag == null || bag.cashIds.Count == 0) return false;
             int last = bag.cashIds.Count-1;
+            if (bag.IsJewelBag) return TakePiece(index,last,this);
             var entry=bag.EntryAt(last);
             if (bag.IsDuffle && entry.value>ItemInstance.CashLimit)
             {
-                if (!PackLoose(ItemInstance.Loot(ItemDefinition.Cash,ItemInstance.CashLimit))) return false;
+                var portion=ItemInstance.Loot(ItemDefinition.Cash,ItemInstance.CashLimit);
+                if (!PackLoose(portion)) return false;
+                RaidFacts.Active?.Split(bag.cashIds[last],portion.uuid);
                 bag.Spend(ItemInstance.CashLimit);
                 return true;
             }
@@ -441,7 +477,7 @@ namespace RobAndRepeat
                 if (items[i] == null || !items[i].Valid(seen)) return false;
                 var r = slots[i];
                 if (!Fits(r, i) || (items[i].Bag is BagSpec spec ? r.size!=spec.Cells && r.size!=new Vector2Int(spec.height,spec.width) :
-                    items[i].IsJewelry || items[i].IsTool || items[i].IsAmmo || items[i].IsChange ? r.width!=1 || r.height!=1 :
+                    items[i].IsJewelry || items[i].IsTool || items[i].IsAmmo || items[i].IsWeapon || items[i].IsChange ? r.width!=1 || r.height!=1 :
                     !((r.width == 2 && r.height == 1) || (r.width == 1 && r.height == 2)))) return false;
             }
             return true;

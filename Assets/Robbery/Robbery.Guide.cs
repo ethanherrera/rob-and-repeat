@@ -99,7 +99,7 @@ namespace RobAndRepeat
             {
                 Card(-694,-373,1388,746);
                 GUI.DrawTexture(new Rect(-656,-338,75,12),stripes);
-                Text(-656,-319,780,78,"CONTROLS",60,Paper,Left,headline);
+                Text(-656,-319,780,78,journalGuide?"THIEF’S GUIDE":"CONTROLS",60,Paper,Left,headline);
                 controls.Button(ManualBack,"ESC","Back",Slate,ManualBack.Contains(menuPointer),center:true);
             }
             for (int i=0;i<pages.Length;i++)

@@ -3,7 +3,7 @@ namespace RobAndRepeat
     public enum Crime { None, Robbery, Assault, Killing, Manhunt, Lockdown }
 
     // Heat, a patrol's location fix and the next arrival are separate job-only clocks.
-    public sealed class PoliceDispatch
+    public sealed partial class PoliceDispatch
     {
         public const float ResponseSeconds=10f;
         public const int MaxLevel=5;
@@ -31,6 +31,9 @@ namespace RobAndRepeat
 
         public bool Report(Crime crime,bool localPatrol=false)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current is { } settings && (settings.NoHeat || settings.Silent)) return false;
+#endif
             if (crime<=Heat) return false;
             if (Heat==Crime.None)
             {

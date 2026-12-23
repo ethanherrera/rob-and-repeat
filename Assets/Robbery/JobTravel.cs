@@ -207,7 +207,7 @@ namespace RobAndRepeat
             Text(new Rect(-267,-126,534,90),GameSession.JobName,display,69,Paper);
             Step(10,"O B J E C T I V E",preview?"Rob any of the three shops. Keep your haul.":job==GameSession.Job.Royale?"Smash the glass and take jewelry.":"Take cash from the register.",false);
             Box(-246,58,2,19,Slate);
-            Step(82,"E S C A P E",preview?"Clear all Heat. Find either exit on the map (M).":"Reach the yellow marker outside the shop.",true);
+            Step(82,"E S C A P E",preview?"Clear all Heat. Find your assigned exit on the map (M).":"Reach the yellow marker outside the shop.",true);
             Box(-267,153,534,1,Slate);
             if (ui.ActionButton(new Rect(-267,179,190,62),"ESC","Stay here",Slate)) cancel();
             if (ui.ActionButton(new Rect(-61,179,328,62),"ENTER","Start job",Yellow,true)) start();

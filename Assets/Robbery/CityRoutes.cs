@@ -33,6 +33,20 @@ namespace RobAndRepeat
             Refresh();
         }
 
+        // The district patrol grid is independent of player collision and indoor guard routes.
+        // Seal only the route through each storefront when the first response begins.
+        internal void ExcludeEntrance(Vector3 door,Vector3 across)
+        {
+            for(int i=-12;i<=12;i++)
+                for(int j=-2;j<=2;j++)
+                {
+                    int k=Index(door+across*(i*Cell*.5f)+Vector3.Cross(Vector3.up,across)*(j*Cell*.5f));
+                    walls[k]=blocked[k]=true;
+                }
+            source=-1;
+            Version++;
+        }
+
         internal void Refresh()
         {
             bool changed=Version==0;

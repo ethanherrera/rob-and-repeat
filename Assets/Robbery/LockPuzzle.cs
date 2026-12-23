@@ -10,7 +10,11 @@ namespace RobAndRepeat
         public Game Kind { get; }
         public int Step { get; private set; }
         public int Length => layout.Length;
-        public bool Solved => Step==Length;
+        public bool Solved =>
+#if UNITY_EDITOR || DEBUG
+            DebugSettings.Current?.Bypass==true ||
+#endif
+            Step==Length;
         public bool Watching { get; private set; }
         public float Angle { get; private set; }
         public int Target => Solved ? -1 : layout[Step];

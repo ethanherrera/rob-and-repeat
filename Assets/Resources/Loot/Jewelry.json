@@ -1,0 +1,115 @@
+{
+  "items": [
+    {
+      "id": "Bangle",
+      "title": "Gold bangle",
+      "price": 40,
+      "legacy": 350,
+      "rarity": "Common"
+    },
+    {
+      "id": "Ruby",
+      "title": "Ruby earrings",
+      "price": 60,
+      "legacy": 450,
+      "rarity": "Common"
+    },
+    {
+      "id": "Emerald",
+      "title": "Emerald pendant",
+      "price": 85,
+      "legacy": 650,
+      "rarity": "Uncommon"
+    },
+    {
+      "id": "Solitaire",
+      "title": "Diamond ring",
+      "price": 125,
+      "legacy": 800,
+      "rarity": "Rare"
+    },
+    {
+      "id": "Pearls",
+      "title": "Sapphire pearls",
+      "price": 180,
+      "legacy": 950,
+      "rarity": "Epic"
+    },
+    {
+      "id": "Royale",
+      "title": "Royale watch",
+      "price": 300,
+      "legacy": 1200,
+      "rarity": "Legendary"
+    }
+  ],
+  "tables": [
+    {
+      "id": "Standard",
+      "entries": [
+        {
+          "item": "Bangle",
+          "weight": 34
+        },
+        {
+          "item": "Ruby",
+          "weight": 29
+        },
+        {
+          "item": "Emerald",
+          "weight": 20
+        },
+        {
+          "item": "Solitaire",
+          "weight": 12
+        },
+        {
+          "item": "Pearls",
+          "weight": 4
+        },
+        {
+          "item": "Royale",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "Premium",
+      "entries": [
+        {
+          "item": "Emerald",
+          "weight": 35
+        },
+        {
+          "item": "Solitaire",
+          "weight": 40
+        },
+        {
+          "item": "Pearls",
+          "weight": 20
+        },
+        {
+          "item": "Royale",
+          "weight": 5
+        }
+      ]
+    },
+    {
+      "id": "Featured",
+      "entries": [
+        {
+          "item": "Solitaire",
+          "weight": 30
+        },
+        {
+          "item": "Pearls",
+          "weight": 40
+        },
+        {
+          "item": "Royale",
+          "weight": 30
+        }
+      ]
+    }
+  ]
+}

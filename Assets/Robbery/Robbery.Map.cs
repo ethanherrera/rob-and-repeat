@@ -11,17 +11,19 @@ namespace RobAndRepeat
             var local=world-MissionBend.Offset;
             return new Vector2(local.x,-local.z);
         }
-        static readonly (string name, Vector2 point)[] Landmarks =
+        const int ExitRow=4;
+        readonly (string name, Vector2 point)[] Landmarks =
         {
             ("Corner Shop",new(46,67.2f)), ("8/12 Market",new(163.5f,64.4f)),
             ("Royale Jewelers",new(114.225f,47.746f)), ("Palma Plaza",new(131.5f,83.2f)),
-            ("Parking exit",Plan(MissionBend.Parking)), ("Garden path exit",Plan(MissionBend.Garden))
+            default, // Assigned when the district loads.
+            ("Royale Bank",Plan(MissionBend.BankEntrance))
         };
         const float MapScale=3.8f, RadarScale=1.35f;
         static readonly Rect MapArea=new(-303,-260,836,520);
         static readonly Vector2 MapOrigin=MapArea.position-Vector2.up*30;
         static readonly Rect CloseMapArea=new(-540,227,220,34);
-        static Rect LandmarkRow(int i) => new(-540,-153+i*44,220,44);
+        static Rect LandmarkRow(int i) => new(-540,-148+i*39,220,39);
         static Vector2 UV(Vector2 point) => new((point.x+60)/340,(205-point.y)/260);
         Vector2? waypoint;
         Texture2D mapArt,mapSymbols;
@@ -68,6 +70,26 @@ namespace RobAndRepeat
                 *Matrix4x4.Translate(-pivot);
         }
 
+        // Cover the old courtyard on the district plan, in the same east/south space.
+        static void BankFootprint(Vector2 origin,float scale)
+        {
+            var front=origin+Plan(MissionBend.BankEntrance)*scale;
+            Panel(front.x-11*scale,front.y,22*scale,27.7f*scale,new Color32(14,25,27,255));
+            Panel(front.x-11*scale,front.y,22*scale,Mathf.Max(1,.3f*scale),new Color32(128,95,48,255));
+        }
+
+        void LandmarkIcon(int index,Vector2 center,float size)
+        {
+            if (Landmarks[index].point!=Plan(MissionBend.BankEntrance))
+            {
+                MapIcon(index==ExitRow && district.Extraction==MissionBend.Garden ? 5 : index,center,size);
+                return;
+            }
+            float r=size*.39f;
+            Panel(center.x-r,center.y-r,r*2,r*2,Paper,r);
+            Text(center.x-r,center.y-r,r*2,r*2,"$",Mathf.RoundToInt(size*.64f),Chip,TextAnchor.MiddleCenter,heavy);
+        }
+
         void MapIcon(int index,Vector2 center,float size,float angle=0)
         {
             var matrix=GUI.matrix;
@@ -89,6 +111,9 @@ namespace RobAndRepeat
             TurnMap(-heading,center);
             GUI.DrawTexture(new Rect(center.x-70,center.y-70,140,140),district.Radar(mapArt,UV(here),140/RadarScale),
                 ScaleMode.StretchToFill,true,0,Color.white,0,70);
+            var bankCenter=Plan(MissionBend.BankEntrance)+Vector2.up*13.85f;
+            if ((bankCenter-here).sqrMagnitude<33*33)
+                BankFootprint(center-here*RadarScale,RadarScale);
             for (int i=0;i<3;i++)
             {
                 TurnMap(90,center);
@@ -98,7 +123,7 @@ namespace RobAndRepeat
             for (int i=0;i<Landmarks.Length;i++)
             {
                 var offset=(Landmarks[i].point-here)*RadarScale;
-                if (offset.sqrMagnitude<58*58) MapIcon(i,center+Rotate(offset),21);
+                if (offset.sqrMagnitude<58*58) LandmarkIcon(i,center+Rotate(offset),21);
             }
             MapIcon(6,center,27);
             Vector2 bearing=waypoint.HasValue ? (waypoint.Value-here).normalized : Vector2.zero;
@@ -124,6 +149,7 @@ namespace RobAndRepeat
             var uv=UV((MapArea.position-MapOrigin+Vector2.up*MapArea.height)/MapScale);
             GUI.DrawTextureWithTexCoords(MapArea,mapArt,new Rect(uv.x,uv.y,220f/340,MapArea.height/MapScale/260));
             var here=Plan(district.CityPoint(player.transform.position));
+            BankFootprint(MapOrigin,MapScale);
             string distance=waypoint.HasValue ? $"{Mathf.RoundToInt(Vector2.Distance(here,waypoint.Value))} m" : "";
             bool custom=waypoint.HasValue;
             for (int i=0;i<Landmarks.Length;i++)
@@ -131,12 +157,12 @@ namespace RobAndRepeat
                 var place=Landmarks[i];
                 var row=LandmarkRow(i);
                 bool selected=waypoint==place.point;
-                MapIcon(i,MapOrigin+place.point*MapScale,35);
-                MapIcon(i,new Vector2(-519,row.center.y),29);
-                Text(-495,row.y,158,44,place.name,17,selected||row.Contains(menuPointer)?Yellow:Paper,Left,selected?heavy:body);
+                LandmarkIcon(i,MapOrigin+place.point*MapScale,35);
+                LandmarkIcon(i,new Vector2(-519,row.center.y),29);
+                Text(-495,row.y,158,row.height,place.name,17,selected||row.Contains(menuPointer)?Yellow:Paper,Left,selected?heavy:body);
                 if (!selected) continue;
                 custom=false;
-                Text(-385,row.y,53,44,distance,15,Yellow,Right);
+                Text(-385,row.y,53,row.height,distance,15,Yellow,Right);
             }
             MapIcon(6,MapOrigin+here*MapScale,40,district.Heading(yaw));
             if (waypoint.HasValue)

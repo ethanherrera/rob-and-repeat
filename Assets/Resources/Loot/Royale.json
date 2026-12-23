@@ -10,73 +10,139 @@
   "cases": [
     {
       "id": "case-01",
-      "count": 9,
-      "dollars": 810
+      "slots": [
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Premium",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard"
+      ]
     },
     {
       "id": "case-02",
-      "count": 9,
-      "dollars": 810
+      "slots": [
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Premium",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard"
+      ]
     },
     {
       "id": "case-03",
-      "count": 1,
-      "dollars": 102
+      "slots": [
+        "Featured"
+      ]
     },
     {
       "id": "case-04",
-      "count": 1,
-      "dollars": 102
+      "slots": [
+        "Featured"
+      ]
     },
     {
       "id": "case-05",
-      "count": 9,
-      "dollars": 810
+      "slots": [
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Premium",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard"
+      ]
     },
     {
       "id": "case-06",
-      "count": 9,
-      "dollars": 810
+      "slots": [
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Premium",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard"
+      ]
     },
     {
       "id": "case-07",
-      "count": 1,
-      "dollars": 102
+      "slots": [
+        "Featured"
+      ]
     },
     {
       "id": "case-08",
-      "count": 1,
-      "dollars": 102
+      "slots": [
+        "Featured"
+      ]
     },
     {
       "id": "case-09",
-      "count": 1,
-      "dollars": 102
+      "slots": [
+        "Featured"
+      ]
     },
     {
       "id": "case-10",
-      "count": 5,
-      "dollars": 450
+      "slots": [
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Premium"
+      ]
     },
     {
       "id": "case-11",
-      "count": 5,
-      "dollars": 450
+      "slots": [
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Premium"
+      ]
     },
     {
       "id": "case-12",
-      "count": 5,
-      "dollars": 450
+      "slots": [
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Premium"
+      ]
     },
     {
       "id": "case-13",
-      "count": 5,
-      "dollars": 450
+      "slots": [
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Premium"
+      ]
     },
     {
       "id": "case-14",
-      "count": 5,
-      "dollars": 450
+      "slots": [
+        "Standard",
+        "Standard",
+        "Standard",
+        "Standard",
+        "Premium"
+      ]
     }
   ]
 }

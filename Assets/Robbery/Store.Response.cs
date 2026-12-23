@@ -4,7 +4,7 @@ namespace RobAndRepeat
 {
     public sealed partial class Store
     {
-        internal enum Duty { Hold, Patrol, Investigate, Search, Chase, Guard, Flank, Rescue }
+        internal enum Duty { Contain, Hold, Patrol, Investigate, Search, Chase, Guard, Flank, Rescue }
         PursuitLayout layout;
         CopTactics tactics;
         Vector3 lead;
@@ -31,6 +31,24 @@ namespace RobAndRepeat
 
         internal enum SoundEvent { Sprint, Landing, Pick, BrokenPick, Door, Safe, Register, Glass, Impact, Gunshot, CopGunshot }
 
+        internal void HearCityShot(Vector3 point,float radius)
+        {
+            SecuritySound(SoundEvent.Gunshot,point,radius);
+            foreach(var w in Witnesses)
+            {
+                if (w.Gone || w.Health.Incapacitated || w.BeingTied ||
+                    (w.Pivot.position-point).sqrMagnitude>radius*radius) continue;
+                if (w.Sees(point)) w.Identify();
+                w.Call.NewOffense(Crime.Assault,LocalReports);
+                w.Alarm(Crime.Assault);
+                if (w.Call.Known==Crime.Assault && w.source==null)
+                    w.ShotLocation=city.CityPoint(point);
+                w.Call.Acknowledge(LocalReports);
+                w.NoticeDisturbance(point);
+                w.Gunfire(point);
+            }
+        }
+
         internal void EmitSound(SoundEvent sound,Vector3 point)
         {
             float radius=sound switch
@@ -45,6 +63,28 @@ namespace RobAndRepeat
                 SoundEvent.Sprint or SoundEvent.Landing => 3,
                 _ => throw new System.ArgumentOutOfRangeException(nameof(sound))
             };
+
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current is { } settings)
+            {
+                if(settings.Layers.Contains("hearing")) { debugOrigin=point; debugRadius=radius; debugUntil=Time.time+2; }
+                if(settings.Silent) return;
+            }
+#endif
+            if (CityShop && sound==SoundEvent.Gunshot)
+            {
+                city.BroadcastShot(point,radius);
+                foreach(var cop in patrol)
+                {
+                    if (!cop.Ready || !ActorVision.CanSee(cop.Eyes,cop.Head.forward,point,cop.Body,null,16,city)) continue;
+                    CityReport(Crime.Assault,city.CityPoint(point));
+                    Dispatch.HearGunshot();
+                    return;
+                }
+                // Audibility can redirect an existing search, but cannot identify the shooter.
+                Noise(point,radius);
+                return;
+            }
             SecuritySound(sound,point,radius);
             bool gun=sound is SoundEvent.Gunshot or SoundEvent.CopGunshot;
             foreach(var w in Witnesses)
@@ -52,9 +92,11 @@ namespace RobAndRepeat
                 if (w.Gone || w.Health.Incapacitated || w.BeingTied) continue;
                 if (gun)
                 {
-                    // Player fire already alarms the whole shop. Cop fire is not
+                    // Standalone player fire alarms the whole shop. Cop fire is not
                     // a new report against the player.
                     if ((CityShop || sound==SoundEvent.CopGunshot) && (w.Pivot.position-point).sqrMagnitude>radius*radius) continue;
+                    if (sound==SoundEvent.CopGunshot && w.Fighting) continue;
+                    if (sound==SoundEvent.Gunshot && w.Sees(point)) w.Identify();
                     w.Alarm();
                     w.Call.Acknowledge(LocalReports);
                     w.NoticeDisturbance(point);

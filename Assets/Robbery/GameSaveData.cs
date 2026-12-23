@@ -15,7 +15,11 @@ namespace RobAndRepeat
     [Serializable]
     public sealed class GameSaveData
     {
-        public const int CurrentVersion = 3;
+#if UNITY_EDITOR || DEBUG
+        [System.NonSerialized] internal bool DebugTainted;
+#endif
+        public const int CurrentVersion = 4;
+        [SerializeField] internal MissionCareer progress=new();
         public int formatVersion;
         public string careerId, gameVersion, savedUtc;
         public GarageInventory inventory;
@@ -71,6 +75,7 @@ namespace RobAndRepeat
                 data.inventory.pack.Receive(ItemInstance.Create(ItemDefinition.Ibuprofen));
                 data.inventory.pack.Receive(ItemInstance.Create(ItemDefinition.Adrenaline));
             }
+            data.progress.AppraiseCareer(data);
             return data;
         }
 
@@ -85,7 +90,7 @@ namespace RobAndRepeat
         public static bool Valid(GameSaveData data)
         {
             var seen = new HashSet<Guid>();
-            if (data == null || (data.lessons & ~Lesson.All)!=0 || data.fenceRate!=0 && (data.fenceRate<70 || data.fenceRate>130) || data.formatVersion != GameSaveData.CurrentVersion ||
+            if (data == null || data.progress?.Valid()!=true || (data.lessons & ~Lesson.All)!=0 || data.fenceRate!=0 && (data.fenceRate<70 || data.fenceRate>130) || data.formatVersion != GameSaveData.CurrentVersion ||
                 !ItemInstance.Unique(data.careerId,seen) ||
                 !data.ValidMagazine(seen) ||
                 !WeaponLoadout.ValidPair(data.slot1,data.slot2,seen) ||

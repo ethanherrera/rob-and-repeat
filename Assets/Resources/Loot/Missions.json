@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "missions": [
+    {
+      "key": "Till",
+      "name": "First Score",
+      "goal": "Escape with cash from a register.",
+      "reward": "3 lockpicks",
+      "requires": "",
+      "threshold": 1,
+      "art": "Guide/812till"
+    },
+    {
+      "key": "TwoStores",
+      "name": "Double Dip",
+      "goal": "Escape with loot from two stores in one raid.",
+      "reward": "Standard duffle and 3 lockpicks",
+      "requires": "Till",
+      "threshold": 2,
+      "art": "EightTwelve"
+    },
+    {
+      "key": "Ledger",
+      "name": "Missing Paperwork",
+      "goal": "Open the 8/12 safe. Take the red ledger on top and escape.",
+      "reward": "Red Ledger trophy",
+      "requires": "Till",
+      "threshold": 1,
+      "art": "red_ledger"
+    },
+    {
+      "key": "Clean",
+      "name": "Clean Hands",
+      "goal": "Escape with $1,000 in new loot and no kills.",
+      "reward": "Black Envelope trophy",
+      "requires": "Till",
+      "threshold": 1000,
+      "art": "black_envelope"
+    },
+    {
+      "key": "Office",
+      "name": "Inside Job",
+      "goal": "Pick the office door, open its safe and escape with its cash.",
+      "reward": "Pro duffle in the shop",
+      "requires": "TwoStores",
+      "threshold": 1,
+      "art": "Guide/SafeOpen"
+    },
+    {
+      "key": "Crown",
+      "name": "The Crown Jewel",
+      "goal": "Open the Royale safe. Take the crown on top and escape.",
+      "reward": "Royale Crown trophy",
+      "requires": "Office",
+      "threshold": 1,
+      "art": "royale_crown"
+    },
+    {
+      "key": "Safes",
+      "name": "Safecracker",
+      "goal": "Open 25 different safes.",
+      "reward": "Golden Safe trophy",
+      "requires": "",
+      "threshold": 25,
+      "art": "golden_safe"
+    },
+    {
+      "key": "Headshots",
+      "name": "Deadeye",
+      "goal": "Land 50 lethal headshots.",
+      "reward": "Deadeye distinction",
+      "requires": "",
+      "threshold": 50,
+      "art": "R19"
+    },
+    {
+      "key": "ThreeStores",
+      "name": "Making Rounds",
+      "goal": "Escape with loot from three stores in one raid.",
+      "reward": "Making Rounds distinction",
+      "requires": "",
+      "threshold": 3,
+      "art": "RoyaleBrief"
+    }
+  ]
+}

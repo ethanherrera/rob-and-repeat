@@ -100,9 +100,9 @@ namespace RobAndRepeat
 
         readonly Texture2D staffKey=Resources.Load<Texture2D>("JobUI/StaffKey");
         readonly Texture2D staffCard=Resources.Load<Texture2D>("JobUI/StaffKeycard");
-        internal void AccessIcon(Rect r,ItemInstance item)
+        internal void EquipmentIcon(Rect r,ItemInstance item)
         {
-            var image=item.definitionId==ItemDefinition.StaffKey ? staffKey : staffCard;
+            var image=item.MissionItem ? Resources.Load<Texture2D>("JobUI/"+item.definitionId) : item.IsWeapon ? item.WeaponInfo.Icon : item.definitionId==ItemDefinition.StaffKey ? staffKey : staffCard;
             GUI.DrawTexture(new Rect(r.x+8,r.y+8,r.width-16,r.height-16),image,ScaleMode.ScaleToFit);
         }
 
@@ -154,6 +154,22 @@ namespace RobAndRepeat
             rect.x = Mathf.Clamp(rect.x,-w-offsetX,w-offsetX-rect.width);
             rect.y = Mathf.Clamp(rect.y,-h,h-rect.height);
             return rect;
+        }
+
+        internal void Jewel(Rect r,string id,int value,bool selected,int count=1,bool valid=true)
+        {
+            var def=Jewelry.Get(id);
+            Color color=def.Color;
+            Panel(r.x+3,r.y+3,r.width-6,r.height-6,!valid ? Coral : selected ? Yellow : Color.Lerp(Dark,color,.57f),7);
+            Panel(r.x+5,r.y+5,r.width-10,r.height-10,Color.Lerp(Chip,color,.21f),5);
+            Panel(r.x+10,r.y+10,8,8,color,4);
+            bool small=r.width<75;
+            GUI.DrawTexture(new Rect(r.x+7,r.y+7,r.width-14,r.height-(small?14:30)),def.Icon,ScaleMode.ScaleToFit);
+            if (small) return;
+            float w=Mathf.Min(67,r.width-16);
+            var price=new Rect(r.xMax-w-8,r.yMax-28,w,21);
+            Panel(price.x,price.y,w,21,Chip,4);
+            GUI.Label(price,count>1?"×"+count:Money(value),Style(heavy,r.width<90?13:16,Paper,TextAnchor.MiddleCenter));
         }
 
         internal void Cell(float x,float y,float size)

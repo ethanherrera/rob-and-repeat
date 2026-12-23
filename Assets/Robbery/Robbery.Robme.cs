@@ -12,6 +12,7 @@ namespace RobAndRepeat
         BagSpec SelectedBag => BagCatalog.All[bagChoice];
         static Rect BagTab(int index) => new(-634+index*100,188,93,92);
         Texture2D pickPage;
+        bool ProLocked=>product==0 && SelectedBag.id=="duffle_pro" && !career.progress.Done(Objective.Office);
         bool shoppingTools => product!=0;
         bool shoppingPicks => product==2;
         bool shoppingAmmo => product is 3 or 4;
@@ -25,6 +26,7 @@ namespace RobAndRepeat
 
         void UpdateRobme(Keyboard key, Mouse mouse)
         {
+            if(journal) { UpdateJournal(key,mouse);return; }
             var button = mouse.leftButton;
             bool Click(Rect area)
             {
@@ -37,6 +39,7 @@ namespace RobAndRepeat
                 ResumeGarage();
                 return;
             }
+            if(Click(CareerTab)) { OpenJournal(Journal.Career);return; }
             var current=browsingGuide ? GuideTab : browsingPeptides ? PeptideTab : fence!=null ? FenceTab : ShopTab;
             var next=key.tabKey.wasPressedThisFrame
                 ? (current==ShopTab ? FenceTab : current==FenceTab ? PeptideTab : current==PeptideTab ? GuideTab : ShopTab)
@@ -55,20 +58,7 @@ namespace RobAndRepeat
             }
             if (browsingGuide) { UpdateGuide(key,mouse); return; }
             if (browsingPeptides) { BrowsePeptides(key,Click); return; }
-            if (fence!=null)
-            {
-                if (fence.Available && (Click(SellAll) || key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame))
-                {
-                    pressedButton=null;
-                    if (fence.Sell(career))
-                    {
-                        fenceReceipt=Money(fence.Payout)+" added to stash";
-                        PlayItem(Cue.ItemPickup);
-                    }
-                    fence=new FenceMarket(career);
-                }
-                return;
-            }
+            if (fence!=null) { UpdateFence(key,Click); return; }
             for (int i=0;i<ProductNames.Length;i++)
                 if (key[(Key)((int)UnityEngine.InputSystem.Key.Digit1+i)].wasPressedThisFrame || Click(ProductTab(i)))
                 {
@@ -101,7 +91,11 @@ namespace RobAndRepeat
             }
             if (!Click(BuyArea) && !key.enterKey.wasPressedThisFrame && !key.numpadEnterKey.wasPressedThisFrame) return;
             pressedButton = null;
+            if (ProLocked) return;
+            int beforePurchase=career.inventory.stash.Value;
             if (!(shoppingMeds ? career.inventory.BuyMedicine(shotChoice) : shoppingAmmo ? career.inventory.BuyAmmo(shoppingMagazine) : shoppingPicks ? career.inventory.BuyLockpick() : shoppingTools ? career.inventory.BuyZipTie() : career.inventory.BuyBag(SelectedBag))) return;
+            career.progress.spent+=beforePurchase-career.inventory.stash.Value;
+            career.progress.AppraiseCareer(career);
             var definition = shoppingMeds ? GarageInventory.MedicineId(shotChoice) : product==0 ? SelectedBag.id : ProductIds[product];
             PlayItem(ItemSounds.Resolve(definition, ItemAction.Collect));
             deliveredUntil = Time.unscaledTime + ToastDuration;
@@ -126,10 +120,10 @@ namespace RobAndRepeat
             Text(-634,282,598,35,"Choose a bag     /     Left and right arrows",18,Dark,TextAnchor.MiddleCenter);
             Text(36,-165,600,40,spec.jewelry?"J E W E L R Y    /    R O B M E":"C A S H    /    R O B M E",17,new Color32(144,30,17,255),Left,heavy);
             Text(36,-130,615,95,spec.title.ToUpperInvariant(),64,Dark,Left,headline);
-            Text(36,-28,605,96,spec.jewelry ? "Stores jewelry only. Each piece keeps its value.\nHold E in your inventory to withdraw a piece." :
+            Text(36,-28,605,96,spec.jewelry ? "Stores jewelry only. Each piece keeps its value.\nPress E to open the bag and choose a piece." :
                 "Stores cash only. Bundles fill this bag automatically.\nHold E in your inventory to withdraw a bundle.",23,Dark,Left);
             Panel(36,88,600,2,sand);
-            Text(36,99,600,48,Money(spec.capacity)+" CAPACITY      •      "+spec.width+" × "+spec.height+" CELLS",23,Dark,Left,heavy);
+            Text(36,99,600,48,(spec.jewelry ? spec.capacity+" PIECES" : Money(spec.capacity)+" CAPACITY")+"      "+spec.width+" × "+spec.height+" CELLS",23,Dark,Left,heavy);
         }
 
         void DrawMedicinePage()
@@ -186,6 +180,7 @@ namespace RobAndRepeat
         {
             if (!robmePage) robmePage = Resources.Load<Texture2D>("JobUI/RobmeShop");
             Panel(-halfW,-halfH,halfW*2,halfH*2,Dark);
+            if(journal) { DrawJournal();return; }
             if (!tiePage) tiePage=Resources.Load<Texture2D>("JobUI/RobmeZipTie");
             if (!pickPage) pickPage=Resources.Load<Texture2D>("JobUI/RobmeLockpick");
             GUI.DrawTexture(new Rect(-720,-405,1440,810),shoppingPicks ? pickPage : shoppingTools ? tiePage : robmePage);
@@ -207,13 +202,13 @@ namespace RobAndRepeat
             var inventory = career.inventory;
             int price = shoppingMeds ? GarageInventory.MedicinePrice(shotChoice) : shoppingMagazine ? GarageInventory.MagazinePrice : shoppingAmmo ? GarageInventory.BulletPrice : shoppingTools ? GarageInventory.ToolPrice : inventory.Price(SelectedBag);
             var status = shoppingMeds ? inventory.QuoteMedicine(shotChoice) : shoppingAmmo ? inventory.QuoteAmmo(shoppingMagazine) : shoppingTools ? inventory.QuoteTool(shoppingPicks,out _,out _) : inventory.QuoteBag(SelectedBag,out _);
-            bool available = status == GarageInventory.PurchaseStatus.Ready;
+            bool available = !ProLocked && status == GarageInventory.PurchaseStatus.Ready;
             Text(526,-329,110,100,Money(inventory.stash.Value),32,Paper,Right,headline);
             Text(36,196,264,72,price==0 ? "FREE" : Money(price),58,Dark,Left,headline);
             controls.Button(BuyArea,available ? "ENTER" : null,"Buy now",
                 available ? Yellow : new Color32(69,77,77,255),
                 BuyArea.Contains(menuPointer),true,false,true,available);
-            string hint = status switch
+            string hint = ProLocked ? "Complete Inside Job to unlock this bag." : status switch
             {
                 GarageInventory.PurchaseStatus.InsufficientCash => "You need "+Money(price-inventory.stash.Value)+" more in your stash.",
                 GarageInventory.PurchaseStatus.NoSpace => shoppingMeds || shoppingAmmo ? "Make room in your stash." : shoppingPicks ? "Make room for a lockpick in your stash." : shoppingTools ? "Make room for a zip tie in your stash." : "Make room for a "+SelectedBag.width+" × "+SelectedBag.height+" bag in your stash.",

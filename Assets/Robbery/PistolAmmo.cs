@@ -58,6 +58,7 @@ namespace RobAndRepeat
                 return PackLoose(item.TakeCash(item.Cash/2));
             }
             var single=ItemInstance.Create(item.IsMagazine ? ItemDefinition.Bullet : item.definitionId,item.extraIds[^1]);
+            if (item.IsJewelry) single.amount=item.JewelryValue/item.Quantity;
             // Deliberate splits bypass automatic stacking. Unloading bypasses auto-loading.
             if (!(item.IsMagazine ? ReceiveStack(single) : PlaceSquare(single))) return false;
             item.PopId();
@@ -119,6 +120,9 @@ namespace RobAndRepeat
 
         public bool Fire()
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Ammo==true) return true;
+#endif
             if (Loaded==0) return false;
             Equipped.PopId();
             return true;

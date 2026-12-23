@@ -29,40 +29,34 @@ namespace RobAndRepeat
             var screen=view.WorldToViewportPoint(head);
             if (screen.z<=view.nearClipPlane || screen.z>=view.farClipPlane ||
                 screen.x<0 || screen.x>1 || screen.y<0 || screen.y>1) return false;
-            return !Physics.Linecast(view.transform.position,head,out var hit,
-                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) || hit.collider==witness.Body;
+            return store.MarkerSight(view.transform.position,head);
         }
 
-        // Keep transient occlusion and animation bob from swapping an overhead icon
-        // with a bearing. Never interpolate across the screen after a camera turn.
         internal struct MarkerTrack
         {
             object owner;
-            float last,changed;
-            bool overhead,pending;
+            float last,lastBlocked;
+            bool overhead;
             Vector2 previous;
-            internal bool Place(object actor,bool above,ref Vector2 point,float now,bool urgent)
+
+            // Switch to a bearing immediately, then require a clear view before returning.
+            internal bool Above(object actor,bool clear,float now)
             {
-                if (actor!=owner || now-last>.22f)
-                {
-                    owner=actor;
-                    overhead=pending=above;
-                    previous=point;
-                    changed=now;
-                }
+                if (!clear) lastBlocked=now;
+                else if (actor!=owner || now-last>.22f) lastBlocked=float.NegativeInfinity;
+                return clear && now-lastBlocked>=.12f;
+            }
+
+            internal void Place(object actor,bool above,ref Vector2 point,float now)
+            {
                 float dt=now-last;
-                last=now;
-                if (pending!=above) { pending=above; changed=now; }
-                if (above!=overhead)
-                {
-                    if (!urgent && now-changed<.12f) return false;
-                    overhead=above;
-                    previous=point;
-                }
-                if ((point-previous).sqrMagnitude<120*120 && dt>0)
+                if (actor==owner && above==overhead && dt<=.22f && dt>0 &&
+                    (point-previous).sqrMagnitude<120*120)
                     point=Vector2.Lerp(previous,point,1-Mathf.Exp(-24*dt));
                 previous=point;
-                return true;
+                owner=actor;
+                overhead=above;
+                last=now;
             }
         }
         readonly MarkerTrack[] markerTracks=new MarkerTrack[Store.SecuritySlot+1+16];
@@ -79,16 +73,18 @@ namespace RobAndRepeat
             return top-h;
         }
 
-        bool PlaceMarker(int slot,object actor,bool above,ref Vector2 point,float h,bool urgent)
+        bool PlaceMarker(int slot,object actor,bool above,ref Vector2 point,float h)
         {
             if ((uint)slot>=markerTracks.Length || markerCount>=markers.Length) return false;
             for(int i=0;i<markerCount;i++)
             {
                 var gap=point-markers[i];
-                if (Mathf.Abs(gap.x)>=62 || Mathf.Abs(gap.y)>=62) continue;
-                point.y=markers[i].y+(markers[i].y>h-108 ? -66 : 66);
+                if (Mathf.Abs(gap.x)>=90 || Mathf.Abs(gap.y)>=66) continue;
+                float offset=gap.y<0 && markers[i].y>72-h || markers[i].y>h-108 ? -66 : 66;
+                float blend=Mathf.InverseLerp(90,62,Mathf.Abs(gap.x));
+                point.y=Mathf.SmoothStep(point.y,markers[i].y+offset,blend);
             }
-            if (!markerTracks[slot].Place(actor,above,ref point,Time.unscaledTime,urgent)) return false;
+            markerTracks[slot].Place(actor,above,ref point,Time.unscaledTime);
             markers[markerCount++]=point;
             return true;
         }
@@ -136,6 +132,10 @@ namespace RobAndRepeat
             float halfWidth = Screen.width / (2 * scale), halfHeight = Screen.height / (2 * scale);
             bool overhead=pixel.z>.45f && Mathf.Abs(point.x)<halfWidth-39 && point.y<halfHeight-35 &&
                 pixel.y<Screen.height+scale*60;
+            int slot=Store.SecuritySlot+1+index;
+            if ((uint)slot>=markerTracks.Length) return;
+            if (display==MarkerMode.Always)
+                overhead=markerTracks[slot].Above(witness,overhead && HeadVisible(witness),Time.unscaledTime);
             if (overhead)
             {
                 point.y=Mathf.Max(point.y,MarkerCeiling(point.x,halfWidth,halfHeight));
@@ -159,7 +159,7 @@ namespace RobAndRepeat
                 point = direction * Mathf.Min(halfHeight-64,112+index*76);
             }
 
-            if (!PlaceMarker(Store.SecuritySlot+1+index,witness,overhead,ref point,halfHeight,calling))
+            if (!PlaceMarker(slot,witness,overhead,ref point,halfHeight))
             {
                 GUI.color=previous;
                 return;

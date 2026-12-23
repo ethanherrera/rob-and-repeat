@@ -112,6 +112,10 @@ namespace RobAndRepeat
                 ReportBody(w.source,CityShop ? city.WorldPoint(w.reportPoint) : w.reportPoint);
                 w.Call.Acknowledge(w.source.Severity);
             }
+            else if (CityShop && w.Call.Known==Crime.Assault && w.ShotLocation.HasValue)
+            {
+                CityReport(Crime.Assault,w.ShotLocation.Value,fromCaller:true);
+            }
             else ReportCrime(w.Call.Known);
         }
 

@@ -18,7 +18,7 @@ namespace RobAndRepeat
         bool choosingTips, skipTips;
         static readonly Rect WithTips=new(-306,22,296,66), WithoutTips=new(10,22,296,66);
         static readonly Rect TipsBack=new(-306,109,158,51);
-        static readonly Rect TipsToggle=new(-156,292,312,55);
+        static readonly Rect TipsToggle=new(-156,321,312,55);
 
         void ChooseTips(Keyboard key,Mouse mouse)
         {

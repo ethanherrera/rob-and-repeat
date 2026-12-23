@@ -65,10 +65,10 @@ namespace RobAndRepeat
 
         // Triangular lateral spread calibrated to the previous stationary probabilities
         // for a 28 cm radius. Movement now matters through the actual tracked ray.
-        internal Vector3 Shot(Vector3 origin,bool moving)
+        internal Vector3 Shot(Vector3 origin,bool moving,float skill=1)
         {
             var dir=Point-origin;
-            float accuracy=CopPistol.Accuracy(dir.magnitude,moving);
+            float accuracy=CopPistol.Accuracy(dir.magnitude,moving)*skill;
             float width=.28f/(1-Mathf.Sqrt(1-accuracy));
             return Point+Vector3.Cross(Vector3.up,dir).normalized*((Random.value-Random.value)*width);
         }

@@ -21,15 +21,29 @@ namespace RobAndRepeat
             ? Resources.Load<GameObject>(item.Bag.model).transform
             : Resources.Load<GameObject>("CornerShop").transform.Find("Bundle0");
 
-        static Vector3 Size(ItemInstance item) => item.IsAccess ? new Vector3(.08f,.022f,.13f) : item.IsJewelry ? new Vector3(.22f,.07f,.22f) : item.IsMagazine ? new Vector3(.085f,.055f,.19f) :
+        internal static DroppedItem PlaceMissionItem(CharacterController player,ItemInstance item,Transform root,Vector3 position)
+        {
+            var drop=Spawn(player,item,null,root,null,position,Quaternion.identity);
+            drop.body.collisionDetectionMode=CollisionDetectionMode.Discrete;
+            drop.body.isKinematic=true;
+            drop.enabled=false;
+            return drop;
+        }
+
+        static Vector3 Size(ItemInstance item) => item.MissionItem ? new Vector3(.27f,.27f,.23f) : item.IsWeapon ? new Vector3(.30f,.06f,.16f) : item.IsAccess ? new Vector3(.08f,.022f,.13f) : item.IsJewelry ? new Vector3(.22f,.07f,.22f) : item.IsMagazine ? new Vector3(.085f,.055f,.19f) :
             item.IsMedicine ? (item.IsShot ? new Vector3(.039f,.15f,.039f) : new Vector3(.09f,.13f,.09f)) :
             item.IsBullet ? new Vector3(.095f,.045f,.08f) : item.IsLockpick ? new Vector3(.20f,.035f,.21f) : item.IsZipTie ? new Vector3(.105f,.019f,.28f) : item.IsBag ? item.Bag.size : new Vector3(.16f,.069f,.205f);
 
         internal static bool TryDrop(CharacterController player, ItemInstance content, Transform source, Transform root = null, Collider cashierBody = null)
         {
-            var size = Size(content);
-            var origin = player.transform.position + Vector3.up * (player.height * .64f);
-            var facing = player.transform.rotation;
+            return TryRelease(player,content,source,root,cashierBody,
+                player.transform.position+Vector3.up*(player.height*.64f),player.transform.rotation);
+        }
+
+        internal static bool TryRelease(CharacterController player,ItemInstance content,Transform source,
+            Transform root,Collider cashierBody,Vector3 origin,Quaternion facing)
+        {
+            var size=Size(content);
             // Prefer the space in front. Check the full path before trying a side or rear drop.
             for (int i = 0; i < 8; i++)
             {
@@ -67,11 +81,12 @@ namespace RobAndRepeat
             bool duffle = content.IsBag;
             if (duffle) source=GarageModel(content);
             var size = Size(content);
-            var item = new GameObject(content.IsAccess ? content.AccessName : content.IsJewelry ? content.UnitName : content.IsAmmo ? "Dropped "+content.AmmoLabel : content.IsTool ? "Dropped "+content.ToolLabel : duffle ? "Dropped "+content.Bag.title : "Dropped cash");
+            var item = new GameObject(content.IsWeapon ? content.WeaponInfo.Name : content.IsAccess ? content.AccessName : content.IsJewelry ? content.UnitName : content.IsAmmo ? "Dropped "+content.AmmoLabel : content.IsTool ? "Dropped "+content.ToolLabel : duffle ? "Dropped "+content.Bag.title : "Dropped cash");
             item.transform.SetParent(root,false);
             item.transform.SetPositionAndRotation(point,rotation);
+            if (content.IsWeapon) source=Resources.Load<GameObject>(content.WeaponInfo.Model).transform;
             if (content.IsAccess) source=Resources.Load<GameObject>(content.AccessModel).transform;
-            if (content.IsJewelry) source=Resources.Load<GameObject>("Jewel"+content.definitionId).transform;
+            if (content.IsJewelry) source=Jewelry.Get(content.definitionId).Model.transform;
             if (content.IsTool) source=Resources.Load<GameObject>(content.IsMedicine ? content.MedicineModel : content.IsLockpick?"Lockpicks":"ZipTies").transform;
             if (content.IsAmmo)
                 source=Resources.Load<GameObject>("Parts/R19"+(content.IsBullet ? "Casing" :
@@ -99,6 +114,17 @@ namespace RobAndRepeat
                     }
                 }
             }
+            else if (content.IsWeapon)
+            {
+                WeaponLoadout.PrepareProp(model);
+                var meshes=model.GetComponentsInChildren<MeshRenderer>();
+                var bounds=meshes[0].bounds;
+                foreach (var mesh in meshes) bounds.Encapsulate(mesh.bounds);
+                model.localScale*=.29f/Mathf.Max(bounds.size.x,bounds.size.y,bounds.size.z);
+                bounds=meshes[0].bounds;
+                foreach (var mesh in meshes) bounds.Encapsulate(mesh.bounds);
+                model.position+=point-bounds.center;
+            }
             else if (content.IsAccess || content.IsTool || content.IsJewelry)
             {
                 if (content.IsTool && !content.IsMedicine) foreach (Transform part in model)
@@ -112,7 +138,7 @@ namespace RobAndRepeat
                 model.position += point - model.GetComponent<MeshRenderer>().bounds.center;
             item.AddComponent<BoxCollider>().size = size;
             var drop = item.AddComponent<DroppedItem>();
-            if (!root || duffle || content.IsAccess || content.IsJewelry || content.IsTool || content.IsAmmo) drop.ownedPaints = Store.ApplyPaints(content.IsAmmo ? item.transform : model);
+            if (!root || duffle || content.IsWeapon || content.IsAccess || content.IsJewelry || content.IsTool || content.IsAmmo) drop.ownedPaints = Store.ApplyPaints(content.IsAmmo ? item.transform : model);
             drop.Release(content,player,cashierBody);
             return drop;
         }

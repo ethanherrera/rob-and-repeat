@@ -19,6 +19,9 @@ namespace RobAndRepeat
 
         public void Tick(float dt, bool sprinting)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Stamina==true) { Seconds=Capacity; exhausted=false; return; }
+#endif
             if (dt <= 0) return;
             if (Boosted)
             {

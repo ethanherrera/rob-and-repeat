@@ -40,6 +40,9 @@ namespace RobAndRepeat
 
         public void TakeDamage(int amount, Vector3 source)
         {
+#if UNITY_EDITOR || DEBUG
+            if(debug.God) return;
+#endif
             if (!store || mode!=ScreenMode.Playing || travel.Loading || changingScene || amount<=0 || Health==0) return;
             previousFill=HealthFill;
             previousTrail=HealthTrail;

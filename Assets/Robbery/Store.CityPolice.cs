@@ -18,13 +18,16 @@ namespace RobAndRepeat
             foreach(var leaf in doors) moving.Add(leaf.Box);
         }
 
-        void CityReport(Crime crime,Vector3 point,bool alarm=false)
+        void CityReport(Crime crime,Vector3 point,bool alarm=false,bool fromCaller=false)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current is { } d && (d.NoHeat || d.Silent)) return;
+#endif
             bool first=Dispatch.Heat==Crime.None;
             bool lethal=Lethal;
             city.Report(point,first);
             bool raised=Dispatch.Report(crime,true);
-            if (crime>reportedHere && (alarm || point==city.Address(this) || Inside(city.WorldPoint(point))))
+            if (crime>reportedHere && (alarm || fromCaller || city.InsideSite(this,point)))
                 reportedHere=crime;
             if (Lethal && !lethal) city.Active.ArmPatrol();
             if (raised && !alarm) city.Active.Announce(first?"HEAT "+(int)crime:"HEAT INCREASED",city.Active.heatSiren);
@@ -75,6 +78,8 @@ namespace RobAndRepeat
             cop.Order(Duty.Investigate,target);
         }
 
+        internal void OrderSurrender() => Announce("POLICE! COME OUT",radio,2.5f);
+
         void AdvanceCity(float dt,System.Span<bool> contact)
         {
             NoticeRemaining=Mathf.Max(0,NoticeRemaining-dt);
@@ -99,12 +104,13 @@ namespace RobAndRepeat
                 bool close=cop.InArrestRadius(player);
                 visible|=cop.SeesPlayer || close;
                 confirmed|=cop.Vision.Confirmed || close;
-                suspicious|=cop.Vision.Suspicion>0;
+                suspicious|=cop.InView || cop.Vision.Suspicion>0;
             }
 
             if (Dispatch.Heat!=Crime.None)
             {
                 city.Observe(confirmed && visible,dt);
+                city.TickPerimeter(dt);
                 city.Pursuit.Select(city);
                 int searchRank=0;
                 for(int slot=0;slot<patrol.Length;slot++)
@@ -112,20 +118,17 @@ namespace RobAndRepeat
                     var cop=patrol[slot];
                     if (!cop.Ready || cop.Withdrawing) continue;
                     var pos=cop.Pivot.position;
+                    if(city.Perimeter>=0)
+                    {
+                        cop.Order(Duty.Contain,city.WorldPoint(city.Post(slot)));
+                        continue;
+                    }
                     int rank=city.Pursuit.Rank(slot);
                     bool chasing=confirmed && visible;
                     bool support=chasing && rank<0;
                     var dest=city.WorldPoint(support ? city.Lead : city.Goal(slot,chasing ? rank : searchRank++,city.CityPoint(pos)));
                     if (!confirmed && cop.SeesPlayer) cop.Order(Duty.Hold,pos);
-                    else
-                    {
-                        if (Inside(pos) || Inside(dest))
-                        {
-                            RefreshNavigation();
-                            dest=DoorRoute(pos,dest);
-                        }
-                        cop.Order(support ? Duty.Guard : chasing ? Duty.Chase : Duty.Search,dest);
-                    }
+                    else cop.Order(support ? Duty.Guard : chasing ? Duty.Chase : Duty.Search,dest);
                 }
                 if (Lethal) AdvancePistols(dt,confirmed);
             }
@@ -162,9 +165,10 @@ namespace RobAndRepeat
                 var pos=city.CityPoint(Pivot.position);
                 var goal=Floor(city.CityPoint(Destination));
                 float stop=shop.Lethal && SeesPlayer && Assignment==Duty.Chase ? 4 : .85f;
-                if (Assignment==Duty.Guard && (pos-city.Lead).sqrMagnitude<=11*11)
+                if (Assignment==Duty.Guard && (pos-city.Lead).sqrMagnitude<=11*11 ||
+                    Assignment==Duty.Contain && (pos-goal).sqrMagnitude<=stop*stop)
                 {
-                    var facing=Floor(city.WorldPoint(city.Lead)-Pivot.position);
+                    var facing=Floor(city.WorldPoint(Assignment==Duty.Contain ? city.PerimeterFocus : city.Lead)-Pivot.position);
                     if (facing.sqrMagnitude>.01f) Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(facing),230*dt);
                     return 0;
                 }
@@ -194,7 +198,7 @@ namespace RobAndRepeat
                         delta=Vector3.Cross(Vector3.up,gap.normalized)*delta.magnitude;
                 }
                 delta=AvoidPlayer(Pivot.position,delta,Floor(shop.transform.position));
-                if (!grid.Clear(pos,city.CityPoint(Pivot.position+delta))) { repath=0; return 0; }
+                if (city.Interior(city.CityPoint(Pivot.position+delta))>=0 || !grid.Clear(pos,city.CityPoint(Pivot.position+delta))) { repath=0; return 0; }
                 Pivot.position+=delta;
                 steps.Advance(Pivot,delta,.97f,true);
                 return delta.sqrMagnitude>.00001f ? 1 : 0;

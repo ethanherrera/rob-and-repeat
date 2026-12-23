@@ -37,9 +37,12 @@ namespace RobAndRepeat
         public List<string> extraIds = new();
         public const int StackLimit = 10;
         public const int MagazineSize = 15;
-        internal bool IsAccess => definitionId is ItemDefinition.StaffKey or ItemDefinition.StaffCard;
-        internal string AccessModel => definitionId==ItemDefinition.StaffKey ? "StaffKey" : "StaffKeycard";
-        internal string AccessName => definitionId==ItemDefinition.StaffKey ? "Staff key" : "Staff keycard";
+        internal bool IsWeapon => definitionId is ItemDefinition.Knife or ItemDefinition.Pistol;
+        internal WeaponLoadout.Item WeaponInfo => WeaponLoadout.Describe(definitionId);
+        internal bool MissionItem => definitionId is "red_ledger" or "royale_crown";
+        internal bool IsAccess => MissionItem || definitionId is ItemDefinition.StaffKey or ItemDefinition.StaffCard;
+        internal string AccessModel => MissionItem ? definitionId : definitionId==ItemDefinition.StaffKey ? "StaffKey" : "StaffKeycard";
+        internal string AccessName => MissionItem ? (definitionId=="red_ledger"?"Red ledger":"Royale crown") : definitionId==ItemDefinition.StaffKey ? "Staff key" : "Staff keycard";
         public bool IsMagazine => definitionId == ItemDefinition.Magazine;
         public bool IsBullet => definitionId == ItemDefinition.Bullet;
         public bool IsAmmo => IsMagazine || IsBullet;
@@ -53,7 +56,7 @@ namespace RobAndRepeat
         internal bool IsJewelBag => Bag?.jewelry==true;
         internal int Capacity => Bag?.capacity ?? 0;
         internal int Worth => Cash+JewelryValue;
-        public int JewelryValue => IsJewelBag ? Stored : IsJewelry ? (amount>0 ? amount : Jewelry.Price(definitionId))*Quantity : 0;
+        public int JewelryValue => IsJewelBag ? Stored : IsJewelry ? (amount>0 ? amount : Jewelry.Historical(definitionId))*Quantity : 0;
         public int MaxQuantity => IsJewelry && amount==0 && Quantity>1 ? 20 : IsTool || IsBullet ? StackLimit : 1;
         public const int CashLimit=200;
         public bool IsStackable => IsCash || MaxQuantity>1;
@@ -72,7 +75,7 @@ namespace RobAndRepeat
         public bool CanRotate => IsCash && !IsChange || IsBag && Bag.width!=Bag.height;
         public bool CanSeparate => IsCash ? Cash>1 : IsMagazine ? Rounds>0 : IsBag ? Worth>0 : Quantity>1;
         public string UnitName => IsMedicine ? (IsShot ? "shot" : "pill") : IsJewelry ? Jewelry.Name(definitionId) : IsBullet ? "bullet" : IsLockpick ? "lockpick" : "zip tie";
-        public string SeparateLabel => IsCash ? "Split $"+(Cash/2) : IsMagazine ? "Withdraw 1 bullet" : IsBag ? "Withdraw $"+Withdrawal : "Separate 1 "+UnitName;
+        public string SeparateLabel => IsCash ? "Split $"+(Cash/2) : IsMagazine ? "Withdraw 1 bullet" : IsJewelBag ? "Take out a piece" : IsBag ? "Withdraw $"+Withdrawal : "Separate 1 "+UnitName;
         public string AmmoLabel => IsMagazine ? $"Pistol magazine ({Rounds}/15)" : $"Pistol bullets × {Quantity}";
 
         internal static ItemInstance BulletStack()
@@ -137,7 +140,8 @@ namespace RobAndRepeat
         }
         public int Withdrawal => cashIds.Count==0 ? 0 : IsDuffle ?
             Math.Min(CashLimit,EntryAt(cashIds.Count-1).value) : EntryAt(cashIds.Count-1).value;
-        internal int Free => Capacity-Worth;
+        internal int Occupied => IsJewelBag ? cashIds.Count : Worth;
+        internal int Free => Capacity-Occupied;
         internal Entry EntryAt(int i)
         {
             if (contents!=null && contents.Count>0) return contents[i];
@@ -185,9 +189,11 @@ namespace RobAndRepeat
                 int value=last<0 ? Cash : contents[last].value;
                 int take=Math.Min(dollars,value);
                 string id=null;
+                string origin=last<0?uuid:cashIds[last];
                 if (last>=0 && take==value) { id=cashIds[last]; RemoveLast(); }
                 else if (last>=0) contents[last]=new Entry { kind=contents[last].kind,value=value-take };
                 var part=Loot(ItemDefinition.Cash,take,id);
+                if(id==null) RaidFacts.Active?.Split(origin,part.uuid);
                 if (result==null) result=part;
                 else result.AppendCash(part);
                 amount=Cash-take;
@@ -196,11 +202,12 @@ namespace RobAndRepeat
             return result;
         }
 
-        internal void RemoveLast()
+        internal void RemoveLast() => RemoveEntry(cashIds.Count-1);
+        internal void RemoveEntry(int index)
         {
             ExpandLegacy();
-            contents.RemoveAt(contents.Count-1);
-            cashIds.RemoveAt(cashIds.Count-1);
+            contents.RemoveAt(index);
+            cashIds.RemoveAt(index);
         }
         internal void Spend(int payment)
         {
@@ -246,7 +253,7 @@ namespace RobAndRepeat
             if (contents is {Count:>0})
             {
                 if ((!IsBag && !IsCash) || contents.Count!=cashIds.Count || changeCount!=0) return false;
-                int remaining=IsCash ? amount-1 : Capacity;
+                int remaining=IsCash ? amount-1 : IsJewelBag ? 1000000 : Capacity;
                 foreach (var entry in contents)
                 {
                     if (entry.value<1 || entry.value>remaining) return false;
@@ -265,8 +272,8 @@ namespace RobAndRepeat
                 foreach (string id in cashIds) if (!Unique(id,seen)) return false;
                 return Cash<=CashLimit;
             }
-            if (!IsBag) return (IsTool || IsAmmo || IsJewelry) && cashIds.Count == 0;
-            if (cashIds.Count > Capacity || Worth > Capacity) return false;
+            if (!IsBag) return (IsTool || IsAmmo || IsJewelry || IsWeapon) && cashIds.Count == 0;
+            if (cashIds.Count > Capacity || Occupied > Capacity) return false;
             foreach (string id in cashIds) if (!Unique(id,seen)) return false;
             return true;
         }

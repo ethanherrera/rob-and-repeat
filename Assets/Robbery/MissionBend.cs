@@ -7,7 +7,7 @@ namespace RobAndRepeat
     internal sealed partial class MissionBend : MonoBehaviour
     {
         internal static readonly Vector3 Offset = new(-46,0,67.2f);
-        internal static readonly Vector3 Spawn = Offset+new Vector3(18,.15f,-73.6f);
+        internal static readonly Vector3 BankEntrance = Offset+new Vector3(88,0,-85.5f);
         internal static readonly Vector3 Parking = Offset+new Vector3(51.6f,0,-116);
         internal static readonly Vector3 Garden = Offset+new Vector3(208.6f,0,-26.3f);
 
@@ -53,7 +53,9 @@ namespace RobAndRepeat
             Add(2,GameSession.Job.Royale,Offset+new Vector3(76.9f,0,-79.1f)+
                 angle*new Vector3(46.2f,0,7.8f),-.374f*Mathf.Rad2Deg);
             Physics.SyncTransforms();
+            ResistanceDirector.Cast(shops[1],shops[2],new System.Random(System.Guid.NewGuid().GetHashCode()));
             Routes=new CityRoutes(streets,shops);
+            BuildPerimeters();
             return Active;
         }
 
@@ -87,10 +89,14 @@ namespace RobAndRepeat
                 if (shop!=Active) shop.AdvanceRemote(dt);
         }
 
-        internal static bool AtExit(Vector3 position)
+        internal Vector3 Spawn { get; private set; }
+        internal Vector3 Extraction => Spawn==Parking ? Garden : Parking;
+        internal string ExitName => Extraction==Parking ? "Parking exit" : "Garden path exit";
+
+        internal bool AtExit(Vector3 position)
         {
             position.y=0;
-            return (position-Parking).sqrMagnitude <= 2.89f || (position-Garden).sqrMagnitude <= 2.89f;
+            return (position-Extraction).sqrMagnitude <= 2.89f;
         }
 
         void Awake()
@@ -101,6 +107,8 @@ namespace RobAndRepeat
                 if (light.type==LightType.Directional) light.transform.SetParent(streets,true);
             var site=Instantiate(Resources.Load<GameObject>("MissionBend"),streets,false);
             site.transform.position=Offset;
+            Spawn=Random.Range(0,2)==0 ? Parking : Garden;
+            site.transform.Find(Spawn==Parking ? "Parking Exit" : "Garden Exit").gameObject.SetActive(false);
             paints=Store.ApplyPaints(site.transform);
             var layout=JsonUtility.FromJson<Layout>(Resources.Load<TextAsset>("MissionBendCollision").text);
             foreach (var part in layout.solids)

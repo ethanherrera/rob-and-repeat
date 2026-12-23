@@ -93,6 +93,16 @@ namespace RobAndRepeat
                 first.Valid(seen,a.id) && second.Valid(seen,b.id);
         }
 
+        internal static void PrepareProp(Transform model)
+        {
+            if (model.TryGetComponent<Animator>(out var animator)) animator.enabled=false;
+            foreach (string path in new[]{"ProjectileFX","CasingFX","Grip/FreshMagazine","Grip/MuzzleFlash"})
+                if (model.Find(path) is {} part) part.gameObject.SetActive(false);
+        }
+        static WeaponLoadout defaults;
+        internal static Item Describe(string id) => (defaults??=Load()).Find(
+            id==ItemDefinition.Pistol ? WeaponType.Pistol : WeaponType.Knife);
+
         internal static string PistolModel => Array.Find(Catalog.weapons,e=>e.id==ItemDefinition.Pistol).model;
 
         internal static WeaponLoadout Load(GameSaveData career=null) => new(Catalog,career);

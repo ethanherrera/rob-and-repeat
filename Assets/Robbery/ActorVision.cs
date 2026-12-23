@@ -7,7 +7,7 @@ namespace RobAndRepeat
     public sealed class ActorVision
     {
         internal const float Range = 12f;
-        const float HalfAngle = 55f;
+        internal const float HalfAngle = 55f;
         const float NoticeSeconds = 1.5f, ForgetSeconds = 1f, AlertSeconds = 1f;
         static readonly float MinDot = Mathf.Cos(HalfAngle * Mathf.Deg2Rad);
         public float Suspicion { get; private set; }
@@ -18,6 +18,11 @@ namespace RobAndRepeat
 
         public static bool CanSee(Vector3 eyes, Vector3 forward, Vector3 target, Collider observer, Collider subject=null,float range=Range)
         {
+            return CanSee(eyes,forward,target,observer,subject,range,null);
+        }
+
+        internal static bool CanSee(Vector3 eyes,Vector3 forward,Vector3 target,Collider observer,Collider subject,float range,MissionBend district)
+        {
             Vector3 offset = target - eyes;
             float distance = offset.magnitude;
             if (distance < .001f || distance > range ||
@@ -26,7 +31,8 @@ namespace RobAndRepeat
             // The sight point lies inside the player's capsule. Raycast from it to
             // avoid treating the capsule as cover. The observer's body contains its eyes.
             return !Physics.Raycast(target, -offset / distance, out var hit, distance,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || hit.collider == observer || hit.collider == subject;
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || hit.collider == observer || hit.collider == subject ||
+                district && district.ClearPane(hit) && district.ThroughGlass(target,-offset/distance,distance,observer);
         }
 
         public bool Advance(bool visible, float dt, float noticeSeconds=NoticeSeconds, float alertSeconds=AlertSeconds)

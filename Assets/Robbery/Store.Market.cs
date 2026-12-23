@@ -45,6 +45,8 @@ namespace RobAndRepeat
                     box.width,box.height,box.depth);
                 collider.transform.SetParent(instance,true);
                 ConfigureCover(collider,box.cover);
+                if (CityShop && IsFrontWindow(room,box))
+                    city.AddPane(collider);
                 if (box.browse) browseSurfaces.Add(collider);
             }
             return instance;

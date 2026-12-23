@@ -6,7 +6,7 @@ namespace RobAndRepeat.Tests
     public sealed class FenceTests
     {
         [Test]
-        public void SingleRateRoundsOnceAndKeepsBagsPackAndCash()
+        public void SelectedKindRoundsOnceAndKeepsBagsPackAndCash()
         {
             var data=GameSaveData.NewCareer();
             data.fenceRate=108;
@@ -21,19 +21,45 @@ namespace RobAndRepeat.Tests
             stash.Receive(ItemInstance.Loot("Ruby",104));
             var offer=new FenceMarket(data);
             Assert.AreEqual(3,offer.Pieces);
-            Assert.AreEqual(312,offer.Value);
-            Assert.AreEqual(337,offer.Payout);
+            Assert.AreEqual("Ruby",offer.Selected.Kind);
+            Assert.AreEqual(1,offer.Quantity);
+            Assert.AreEqual(112,offer.Payout);
+            offer.Select(offer.Index,2);
+            Assert.AreEqual(208,offer.Value);
+            Assert.AreEqual(225,offer.Payout);
+            string ring=stash.ItemAt(2).cashIds[0];
             Assert.IsTrue(offer.Sell(data));
             Assert.IsFalse(offer.Sell(data));
             Assert.AreEqual(53,inv.pack.LootValue);
-            Assert.AreEqual(1317,inv.stash.Value);
-            Assert.AreEqual(1317,inv.stash.LootValue);
+            Assert.AreEqual(1205,inv.stash.Value);
+            Assert.AreEqual(1309,inv.stash.LootValue);
             Assert.AreEqual(1000,inv.stash.StoredAt(0));
             Assert.AreEqual(pouch,inv.stash.ItemAt(1).uuid);
-            Assert.AreEqual(0,inv.stash.ItemAt(1).Worth);
-            Assert.AreEqual(200,inv.stash.ItemAt(2).Cash);
-            Assert.AreEqual(117,inv.stash.ItemAt(3).Cash);
+            CollectionAssert.AreEqual(new[]{ring},inv.stash.ItemAt(1).cashIds);
+            Assert.AreEqual(104,inv.stash.ItemAt(1).Worth);
             Assert.IsTrue(SaveValidator.Valid(data));
+        }
+
+        [Test]
+        public void PartialSaleUsesStoredPricesAndRejectsStaleQuotes()
+        {
+            var data=GameSaveData.NewCareer();
+            var stash=data.inventory.stash;
+            stash.Receive(ItemInstance.Create("jewel_pouch"));
+            var first=ItemInstance.Loot("Ruby",73);
+            stash.Receive(first);
+            stash.Receive(ItemInstance.Loot("Ruby",92));
+            var offer=new FenceMarket(data);
+            Assert.AreEqual(92,offer.Payout);
+            Assert.Throws<System.ArgumentOutOfRangeException>(()=>offer.Select(0,3));
+            stash.Receive(ItemInstance.Create("Emerald"));
+            Assert.False(offer.Sell(data));
+            Assert.AreEqual(3,new FenceMarket(data).Pieces);
+            Assert.True(new FenceMarket(data).Sell(data));
+            Assert.AreEqual(92,data.inventory.stash.Value);
+            Assert.AreEqual(first.uuid,data.inventory.stash.ItemAt(1).cashIds[0]);
+            Assert.AreEqual(73,new FenceMarket(data).Payout);
+            Assert.True(SaveValidator.Valid(data));
         }
 
         [Test]

@@ -56,7 +56,7 @@ namespace RobAndRepeat
                     cop.FacingPoint=aim;
                     cop.AimPoint=clear ? cop.Aim.Point : aim;
                 }
-                eligible[i]=clear && !cop.Retreating && !cop.pressure.Pinned && cop.duck<.02f;
+                eligible[i]=clear && (!CityShop || city.FireAllowed) && !cop.Retreating && !cop.pressure.Pinned && cop.duck<.02f;
             }
             int shooter=fireControl.Step(teamGuns,eligible,dt);
             if (shooter<0) return;
@@ -65,11 +65,22 @@ namespace RobAndRepeat
             var point=officer.Aim.Shot(muzzle,officer.Moving);
             officer.AimPoint=point;
             officer.Recoil=.15f;
+            ResolveNpcShot(muzzle,point,center,officer);
+            if (targetPlayer.Health>0 && officer.Gun.State==CopPistol.Phase.Reload)
+            {
+                officer.ReloadAudio.Play();
+                officer.SeekCover=true;
+            }
+        }
+
+        // Every NPC uses the same player capsule, cover, glass and spatial near-miss rules.
+        void ResolveNpcShot(Vector3 muzzle,Vector3 point,Vector3 center,ICombatant shooter)
+        {
             SpatialSound.PlayAt(Cue.PistolShot,muzzle);
             EmitSound(SoundEvent.CopGunshot,muzzle);
             var ray=new Ray(muzzle,point-muzzle);
             float entry=CopAim.Entry(ray,center,suspect.radius,suspect.height);
-            bool blocked=PoliceTrace(officer,muzzle,point,out var hit);
+            bool blocked=CombatTrace(shooter,muzzle,point,out var hit);
             float stop=blocked ? hit.distance : float.PositiveInfinity;
             if (float.IsPositiveInfinity(entry) && NearMiss(ray,center,suspect.radius,suspect.height,stop,out float pass))
                 StartCoroutine(FlyBy(ray,pass,stop));
@@ -77,12 +88,7 @@ namespace RobAndRepeat
                 targetPlayer.TakeDamage(CopPistol.Damage,muzzle);
             else if (blocked && OfficerAt(hit.collider)==null &&
                 BodyOwner(hit.collider)==null && !BreakGlass(hit,point-muzzle))
-                BulletImpacts.Hit(gameObject,hit);
-            if (targetPlayer.Health>0 && officer.Gun.State==CopPistol.Phase.Reload)
-            {
-                officer.ReloadAudio.Play();
-                officer.SeekCover=true;
-            }
+                SurfaceImpact(hit);
         }
 
         // Closest point on the upright capsule axis. Require the shot to actually pass it.
@@ -118,15 +124,15 @@ namespace RobAndRepeat
         // Both aim points are inside the current capsule. CharacterController.Move can
         // leave its physics proxy behind until the next fixed step. Only nearer cover counts.
         bool ClearShot(Officer cop,Vector3 origin,Vector3 point) =>
-            !PoliceTrace(cop,origin,point,out var hit) || hit.distance>=(point-origin).magnitude;
+            !CombatTrace(cop,origin,point,out var hit) || hit.distance>=(point-origin).magnitude;
 
         // Share player hitscan filtering, including solid tray triggers. Civilians block fire.
-        bool PoliceTrace(Officer shooter,Vector3 origin,Vector3 point,out RaycastHit hit)
+        bool CombatTrace(ICombatant shooter,Vector3 origin,Vector3 point,out RaycastHit hit)
         {
             var ray=new Ray(origin,point-origin);
             float distance=FirstSurface(ray,StrikeKind.Bullet,out bool found,out _,out hit,shooter);
             foreach (var w in Witnesses)
-                if (!w.Gone && !w.Health.Incapacitated && w.Body.Raycast(ray,out var body,distance))
+                if (w!=shooter && !w.Gone && !w.Health.Incapacitated && w.Body.Raycast(ray,out var body,distance))
                 { hit=body; distance=body.distance; found=true; }
             return found;
         }

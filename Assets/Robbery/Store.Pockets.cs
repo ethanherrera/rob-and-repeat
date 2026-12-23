@@ -107,6 +107,7 @@ namespace RobAndRepeat
             canThreaten=canCompliment=false;
             if (!interact || tieElapsed>0) return false;
             store.NoticeTheft(ray.origin);
+            facts?.TagPockets(pocketTarget.Grid,store);
             stash.ShowPockets(bag,pocketTarget);
             SetMode(ScreenMode.Stash);
             return true;

@@ -63,7 +63,7 @@ namespace RobAndRepeat
         {
             var spec=garage && stash!=null && stash.Open && career.inventory.stash.LastFilled!=null ?
                 career.inventory.stash.LastFilled : bag.LastFilled;
-            string capacity=Money(spec?.capacity ?? Backpack.DuffleCapacity);
+            string capacity=spec?.jewelry==true ? spec.capacity.ToString() : Money(spec?.capacity ?? Backpack.DuffleCapacity);
             ShowToast(spec?.Art ?? duffleIcon, spec?.jewelry==true ? "JEWELRY BAG FULL" : "DUFFLE BAG FULL", capacity + " / " + capacity);
             if (!duffleFullSound) duffleFullSound=SpatialSound.Attach(gameObject, Cue.DuffleFull);
             duffleFullSound.Play();
@@ -98,15 +98,20 @@ namespace RobAndRepeat
             Panel(x+2,y+2,w-4,h-4,!valid ? new Color32(102,48,43,255) :
                 selected ? new Color32(66,76,55,255) : new Color32(44,75,69,255),6);
             bool duffle=bag.IsBag(index);
-            if (bag.ItemAt(index).IsAccess) { controls.AccessIcon(r,bag.ItemAt(index)); return; }
+            if (bag.ItemAt(index).IsWeapon || bag.ItemAt(index).IsAccess) { controls.EquipmentIcon(r,bag.ItemAt(index)); return; }
             if (bag.ItemAt(index).IsAmmo) { controls.AmmoIcon(r,bag.ItemAt(index)); return; }
-            if (bag.IsTool(index) || bag.ItemAt(index).IsJewelry)
+            if (bag.ItemAt(index) is { IsJewelry:true } jewel)
+            {
+                controls.Jewel(r,jewel.definitionId,jewel.Worth,selected,jewel.Quantity,valid);
+                return;
+            }
+            if (bag.IsTool(index))
             {
                 int count=bag.ItemAt(index).Quantity;
                 Panel(x+7,y+7,w-14,h-14,new Color32(210,214,187,255),5);
-                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),bag.ItemAt(index).IsMedicine ? MedicineArt(bag.ItemAt(index).IsShot) : bag.ItemAt(index).IsJewelry ? Jewelry.Icon(bag.ItemAt(index).definitionId) : bag.ItemAt(index).IsLockpick ? (count==1?pickIcon:picksIcon) : count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),bag.ItemAt(index).IsMedicine ? MedicineArt(bag.ItemAt(index).IsShot) : bag.ItemAt(index).IsLockpick ? (count==1?pickIcon:picksIcon) : count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
                 Panel(x+w-59,y+h-38,50,29,Chip,4);
-                Text(x+w-59,y+h-38,50,29,bag.ItemAt(index).IsJewelry && count==1 ? Money(bag.ItemAt(index).Worth) : "×"+count,16,Paper,TextAnchor.MiddleCenter,heavy);
+                Text(x+w-59,y+h-38,50,29,"×"+count,16,Paper,TextAnchor.MiddleCenter,heavy);
                 return;
             }
             if (duffle) GUI.DrawTexture(new Rect(x+12,y+7,w-24,h-24),bag.ItemAt(index).Bag.Art,ScaleMode.ScaleToFit);
@@ -338,10 +343,17 @@ namespace RobAndRepeat
                 ItemActions(index);
                 return;
             }
+            if (item.IsWeapon)
+            {
+                Text(118,-109,318,56,item.WeaponInfo.FullLabel,32,Paper,Left,headline);
+                Text(118,-60,318,44,"Spare weapon",21,Mint,Left,heavy);
+                ItemActions(index);
+                return;
+            }
             if (item.IsAccess)
             {
                 Text(118,-109,318,56,item.AccessName.ToUpperInvariant(),32,Paper,Left,headline);
-                Text(118,-60,318,44,item.definitionId==ItemDefinition.StaffKey ? "Unlocks staff doors" : "Opens keycard safes",21,Mint,Left,heavy);
+                Text(118,-60,318,44,item.MissionItem?"Escape with this item":item.definitionId==ItemDefinition.StaffKey ? "Unlocks staff doors" : "Opens keycard safes",21,Mint,Left,heavy);
                 Text(118,-12,318,44,"This job only",19,Muted,Left);
                 ItemActions(index);
                 return;
@@ -371,14 +383,23 @@ namespace RobAndRepeat
                 return;
             }
             Text(118,-109,318,56,duffle?item.Bag.title.ToUpperInvariant():item.IsJewelry?item.UnitName.ToUpperInvariant():"CASH STACK",32,Paper,Left,headline);
-            Text(118,-60,200,44,Money(value)+(duffle?" / "+Money(item.Capacity):""),21,Mint,Left,heavy);
+            Text(118,-60,200,44,item.IsJewelBag ? item.Occupied+" / "+item.Capacity+" pieces" : Money(value)+(duffle?" / "+Money(item.Capacity):""),21,Mint,Left,heavy);
+            if (item.IsJewelry)
+            {
+                var definition=Jewelry.Get(item.definitionId);
+                Text(277,-60,159,44,definition.rarity,18,definition.Color,Right,heavy);
+            }
             if (duffle)
             {
                 Text(313,-60,123,44,item.IsJewelBag?"JEWELRY ONLY":"CASH ONLY",15,Muted,Right);
                 Panel(118,-11,318,10,Slate,2);
-                Panel(118,-11,318f*value/item.Capacity,10,Mint,2);
+                Panel(118,-11,318f*item.Occupied/item.Capacity,10,Mint,2);
                 if (item.CanRotate && ActionButton(new Rect(118,14,318,49),"R","Rotate",Slate)) RotateStack(index);
-                if (value==0) Text(118,100,318,40,"Empty",18,Muted,Left);
+                if (item.IsJewelBag)
+                {
+                    if (ActionButton(SeparateArea,"E","Open bag",Slate)) InspectJewelry(bag,index);
+                }
+                else if (value==0) Text(118,100,318,40,"Empty",18,Muted,Left);
                 else controls.HoldButton(SeparateArea,item,SeparateArea.Contains(BagPointer));
             }
             else

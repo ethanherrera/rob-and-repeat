@@ -55,7 +55,7 @@
       "icon": "JewelPouch",
       "width": 1,
       "height": 1,
-      "capacity": 500,
+      "capacity": 6,
       "price": 250,
       "jewelry": true,
       "size": {
@@ -71,7 +71,7 @@
       "icon": "JewelRoll",
       "width": 1,
       "height": 2,
-      "capacity": 2000,
+      "capacity": 22,
       "price": 1000,
       "jewelry": true,
       "size": {
@@ -87,7 +87,7 @@
       "icon": "JewelCase",
       "width": 2,
       "height": 2,
-      "capacity": 6000,
+      "capacity": 66,
       "price": 3000,
       "jewelry": true,
       "size": {

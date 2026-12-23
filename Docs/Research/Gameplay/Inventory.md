@@ -32,3 +32,24 @@ The assignment rolls independently so both may belong to one employee.
 The glass circuit stays independent from the safe alarm. Ordinary store
 locks still use picks. Verify the same item survives a transfer, drop and
 pickup, and that blocked transfers and repeated searches never create loot.
+
+## Missions and ownership, 2026-12-23
+
+A raw haul delta cannot distinguish two businesses, new loot and returned
+gear. Use individual item identities and transient origins across the district.
+When cash splits, copy its origin before it can merge. Check the units still
+carried on exit. A second register or picking up the same bag again cannot
+supply a second store. Mission items have to match the issued instance.
+The pause menu shows progress on request. No additional live HUD is needed.
+
+[Valve’s Stats and Achievements documentation](https://partner.steamgames.com/doc/features/achievements)
+describes separate statistic definitions, controlled updates and progress
+toward achievements. Here each save owns independent counters and one-time
+entitlements. We use local data only. A platform achievement would span save
+slots and could survive a deliberate rollback. No external SDK or code is used.
+
+The baseline had manual typewriter saves, a Fence sell view, stack and grid
+placement rules and a district grade. Reuse those boundaries. Check the new
+MissionTests, CareerTests, MissionMenuTests, MissionBendTests and pause flow
+in JobRegressionTests alongside both full suites. Revisit the default goals if
+players do not understand the second stop or cannot find deferred gear.

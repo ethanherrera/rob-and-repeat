@@ -77,7 +77,7 @@ namespace RobAndRepeat
             pixel=view.WorldToScreenPoint(center);
             return pixel.z>view.nearClipPlane && pixel.z<view.farClipPlane &&
                 pixel.x>0 && pixel.x<Screen.width && pixel.y>0 && pixel.y<Screen.height &&
-                !Physics.Linecast(view.transform.position,center,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+                store.MarkerSight(view.transform.position,center);
         }
 
         void DrawSleeping(ActorHealth health,Pockets pockets,float scale)

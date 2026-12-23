@@ -8,11 +8,11 @@ namespace RobAndRepeat.Tests
     {
         [TestCase("Corner",1200,16)]
         [TestCase("Market",2400,16)]
-        [TestCase("Royale",8000,82)]
+        [TestCase("Royale",2000,16)]
         public void PhysicalCountsAndDollarsReconcile(string id,int dollars,int count)
         {
             var budget=LootBudget.Load(System.Enum.Parse<GameSession.Job>(id));
-            var sources=budget.cases.Concat(new[]{budget.register,budget.safe}).ToArray();
+            var sources=new[]{budget.register,budget.safe};
             Assert.AreEqual(dollars,budget.Total);
             Assert.AreEqual(count,sources.Sum(s=>s.count));
             foreach (var source in sources)
@@ -21,6 +21,20 @@ namespace RobAndRepeat.Tests
                 Assert.AreEqual(source.dollars,amounts.Sum());
                 Assert.LessOrEqual(amounts.Max()-amounts.Min(),1);
             }
+        }
+
+        [Test]
+        public void RoyaleUsesAllAuthoredSlotsAndOnlyEligiblePieces()
+        {
+            var cases=LootBudget.Load(GameSession.Job.Royale).cases;
+            Assert.AreEqual(14,cases.Select(c=>c.id).Distinct().Count());
+            var slots=cases.SelectMany(c=>c.slots).ToArray();
+            Assert.AreEqual(66,slots.Length);
+            Assert.AreEqual(52,slots.Count(x=>x=="Standard"));
+            Assert.AreEqual(9,slots.Count(x=>x=="Premium"));
+            Assert.AreEqual(5,slots.Count(x=>x=="Featured"));
+            foreach (var entry in Jewelry.Pool("Featured").entries)
+                Assert.GreaterOrEqual((int)entry.definition.tier,(int)Jewelry.Tier.Rare);
         }
 
         [Test]
@@ -45,39 +59,85 @@ namespace RobAndRepeat.Tests
             }
         }
 
-        [Test]
-        public void CategoryCapacityAndIndividualIdentitySurviveSaveAndWithdrawal()
+        [TestCase("jewel_pouch",6)]
+        [TestCase("jewel_roll",22)]
+        [TestCase("jewel_case",66)]
+        public void PieceLimitAndIndexedTransfersSurviveSaleAndSave(string kind,int limit)
         {
             var data=GameSaveData.NewCareer();
-            var s=data.inventory.stash;
-            Assert.IsTrue(s.Receive(ItemInstance.Create("jewel_pouch")));
-            var ring=ItemInstance.Loot("Solitaire",490);
-            var cash=ItemInstance.Loot(ItemDefinition.Cash,187);
-            s.Receive(ring);
-            s.Receive(cash);
-            s.Receive(ItemInstance.Loot("Solitaire",90));
-            s.Receive(ItemInstance.Loot("Solitaire",90));
-            Assert.AreEqual(4,s.Count);
-            Assert.AreEqual(187,s.Value);
-            Assert.AreEqual(857,s.LootValue);
-            Assert.IsFalse(s.DepositAt(2,s,0));
-            Assert.IsFalse(s.DepositAt(2,s,1));
-            Assert.IsTrue(data.inventory.BuyLockpick());
-            Assert.AreEqual(137,s.Value);
+            var stash=data.inventory.stash;
+            var container=ItemInstance.Create(kind);
+            Assert.IsTrue(stash.Receive(container));
+            int filled=0, sounds=0;
+            stash.DuffleFilled+=()=>filled++;
+            var actions=new InventoryActions(_=>sounds++);
+            for (int i=0;i<limit;i++) Assert.IsTrue(stash.Receive(ItemInstance.Create("Royale")));
+            Assert.AreEqual(limit,container.Occupied);
+            Assert.AreEqual(1,filled);
+            Assert.AreEqual(limit*300,stash.LootValue);
+            Assert.AreEqual(0,stash.Value);
+            Assert.IsTrue(stash.Receive(ItemInstance.Create("Ruby")));
+            Assert.AreEqual(3,stash.Count);
+            Assert.IsFalse(actions.DepositAt(stash,2,stash,1));
+            Assert.IsFalse(actions.DepositAt(stash,2,stash,0));
+            Assert.IsFalse(actions.TakePiece(stash,1,1,stash,1));
+            Assert.AreEqual(0,sounds);
+            string id=container.cashIds[1];
+            Assert.IsTrue(actions.TakePiece(stash,1,1,stash));
+            Assert.AreEqual(id,stash.ItemAt(3).uuid);
+            Assert.IsTrue(actions.DepositAt(stash,2,stash,1));
+            Assert.AreEqual(2,sounds);
+            Assert.AreEqual(2,filled);
+            Assert.AreEqual(limit*300+60,stash.LootValue);
             var copy=JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(data));
             Assert.IsTrue(SaveValidator.Valid(copy));
             var grid=copy.inventory.stash;
-            Assert.IsTrue(grid.Withdraw(0));
-            Assert.AreEqual(cash.uuid,grid.ItemAt(grid.Count-1).uuid);
-            Assert.AreEqual(137,grid.ItemAt(grid.Count-1).Cash);
+            Assert.AreEqual(id,grid.ItemAt(2).uuid);
+            Assert.AreEqual("Ruby",grid.ItemAt(1).EntryAt(limit-1).kind);
             Assert.IsTrue(grid.Withdraw(1));
-            Assert.AreEqual(ring.uuid,grid.ItemAt(grid.Count-1).uuid);
-            Assert.AreEqual(490,grid.ItemAt(grid.Count-1).Worth);
+            Assert.AreEqual(60,grid.ItemAt(3).Worth);
             Assert.IsTrue(SaveValidator.Valid(copy));
-            s.ItemAt(1).contents[0]=new ItemInstance.Entry{kind="Ruby",value=501};
+            Assert.AreEqual(limit+1,new FenceMarket(copy).Pieces);
+            stash.ItemAt(1).contents[0]=new ItemInstance.Entry{kind="Ruby",value=0};
             Assert.IsFalse(SaveValidator.Valid(data));
-            s.ItemAt(1).contents[0]=new ItemInstance.Entry{kind=ItemDefinition.Cash,value=10};
+            stash.ItemAt(1).contents[0]=new ItemInstance.Entry{kind=ItemDefinition.Cash,value=10};
             Assert.IsFalse(SaveValidator.Valid(data));
+        }
+
+        [Test]
+        public void JewelryTransfersNeverConsumeTheWrongPiece()
+        {
+            var pack=new Backpack();
+            var first=ItemInstance.Create("jewel_pouch");
+            pack.Receive(first);
+            var piece=ItemInstance.Create("Solitaire");
+            pack.Receive(piece);
+            pack.Receive(ItemInstance.Create("jewel_roll"));
+            Assert.IsTrue(pack.TakePiece(0,0,pack,1));
+            Assert.AreEqual(piece.uuid,pack.ItemAt(1).cashIds.Single());
+            Assert.IsFalse(pack.TakePiece(1,0,pack,cell:Vector2Int.zero));
+            for (int i=0;i<9;i++) Assert.IsTrue(pack.Receive(ItemInstance.Create(ItemDefinition.Magazine)));
+            Assert.IsFalse(pack.TakePiece(1,0,pack));
+            Assert.AreEqual(piece.uuid,pack.ItemAt(1).cashIds.Single());
+            Assert.AreEqual(125,pack.LootValue);
+        }
+
+        [Test]
+        public void CatalogRollsAreRepeatableAndAllAssetsResolve()
+        {
+            foreach (var id in new[]{"Standard","Premium","Featured"})
+            {
+                var table=Jewelry.Pool(id);
+                var a=new System.Random(21);
+                var b=new System.Random(21);
+                foreach (var e in table.entries)
+                {
+                    Assert.IsTrue(e.definition.Model);
+                    Assert.IsTrue(e.definition.Icon);
+                    Assert.AreEqual(e.definition.price,ItemInstance.Create(e.item).Worth);
+                }
+                for (int i=0;i<200;i++) Assert.AreSame(table.Roll(a),table.Roll(b));
+            }
         }
 
         [Test]

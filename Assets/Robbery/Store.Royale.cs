@@ -86,18 +86,62 @@ namespace RobAndRepeat
 
         internal sealed class Tray
         {
-            internal readonly Stack<Transform> Pieces=new();
+            internal sealed class Piece
+            {
+                internal Transform model;
+                internal ItemInstance item;
+                internal Vector3 center;
+            }
+            internal readonly List<Piece> Pieces=new();
             internal AudioSource Loop;
-            internal LootBudget.Source Budget;
-            internal int Amount => Budget.ValueAt(Pieces.Count-1);
-            internal string Next => Pieces.Count==0 ? null : Pieces.Peek().name.Substring(5);
+            int selected;
+            internal Piece Current => Pieces.Count==0 ? null : Pieces[selected];
+            internal int Amount => Current?.item.Worth??0;
+            internal string Next => Current?.item.definitionId;
+            internal void Aim(Ray ray)
+            {
+                float best=float.PositiveInfinity;
+                for (int i=0;i<Pieces.Count;i++)
+                {
+                    Vector3 delta=Pieces[i].model.TransformPoint(Pieces[i].center)-ray.origin;
+                    float distance=Vector3.Cross(delta,ray.direction).sqrMagnitude;
+                    if (distance>=best) continue;
+                    best=distance;
+                    selected=i;
+                }
+            }
+
             internal bool Take(Backpack bag)
             {
-                if (Next==null || !bag.Receive(ItemInstance.Loot(Next,Amount))) return false;
-                Pieces.Pop().gameObject.SetActive(false);
+                var piece=Current;
+                if (piece==null || !bag.Receive(piece.item)) return false;
+                piece.model.gameObject.SetActive(false);
+                Pieces.RemoveAt(selected);
+                selected=0;
                 return true;
             }
         }
+
+        // The exported Loot meshes have a common case pivot. Their bounds locate
+        // the velvet pads even when the case has been turned in the district.
+        static Tray.Piece PlaceJewel(Transform anchor,Jewelry.Definition definition,bool featured,bool raised)
+        {
+            var pad=anchor.GetComponent<Renderer>().bounds;
+            anchor.gameObject.SetActive(false);
+            var model=Instantiate(definition.Model,anchor.parent,false).transform;
+            model.name="Display "+definition.id;
+            var mesh=model.GetComponentInChildren<Renderer>();
+            var bounds=mesh.bounds;
+            float width=featured ? .30f : raised ? .18f : .16f;
+            float scale=Mathf.Min(featured ? 2f : raised ? 1.4f : .88f,
+                width/Mathf.Max(bounds.size.x,bounds.size.z));
+            model.localScale*=scale;
+            bounds=mesh.bounds;
+            model.position+=new Vector3(pad.center.x-bounds.center.x,pad.min.y-bounds.min.y,pad.center.z-bounds.center.z);
+            return new Tray.Piece { item=ItemInstance.Create(definition.id),model=model,
+                center=model.InverseTransformPoint(mesh.bounds.center) };
+        }
+        internal int JewelrySeed { get; private set; }
         readonly Dictionary<Collider,Tray> trays=new();
         readonly HashSet<Collider> panes=new();
         internal Tray TargetTray { get; private set; }
@@ -108,6 +152,8 @@ namespace RobAndRepeat
             AddLeaf(showroom,"PRIVATELeaf",-1.82f,5.2f,1,pair);
             AddLeaf(showroom,"PRIVATELeafB",-.82f,5.2f,1,pair,-1);
             AddLeaf(showroom,"STAFFLeaf",6.07f,5.2f,1.08f,LockPuzzle.Roll());
+            JewelrySeed=System.Guid.NewGuid().GetHashCode();
+            var random=new System.Random(JewelrySeed);
             var ids=new HashSet<string>();
             if (Budget.cases.Length!=sales.fixtures.Length) throw new System.InvalidOperationException("Missing case budget");
             foreach (var fixture in sales.fixtures)
@@ -117,7 +163,9 @@ namespace RobAndRepeat
                     Quaternion.Euler(0,fixture.yaw,0),root).transform;
                 display.name=fixture.stackId;
                 if (!ids.Add(fixture.stackId)) throw new System.InvalidOperationException("Duplicate fixture");
-                var tray=new Tray { Budget=Budget.Case(fixture.stackId), Loop=SpatialSound.Attach(display.gameObject,Cue.JewelryLoot) };
+                var slots=Budget.Case(fixture.stackId).slots;
+                var anchors=new Transform[slots.Length];
+                var tray=new Tray { Loop=SpatialSound.Attach(display.gameObject,Cue.JewelryLoot) };
                 foreach (Transform part in display)
                 {
                     if (part.name.StartsWith("Glass"))
@@ -128,13 +176,20 @@ namespace RobAndRepeat
                         panes.Add(glass);
                     }
                     if (!part.name.StartsWith("Loot")) continue;
-                    tray.Pieces.Push(part);
-                    if (Jewelry.Price(tray.Next)==0) throw new System.InvalidOperationException("Unknown jewelry model");
+                    int index=part.name[4]-'0';
+                    if (index<0 || index>=slots.Length || anchors[index]) throw new System.InvalidOperationException(part.name);
+                    anchors[index]=part;
+                }
+                for (int i=0;i<slots.Length;i++)
+                {
+                    if (!anchors[i]) throw new System.InvalidOperationException("Missing pad "+fixture.stackId);
+                    var definition=Jewelry.Pool(slots[i]).Roll(random);
+                    var piece=PlaceJewel(anchors[i],definition,fixture.asset=="Pedestal",i==4);
+                    tray.Pieces.Add(piece);
+                    Budget.jewelryTotal+=piece.item.Worth;
                 }
                 var normal=fixture.asset=="Island" ? (fixture.x<0 ? Vector3.right : Vector3.left) : Vector3.back;
                 MountSensor(display,normal);
-                tray.Budget.Validate(tray.Pieces.Count);
-                while (tray.Pieces.Count>tray.Budget.count) tray.Pieces.Pop().gameObject.SetActive(false);
                 var (w,d,y,h)=fixture.asset switch {
                     "Island" => (.56f,1.68f,.957f,.205f),
                     "Counter" => (1.08f,.46f,.967f,.205f),
@@ -146,10 +201,11 @@ namespace RobAndRepeat
             }
         }
 
-        OfficeTarget ShowroomTarget(Collider hit,bool pressed,Backpack pack)
+        OfficeTarget ShowroomTarget(Collider hit,bool pressed,Backpack pack,Ray ray)
         {
             if (trays.TryGetValue(hit,out var tray))
             {
+                tray.Aim(ray);
                 TargetTray=tray;
                 return OfficeTarget.Jewelry;
             }

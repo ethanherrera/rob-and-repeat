@@ -17,6 +17,7 @@ namespace RobAndRepeat
         const TextAnchor Left = TextAnchor.MiddleLeft, Right = TextAnchor.MiddleRight;
         static float UiScale => Mathf.Min(Screen.width/1440f, Screen.height/810f);
         internal static string DiscardName(Backpack bag,int index) =>
+            bag.ItemAt(index).IsWeapon ? bag.ItemAt(index).WeaponInfo.FullLabel :
             bag.ItemAt(index).IsAccess ? bag.ItemAt(index).AccessName.ToUpperInvariant() :
             bag.ItemAt(index).IsJewelry ? bag.ItemAt(index).UnitName.ToUpperInvariant()+" × "+bag.ItemAt(index).Quantity :
             bag.ItemAt(index).IsAmmo ? bag.ItemAt(index).AmmoLabel.ToUpperInvariant() :
@@ -143,6 +144,14 @@ namespace RobAndRepeat
             GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
                 Quaternion.identity,Vector3.one*scale);
             float halfW=Screen.width/(2*scale), halfH=Screen.height/(2*scale);
+#if UNITY_EDITOR || DEBUG
+            if(consoleOpen) { DrawConsole(halfW,halfH); GUI.matrix=previous; return; }
+            if(!titleScreen && !travel.Loading && mode==ScreenMode.Playing && FullscreenActivity==null)
+            {
+                if(debug.Layers.Count>0 && Event.current.type==EventType.Repaint) DrawDiagnostics(scale,halfW,halfH);
+                if(debug.HideHud) { GUI.matrix=previous; return; }
+            }
+#endif
             if (titleScreen)
             {
                 DrawTitle(halfW,halfH);
@@ -167,6 +176,7 @@ namespace RobAndRepeat
                 else if (mode==ScreenMode.ConfirmExit)
                     travel.DrawExitWarning(this,garage != null,CancelExit,ConfirmExit);
                 else if (manual && mode is ScreenMode.Stash or ScreenMode.Backpack) DrawGuide();
+                else if (jewelGrid!=null) DrawJewelry();
                 else if (mode==ScreenMode.Stash)
                 {
                     stash.Draw(menuPointer);
@@ -177,7 +187,7 @@ namespace RobAndRepeat
                 else if (mode==ScreenMode.Pause) DrawPause();
                 else if (mode==ScreenMode.SaveGame) DrawSaveGame();
                 else DrawReceipt();
-                if (!manual) DrawMenuTip();
+                if (!journal && !manual && jewelGrid==null) DrawMenuTip();
                 DrawMenuPointer();
             }
             GUI.matrix=previous;
@@ -418,6 +428,7 @@ namespace RobAndRepeat
             if (pickup)
             {
                 Panel(-180,y-36,360,72,Chip,9);
+                if (pickup.Content.IsWeapon) { Hint(-156,y,"E","Pick up "+pickup.Content.WeaponInfo.Name); return; }
                 if (pickup.Content.IsAccess) { Hint(-156,y,"E","Pick up "+pickup.Content.AccessName.ToLowerInvariant()); return; }
                 if (pickup.Content.IsJewelry) { Hint(-156,y,"E","Pick up "+pickup.Content.UnitName,false,18); return; }
                 if (pickup.Content.IsAmmo) { Hint(-156,y,"E","Pick up "+pickup.Content.AmmoLabel.ToLowerInvariant(),false,18); return; }
@@ -480,7 +491,9 @@ namespace RobAndRepeat
                 if (next==null) Text(-202,y-25,404,50,"Case empty",22,Paper);
                 else
                 {
-                    Hint(-182,y,"E","Hold to take jewelry",true,22);
+                    controls.Key(-182,y,"E");
+                    var jewel=Jewelry.Get(next);
+                    Text(-130,y-21,230,42,jewel.title,21,jewel.Color,Left,heavy);
                     Text(74,y-20,110,40,"+"+Money(store.TargetTray.Amount),22,Mint,Right,heavy);
                     Panel(-199,y+30,398*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
                 }

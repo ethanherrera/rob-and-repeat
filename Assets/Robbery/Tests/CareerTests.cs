@@ -345,37 +345,16 @@ namespace RobAndRepeat.Tests
             Assert.IsFalse(SaveValidator.Valid(loaded));
         }
 
-        [Test]
-        public void FormatOneGetsOneLoadedMagazineWithoutChangingGrid()
+        [TestCase(1),TestCase(2),TestCase(3)]
+        public void UnreleasedSlotsCanBeReplacedWithoutImport(int version)
         {
-            var data=GameSaveData.NewCareer();
-            data.inventory.pack.Discard(4);
-            data.inventory.pack.Discard(3);
-            data.gameVersion="legacy";
-            data.savedUtc=DateTime.UtcNow.ToString("O");
-            data.formatVersion=1;
-            var payload=JsonUtility.ToJson(data).Replace(",\"inserted\":["+JsonUtility.ToJson(data.equippedMagazine)+"]","");
-            StringAssert.DoesNotContain("inserted",payload);
-            var loaded=ReadLegacy(payload);
-            Assert.AreEqual(15,loaded.equippedMagazine.Rounds);
-            Assert.AreEqual(JsonUtility.ToJson(data.inventory),JsonUtility.ToJson(loaded.inventory));
-            Assert.IsTrue(SaveValidator.Valid(loaded));
-        }
-
-        [Test]
-        public void FormatTwoPreservesTheInsertedMagazineAndRounds()
-        {
-            var data=GameSaveData.NewCareer();
-            data.formatVersion=2;
-            data.gameVersion="legacy";
-            data.savedUtc=DateTime.UtcNow.ToString("O");
-            data.equippedMagazine.PopId();
-            var mag=JsonUtility.ToJson(data.equippedMagazine);
-            string payload=JsonUtility.ToJson(data).Replace("\"inserted\":["+mag+"]","\"equippedMagazine\":"+mag);
-            StringAssert.Contains("equippedMagazine",payload);
-            var loaded=ReadLegacy(payload);
-            Assert.AreEqual(mag,JsonUtility.ToJson(loaded.equippedMagazine));
-            Assert.IsTrue(SaveValidator.Valid(loaded));
+            var old=GameSaveData.NewCareer();
+            old.formatVersion=version;
+            Assert.IsNull(ReadLegacy(JsonUtility.ToJson(old)));
+            var slot=saves.Inspect(1);
+            Assert.IsFalse(slot.Unavailable);
+            Assert.IsTrue(saves.TrySave(GameSaveData.NewCareer(),slot));
+            Assert.AreNotEqual(old.careerId,saves.Inspect(1).Data.careerId);
         }
 
         GameSaveData ReadLegacy(string payload)
@@ -452,7 +431,10 @@ namespace RobAndRepeat.Tests
         [Serializable] sealed class LegacyEnvelope { public string payload,checksum; }
 
         // An intentional schema change requires a migration decision and updated round-trip examples.
-        [TestCase(typeof(GameSaveData),"formatVersion careerId gameVersion savedUtc inventory garageDrops slot1 slot2 inserted spareIssued fenceRate tutorialEnabled lessons")]
+        [TestCase(typeof(GameSaveData),"progress formatVersion careerId gameVersion savedUtc inventory garageDrops slot1 slot2 inserted spareIssued fenceRate tutorialEnabled lessons")]
+        [TestCase(typeof(MissionCareer),"raids escapes deaths arrests abandons kills heads safes locks bestHaul bestStores peak pickedUp extracted jewels sales spent completed displayed grants recent")]
+        [TestCase(typeof(MissionCareer.Grant),"from item count claimed")]
+        [TestCase(typeof(MissionCareer.Kill),"raid seconds location actor weapon head")]
         [TestCase(typeof(GarageInventory),"pack stash")]
         [TestCase(typeof(Backpack),"slots large items")]
         [TestCase(typeof(ItemInstance),"uuid definitionId cashIds changeCount extraIds amount contents")]

@@ -155,11 +155,31 @@ namespace RobAndRepeat.Tests
             }
             try
             {
+                string[] Choices(Robbery owner)
+                {
+                    var entries=(System.Array)typeof(Robbery).GetProperty("PauseChoices",Private).GetValue(owner);
+                    var names=new string[entries.Length];
+                    for(int i=0;i<entries.Length;i++) names[i]=entries.GetValue(i).ToString();
+                    return names;
+                }
+                CollectionAssert.AreEqual(new[]{"Resume","Missions","Options","Controls","Abandon"},Choices(game));
                 string before=JsonUtility.ToJson(data);
                 string stash=JsonUtility.ToJson(data.inventory.stash);
                 var first=data.slot1;
                 var second=data.slot2;
                 Press(Key.DownArrow);
+                Press(Key.Enter);
+                Assert.True(Read<bool>(game,"journal"));
+                Assert.Zero(Time.timeScale);
+                Press(Key.RightArrow);
+                Assert.AreEqual("Career",Read<object>(game,"section").ToString());
+                Press(Key.Escape);
+                Assert.False(Read<bool>(game,"journal"));
+                Assert.Zero(Time.timeScale);
+                Press(Key.DownArrow);
+                Press(Key.Enter);
+                Assert.True(Read<bool>(game,"settingsMenu"));
+                Assert.False(Read<bool>(game,"settingsOpen"));
                 Press(Key.Enter);
                 Assert.True(Read<bool>(game,"settingsOpen"));
                 Assert.False(Read<bool>(game,"graphicsOpen"));
@@ -176,6 +196,10 @@ namespace RobAndRepeat.Tests
                 Click(0,297);
                 Assert.False(Read<bool>(game,"settingsOpen"));
                 Assert.False(Read<bool>(game,"graphicsOpen"));
+                Assert.True(Read<bool>(game,"settingsMenu"));
+                Assert.Zero(Time.timeScale);
+                Press(Key.Escape);
+                Assert.False(Read<bool>(game,"settingsMenu"));
                 Assert.Zero(Time.timeScale);
                 Press(Key.DownArrow);
                 Press(Key.DownArrow);
@@ -185,7 +209,7 @@ namespace RobAndRepeat.Tests
                 Assert.IsFalse(Read<bool>(game,"confirmingLeave"));
                 Assert.AreEqual(before,JsonUtility.ToJson(data));
                 Assert.Zero(Time.timeScale);
-                Click(0,136);
+                Click(0,190);
                 Assert.IsTrue(Read<bool>(game,"confirmingLeave"));
                 Click(115,75);
                 Assert.IsTrue(Read<JobTravel>(game,"travel").Loading);
@@ -201,8 +225,8 @@ namespace RobAndRepeat.Tests
                 Assert.AreSame(first,data.slot1);
                 Assert.AreSame(second,data.slot2);
                 Assert.AreEqual(stash,JsonUtility.ToJson(data.inventory.stash));
-                var choices=(System.Array)typeof(Robbery).GetProperty("PauseChoices",Private).GetValue(home);
-                foreach (var choice in choices) Assert.AreNotEqual("Abandon",choice.ToString());
+                CollectionAssert.AreEqual(new[]{"Resume","Missions","Options","Controls","MainMenu"},Choices(home));
+                Assert.AreEqual(1,data.progress.abandons);
             }
             finally
             {
@@ -602,6 +626,95 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
+        public IEnumerator JewelryInspectorSharesBackpackAndStashInputs()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Isolated Play Mode only");
+            yield return SceneManager.LoadSceneAsync("Garage");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            var previous=InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            var editor=InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            var mouse=InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var screen=Read<StashScreen>(game,"stash");
+                void Step(Vector2 point,bool down=false,params Key[] keys)
+                {
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
+                    InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left,down));
+                    InputSystem.Update();
+                    typeof(Robbery).GetField("menuPointer",Private).SetValue(game,point);
+                    Invoke(game,"HandleInput",keyboard,mouse);
+                }
+                void Tap(Vector2 at,Key key) { Step(at,false,key); Step(at); }
+                foreach (bool inStash in new[]{false,true})
+                {
+                    var inv=new GarageInventory();
+                    typeof(Robbery).GetField("bag",Private).SetValue(game,inv.pack);
+                    var grid=inStash ? inv.stash : inv.pack;
+                    var box=ItemInstance.Create("jewel_case");
+                    Assert.True(grid.Receive(box));
+                    string[] ids={"Emerald","Bangle","Solitaire","Royale","Ruby","Pearls"};
+                    for(int i=0;i<29;i++) Assert.True(grid.Receive(ItemInstance.Create(ids[i%6])));
+                    Assert.True(grid.Receive(ItemInstance.Create("jewel_roll")));
+                    Assert.True(grid.Receive(ItemInstance.Create("jewel_pouch")));
+                    var value=grid.LootValue;
+                    var saved=box.cashIds[2];
+                    Invoke(game,"SetMode",System.Enum.Parse(Read<object>(game,"mode").GetType(),inStash?"Stash":"Backpack"));
+                    if(inStash) screen.Show(inv);
+                    var origin=inStash ? new Vector2(-40,-204) : new Vector2(-305,-162);
+                    var point=origin+((Vector2)grid[0].position+Vector2.one*.5f)*(inStash ? 80 : 130);
+                    Tap(point,Key.E);
+                    Assert.AreSame(box,Read<ItemInstance>(game,"jewelBag"));
+                    var third=new Vector2(240,-166);
+                    Tap(third,Key.E);
+                    Assert.AreEqual(saved,grid.ItemAt(3).uuid);
+                    var center=new Vector2(-610,-206)+((Vector2)grid[3].position+Vector2.one*.5f)*(inStash?61:122);
+                    Step(center,true,Key.LeftShift);Step(center);
+                    Assert.AreEqual(saved,box.cashIds[28]);
+                    Assert.AreEqual(1,Read<int>(game,"jewelPage"));
+                    var prev=new Vector2(430,219);
+                    Step(prev,true);Step(Vector2.zero);
+                    Assert.AreEqual(1,Read<int>(game,"jewelPage"));
+                    Step(prev,true);Step(prev);
+                    Assert.AreEqual(0,Read<int>(game,"jewelPage"));
+                    Step(third,true);Step(new Vector2(690,350));
+                    Assert.AreEqual(29,box.Occupied);
+                    Step(third,true);Step(center);
+                    Assert.AreEqual(28,box.Occupied);
+                    Assert.AreEqual(center,new Vector2(-610,-206)+((Vector2)grid[3].position+Vector2.one*.5f)*(inStash?61:122));
+                    Step(center,true);Step(third);
+                    Assert.AreEqual(29,box.Occupied);
+                    Tap(Vector2.zero,Key.Digit3);
+                    Assert.AreEqual("jewel_pouch",Read<ItemInstance>(game,"jewelBag").definitionId);
+                    Tap(Vector2.zero,Key.Digit1);
+                    Assert.AreSame(box,Read<ItemInstance>(game,"jewelBag"));
+                    Assert.AreEqual(value,grid.LootValue);
+                    yield return null;
+                    Tap(Vector2.zero,Key.Escape);
+                    Assert.IsNull(Read<Backpack>(game,"jewelGrid"));
+                    Assert.AreEqual(inStash?"Stash":"Backpack",Read<object>(game,"mode").ToString());
+                    if (inStash) screen.Close();
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior=previous;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode=editor;
+#endif
+            }
+        }
+
+        [UnityTest]
         public IEnumerator InventoryHoldConsumesOnceAndCancelsOnRelease()
         {
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
@@ -852,33 +965,85 @@ namespace RobAndRepeat.Tests
                 Assert.AreEqual(Store.OfficeTarget.Jewelry,shop.UpdateOffice(ray,false,0,player));
                 var tray=shop.TargetTray;
                 Assert.IsTrue(tray.Loop.loop && tray.Loop.clip);
-                Assert.AreEqual("Solitaire",tray.Next);
+                var original=tray.Current;
+                int potential=shop.PotentialLoot;
+                Assert.AreEqual(Jewelry.Price(tray.Next),tray.Amount);
                 var bag=new Backpack();
                 var full=new Backpack();
                 for (int i=0;i<12;i++) Assert.IsTrue(full.Pack());
                 Assert.IsFalse(tray.Take(full));
-                Assert.AreEqual("Solitaire",tray.Next);
+                Assert.AreSame(original,tray.Current);
                 Assert.IsTrue(tray.Take(bag));
                 Assert.IsFalse(tray.Take(bag));
-                Assert.AreEqual(102,bag.LootValue);
+                Assert.AreEqual(original.item.uuid,bag.ItemAt(0).uuid);
+                Assert.AreEqual(original.item.Worth,bag.LootValue);
+                Assert.False(original.model.gameObject.activeSelf);
                 Assert.AreEqual(0,bag.Value);
                 var trays=Read<System.Collections.Generic.Dictionary<Collider,Store.Tray>>(shop,"trays");
                 Assert.AreEqual(14,trays.Count);
+                int actual=original.item.Worth;
+                var pieceIds=new System.Collections.Generic.HashSet<string> {original.item.uuid};
+                foreach (var pair in trays)
+                {
+                    var display=pair.Value;
+                    foreach (var jewel in display.Pieces)
+                    {
+                        Assert.IsTrue(pieceIds.Add(jewel.item.uuid));
+                        Assert.AreEqual("Display "+jewel.item.definitionId,jewel.model.name);
+                        Assert.IsTrue(jewel.model.gameObject.activeInHierarchy);
+                        var bounds=jewel.model.GetComponentInChildren<Renderer>().bounds;
+                        Assert.Greater(bounds.size.magnitude,.02f);
+                        Assert.Less(bounds.size.magnitude,.47f);
+                        var area=pair.Key.bounds;
+                        Assert.That(bounds.center.x,Is.InRange(area.min.x,area.max.x));
+                        Assert.That(bounds.center.z,Is.InRange(area.min.z,area.max.z));
+                        display.Aim(new Ray(bounds.center+Vector3.up,Vector3.down));
+                        Assert.AreSame(jewel,display.Current);
+                        actual+=jewel.item.Worth;
+                    }
+                }
+                Assert.AreEqual(66,pieceIds.Count);
+                Assert.AreEqual(potential-2000,actual);
                 Assert.IsTrue(bag.Receive(ItemInstance.Create("jewel_case")));
                 Assert.IsTrue(bag.MoveToDuffle(0));
                 foreach (var t in trays.Values)
                     while (t.Next!=null) Assert.IsTrue(t.Take(bag));
                 Assert.AreEqual(1,bag.Count);
                 Assert.AreEqual(66,bag.ItemAt(0).contents.Count);
-                Assert.AreEqual(6000,bag.LootValue);
+                CollectionAssert.AreEquivalent(pieceIds,bag.ItemAt(0).cashIds);
+                Assert.AreEqual(potential-2000,bag.LootValue);
                 Assert.IsTrue(bag.Move(0,Vector2Int.zero,false));
                 Assert.IsTrue(bag.Receive(ItemInstance.Create("duffle_standard")));
                 foreach (var source in new[]{shop.Budget.register,shop.Budget.safe})
                     for (int i=0;i<source.count;i++)
                         Assert.IsTrue(bag.Receive(ItemInstance.Loot(ItemDefinition.Cash,source.ValueAt(i))));
-                Assert.AreEqual(8000,shop.PotentialLoot);
+                Assert.AreEqual(potential,shop.PotentialLoot);
                 Assert.AreEqual(shop.PotentialLoot,bag.LootValue);
                 Assert.AreEqual("S",new JobGrade(bag.LootValue,shop.PotentialLoot).Letter);
+                var career=GameSaveData.NewCareer();
+                career.CompleteJob(JobOutcome.Escaped,bag,null);
+                Assert.AreEqual(0,new FenceMarket(career).Pieces);
+                var storage=career.inventory.stash;
+                for(int i=0;i<3;i++) Assert.True(storage.Receive(ItemInstance.Create("duffle_standard")));
+                Assert.True(bag.QuickTransfer(0,storage));
+                var restored=JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(career));
+                Assert.True(SaveValidator.Valid(restored));
+                var quote=new FenceMarket(restored);
+                Assert.AreEqual(66,quote.Pieces);
+                int soldValue=0,paid=0;
+                while(quote.Pieces>0)
+                {
+                    quote.Select(0,quote.Selected.Count);
+                    soldValue+=quote.Value;
+                    paid+=quote.Payout;
+                    Assert.IsTrue(quote.Sell(restored));
+                    quote=new FenceMarket(restored);
+                }
+                Assert.AreEqual(actual,soldValue);
+                Assert.AreEqual(paid,restored.inventory.stash.Value);
+                Assert.AreEqual(0,new FenceMarket(restored).Pieces);
+                Assert.True(SaveValidator.Valid(restored));
+                Assert.AreEqual(2000,restored.inventory.pack.Value);
                 Assert.AreEqual(Store.OfficeTarget.PickDoor,shop.UpdateOffice(
                     new Ray(new Vector3(6.07f,1,4.5f),Vector3.forward),false,0,player));
                 var staffPuzzle=shop.Puzzle(Store.OfficeTarget.PickDoor);

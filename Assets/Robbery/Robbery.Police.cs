@@ -33,7 +33,7 @@ namespace RobAndRepeat
 
         void DrawDispatchNotice(float top)
         {
-            bool blocked=district && store.Dispatch.Heat!=Crime.None && MissionBend.AtExit(district.CityPoint(player.transform.position));
+            bool blocked=district && store.Dispatch.Heat!=Crime.None && district.AtExit(district.CityPoint(player.transform.position));
             if ((!blocked && store.NoticeRemaining<=0) || store.Arrest.Progress>0) return;
             bool cleared=store.Dispatch.Heat==Crime.None;
             var matrix=GUI.matrix;
@@ -52,18 +52,15 @@ namespace RobAndRepeat
         static readonly Color PoliceBlue=new Color32(85,186,255,255);
         static readonly Color PoliceRed=new Color32(255,85,79,255);
 
+        // Show brief perception cues only. Weapon actions are visible on the actor.
+        internal static bool OfficerMarker(ActorVision vision,float noticeSeconds) =>
+            vision.AlertRemaining>0 || vision.Suspicion*noticeSeconds>=.12f;
+
         void DrawOfficer(float scale,Store.Officer officer,int index)
         {
+            if (!officer.Ready || officer.Withdrawing) return;
             var vision=officer.Vision;
-            bool searching=vision.AlertRemaining<=0 && vision.Suspicion<=0 &&
-                officer.Assignment is Store.Duty.Search or Store.Duty.Investigate or Store.Duty.Guard;
-            if (!officer.Ready || officer.Withdrawing || (!searching && !vision.Confirmed && vision.Suspicion<=0)) return;
-            var gun=officer.Gun;
-            bool lethal=officer!=store.Security && store.Dispatch.Heat>=Crime.Killing;
-            bool warning=lethal && gun.Tracking;
-            bool reload=lethal && gun.State==CopPistol.Phase.Reload;
-            bool charging=store.Taser.Owner==index;
-            bool chase=vision.Confirmed && vision.AlertRemaining<=0;
+            if (!OfficerMarker(vision,officer.Profile.noticeSeconds)) return;
             var display=markerModes[(int)MarkerType.Awareness];
             if (display==MarkerMode.Off) return;
             var eyes=officer.Head.position+Vector3.up*.18f;
@@ -71,14 +68,14 @@ namespace RobAndRepeat
             float halfW=Screen.width/(2*scale),halfH=Screen.height/(2*scale);
             var point=new Vector2(pixel.x/scale-halfW,halfH-pixel.y/scale);
             bool onscreen=pixel.z>.45f && Mathf.Abs(point.x)<halfW-33 && Mathf.Abs(point.y)<halfH;
-            bool visible=onscreen && (!Physics.Linecast(view.transform.position,eyes,out var hit,
-                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) || hit.collider==officer.Body);
+            bool visible=onscreen && store.MarkerSight(view.transform.position,eyes);
+            bool canPoint=display==MarkerMode.Always;
+            if (canPoint) visible=markerTracks[index].Above(officer,visible,Time.unscaledTime);
             Color color=vision.AlertRemaining>0?PoliceRed:PoliceBlue;
             Vector2 bearing=default;
             if (!visible)
             {
-                if (display!=MarkerMode.Always || !warning && (charging || chase || searching)) return;
-                if (warning) color=PoliceRed;
+                if (!canPoint) return;
                 var local=player.transform.InverseTransformDirection(eyes-transform.position);
                 var dir=new Vector2(local.x,-local.z).normalized;
                 if (dir==Vector2.zero) dir=Vector2.down;
@@ -90,67 +87,13 @@ namespace RobAndRepeat
                 float crown=halfH-view.WorldToScreenPoint(eyes+Vector3.up*.29f).y/scale;
                 point.y=Mathf.Max(crown-40,MarkerCeiling(point.x,halfW,halfH));
             }
-            if (!PlaceMarker(index,officer,visible,ref point,halfH,warning || charging)) return;
+            if (!PlaceMarker(index,officer,visible,ref point,halfH)) return;
             if (!visible) DrawBearing(point+bearing*49,bearing,color);
             var matrix=GUI.matrix;
             GUI.matrix=matrix*Matrix4x4.Translate(point);
-            if (warning || reload)
-            {
-                Panel(-31,-31,62,62,Chip,31);
-                var origin=GUI.matrix;
-                var ink=reload ? PoliceBlue : PoliceRed;
-                if (gun.State!=CopPistol.Phase.Burst)
-                {
-                    Panel(-29,-29,58,58,Slate,29);
-                    int steps=Mathf.RoundToInt(gun.Progress*60);
-                    for(int i=0;i<steps;i++)
-                    {
-                        GUI.matrix=origin*Matrix4x4.Rotate(Quaternion.Euler(0,0,i*6));
-                        Panel(-2,-29,4,5,ink,1);
-                    }
-                    GUI.matrix=origin;
-                    Panel(-24,-24,48,48,Chip,24);
-                }
-                if (reload)
-                {
-                    GUI.matrix*=Matrix4x4.Rotate(Quaternion.Euler(0,0,15));
-                    Panel(-7,-14,14,25,ink,2);
-                    Panel(-9,12,18,4,ink,1);
-                    for (int i=0;i<3;i++) Panel(-2,-9+i*6,4,4,Chip,2);
-                }
-                else
-                {
-                    Panel(-13,-13,26,26,ink,13);
-                    Panel(-10,-10,20,20,Chip,10);
-                    Panel(-2,-2,4,4,ink,2);
-                    for (int i=0;i<4;i++)
-                    {
-                        Panel(-1.5f,-18,3,11,ink,1);
-                        GUI.matrix*=Matrix4x4.Rotate(Quaternion.Euler(0,0,90));
-                    }
-                }
-                GUI.matrix=matrix;
-                return;
-            }
-            if (charging)
-            {
-                Panel(-32,-32,64,64,Chip,32);
-                Panel(-30,-30,60,60,Slate,30);
-                Panel(-25,-25,50,50,Chip,25);
-                var baseMatrix=GUI.matrix;
-                for (int i=0;i<Mathf.RoundToInt(store.Taser.Progress*72);i++)
-                {
-                    GUI.matrix=baseMatrix*Matrix4x4.Rotate(Quaternion.Euler(0,0,i*5));
-                    Panel(-2,-30,4,5,Yellow,1);
-                }
-                GUI.matrix=baseMatrix;
-                DrawBolt();
-                GUI.matrix=matrix;
-                return;
-            }
-            Panel(-30,-30,60,60,vision.Confirmed || searching?color:Slate,30);
+            Panel(-30,-30,60,60,vision.Confirmed ? color : Slate,30);
             Panel(-26,-26,52,52,Chip,26);
-            if (!vision.Confirmed && !searching)
+            if (!vision.Confirmed)
             {
                 var origin=GUI.matrix;
                 for(int i=0;i<Mathf.RoundToInt(vision.Suspicion*60);i++)
@@ -160,33 +103,7 @@ namespace RobAndRepeat
                 }
                 GUI.matrix=origin;
             }
-            if (searching)
-            {
-                Panel(-16,-16,25,25,PoliceBlue,12.5f);
-                Panel(-11,-11,15,15,Chip,7.5f);
-                GUI.matrix*=Matrix4x4.Rotate(Quaternion.Euler(0,0,45));
-                Panel(5,-3,16,6,PoliceBlue,3);
-            }
-            else if (chase) DrawRunner(PoliceBlue);
-            else Text(-30,-32,60,60,vision.Confirmed?"!":"?",43,color,TextAnchor.MiddleCenter,headline);
-            GUI.matrix=matrix;
-        }
-
-        static void DrawRunner(Color ink)
-        {
-            var matrix=GUI.matrix;
-            void Stroke(float x,float y,float endX,float endY)
-            {
-                var d=new Vector2(endX-x,endY-y);
-                GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(x,y,0),
-                    Quaternion.Euler(0,0,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg),Vector3.one);
-                Panel(-2.25f,-2.25f,d.magnitude+4.5f,4.5f,ink,2.25f);
-            }
-            Panel(3,-17,8,8,ink,4);
-            Stroke(-11,-1,-5,-7); Stroke(-5,-7,3,-6);
-            Stroke(3,-6,8,1); Stroke(8,1,14,0);
-            Stroke(3,-6,-2,4); Stroke(-2,4,6,8); Stroke(6,8,7,16);
-            Stroke(-2,4,-7,11); Stroke(-7,11,-15,10);
+            Text(-30,-32,60,60,vision.Confirmed?"!":"?",43,color,TextAnchor.MiddleCenter,headline);
             GUI.matrix=matrix;
         }
 

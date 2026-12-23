@@ -32,6 +32,31 @@ namespace RobAndRepeat.Tests
             Physics.SyncTransforms();
         }
 
+        [Test]
+        public void CrossingCiviliansDoNotHideMarkersButWallsBehindThemDo()
+        {
+            var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                var origin=Vector3.up*20;
+                var target=origin+Vector3.forward*6;
+                wall.transform.position=origin+Vector3.forward*4;
+                foreach (var index in new[]{0,2})
+                {
+                    var body=shop.Witnesses[index].Body;
+                    body.transform.position+=origin+Vector3.forward*2-body.bounds.center;
+                    Physics.SyncTransforms();
+                    Assert.True(body.bounds.Contains(origin+Vector3.forward*2));
+                    wall.SetActive(false);
+                    Assert.True(shop.MarkerSight(origin,target));
+                    wall.SetActive(true);
+                    Physics.SyncTransforms();
+                    Assert.False(shop.MarkerSight(origin,target));
+                }
+            }
+            finally { Object.Destroy(wall); }
+        }
+
         [TearDown]
         public void Restore()
         {

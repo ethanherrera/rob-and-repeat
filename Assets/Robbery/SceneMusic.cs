@@ -31,14 +31,15 @@ namespace RobAndRepeat
         internal sealed class AlternatingLoops
         {
             const float Interval = 120f, Fade = 4f;
-            AudioSource current, next;
+            AudioSource current, next, drums;
             float elapsed, level;
-            bool fading;
+            bool fading, wanted;
 
             internal AlternatingLoops(AudioSource first, Cue alternate)
             {
                 current = first;
                 next = CreateLoop(first.gameObject, alternate);
+                drums = CreateLoop(first.gameObject, Cue.CornerStoreMusic);
                 Level = SavedLevel;
             }
 
@@ -53,10 +54,29 @@ namespace RobAndRepeat
             {
                 current.Stop();
                 next.Stop();
+                drums.Stop();
             }
 
-            internal void Advance(float seconds)
+            internal void Advance(float seconds, bool heatActive = false)
             {
+                // Preserve both playheads and the mix if Heat interrupts a crossfade.
+                if (heatActive != wanted && drums.clip)
+                {
+                    wanted = heatActive;
+                    if (wanted)
+                    {
+                        current.Pause();
+                        if (fading) next.Pause();
+                        drums.Play();
+                    }
+                    else
+                    {
+                        drums.Stop();
+                        current.UnPause();
+                        if (fading) next.UnPause();
+                    }
+                }
+                if (wanted) return;
                 elapsed += seconds;
                 if (elapsed < Interval || !next.clip) return;
                 if (!fading)
@@ -76,6 +96,7 @@ namespace RobAndRepeat
 
             void Mix()
             {
+                drums.volume = level * Gain;
                 float t = Mathf.Clamp01((elapsed - Interval) / Fade);
                 // Equal-power transition between unrelated guitar recordings.
                 current.volume = level * Gain * Mathf.Cos(t * Mathf.PI * .5f);

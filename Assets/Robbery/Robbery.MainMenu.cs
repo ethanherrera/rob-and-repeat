@@ -9,12 +9,21 @@ namespace RobAndRepeat
         Texture2D titleArt, titleShade;
         bool choosingSave, confirmingLeave, changingScene;
         int menuIndex, optionIndex;
-        enum MenuChoice { NewGame, LoadGame, Settings, Graphics, Controls, Quit, Resume, Abandon, MainMenu }
+        enum MenuChoice { NewGame, LoadGame, Settings, Graphics, Controls, Quit, Resume, Missions, Options, Back, Abandon, MainMenu }
         MenuChoice[] titleChoices;
-        static readonly MenuChoice[] GarageChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.MainMenu};
-        static readonly MenuChoice[] JobChoices = {MenuChoice.Resume,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Abandon,MenuChoice.MainMenu};
-        MenuChoice[] PauseChoices => store ? JobChoices : GarageChoices;
-        bool AbandonSelected => !titleScreen && store && PauseChoices[menuIndex]==MenuChoice.Abandon;
+        static readonly MenuChoice[] GarageChoices = {MenuChoice.Resume,MenuChoice.Missions,MenuChoice.Options,MenuChoice.Controls,MenuChoice.MainMenu};
+        static readonly MenuChoice[] JobChoices = {MenuChoice.Resume,MenuChoice.Missions,MenuChoice.Options,MenuChoice.Controls,MenuChoice.Abandon};
+        static readonly MenuChoice[] SettingsChoices={MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Back};
+        bool settingsMenu;
+        MenuChoice[] PauseChoices => settingsMenu ? SettingsChoices : garage ? GarageChoices : JobChoices;
+
+        void SetSettingsMenu(bool open)
+        {
+            settingsMenu=open;
+            menuIndex=open ? 0 : System.Array.IndexOf(PauseChoices,MenuChoice.Options);
+            pressedButton=null;
+        }
+        bool AbandonSelected => !titleScreen && !garage;
         static string MenuLabel(MenuChoice choice) => choice switch
         {
             MenuChoice.NewGame => "NEW GAME",
@@ -22,7 +31,10 @@ namespace RobAndRepeat
             MenuChoice.Quit => "QUIT GAME",
             MenuChoice.Abandon => "Abandon Robbery",
             MenuChoice.MainMenu => "Main Menu",
+            MenuChoice.Missions => "Missions",
             MenuChoice.Resume => "Resume",
+            MenuChoice.Options => "Settings",
+            MenuChoice.Back => "Back to pause",
             MenuChoice.Settings => "Game Settings",
             MenuChoice.Graphics => "Graphics Settings",
             _ => "Controls"
@@ -81,6 +93,7 @@ namespace RobAndRepeat
 
         void ResetPauseMenu()
         {
+            settingsMenu=journal=journalGuide=false;
             menuIndex = optionIndex = 0;
             graphicsOpen = settingsOpen = controlsOpen = confirmingLeave = false;
             pressedButton = null;
@@ -148,13 +161,14 @@ namespace RobAndRepeat
 
         void UpdatePauseMenu(Keyboard key,Mouse mouse)
         {
+            if(journal) { UpdateJournal(key,mouse); return; }
             if (confirmingLeave)
             {
                 if (key.escapeKey.wasPressedThisFrame || MenuClick(CancelLeave,mouse)) confirmingLeave=false;
                 else if (Enter(key) || MenuClick(AcceptLeave,mouse))
                 {
                     if (AbandonSelected) EndJob(JobOutcome.Abandoned);
-                    else if (!titleScreen) changingScene = JobTravel.LoadScene("MainMenu") != null;
+                    else if (garage && !titleScreen) changingScene = JobTravel.LoadScene("MainMenu") != null;
                     else
                     {
 #if UNITY_EDITOR
@@ -182,14 +196,19 @@ namespace RobAndRepeat
                 }
                 return;
             }
-            if (!titleScreen && !district && (key.f1Key.wasPressedThisFrame || MenuClick(TipsToggle,mouse)))
+            if (!titleScreen && !settingsMenu && !district && (key.f1Key.wasPressedThisFrame || MenuClick(TipsToggle,mouse)))
             {
                 career.tutorialEnabled=!career.tutorialEnabled;
                 if (!career.tutorialEnabled) currentTip=Lesson.None;
                 pressedButton=null;
                 return;
             }
-            if (!titleScreen && key.escapeKey.wasPressedThisFrame) { SetMode(ScreenMode.Playing); return; }
+            if (!titleScreen && key.escapeKey.wasPressedThisFrame)
+            {
+                if(settingsMenu) SetSettingsMenu(false);
+                else SetMode(ScreenMode.Playing);
+                return;
+            }
             var choices = titleScreen ? titleChoices : PauseChoices;
             menuIndex = StepMenu(key,menuIndex,choices.Length);
             for (int i=0;i<choices.Length;i++)
@@ -209,7 +228,10 @@ namespace RobAndRepeat
                         loadingSlots = choosingSave = true;
                         saveNoticeUntil=0;
                         break;
+                    case MenuChoice.Missions: OpenJournal(Journal.Missions); break;
                     case MenuChoice.Resume: SetMode(ScreenMode.Playing); break;
+                    case MenuChoice.Options: SetSettingsMenu(true); break;
+                    case MenuChoice.Back: SetSettingsMenu(false); break;
                     case MenuChoice.Settings:
                     case MenuChoice.Graphics:
                         graphicsOpen=choices[i]==MenuChoice.Graphics;
@@ -274,7 +296,7 @@ namespace RobAndRepeat
             else if (confirmingLeave) DrawLeaveConfirmation();
         }
 
-        void DrawOptionsBack() => controls.Button(OptionsBack,"ESC",titleScreen?"Back":"Back to pause",
+        void DrawOptionsBack() => controls.Button(OptionsBack,"ESC",titleScreen?"Back":settingsMenu?"Back to settings":"Back to pause",
             Slate,OptionsBack.Contains(menuPointer),center:true);
 
         float PauseTop => -235-(PauseChoices.Length-4)*33;
@@ -287,14 +309,14 @@ namespace RobAndRepeat
             float width=garage?100:162;
             Panel(-262,top+34,width,34,Yellow,4);
             Text(-262,top+34,width,34,garage?"GARAGE":GameSession.JobName,17,Dark,TextAnchor.MiddleCenter,heavy);
-            Text(-262,top+77,524,76,"PAUSED",62,Paper,Left,headline);
+            Text(-262,top+77,524,76,settingsMenu?"SETTINGS":"PAUSED",62,Paper,Left,headline);
             for(int i=0;i<choices.Length;i++)
             {
                 Color selected=choices[i]==MenuChoice.Abandon ? Coral : Yellow;
-                controls.Button(ChoiceArea(i),i==0?"ESC":null,MenuLabel(choices[i]),menuIndex==i?selected:Slate,
+                controls.Button(ChoiceArea(i),choices[i] is MenuChoice.Resume or MenuChoice.Back?"ESC":null,MenuLabel(choices[i]),menuIndex==i?selected:Slate,
                     false,light:menuIndex==i,center:true);
             }
-            if (!district) controls.Button(TipsToggle,"F1",career.tutorialEnabled?"Skip tutorial":"Enable tips",Slate,
+            if (!settingsMenu && !district) controls.Button(TipsToggle,"F1",career.tutorialEnabled?"Skip tutorial":"Enable tips",Slate,
                 TipsToggle.Contains(menuPointer),center:true);
             if (!confirmingLeave) return;
             Panel(-Screen.width/UiScale,-Screen.height/UiScale,2*Screen.width/UiScale,2*Screen.height/UiScale,new Color(.02f,.06f,.07f,.88f));

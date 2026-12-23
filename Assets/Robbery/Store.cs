@@ -159,6 +159,7 @@ namespace RobAndRepeat
             SetUpPolice();
             if (Royale) SetUpSecurity();
             materialsToRelease = ApplyPaints(root,Market ? shoppers : null,Security?.Pivot);
+            GlazeStorefront();
             foreach (var officer in patrol)
             {
                 officer.EquipPistol(false);
@@ -195,6 +196,8 @@ namespace RobAndRepeat
             cashierBody = Block("Cashier body",CounterStart.x,.97f,CounterStart.z,.71f,1.94f,.45f);
             SetUpCashier();
             SetUpWitnesses();
+            if (!CityShop && Market)
+                ResistanceDirector.Cast(Royale?null:this,Royale?this:null,new System.Random(System.Guid.NewGuid().GetHashCode()));
             // Match the stepped profile so a ray above the drawer hits the keypad,
             // not an invisible front face extending up to the display.
             registerBase = TillBlock("Till base",1.53f,1.185f,.17f,.85f,.185f,.62f);
@@ -358,6 +361,8 @@ namespace RobAndRepeat
 
         void OnDestroy()
         {
+            if (Witnesses!=null) foreach(var w in Witnesses) w?.ReleasePaints();
+            if (storefrontGlass) Destroy(storefrontGlass);
             if (shard) Destroy(shard);
             if (chirp) Destroy(chirp);
             if (worldText) Destroy(worldText);

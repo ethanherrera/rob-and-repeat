@@ -41,7 +41,20 @@ Avoid parallel name lists and duplicated rules. When changing shared behavior,
 check every consumer and add a regression test that exercises the shared rule
 across representative types.
 
+## Developer console
+
+For gameplay changes, consider how to reproduce and inspect the behavior in the
+[developer console](Docs/DeveloperConsole.md). Register commands only in
+`Assets/Robbery/Robbery.Console.cs` so execution, help and completion agree.
+Mark gameplay changes as save-blocking. Keep debug hooks behind the same
+Editor/debug guard. Run `python3 runbooks/console-reference.py` after editing
+the registry and `python3 runbooks/console-reference.py --check` to verify it.
+Exercise input and gameplay in isolated Play Mode and verify release exclusion.
+
 ## Coordinate across Codex threads
+
+- Rename the current Codex chat whenever you start a task or the conversation
+  clearly shifts topics. Use two to five words that describe the current work.
 
 - Multiple agents may share this checkout, Git index, Unity Editor and disk.
   Check active project threads, the current branch and working tree before

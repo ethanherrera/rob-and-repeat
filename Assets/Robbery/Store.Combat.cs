@@ -9,13 +9,28 @@ namespace RobAndRepeat
         MaterialPropertyBlock hitTint;
         public ActorHealth Health => Witnesses[0].Health;
 
+        // Only scenery occludes HUD markers. Check beyond crossing actors for walls.
+        internal bool MarkerSight(Vector3 origin,Vector3 target)
+        {
+            var delta=target-origin;
+            int count=Physics.RaycastNonAlloc(origin,delta,obstacles,delta.magnitude,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            if (count==obstacles.Length) return false;
+            for (int i=0;i<count;i++)
+            {
+                var body=obstacles[i].collider;
+                if (BodyOwner(body)==null && OfficerAt(body)==null) return false;
+            }
+            return true;
+        }
+
         Officer OfficerAt(Collider body)
         {
             foreach(var officer in Responders) if (officer.Body==body) return officer;
             return null;
         }
 
-        float FirstSurface(Ray aim, StrikeKind kind, out bool hitSurface, out Officer hitOfficer, out RaycastHit contact, Officer shooter=null)
+        internal float FirstSurface(Ray aim, StrikeKind kind, out bool hitSurface, out Officer hitOfficer, out RaycastHit contact, ICombatant shooter=null)
         {
             contact=default;
             hitOfficer=null;
@@ -34,7 +49,7 @@ namespace RobAndRepeat
                 var hit = obstacles[i];
                 // The actor's movement box is replaced by its animated parts below.
                 // Drawer and patrol hit boxes also stop a shot.
-                if (hit.collider is CharacterController || shooter!=null && hit.collider==shooter.Body) continue;
+                if (hit.collider is CharacterController || shooter!=null && hit.collider==shooter.HitBox) continue;
                 if (BodyOwner(hit.collider)!=null) continue;
                 if (hit.distance>limit) continue;
                 var officer=OfficerAt(hit.collider);
@@ -47,6 +62,9 @@ namespace RobAndRepeat
             }
             return limit;
         }
+
+        void SurfaceImpact(RaycastHit hit) =>
+            BulletImpacts.Hit(gameObject,hit,CityShop && city.ClearPane(hit) ? BulletSurface.Glass : null);
 
         public bool Strike(Ray aim, StrikeKind kind, out bool hitSurface)
         {
@@ -97,7 +115,7 @@ namespace RobAndRepeat
                 if (hitOfficer==null)
                 {
                     if (hitSurface && BreakGlass(contact,aim.direction)) return false;
-                    if (hitSurface && !melee) BulletImpacts.Hit(gameObject,contact);
+                    if (hitSurface && !melee) SurfaceImpact(contact);
                     else if (hitSurface) SpatialSound.PlayAt(CombatSounds.Impact(kind, Contact.Solid), aim.GetPoint(distance));
                     return false;
                 }
@@ -142,14 +160,21 @@ namespace RobAndRepeat
             if (kind!=StrikeKind.Bash)
             {
                 if (hitOfficer==Security) AlertSecurity(transform.position,Crime.Assault);
-                else if (CityShop) CityReport(Crime.Killing,city.CityPoint(aim.origin));
+                else if (CityShop)
+                {
+                    CityReport(Crime.Killing,city.CityPoint(aim.origin));
+                    city.OfficerAttacked(aim.origin);
+                }
                 else ReportCrime(Crime.Killing);
             }
             Dispatch.BreakSilence();
             var pivot=hitOfficer.Pivot;
             bool behind=ActorHealth.FromBehind(pivot.forward,aim.origin-pivot.position);
             bool limb=IsLimb(closest,hitOfficer.Limbs);
-            hitOfficer.Health.Hit(kind,behind,closest && closest.IsChildOf(hitOfficer.Head),limb);
+            bool alive=!hitOfficer.Health.Dead;
+            bool head=closest && closest.IsChildOf(hitOfficer.Head);
+            hitOfficer.Health.Hit(kind,behind,head,limb);
+            if(alive&&hitOfficer.Health.Dead) RaidFacts.Active?.Kill(this,kind,head,hitOfficer==Security?"Guard":"Officer");
             CombatSounds.Hit(hitOfficer.Voice, kind, aim.GetPoint(distance), hitOfficer.Health.Dead);
             FlashParts(hitOfficer.Parts);
             hitOfficer.Flash=.12f;
@@ -181,7 +206,10 @@ namespace RobAndRepeat
             var skull = victim.Head;
             bool rear = ActorHealth.FromBehind(-victim.Pivot.forward, aim.origin - victim.Pivot.position);
             bool limb=IsLimb(closest,victim.Limbs);
-            victim.Health.Hit(kind, rear, closest && closest.IsChildOf(skull),limb);
+            bool head=closest && closest.IsChildOf(skull);
+            victim.Health.Hit(kind,rear,head,limb);
+            if(victim.Health.Dead) RaidFacts.Active?.Kill(this,kind,head,"Civilian");
+            victim.InterruptFight();
             victim.ReturnLoot();
             CombatSounds.Hit(victim.Actor.Voice, kind, aim.GetPoint(distance), victim.Health.Dead);
             if (!victim.Health.Incapacitated) WitnessEvent(victim.Head.position,Crime.Assault,victim.Body);

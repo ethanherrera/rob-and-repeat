@@ -47,6 +47,9 @@ namespace RobAndRepeat
 
         void TriggerAlarm(Vector3 origin)
         {
+#if UNITY_EDITOR || DEBUG
+            if(DebugSettings.Current?.Silent==true) return;
+#endif
             if (alarmTriggered) return;
             alarmTriggered = true;
             alarmOrigin = origin;

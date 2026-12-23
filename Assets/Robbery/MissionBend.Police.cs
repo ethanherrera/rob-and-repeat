@@ -5,6 +5,19 @@ namespace RobAndRepeat
     internal sealed partial class MissionBend
     {
         internal const int Capacity=8;
+        internal const float MobilizeSeconds=3, ResponseWindow=12;
+        internal const float SpawnClearance=32;
+        // All shops hear the same world-space shot, even across a site handoff.
+        internal void BroadcastShot(Vector3 point,float radius)
+        {
+            foreach(var shop in shops) shop.HearCityShot(point,radius);
+        }
+
+        void SendFootResponse()
+        {
+            spawnDelay=MobilizeSeconds;
+            arrivalDelay=ResponseWindow;
+        }
         internal readonly CityPursuit Pursuit=new();
         internal readonly PoliceDispatch Dispatch=new();
         internal readonly ArrestMeter Arrest=new(Capacity+1);
@@ -23,6 +36,7 @@ namespace RobAndRepeat
             motion=default;
             lastApproach=default;
             Pursuit.Reset();
+            ClearSites();
         }
 
         internal static int Strength(Crime level)=>level switch
@@ -43,7 +57,8 @@ namespace RobAndRepeat
         internal bool Responding => arrivalDelay>0;
         internal void Report(Vector3 location,bool first)
         {
-            if (first) arrivalDelay=6;
+            RecordSite(location);
+            if (first) SendFootResponse();
             if (tracking) return;
             // If every responder is several blocks away, keep the lead officer
             // travelling and free one unseen support slot for a local response.
@@ -62,11 +77,11 @@ namespace RobAndRepeat
                 if (support!=null)
                 {
                     support.EndPursuit();
-                    spawnDelay=0;
-                    arrivalDelay=6;
+                    SendFootResponse();
                 }
             }
             Lead=Flat(location);
+            Perimeter=Interior(Lead);
             motion=default;
             search.Reset();
             Dispatch.BreakSilence();
@@ -77,6 +92,7 @@ namespace RobAndRepeat
         {
             if (tracking) return;
             Lead=Flat(CityPoint(world));
+            Perimeter=Interior(Lead);
             search.Reset();
             motion=default;
         }
@@ -88,13 +104,15 @@ namespace RobAndRepeat
                 var fix=Flat(CityPoint(transform.position));
                 motion=tracking && dt>0 ? Vector3.Lerp(motion,Vector3.ClampMagnitude((fix-Lead)/dt,PlayerMotion.SprintSpeed*PlayerMotion.FreeRoamMultiplier),1-Mathf.Exp(-9*dt)) : default;
                 Lead=fix;
+                Perimeter=Interior(Lead);
+                RecordSite(fix);
                 arrivalDelay=0;
                 search.Reset();
             }
             else
             {
                 arrivalDelay=Mathf.Max(0,arrivalDelay-dt);
-                search.Advance(this,dt,motion);
+                if (Perimeter<0) search.Advance(this,dt,motion);
             }
             tracking=sees;
         }
@@ -180,12 +198,14 @@ namespace RobAndRepeat
             }
             if (count>=target || slot<0 || (spawnDelay-=dt)>0) return;
             spawnDelay=.25f;
-            Routes.Focus(Lead);
+            Routes.Focus(StreetLead);
             Vector3 best=default;
             float score=float.NegativeInfinity;
             for(int i=0;i<80;i++)
             {
-                if (!Routes.Candidate(approaches,27,i<50 ? 40 : 65,out var p) || !Street(p) || !Hidden(p)) continue;
+                if (!Routes.Candidate(approaches,40,i<50 ? 55 : 75,out var p) || !Street(p) ||
+                    (p-StreetLead).sqrMagnitude<SpawnClearance*SpawnClearance ||
+                    (p-CityPoint(transform.position)).sqrMagnitude<SpawnClearance*SpawnClearance || !Hidden(p)) continue;
                 bool occupied=false;
                 foreach(var cop in Roster)
                     if (cop.Ready && (CityPoint(cop.Pivot.position)-p).sqrMagnitude<16) occupied=true;
@@ -194,7 +214,7 @@ namespace RobAndRepeat
                 // a different street, but avoid dropping directly into the observed getaway.
                 var approach=(p-Lead).normalized;
                 float alignment=Vector3.Dot(lastApproach,approach);
-                float value=(count%2==1 ? alignment : -.4f*alignment)-Mathf.Abs((p-Lead).magnitude-31)*.055f;
+                float value=(count%2==1 ? alignment : -.4f*alignment)-Mathf.Abs((p-StreetLead).magnitude-44)*.055f;
                 if (motion.sqrMagnitude>1) value-=Mathf.Max(0,Vector3.Dot(motion.normalized,approach))*2;
                 // Vary close calls only after every safety check has passed.
                 value+=(float)approaches.NextDouble()*.25f;

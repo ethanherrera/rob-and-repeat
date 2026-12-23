@@ -1,69 +1,103 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RobAndRepeat
 {
-    // One offer for the entire stash, based on actual recovered denominations.
+    // One rate per job. Quotes cover only the selected kind and quantity.
     internal sealed class FenceMarket
     {
-        internal readonly int Value,Rate,Payout,Pieces;
-        internal readonly bool Fits;
-        internal readonly System.Collections.Generic.List<string> Samples=new(3);
-        internal bool Available => Pieces>0 && Fits;
+        internal sealed class Lot
+        {
+            internal readonly string Kind;
+            internal readonly List<(int slot,int entry,int value)> Pieces=new();
+            internal int Count=>Pieces.Count;
+            internal int FirstValue=>Pieces[0].value;
+            internal Lot(string kind) => Kind=kind;
+        }
 
-        // Three independent rolls put 100 at the peak, with rare tails at 70 and 130.
+        readonly string snapshot;
+        readonly List<Lot> lots=new();
+        internal IReadOnlyList<Lot> Lots=>lots;
+        internal readonly int Rate, Pieces;
+        internal int Index { get; private set; }
+        internal Lot Selected=>lots.Count==0 ? null : lots[Index];
+        internal int Quantity { get; private set; }
+        internal int Value { get; private set; }
+        internal int Payout { get; private set; }
+        internal bool Available=>paid!=null;
+        Backpack paid;
+
         internal static int Roll(System.Random random) =>
             70+random.Next(21)+random.Next(21)+random.Next(21);
 
-        public FenceMarket(GameSaveData data)
+        public FenceMarket(GameSaveData data,string preferred=null)
         {
             var stash=data.inventory.stash;
+            snapshot=JsonUtility.ToJson(stash);
             Rate=data.fenceRate==0 ? 100 : data.fenceRate;
-            void Sample(string kind)
+            foreach(var jewel in Jewelry.All)
             {
-                if(Samples.Count<3 && !Samples.Contains(kind)) Samples.Add(kind);
-            }
-            for(int i=0;i<stash.Count;i++)
-            {
-                var item=stash.ItemAt(i);
-                Value+=item.JewelryValue;
-                if(item.IsJewelry) { Pieces+=item.Quantity; Sample(item.definitionId); }
-                if(item.IsJewelBag)
+                var lot=new Lot(jewel.id);
+                // Match the removal order below, freeing loose cells before opening bags.
+                for(int i=stash.Count-1;i>=0;i--)
                 {
-                    Pieces+=item.cashIds.Count;
-                    for(int j=0;j<item.cashIds.Count && Samples.Count<3;j++) Sample(item.EntryAt(j).kind);
+                    var item=stash.ItemAt(i);
+                    if(item.definitionId!=jewel.id) continue;
+                    for(int j=0;j<item.Quantity;j++) lot.Pieces.Add((i,-1,item.JewelryValue/item.Quantity));
                 }
+                for(int i=stash.Count-1;i>=0;i--)
+                {
+                    var item=stash.ItemAt(i);
+                    if(!item.IsJewelBag) continue;
+                    for(int j=item.cashIds.Count-1;j>=0;j--)
+                    {
+                        var entry=item.EntryAt(j);
+                        if(entry.kind==jewel.id) lot.Pieces.Add((i,j,entry.value));
+                    }
+                }
+                if(lot.Count==0) continue;
+                Pieces+=lot.Count;
+                if(preferred==lot.Kind) Index=lots.Count;
+                lots.Add(lot);
             }
-            Payout=(int)(((long)Value*Rate+50)/100);
-            Fits=Pieces>0 && PaidStash(stash,Payout)!=null;
+            if(Pieces>0) Select(Index,1);
         }
 
-        static Backpack PaidStash(Backpack stash,int payout)
+        internal void Select(int index,int quantity=1)
         {
-            // The sale may free the very cells needed for payment. Plan the
-            // entire exchange on a copy and keep the original on any failure.
-            var copy=JsonUtility.FromJson<Backpack>(JsonUtility.ToJson(stash));
-            for(int i=copy.Count-1;i>=0;i--)
+            if(index<0 || index>=lots.Count || quantity<1 || quantity>lots[index].Count)
+                throw new ArgumentOutOfRangeException();
+            Index=index;
+            Quantity=quantity;
+            Value=0;
+            var copy=JsonUtility.FromJson<Backpack>(snapshot);
+            // Remove bag entries before deleting loose cells so stash indices stay valid.
+            // Within either group the quote already runs from highest index to lowest.
+            for(int i=0;i<quantity;i++)
             {
-                var item=copy.ItemAt(i);
-                if(item.IsJewelry) copy.Discard(i);
-                else if(item.IsJewelBag)
-                {
-                    item.cashIds.Clear();
-                    item.contents?.Clear();
-                }
+                var piece=Selected.Pieces[i];
+                Value+=piece.value;
+                if(piece.entry>=0) copy.ItemAt(piece.slot).RemoveEntry(piece.entry);
             }
-            return copy.ReceivePayout(payout) ? copy : null;
+            for(int i=0;i<quantity;i++)
+            {
+                var piece=Selected.Pieces[i];
+                if(piece.entry>=0) break;
+                var item=copy.ItemAt(piece.slot);
+                if(item.Quantity==1) copy.Discard(piece.slot);
+                else item.extraIds.RemoveAt(item.extraIds.Count-1);
+            }
+            Payout=(int)(((long)Value*Rate+50)/100);
+            paid=copy.ReceivePayout(Payout) ? copy : null;
         }
 
         internal bool Sell(GameSaveData data)
         {
-            if(!Available) return false;
-            var stash=data.inventory.stash;
-            if((data.fenceRate==0 ? 100 : data.fenceRate)!=Rate || stash.LootValue-stash.Value!=Value) return false;
-            var paid=PaidStash(stash,Payout);
-            if(paid==null) return false;
+            if(!Available || (data.fenceRate==0 ? 100 : data.fenceRate)!=Rate ||
+                JsonUtility.ToJson(data.inventory.stash)!=snapshot) return false;
             data.inventory.stash=paid;
+            paid=null;
             return true;
         }
     }

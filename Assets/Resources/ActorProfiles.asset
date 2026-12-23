@@ -8,6 +8,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c7a5d59adb154ce8bc685fa7c3533f5f, type: 3}
   m_Name: ActorProfiles
   m_EditorClassIdentifier:
+  resistance:
+    marketTickets: 3
+    royaleTickets: 10
+    fists: 60
+    marketPistol: 3
+    royalePistol: 12
+    accuracy: 0.57
+    aimLag: 0.31
+    approachSpeed: 2.65
   crowd:
     difficultLimit: 1
     difficultChance: 0.63

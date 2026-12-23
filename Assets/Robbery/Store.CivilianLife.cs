@@ -79,6 +79,8 @@ namespace RobAndRepeat
 
             internal void EndIncident(Crime heat)
             {
+                if (Fighting) EndFight();
+                identified=false;
                 if (Health.Incapacitated) return;
                 if (source!=null && !source.Reportable) Call.Acknowledge(source.Severity);
                 var witnessed=Call.Known;
