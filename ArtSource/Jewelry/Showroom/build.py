@@ -126,7 +126,9 @@ for side in [-1,1]:
 for x in [-6.37,-5.16,-3.95,1.38,2.59]:fixture('Counter',x,7.9,.045 if x<0 else 0)
 fixture('Pedestal',0,5.33)
 start('07 Register and alarm')
-B(3.83,7.9,.55,1.24,.7,1.1,green);B(3.83,7.9,1.075,1.27,.74,.05,brass)
+# The cabinet ends at the underside of the brass to avoid coplanar faces.
+B(3.83,7.9,.525,1.24,.7,1.05,green)
+B(3.83,7.9,1.075,1.27,.74,.05,brass)
 importprop('CornerShop',5.36,8.07,0,pi,'Till')
 importprop('CornerShop',5.36,8.07,0,pi,'Drawer')
 B(4.18,8.313,.958,.19,.135,.035,black)

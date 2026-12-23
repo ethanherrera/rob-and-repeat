@@ -1,0 +1,150 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rob &amp; Repeat — Jewelry bags</title>
+<style>
+@font-face{font-family:Body;src:url(../../../Assets/Resources/JobUI/Barlow-SemiBold.ttf)}
+@font-face{font-family:Bold;src:url(../../../Assets/Resources/JobUI/Barlow-ExtraBold.ttf)}
+@font-face{font-family:Title;src:url(../../../Assets/Resources/JobUI/BarlowCondensed-ExtraBoldItalic.ttf)}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101c1d;display:grid;height:100vh;place-items:center;color:#fff5de;font:22px Body}
+main{position:absolute;width:1440px;height:810px;isolation:isolate;padding:55px 74px 34px;display:grid;grid-template-columns:560px 1fr;grid-template-rows:635px 66px;gap:18px 26px}
+main:before{content:"";position:absolute;inset:0;background:linear-gradient(#15262666,#102020bb),url(Garage.png) center/cover;filter:blur(28px);z-index:-1}
+section,footer{background:#152324;border-radius:10px;box-shadow:0 7px 10px #07101044;position:relative}
+section{padding:30px 36px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between}
+h1{margin:4px 0 0;font:56px/1 Title;text-transform:uppercase}
+small{display:block;color:#ffca48;font:15px Bold;letter-spacing:3px;text-transform:uppercase}
+.total{text-align:right;font:42px Title;color:#94edbc}
+.total small{color:#b4c3bc}
+.grid{display:grid;gap:7px;margin-top:26px;position:relative}
+#owned{grid-template-columns:repeat(4,1fr);grid-auto-rows:114px}
+#inside{grid-template-columns:repeat(6,1fr);grid-auto-rows:94px}
+#inside.pouch{grid-template-columns:repeat(3,132px);grid-auto-rows:132px;justify-content:center;margin-top:76px;gap:12px}
+button{cursor:pointer;border:0;border-radius:7px;color:inherit;background:#2b3c3e;font:20px Bold;padding:0}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,button:hover:not(:disabled){outline:2px solid #fff5de;outline-offset:-2px}
+.slot{border:2px solid #304042;border-radius:7px;background:#1b2b2e;color:#657373;display:grid;place-items:center;font:24px Bold;position:relative;min-width:0;min-height:0}
+.item{background:linear-gradient(145deg,var(--tint),#192b2d);border:2px solid color-mix(in srgb,var(--color) 50%,#243637)}
+.item:after{content:"";position:absolute;left:7px;top:7px;width:10px;height:10px;border-radius:2px;transform:rotate(45deg);background:var(--color)}
+.slot img{position:absolute;inset:7% 8% 18%;width:84%;height:75%;object-fit:contain;pointer-events:none}
+.slot span{position:absolute;right:4px;bottom:4px;padding:1px 8px;background:#101e20ed;color:#fff5de;font:16px Bold;border-radius:4px}
+.bag{background:#294744;border-color:#628279}
+.bag span{color:#94edbc;font:18px Bold}
+.bag.open{background:#434733;border:3px solid #ffca48}
+.bag em{position:absolute;left:6px;top:6px;background:#102022;color:#fff5de;font:16px Bold;font-style:normal;padding:3px 7px;border-radius:4px}
+.bag.open em,.accent,kbd.accent{background:#ffca48;color:#132224}
+.hot{outline:3px solid #ffca48!important}
+.hot{outline:3px solid #ffca48!important}
+.stash .slot img{inset:4%;width:92%;height:92%}
+.stash .item span,.stash .bag:not(.large) span,.stash .bag:not(.large) em{display:none}
+.stash .item:after{width:6px;height:6px;left:4px;top:4px}
+#detail{position:absolute;bottom:29px;left:36px;right:36px;background:#0f1e20;padding:16px 18px;border-radius:8px;height:97px}
+#detail strong{font:30px Title;text-transform:uppercase;display:block}
+#detail b{font:17px Bold}
+#detail button{width:auto;white-space:nowrap;height:52px;padding:0 16px 0 9px}
+.item.chosen{outline:3px solid #ffca48;outline-offset:-2px}
+.row{position:absolute;bottom:23px;left:36px;right:36px;height:42px;font:20px Bold;color:#b4c3bc}
+.row button{width:44px;height:40px;font:26px Bold}
+.row span{display:flex;gap:14px;align-items:center}
+footer{grid-column:1/3;padding:0 24px;font:19px Body}
+kbd{display:inline-block;padding:5px 10px;border-radius:4px;background:#fff5de;color:#132224;font:17px Bold;margin-right:8px}
+footer button{background:none;font:19px Body;padding:6px}
+#notice{color:#ffca48}
+#bagTitle img{width:78px;height:73px;object-fit:contain;margin-right:17px}
+#bagTitle{display:flex;align-items:center}
+</style>
+<main></main>
+<script>
+const art='../../../Assets/Resources/JobUI/'
+const catalog=[
+ ['Bangle','Gold bangle',40,'Common','#f2e9db','#475455'],
+ ['Ruby','Ruby earrings',60,'Common','#f2e9db','#475455'],
+ ['Emerald','Emerald pendant',85,'Uncommon','#94edbc','#225948'],
+ ['Solitaire','Diamond ring',125,'Rare','#7cc5ff','#254e74'],
+ ['Pearls','Sapphire pearls',180,'Epic','#d0a1ff','#543866'],
+ ['Royale','Royale watch',300,'Legendary','#ffac5b','#724331']
+]
+let serial=0
+function piece(i){
+ const [icon,name,value,rarity,color,tint]=catalog[i]
+ return {id:++serial,icon,name,value,rarity,color,tint}
+}
+const bags=[
+ {name:'Jewelry case',icon:'JewelCase',cap:66,w:2,h:2,items:Array.from({length:29},(_,i)=>piece([2,0,3,5,1,0,1,4,0,2,3,1,3,2,0,1,0,4,2,3,1,0,2,0,1,2,0,3,0][i]))},
+ {name:'Jewelry roll',icon:'JewelRoll',cap:22,w:1,h:2,items:[0,1,2,3,0,4,2,3,1,0,0].map(piece)},
+ {name:'Jewelry pouch',icon:'JewelPouch',cap:6,w:1,h:1,items:[3,2,0,5,1].map(piece)}
+]
+const loose=[piece(1),piece(4),piece(3)]
+const main=document.querySelector('main')
+let bag=bags[2],page=0,selected=bag.items[0],drag=null,notice=''
+const sum=list=>list.reduce((v,p)=>v+p.value,0)
+const money=v=>'$'+v.toLocaleString('en-US')
+function size(){main.style.transform='scale('+Math.min(innerWidth/1440,innerHeight/810)+')'}
+onresize=size;size()
+function openBag(b){bag=b;page=0;selected=b.items[0];notice='';draw()}
+function flip(n){page+=n;selected=bag.items[page*24];notice='';draw()}
+function move(item,destination){
+ const from=[loose,...bags.map(b=>b.items)].find(list=>list.includes(item))
+ if(!from||from===destination)return
+ const limit=destination===loose?5:bags.find(b=>b.items===destination).cap
+ if(destination.length>=limit){notice=destination===loose?'Backpack full':'Bag full';details();return}
+ from.splice(from.indexOf(item),1);destination.push(item)
+ selected=destination===bag.items||destination===loose?item:bag.items[page*24]
+ notice=''
+ if(destination===bag.items)page=Math.floor((bag.items.length-1)/24)
+ draw()
+}
+function transfer(){if(selected)move(selected,loose.includes(selected)?bag.items:loose)}
+function details(){
+ const d=document.querySelector('#detail')
+ d.replaceChildren()
+ document.querySelector('#notice').textContent=notice
+ if(!selected){d.textContent='Select a piece';return}
+ d.innerHTML=`<div><b style="color:${selected.color}">${selected.rarity}</b><strong>${selected.name}</strong></div><button class="accent" onclick="transfer()"><kbd>E</kbd>${loose.includes(selected)?'Put in':'Take out'}</button>`
+ document.querySelectorAll('.item').forEach(e=>e.classList.toggle('chosen',+e.dataset.id===selected.id))
+}
+function dropZone(el,list){
+ el.ondragover=e=>{if(!drag)return;e.preventDefault();e.stopPropagation();el.classList.add('hot')}
+ el.ondragleave=()=>el.classList.remove('hot')
+ el.ondrop=e=>{e.preventDefault();e.stopPropagation();el.classList.remove('hot');move(drag,list);drag=null}
+}
+function tile(parent,item){
+ const el=document.createElement(item?'button':'div')
+ el.className='slot';parent.append(el)
+ if(!item){el.textContent='+';return}
+ el.classList.add('item');el.dataset.id=item.id;el.draggable=true
+ el.style.setProperty('--color',item.color);el.style.setProperty('--tint',item.tint)
+ el.innerHTML=`<img src="${art+item.icon}.png" alt="${item.name}"><span>${money(item.value)}</span>`
+ el.onmouseenter=()=>{if(!drag){selected=item;notice='';details()}}
+ el.onclick=e=>{selected=item;details();if(e.shiftKey)transfer()}
+ el.ondragstart=e=>{drag=item;e.dataTransfer.setData('text/plain',String(item.id))}
+ el.ondragend=()=>{drag=null;document.querySelectorAll('.hot').forEach(n=>n.classList.remove('hot'))}
+}
+function draw(){
+ const total=bags.reduce((v,b)=>v+sum(b.items),sum(loose))
+ main.innerHTML=`<section><header><div><small>Ⅱ &nbsp; Garage</small><h1>Backpack</h1></div><div class="total"><small>Pack value</small>${money(total)}</div></header>
+ <div class="grid" id="owned"></div><div id="detail" class="row"></div></section>
+ <section><header><div id="bagTitle"><img src="${art+bag.icon}.png"><div><small>Contents</small><h1>${bag.name}</h1></div></div>
+ <div class="total"><small>Bag value</small>${money(sum(bag.items))}</div></header>
+ <div id="inside" class="grid ${bag.cap===6?'pouch':''}"></div><div class="row"><span>${bag.items.length} / ${bag.cap} pieces</span><span id="pages"></span></div></section>
+ <footer><span id="notice"></span><span><kbd>LMB</kbd>Select / drag</span><span><kbd>Shift + LMB</kbd>Quick transfer</span><span><kbd>1 – 3</kbd>Switch bag</span></footer>`
+ const owned=document.querySelector('#owned'),inside=document.querySelector('#inside')
+ bags.forEach((b,i)=>{
+  const el=document.createElement('button');el.className='slot bag '+(b===bag?'open':'')
+  el.style.gridArea=['1/1/3/3','1/3/3/4','1/4/2/5'][i]
+  el.innerHTML=`<img src="${art+b.icon}.png" alt="${b.name}"><em>${i+1}</em><span>${money(sum(b.items))}</span>`
+  el.onclick=()=>openBag(b);dropZone(el,b.items);owned.append(el)
+ })
+ for(let i=0;i<5;i++)tile(owned,loose[i])
+ for(let i=page*24;i<Math.min(bag.cap,page*24+24);i++)tile(inside,bag.items[i])
+ dropZone(owned,loose);dropZone(inside,bag.items)
+ if(bag.cap>24)document.querySelector('#pages').innerHTML=`<button onclick="flip(-1)" ${page===0?'disabled':''}>‹</button>${page+1} / 3<button onclick="flip(1)" ${page===2?'disabled':''}>›</button>`
+ details()
+}
+onkeydown=e=>{
+ if(e.repeat||drag)return
+ if(e.key==='e'||e.key==='E')transfer()
+ if('123'.includes(e.key))openBag(bags[+e.key-1])
+}
+draw()
+</script>

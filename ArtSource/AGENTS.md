@@ -95,3 +95,11 @@ separate from Unity exports until implementation is requested. Deliver an
 editable .blend and inspected renders, including a cutaway and a player-height
 view for interiors. Identify reused assets, new geometry and untested gameplay.
 Only use a generated illustration or canvas substitute on explicit request.
+
+## Asset consistency
+
+Before modeling a familiar item, check the existing gameplay mesh, materials
+and inventory icon. Reuse those assets at their authored scale in previews
+and in-game. Fit the surrounding furniture to the item. Keep repeated
+fixtures linked to one source and model new variants only for intentional
+differences in appearance or function.

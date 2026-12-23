@@ -13,6 +13,7 @@ font=bpy.data.fonts.load(str(res/'JobUI/BarlowCondensed-ExtraBoldItalic.ttf'))
 random.seed(129)
 meshes=defaultdict(lambda:([],[],[]))
 solids=[]
+marker=None
 ink='203438'; glass='365667'; teal='186860'; red='B44C34'; gold='E8A046'
 sand='DCCAAA'; chalk='FFF1CF'; light='LFFE6A1'; wood='995C39'; iron='4D5559'
 grass='829862'; brick='9C5543'; road='53545A'; walk='C3B9A3'
@@ -24,7 +25,7 @@ def point(x,y):
 def add(v,f,color):
     # Same axes as store.py. Group into tiles for frustum culling.
     x,y=point(*v[0][:2])
-    verts,faces,colors=meshes[int(x//36),int(y//36)]
+    verts,faces,colors=meshes[marker or (int(x//36),int(y//36))]
     n=len(verts)
     for u,w,h in v:
         a,b=point(u,w)
@@ -228,11 +229,7 @@ def apartments(x,y,a,n):
         for h in (1.65,4.94,8.43):
             for u in (-1.86,1.86):window(dx+u,4.34,h,1.62)
             box(dx,4.45,h+1.5,6.2,.58,.15,brick)
-apartments(78.6,90,-pi/2,1)
-apartments(78.6,96.2,-pi/2,1)
-apartments(78.6,102.4,-pi/2,1)
-apartments(98,102,pi/2,2)
-apartments(80,110,pi,2);apartments(100,110,pi,2)
+# The bank replaces the apartment courtyard south of Mission Avenue.
 apartments(116,128,pi,4)
 
 def vehicle(x,y,a,i):
@@ -262,16 +259,16 @@ for x,y,n in [(38,108,8),(38,124,8),(185,60,6),(185,75,9)]:
     for j in range(n+1):box(x+j*3.4,y,.032,.09,5.5,.009,chalk)
     for j in range(n):
         if j%3!=1:vehicle(x+j*3.4+1.7,y,pi if j%2 else 0,j+1)
-for i,(x,y,a) in enumerate([(5,75.5,0),(42,75.5,0),(54,75.5,0),(87,79,-.374),(135,52.4,-.374),(19,83,0),(177,45.6,0),(64,44,pi/2),(32,124,pi/2)]):
+for i,(x,y,a) in enumerate([(5,75.5,0),(42,75.5,0),(54,75.5,0),(81,81.8,-.374),(135,52.4,-.374),(19,83,0),(177,45.6,0),(64,44,pi/2),(32,124,pi/2)]):
     vehicle(x,y,a+pi/2,i)
-for x,y in [(22,53),(32,58),(76,114),(92,117.6),(107.5,40.5),(188,81),(201,81)]:
+for x,y in [(22,53),(32,58),(73.8,114),(92,117.6),(107.5,40.5),(188,81),(201,81)]:
     place(x,y);box(0,0,.61,2.12,1.1,1.22,teal,True);box(0,0,1.28,2.23,1.17,.16,ink)
     for i in range(5):box(i*.4-.8,.57,.61,.1,.07,.86,'367D68')
 for x,y in [(14,85),(28,85),(51,85),(58,85),(74,85),(153,43),(171,43),(192,43),(215,43),(112,87),(129,108),(157,92),(153,80),(142,70),(22,73),(39,73),(61,73),(87,68),(108,60),(141,47)]:
     place(x,y);roundpart(0,0,[(0,.24),(.7,.21),(.8,.11),(5.2,.084)],ink)
     box(0,.52,5.22,.15,1.25,.12,ink);box(0,1,5.14,.48,.85,.11,light)
     solid(0,0,2.6,.27,.27,5.2)
-for j,(x,y) in enumerate([(73,28),(79,35),(81,28),(75,61),(144,64),(146,74),(117,84),(128,101),(135,104),(144,93),(151,96),(158,101),(162,94),(161,75),(141,66),(122,71),(88,95),(92,102),(65,102),(125,126),(131,126),(137,127)]):
+for j,(x,y) in enumerate([(73,28),(79,35),(81,28),(75,61),(144,64),(146,74),(117,84),(128,101),(135,104),(144,93),(151,96),(158,101),(162,94),(161,75),(141,66),(122,71),(75,88),(101,103),(65,102),(125,126),(131,126),(137,127)]):
     tree(x,y,j%3==0)
 for i in range(20):tree(67+7.7*i,14+(i%3),i%4==0)
 for x,y,w in [(37,130,25),(175,75,6),(83,119,6),(170,99,19),(155,28,13),(181,28,10),(38,102,13),(75,68,4)]:hedge(x,y,w)
@@ -305,7 +302,7 @@ banks=[
     # Diner, shop crossings and the parking approach
     (9,73.7,3,0),(24,85.6,4,0),(35.9,90,4,90),(36,99.3,3,90),
     (62,99.6,4,0),(64.6,112,3,0),(40,119.6,3,0),(58,119.6,4,0),
-    (72.9,93,4,90),(72.9,103.6,3,90),(87,89,4,90),(91,97,3,0),
+    (72.9,93,4,90),(72.9,103.6,3,90),(75,94,4,90),(101,99,3,90),
     # Palma Plaza, between the radial paths
     (118,70,4,-21),(129,66,5,-21),(138,63,3,-21),
     (113,80,4,68),(117.5,91,5,68),(123,100,3,28),
@@ -320,7 +317,7 @@ banks=[
     (208,99.4,4,0),(85,124,4,90),(103,120,4,0)
 ]
 low_trees=[
-    (23,87),(35.7,96),(64,104),(72.8,100),(86,92.6),(93,86),
+    (23,87),(35.7,96),(64,104),(72.8,100),(75,108),(100.7,87),
     (116,72),(126,68),(135,65),(115.8,81),(120,94),(132,103),
     (143,101),(149,89),(164,87),(152.5,74),(150,63),(175,74),
     (77,38),(84,31),(101,27),(112,18),(139,18),(164,18),
@@ -350,7 +347,7 @@ for x,y in low_trees:
         roundpart(u,v,[(z-.68,r*.47),(z,r),(z+.8,r*.82),(z+1.17,r*.35)],col,7)
 
 # Return markers visible at ground level.
-for x,y in [(51.6,116),(208.6,26.3)]:
+for marker,x,y in [("Parking Exit",51.6,116),("Garden Exit",208.6,26.3)]:
     place(x,y)
     box(0,0,2.54,2.12,.14,.78,ink)
     for a in (0,pi):
@@ -359,11 +356,13 @@ for x,y in [(51.6,116),(208.6,26.3)]:
     place(x,y)
     for j in range(16):
         a=j*pi/8;box(1.7*cos(a),1.7*sin(a),.13,.16,.54,.07,'LFFC445',a=a)
+marker=None
+exec((Path(__file__).parent/'BankPreview/district.py').read_text())
 materials={}
 for key,(verts,faces,colors) in meshes.items():
     mesh=bpy.data.meshes.new('Block')
     mesh.from_pydata(verts,[],faces)
-    obj=bpy.data.objects.new('Block %d %d'%key,mesh)
+    obj=bpy.data.objects.new(key if isinstance(key,str) else 'Block %d %d'%key,mesh)
     bpy.context.collection.objects.link(obj)
     palette=list(dict.fromkeys(colors))
     for color in palette:
