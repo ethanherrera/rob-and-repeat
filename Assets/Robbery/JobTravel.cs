@@ -184,33 +184,19 @@ namespace RobAndRepeat
         internal void DrawBrief(Robbery ui,float w,float h,System.Action cancel,System.Action start)
         {
             Box(-w,-h,2*w,2*h,new Color(.01f,.04f,.04f,.86f));
-            Box(-299,-353,598,627,Dark,10);
-            var job=GameSession.Selected;
-            bool preview=job==GameSession.Job.MissionBend;
-            void Choice(GameSession.Job option,string title)
-            {
-                bool selected=job==option;
-                var area=option==GameSession.Job.MissionBend ? new Rect(-289,-280,578,49) :
-                    new Rect(-289+(int)option*195,-340,188,53);
-                if (ui.ActionButton(area,((int)option+1).ToString(),title,selected?Yellow:Slate,selected))
-                    ui.SelectJob(option);
-            }
-            Choice(GameSession.Job.Corner,"Corner Shop");
-            Choice(GameSession.Job.Market,"8/12 Market");
-            Choice(GameSession.Job.Royale,"Royale");
-            Choice(GameSession.Job.MissionBend,"San Rosario     •     Free roam");
-            GUI.DrawTexture(new Rect(-299,-219,598,198),preview?district:job==GameSession.Job.Royale?royale:GameSession.MarketSelected?market:shop,ScaleMode.ScaleAndCrop);
+            Box(-299,-229,598,503,Dark,10);
+            GUI.DrawTexture(new Rect(-299,-219,598,198),district,ScaleMode.ScaleAndCrop);
             GUI.DrawTexture(new Rect(-299,-201,598,180),fade,ScaleMode.StretchToFill,true,0,
                 Tint(new Color(.01f,.04f,.04f,.97f)),0,0);
             Box(-269,-204,119,34,Yellow,3);
-            Text(new Rect(-269,-204,119,34),preview?"DISTRICT":"NEXT JOB",bold,16,Dark,true);
+            Text(new Rect(-269,-204,119,34),"FREE ROAM",bold,16,Dark,true);
             Text(new Rect(-267,-126,534,90),GameSession.JobName,display,69,Paper);
-            Step(10,"O B J E C T I V E",preview?"Rob any of the three shops. Keep your haul.":job==GameSession.Job.Royale?"Smash the glass and take jewelry.":"Take cash from the register.",false);
+            Step(10,"O B J E C T I V E","Explore the district and choose your targets.",false);
             Box(-246,58,2,19,Slate);
-            Step(82,"E S C A P E",preview?"Clear all Heat. Find your assigned exit on the map (M).":"Reach the yellow marker outside the shop.",true);
+            Step(82,"E S C A P E","Clear Heat and find your exit on the map (M).",true);
             Box(-267,153,534,1,Slate);
             if (ui.ActionButton(new Rect(-267,179,190,62),"ESC","Stay here",Slate)) cancel();
-            if (ui.ActionButton(new Rect(-61,179,328,62),"ENTER","Start job",Yellow,true)) start();
+            if (ui.ActionButton(new Rect(-61,179,328,62),"ENTER","Leave garage",Yellow,true)) start();
         }
     }
 }

@@ -130,6 +130,7 @@ namespace RobAndRepeat
 
         internal IFullscreenActivity FullscreenActivity => mode switch
         {
+            ScreenMode.Playing when bankView!=null => bankActivity,
             ScreenMode.Playing when activeLock!=null => lockpickingActivity,
             ScreenMode.Robme => computerActivity,
             _ => null
@@ -425,9 +426,13 @@ namespace RobAndRepeat
                 Hint(40,y,"TAB","Backpack",false,19);
                 return;
             }
+            if(aimedStock!=null){controls.Prompt(y,aimedStock.Grid.Delivery!=null?"Deliver parcel":"Search "+aimedStock.Title.ToLowerInvariant(),true,"E");return;}
+            if(bankFocus!=null) { controls.Prompt(y,BankHint(bankFocus),true,"E");
+                if(BankTask(bankFocus) is string task)controls.Prompt(y-54,task,true,"F"); return; }
             if (pickup)
             {
                 Panel(-180,y-36,360,72,Chip,9);
+                if(pickup.ShelfStock){controls.Prompt(y,"Steal "+pickup.Content.UnitName.ToLowerInvariant(),true,"E");return;}
                 if (pickup.Content.IsWeapon) { Hint(-156,y,"E","Pick up "+pickup.Content.WeaponInfo.Name); return; }
                 if (pickup.Content.IsAccess) { Hint(-156,y,"E","Pick up "+pickup.Content.AccessName.ToLowerInvariant()); return; }
                 if (pickup.Content.IsJewelry) { Hint(-156,y,"E","Pick up "+pickup.Content.UnitName,false,18); return; }
@@ -477,6 +482,8 @@ namespace RobAndRepeat
             if (office==Store.OfficeTarget.GlassPanel)
             {
                 controls.Prompt(y,"Disable glass alarm",danger:true);
+                if(facts?.inspected==false) controls.Prompt(y-54,"Inspect alarm",false,"E");
+                else if(bag.SmallestStack("bypass")>=0) controls.Prompt(y-54,"Bypass for 60 seconds",true,"E");
                 return;
             }
             if (office==Store.OfficeTarget.Glass)
@@ -486,17 +493,8 @@ namespace RobAndRepeat
             }
             if (office==Store.OfficeTarget.Jewelry)
             {
-                var next=store.TargetTray.Next;
-                Panel(-202,y-36,404,72,Chip,9);
-                if (next==null) Text(-202,y-25,404,50,"Case empty",22,Paper);
-                else
-                {
-                    controls.Key(-182,y,"E");
-                    var jewel=Jewelry.Get(next);
-                    Text(-130,y-21,230,42,jewel.title,21,jewel.Color,Left,heavy);
-                    Text(74,y-20,110,40,"+"+Money(store.TargetTray.Amount),22,Mint,Right,heavy);
-                    Panel(-199,y+30,398*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
-                }
+                var tray=store.TargetTray;
+                if(tray.Next!=null) controls.Prompt(y,tray.Capacity>1 ? "Search display case" : "Take "+Jewelry.Name(tray.Next).ToLowerInvariant(),true,"E");
                 return;
             }
             if (office!=Store.OfficeTarget.None && !targetingSafe)
@@ -530,7 +528,7 @@ namespace RobAndRepeat
             if (LootEmpty) Text(-124,y-25,248,50,targetingSafe?"Safe empty":"Register empty",22,Paper);
             else
             {
-                Hint(-154,y,"E","Hold to take cash",true,22);
+                Hint(-154,y,"E","Steal cash",true,22);
                 Text(74,y-20,82,40,"+"+Money(store.CashAmount(targetingSafe,targetingPile,taken)),22,Mint,Right,heavy);
                 Panel(-174,y+30,348*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
             }

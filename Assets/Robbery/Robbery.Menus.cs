@@ -40,7 +40,7 @@ namespace RobAndRepeat
         static readonly string[] NotificationNames={"Downed","Zip-tied","Suspicion & alert","Calls to cops","Handling cash"};
         int SliderCount => graphicsOpen ? 0 : Tracks.Length;
         int ChoiceCount => graphicsOpen ? DisplaySettings.Names.Length : markerModes.Length;
-        Rect SettingRow(int i) => graphicsOpen ? new Rect(-269,-210+i*87,538,67) : new Rect(35,-234+i*82,470,64);
+        Rect SettingRow(int i) => graphicsOpen ? new Rect(-269,-210+i*69,538,63) : new Rect(35,-234+i*82,470,64);
 
         void ChangeChoice(int index,int step)
         {
@@ -226,58 +226,24 @@ namespace RobAndRepeat
 
         void DrawReceipt()
         {
-            if(facts?.summary!=null)
+            bool escaped=outcome==JobOutcome.Escaped;
+            var center=TextAnchor.MiddleCenter;
+            Text(-390,escaped?-260:-120,780,142,escaped?"ESCAPED":outcome==JobOutcome.Busted?"BUSTED":"KILLED",115,escaped?Mint:Coral,center,headline);
+            if(escaped)
             {
-                Panel(287,-143,374,198,Dark,10);
-                Text(310,-126,325,41,"MISSION COMPLETE",25,Mint,Left,headline);
-                Text(310,-84,325,61,facts.summary,29,Paper,Left,heavy);
-                Wrapped(310,-21,320,59,"See missions and rewards in the garage.",19,Muted);
+                Text(-300,-122,600,44,GameSession.JobName,24,Paper,center,heavy);
+                void Row(float y,string label,string value)
+                {
+                    Text(-275,y,250,51,label,24,Paper,Left);
+                    Text(-40,y,315,51,value,24,Mint,Right,heavy);
+                }
+                Panel(-275,-62,550,2,Slate);
+                Row(-47,"Cash secured",Money(facts?.cash??bag.Value));
+                Row(8,"Jewelry value",Money(facts?.jewelry??0));
+                if(facts?.goods>0) Row(59,"Goods secured",facts.goods.ToString());
+                if(facts?.summary!=null) Row(108,facts.chapterCompleted?"Chapter complete":"Completed",facts.summary);
             }
-            if (outcome!=JobOutcome.Escaped)
-            {
-                Card(-310,-179,620,358);
-                Panel(-267,-139,78,8,Coral);
-                Text(-270,-128,540,106,outcome==JobOutcome.Busted ? "BUSTED" : "KILLED",90,Coral,Left,headline);
-                Text(-267,-24,545,40,"You lost everything you carried except your weapons.",20,Paper,Left,heavy);
-                Text(-267,10,545,40,"Your stash is safe.",20,Mint,Left,heavy);
-                if (ActionButton(new Rect(-267,68,328,66),"ENTER","Return to garage",Yellow,true)) LeaveResults(true);
-                else if (ActionButton(new Rect(73,68,194,66),"R","Play again",Slate)) LeaveResults(false);
-                return;
-            }
-            int loose=0,looseCash=0;
-            for (int i=0;i<bag.Count;i++) if (bag.IsCash(i)) { loose++; looseCash+=bag.ItemAt(i).Cash; }
-            GUI.DrawTexture(new Rect(-270,-331,540,662),receipt,ScaleMode.StretchToFill,true,0,
-                Tint(new Color32(255,247,225,255)),0,0);
-            Text(-211,-284,246,39,"ROB & REPEAT",29,Dark,Left,headline);
-            Text(29,-284,182,39,GameSession.JobName,15,Dark,Right,heavy);
-            for (int x=-211;x<208;x+=10)
-            {
-                Panel(x,-223,6,2,Slate);
-                Panel(x,5,6,2,Slate);
-            }
-            var grade = ResultGrade;
-            Color stamp = !grade.Passed ? new Color32(164,54,39,255) : Dark;
-            Panel(119,-208,92,90,stamp,7);
-            Text(119,-205,92,23,"G R A D E",13,Paper,TextAnchor.MiddleCenter,heavy);
-            Text(119,-188,92,69,grade.Letter,63,grade.Letter=="S" ? Yellow : Paper,TextAnchor.MiddleCenter,headline);
-            Text(-211,-212,323,55,grade.Passed ? "ROBBERY COMPLETE" : "ROBBERY FAILED",39,Dark,Left,headline);
-            bool jewels=store.Royale || bag.LootValue!=bag.Value;
-            string loot = Money(System.Math.Max(0,JobHaul))+" / "+Money(PotentialLoot);
-            Text(-211,-162,319,36,grade.Passed ? "Loot taken   "+loot+"   ·   "+grade.Percent+"%" : "Loot taken   "+loot,
-                19,Dark,Left,heavy);
-            Text(-211,-116,290,31,jewels?"Cash":"Loose cash × "+loose,19,Dark,Left);
-            Text(-211,-84,290,31,jewels?"Jewelry":"Cash in duffles",19,Dark,Left);
-            Text(75,-116,136,31,Money(jewels?bag.Value:looseCash),20,Dark,Right,heavy);
-            Text(75,-84,136,31,Money(jewels?bag.LootValue-bag.Value:bag.Value-looseCash),20,Dark,Right,heavy);
-            StopwatchIcon(-199,-28,.8f,Dark,new Color32(255,240,204,255));
-            Text(-176,-48,240,40,"Robbery time",20,Dark,Left);
-            Text(55,-55,156,54,RobberyTime,36,Dark,Right,headline);
-            Text(-211,13,116,88,"N E T",15,Slate,Left,heavy);
-            Text(-88,10,299,96,Money(JobHaul),JobHaul>=10000?60:77,Dark,Right,headline);
-            if (startingCash > 0)
-                Text(-211,103,422,42,"Backpack total " + Money(bag.LootValue) + "   /   Started with " + Money(startingCash),19,Slate);
-            if (ActionButton(new Rect(-220,188,440,59),"ENTER","Return to garage",Yellow,true)) LeaveResults(true);
-            if (ActionButton(new Rect(-103,255,206,52),"R","Play again",new Color32(255,241,206,255),true)) LeaveResults(false);
+            if(ActionButton(new Rect(-164,escaped?165:65,328,66),"ENTER","Return to garage",Yellow,true)) LeaveResults(true);
         }
     }
 }

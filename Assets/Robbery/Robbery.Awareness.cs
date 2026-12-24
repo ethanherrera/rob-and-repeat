@@ -110,6 +110,18 @@ namespace RobAndRepeat
             GUI.matrix=prior;
         }
 
+        void DrawCallMarker(Vector2 point,WitnessCall call)
+        {
+            int frame=Mathf.FloorToInt(call.RingProgress*63);
+            var previous=GUI.color;
+            GUI.color=Tint(new Color(1,.34f,.3f));
+            GUI.DrawTextureWithTexCoords(new Rect(point.x-31,point.y-31,62,62),
+                rings,new Rect(frame%8/8f,(7-frame/8)/8f,.125f,.125f));
+            GUI.color=previous;
+            GUI.DrawTexture(new Rect(point.x-19,point.y-19,38,38),callIcon,
+                ScaleMode.ScaleToFit,true,0,Tint(Paper),0,0);
+        }
+
         void DrawAwareness(float scale,Store.Witness witness,int index)
         {
             if (witness.Health.Incapacitated || witness.Gone || witness.Fleeing) return;
@@ -166,10 +178,14 @@ namespace RobAndRepeat
             }
             if (!overhead) DrawBearing(point+direction*49,direction,calling ? Coral : activity ? Mint : alert ? Orange : Paper);
 
-            int frame = calling ? Mathf.FloorToInt(witness.Call.RingProgress*63) :
-                activity ? 0 : alert ? 63 : Mathf.RoundToInt(Mathf.Clamp01(vision.Suspicion)*62);
+            if (calling)
+            {
+                GUI.color=previous;
+                DrawCallMarker(point,witness.BankGuard ? store.GuardCall : witness.Call);
+                return;
+            }
+            int frame = activity ? 0 : alert ? 63 : Mathf.RoundToInt(Mathf.Clamp01(vision.Suspicion)*62);
             float radius = activity ? 31 : alert ? 30 + 6*Mathf.Clamp01((vision.AlertRemaining-.82f)/.18f) : 29;
-            if (calling) GUI.color=Tint(new Color(1,.34f,.3f));
             GUI.DrawTextureWithTexCoords(new Rect(point.x-radius,point.y-radius,2*radius,2*radius),
                 rings,new Rect(frame%8/8f,(7-frame/8)/8f,.125f,.125f));
             if (activity)
@@ -185,8 +201,8 @@ namespace RobAndRepeat
                     Text(point.x-31,point.y-33,62,62,"$",45,Mint,TextAnchor.MiddleCenter,heavy);
                     return;
                 }
-                GUI.DrawTexture(new Rect(point.x-19,point.y-19,38,38),calling?callIcon:surrenderIcon,
-                    ScaleMode.ScaleToFit,true,0,Tint(calling?Paper:Mint),0,0);
+                GUI.DrawTexture(new Rect(point.x-19,point.y-19,38,38),surrenderIcon,
+                    ScaleMode.ScaleToFit,true,0,Tint(Mint),0,0);
                 return;
             }
             Text(point.x-radius,point.y-radius-2,2*radius,2*radius,alert?"!":"?",(int)(radius*1.38f),

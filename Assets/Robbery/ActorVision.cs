@@ -16,12 +16,8 @@ namespace RobAndRepeat
         public bool Confirmed { get; private set; }
         public float AlertRemaining { get; private set; }
 
+        static readonly RaycastHit[] sightHits=new RaycastHit[32];
         public static bool CanSee(Vector3 eyes, Vector3 forward, Vector3 target, Collider observer, Collider subject=null,float range=Range)
-        {
-            return CanSee(eyes,forward,target,observer,subject,range,null);
-        }
-
-        internal static bool CanSee(Vector3 eyes,Vector3 forward,Vector3 target,Collider observer,Collider subject,float range,MissionBend district)
         {
             Vector3 offset = target - eyes;
             float distance = offset.magnitude;
@@ -32,7 +28,17 @@ namespace RobAndRepeat
             // avoid treating the capsule as cover. The observer's body contains its eyes.
             return !Physics.Raycast(target, -offset / distance, out var hit, distance,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || hit.collider == observer || hit.collider == subject ||
-                district && district.ClearPane(hit) && district.ThroughGlass(target,-offset/distance,distance,observer);
+                GlassPane.Passes(hit,out _) && ThroughGlass(target,-offset/distance,distance,observer,subject);
+        }
+
+        static bool ThroughGlass(Vector3 origin,Vector3 direction,float distance,Collider observer,Collider subject)
+        {
+            int count=Physics.RaycastNonAlloc(origin,direction,sightHits,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            if (count==sightHits.Length) return false;
+            for (int i=0;i<count;i++)
+                if (sightHits[i].collider!=observer && sightHits[i].collider!=subject &&
+                    !GlassPane.Passes(sightHits[i],out _)) return false;
+            return true;
         }
 
         public bool Advance(bool visible, float dt, float noticeSeconds=NoticeSeconds, float alertSeconds=AlertSeconds)

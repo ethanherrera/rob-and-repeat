@@ -46,6 +46,11 @@ namespace RobAndRepeat
 
             void BeginFlight(bool evacuating=false)
             {
+                if (BankGuard)
+                {
+                    if (Restrained) Activity=WitnessActivity.None;
+                    return;
+                }
                 if (Fighting) EndFight();
                 if (handset) handset.gameObject.SetActive(false);
                 Activity=WitnessActivity.Fleeing;
@@ -85,11 +90,11 @@ namespace RobAndRepeat
                 }
                 var pos=Pivot.position;
                 if (LeaveAtDoor(shop)) return;
-                var goal=new Vector3(exitSide*.24f,0,-5.8f);
+                var goal=Bank ? MissionBend.BankEntrance+Vector3.forward*2 : new Vector3(exitSide*.24f,0,-5.8f);
                 refresh-=dt;
                 if (refresh<=0 || (next-pos).sqrMagnitude<.001f)
                 {
-                    next=shop.map.Next(pos,shop.DoorRoute(pos,goal));
+                    next=Waypoint(shop,pos,Bank?goal:shop.DoorRoute(pos,goal));
                     refresh=.15f;
                 }
                 var delta=next-pos;
@@ -101,7 +106,7 @@ namespace RobAndRepeat
                     return;
                 }
                 Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(-delta),620*dt);
-                var move=AvoidPlayer(pos,Vector3.ClampMagnitude(delta,shop.TravelDistance(peaceful ? Profile.walkSpeed : 2.7f,dt)),Floor(shop.transform.position));
+                var move=AvoidPlayer(pos,Vector3.ClampMagnitude(delta,shop.TravelDistance(peaceful ? Profile.walkSpeed : 2.7f,dt,Health)),Floor(shop.transform.position));
                 // Queue at the doorway. Yield to the person already ahead.
                 foreach (var other in shop.Witnesses)
                 {
@@ -124,7 +129,7 @@ namespace RobAndRepeat
 
             bool LeaveAtDoor(Store shop)
             {
-                if (shop.Inside(Pivot.position)) return false;
+                if (Bank ? Pivot.position.z<MissionBend.BankEntrance.z+.5f : shop.Inside(Pivot.position)) return false;
                 if (stolen)
                 {
                     Object.Destroy(stolen.gameObject);

@@ -77,6 +77,7 @@ namespace RobAndRepeat
 
         void OnDestroy()
         {
+            bankActivity.Release();
             if (lockTone) Destroy(lockTone);
         }
 
@@ -97,8 +98,9 @@ namespace RobAndRepeat
             var puzzle=activeLock;
             if (puzzle==null) return;
             float previousAngle=puzzle.Angle;
-            if (key.escapeKey.wasPressedThisFrame || office is not (Store.OfficeTarget.PickDoor or Store.OfficeTarget.PickSafe)
-                || store.Puzzle(office)!=puzzle)
+            bool bankSafe=bankFocus?.puzzle==puzzle;
+            if (key.escapeKey.wasPressedThisFrame || !bankSafe && (office is not (Store.OfficeTarget.PickDoor or Store.OfficeTarget.PickSafe)
+                || store.Puzzle(office)!=puzzle))
             {
                 EndLock();
                 return;
@@ -115,9 +117,6 @@ namespace RobAndRepeat
                 int picksBefore=bag.PickCount;
                 bool enteringDigit=puzzle.Kind==LockPuzzle.Game.Memory && puzzle.Ready && picksBefore>0;
                 var result=puzzle.Press(bag);
-                if (picksBefore>0)
-                    store.EmitSound(result is LockPuzzle.Result.Miss or LockPuzzle.Result.Empty ?
-                        Store.SoundEvent.BrokenPick : Store.SoundEvent.Pick,transform.position);
                 if (result==LockPuzzle.Result.Miss || (result==LockPuzzle.Result.Empty && picksBefore>0))
                     PlayBrokenPick();
                 if (enteringDigit) PlayDigit(result==LockPuzzle.Result.Unlocked);
@@ -137,14 +136,15 @@ namespace RobAndRepeat
                     EndLock();
                     if (won)
                     {
-                        facts?.Pick(store,office==Store.OfficeTarget.PickDoor);
+                        facts?.Pick(store,!bankSafe && office==Store.OfficeTarget.PickDoor);
                         if (!unlockSound)
                         {
                             unlockSound=SpatialSound.Attach(gameObject, Cue.LockpickSuccess);
                         }
                         if (lockSound) lockSound.Stop();
                         if (unlockSound.clip) unlockSound.Play();
-                        office=store.UpdateOffice(new Ray(transform.position,transform.forward),true,0,player);
+                        if(bankSafe) OpenBankSafe(bankFocus);
+                        else office=store.UpdateOffice(new Ray(transform.position,transform.forward),true,0,player,fromLockpick:true);
                         ShowToast(cylinderIcon,"UNLOCKED",bag.PickCount==1?"1 pick left":bag.PickCount+" picks left");
                     }
                     else
@@ -197,7 +197,7 @@ namespace RobAndRepeat
             Panel(-halfW,-halfH,halfW*2,halfH*2,new Color32(5,16,19,196));
             Panel(-halfW,-halfH,halfW*2,88,Dark);
             Text(44-halfW,-halfH,360,88,"ROB & REPEAT",37,Paper,Left,headline);
-            Text(halfW-340,-halfH,295,88,office==Store.OfficeTarget.PickSafe?"OFFICE SAFE":"STAFF DOOR",32,Paper,Right,headline);
+            Text(halfW-340,-halfH,295,88,bankFocus?.puzzle==puzzle?"BANK SAFE":office==Store.OfficeTarget.PickSafe?"OFFICE SAFE":"STAFF DOOR",32,Paper,Right,headline);
             DrawDial(puzzle);
             Card(30,-235,565,470);
             Panel(30,-235,565,6,Yellow,3);

@@ -18,9 +18,10 @@ namespace RobAndRepeat
         int version,source=-1,read,end;
         internal int Version { get; private set; }
 
-        internal CityRoutes(Transform root,Store[] shops)
+        internal CityRoutes(Transform root,Store[] shops,BoxCollider vault=null)
         {
             streets=root;
+            if(vault) doors.Add(vault);
             var ignore=new HashSet<BoxCollider>();
             foreach(var shop in shops) shop.CityColliders(ignore,doors);
             foreach(var box in root.GetComponentsInChildren<BoxCollider>())
@@ -47,19 +48,19 @@ namespace RobAndRepeat
             Version++;
         }
 
-        internal void Refresh()
+        internal void Refresh(bool force=false)
         {
-            bool changed=Version==0;
+            bool changed=force || Version==0;
             for(int i=0;i<doors.Count;i++)
             {
-                var angle=doors[i].transform.parent.localRotation;
+                var angle=doors[i].enabled ? doors[i].transform.parent.localRotation : default;
                 if (angles[i]==angle) continue;
                 angles[i]=angle;
                 changed=true;
             }
             if (!changed) return;
             walls.CopyTo(blocked,0);
-            foreach(var door in doors) Paint(door,blocked);
+            foreach(var door in doors) if(door.enabled) Paint(door,blocked);
             source=-1;
             Version++;
         }

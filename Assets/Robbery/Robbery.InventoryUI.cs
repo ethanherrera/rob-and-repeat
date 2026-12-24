@@ -109,7 +109,7 @@ namespace RobAndRepeat
             {
                 int count=bag.ItemAt(index).Quantity;
                 Panel(x+7,y+7,w-14,h-14,new Color32(210,214,187,255),5);
-                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),bag.ItemAt(index).IsMedicine ? MedicineArt(bag.ItemAt(index).IsShot) : bag.ItemAt(index).IsLockpick ? (count==1?pickIcon:picksIcon) : count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(new Rect(x+11,y+10,w-22,h-20),bag.ItemAt(index).Goods!=null ? bag.ItemAt(index).Goods.Icon : bag.ItemAt(index).IsCutters ? Barter.Art : bag.ItemAt(index).IsMedicine ? MedicineArt(bag.ItemAt(index).IsShot) : bag.ItemAt(index).IsLockpick ? (count==1?pickIcon:picksIcon) : count==1?tieIcon:bundleIcon,ScaleMode.ScaleToFit);
                 Panel(x+w-59,y+h-38,50,29,Chip,4);
                 Text(x+w-59,y+h-38,50,29,"×"+count,16,Paper,TextAnchor.MiddleCenter,heavy);
                 return;
@@ -324,7 +324,7 @@ namespace RobAndRepeat
             if (bag.Count==0)
             {
                 Text(118,-116,318,52,"BAG EMPTY",40,Paper,Left,headline);
-                Text(118,-58,318,65,garage ? "Press E at the chest to take items." : "Hold E near cash to collect it.",19,Muted,Left);
+                Text(118,-58,318,65,garage ? "Press E at the chest to take items." : "Press E near cash to collect it.",19,Muted,Left);
                 return;
             }
             bool duffle=bag.IsBag(index);
@@ -347,6 +347,20 @@ namespace RobAndRepeat
             {
                 Text(118,-109,318,56,item.WeaponInfo.FullLabel,32,Paper,Left,headline);
                 Text(118,-60,318,44,"Spare weapon",21,Mint,Left,heavy);
+                ItemActions(index);
+                return;
+            }
+            if (item.Goods!=null && !item.IsStackable)
+            {
+                Text(118,-109,318,56,item.ToolName.ToUpperInvariant(),30,Paper,Left,headline);
+                ItemActions(index);
+                return;
+            }
+            if (item.IsCutters)
+            {
+                Text(118,-109,318,56,"RESERVE CUTTERS",32,Paper,Left,headline);
+                Text(118,-60,318,44,"Bank security relay",21,Mint,Left,heavy);
+                Text(118,-12,318,44,"Used on your first cut",19,Muted,Left);
                 ItemActions(index);
                 return;
             }
@@ -387,6 +401,7 @@ namespace RobAndRepeat
             if (item.IsJewelry)
             {
                 var definition=Jewelry.Get(item.definitionId);
+                if (Barter.Use(item.definitionId) is string use) Text(118,-15,318,28,use,17,Mint,Left);
                 Text(277,-60,159,44,definition.rarity,18,definition.Color,Right,heavy);
             }
             if (duffle)

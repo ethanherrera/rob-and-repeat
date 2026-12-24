@@ -12,6 +12,7 @@ namespace RobAndRepeat
         {
             ResetBodyAction();
             if (activeLock!=null) EndLock();
+            if (bankView!=null) CloseBank();
             ResetTie();
             store.ReleasePile();
             elapsed=warning=0;

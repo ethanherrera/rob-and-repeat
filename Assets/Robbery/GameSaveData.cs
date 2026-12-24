@@ -44,7 +44,7 @@ namespace RobAndRepeat
             bool escaped=outcome==JobOutcome.Escaped;
             if (escaped)
                 for (int i=carried.Count-1;i>=0;i--)
-                    if (carried.ItemAt(i).IsAccess) carried.Discard(i);
+                    if (carried.ItemAt(i).IsAccess || carried.ItemAt(i).definitionId is "records" or "parcel") carried.Discard(i);
             inventory.pack=escaped ? carried : new Backpack();
             equippedMagazine=escaped ? magazine : null;
         }

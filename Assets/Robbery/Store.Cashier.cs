@@ -241,7 +241,7 @@ namespace RobAndRepeat
             if (!arrived)
             {
                 var before = mover.position;
-                mover.position += AvoidPlayer(before,Vector3.ClampMagnitude(delta,TravelDistance(1.44f,dt)),Floor(transform.position));
+                mover.position += AvoidPlayer(before,Vector3.ClampMagnitude(delta,TravelDistance(1.44f,dt,Health)),Floor(transform.position));
                 cashierSteps.Advance(mover, mover.position - before, .6f);
             }
             return arrived;

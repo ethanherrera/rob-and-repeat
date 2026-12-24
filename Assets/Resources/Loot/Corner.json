@@ -1,11 +1,15 @@
 {
   "register": {
     "count": 8,
-    "dollars": 400
+    "dollars": 400,
+    "minimum": 300,
+    "maximum": 500
   },
   "safe": {
     "count": 8,
-    "dollars": 800
+    "dollars": 800,
+    "minimum": 600,
+    "maximum": 1000
   },
   "cases": []
 }

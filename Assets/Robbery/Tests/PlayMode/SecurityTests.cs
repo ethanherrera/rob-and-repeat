@@ -118,28 +118,84 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
         }
 
+        [TestCase(6.1f,7.2f)]
+        [TestCase(6.07f,5.2f)]
+        [TestCase(-1.82f,5.2f)]
+        [TestCase(-.82f,5.2f)]
+        public void ExitRequiresNoKeyAndDoesNotSolveLock(float x,float z)
+        {
+            var inside=new Ray(new Vector3(x,1,z+.6f),Vector3.back);
+            var outside=new Ray(new Vector3(x,1,z-.6f),Vector3.forward);
+            Assert.AreEqual(Store.OfficeTarget.PickDoor,shop.UpdateOffice(outside,false,0,player));
+            var puzzle=shop.Puzzle(Store.OfficeTarget.PickDoor);
+            Assert.AreEqual(Store.OfficeTarget.OpenDoor,shop.UpdateOffice(inside,false,0,player));
+            Assert.AreEqual(Store.OfficeTarget.CloseDoor,shop.UpdateOffice(inside,true,0,player));
+            Assert.False(puzzle.Solved);
+            Assert.AreEqual(Store.OfficeTarget.OpenDoor,shop.UpdateOffice(inside,true,0,player));
+            Assert.AreEqual(Store.OfficeTarget.PickDoor,shop.UpdateOffice(outside,false,0,player));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void GuardRespondsBeforeRadioReportAndCanBeInterrupted(bool interrupt)
+        {
+            foreach (var witness in shop.Witnesses) witness.Health.Hit(StrikeKind.Bash,true,false);
+            shop.Security.Pivot.position=new Vector3(0,0,2);
+            shop.ThreatenSecurity();
+            Assert.True(shop.GuardHostile && shop.GuardCalling);
+            for (int i=0;i<40;i++) Step();
+            Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+            Assert.Greater(shop.GuardCall.RingProgress,.5f);
+            if (interrupt) shop.Security.Health.Hit(StrikeKind.Bash,true,false);
+            for (int i=0;i<26;i++) Step();
+            Assert.False(shop.GuardCalling);
+            Assert.AreEqual(interrupt ? Crime.None : Crime.Robbery,shop.Dispatch.Heat);
+        }
+
+        [Test]
+        public void GuardStopsInsideAndCannotTaseOrArrestOnStreet()
+        {
+            player.enabled=false;
+            player.transform.position=new Vector3(0,0,-6);
+            player.enabled=true;
+            var guard=shop.Security;
+            guard.Pivot.SetPositionAndRotation(new Vector3(0,0,-4),Quaternion.Euler(0,180,0));
+            shop.ThreatenSecurity();
+            for (int i=0;i<145;i++)
+            {
+                Step();
+                Assert.True(shop.Inside(guard.Pivot.position));
+                Assert.AreNotEqual(Store.SecuritySlot,shop.Taser.Owner);
+                Assert.Zero(shop.Arrest.Progress);
+            }
+            Assert.False(shop.GuardHostile);
+        }
+
         [Test]
         public void GuardUsesSharedTaserAndIsNotACopLoss()
         {
             var g=shop.Security;
-            g.Pivot.SetPositionAndRotation(new Vector3(0,0,-6),Quaternion.Euler(0,180,0));
+            g.Pivot.SetPositionAndRotation(new Vector3(1,0,6.15f),Quaternion.LookRotation(Vector3.right));
             player.enabled=false;
-            player.transform.position=new Vector3(0,0,-10);
+            player.transform.position=new Vector3(4,0,6.15f);
             player.enabled=true;
             Physics.SyncTransforms();
             bool charged=false;
             for(int i=0;i<45;i++)
             {
-                g.Pivot.position=new Vector3(0,0,-6);
+                g.Pivot.position=new Vector3(1,0,6.15f);
                 Step(WeaponType.Pistol);
                 charged|=shop.Taser.Owner==Store.SecuritySlot;
             }
-            Assert.IsTrue(charged);
+            Assert.IsTrue(charged,$"hostile={shop.GuardHostile} sight={g.SeesPlayer} player={shop.transform.position}");
             Assert.IsTrue(shop.GuardHostile);
             Physics.SyncTransforms();
             Assert.IsTrue(shop.Strike(new Ray(g.Body.bounds.center+Vector3.up*2,Vector3.down),StrikeKind.Bullet,out _));
             Assert.IsTrue(g.Health.Dead);
             Assert.AreNotEqual(Store.SecuritySlot,shop.Taser.Owner);
+            Assert.False(shop.GuardCalling);
+            Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+            shop.Dispatch.Report(Crime.Robbery);
             shop.Dispatch.OfficerDown();
             Assert.AreEqual(Crime.Killing,shop.Dispatch.Heat);
         }
@@ -147,6 +203,9 @@ namespace RobAndRepeat.Tests
         [Test]
         public void ThreatFailsAndGuardCanArrestBeforeCopsArrive()
         {
+            player.enabled=false;
+            player.transform.position=new Vector3(0,0,-3);
+            player.enabled=true;
             var guard=shop.Security;
             guard.Pivot.SetPositionAndRotation(player.transform.position+Vector3.forward*1.1f,Quaternion.Euler(0,180,0));
             Physics.SyncTransforms();
@@ -163,7 +222,7 @@ namespace RobAndRepeat.Tests
             Assert.Zero(shop.Arrest.Progress);
             for(int i=0;i<42;i++) Step();
             Assert.IsTrue(shop.Arrest.Busted);
-            Assert.AreEqual(Crime.Robbery,shop.Dispatch.Heat);
+            Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
             Assert.IsFalse(shop.Dispatch.OnScene);
         }
     }

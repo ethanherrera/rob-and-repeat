@@ -7,6 +7,19 @@ namespace RobAndRepeat.Tests
     public sealed class AudioTests
     {
         [Test]
+        public void GoodsUseTheirHandlingSoundAcrossInventorySurfaces()
+        {
+            foreach(var (kind,cue) in new[]{("energy",Cue.CanHandling),("cigarettes",Cue.PlasticWrap),
+                ("chocolate",Cue.PlasticWrap),("parcel",Cue.PlasticWrap),("alcohol",Cue.GlassBottle),
+                ("records",Cue.PaperDocument),("board",Cue.ElectronicPart),("module",Cue.ElectronicPart)})
+                foreach(var action in new[]{ItemAction.Collect,ItemAction.Move,ItemAction.Drop})
+                    Assert.AreEqual(cue,ItemSounds.Resolve(kind,action),kind);
+            Assert.That(Cue.PlasticWrap.Clip().length,Is.EqualTo(1).Within(.01f));
+            foreach(var cue in new[]{Cue.MissionComplete,Cue.TradeComplete,Cue.TradeDenied})
+                Assert.AreEqual(AudioRoute.Hud,cue.Route());
+        }
+
+        [Test]
         public void IncomingShotsPassOnTheCorrectSideAndRespectCover()
         {
             Assert.AreEqual(24f,Cue.PistolShot.Range());
@@ -139,6 +152,8 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(Cue.ItemPickup, ItemSounds.Resolve(ItemDefinition.Duffle, ItemAction.Move));
             Assert.AreEqual(Cue.DuffleFull, ItemSounds.Resolve(ItemDefinition.Duffle, ItemAction.Drop));
             Assert.AreEqual(Cue.MeleeContact, ItemSounds.Resolve(ItemDefinition.Lockpick, ItemAction.Drop));
+            Assert.AreEqual(Cue.MeleeContact, ItemSounds.Resolve(ItemDefinition.Cutters, ItemAction.Drop));
+            Assert.AreEqual(Cue.ItemPickup, ItemSounds.Resolve(ItemDefinition.Cutters, ItemAction.Collect));
             Assert.AreEqual(Cue.IbuprofenBottleOpen,ItemSounds.Resolve(ItemDefinition.Ibuprofen,ItemAction.Use));
             Assert.AreEqual(Cue.IbuprofenBottleDrop,ItemSounds.Resolve(ItemDefinition.Ibuprofen,ItemAction.Drop));
             Assert.AreEqual(Cue.AdrenalineInjection,ItemSounds.Resolve(ItemDefinition.Adrenaline,ItemAction.Use));

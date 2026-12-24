@@ -18,7 +18,7 @@ namespace RobAndRepeat
             foreach(var leaf in doors) moving.Add(leaf.Box);
         }
 
-        void CityReport(Crime crime,Vector3 point,bool alarm=false,bool fromCaller=false)
+        internal void CityReport(Crime crime,Vector3 point,bool alarm=false,bool fromCaller=false)
         {
 #if UNITY_EDITOR || DEBUG
             if(DebugSettings.Current is { } d && (d.NoHeat || d.Silent)) return;
@@ -40,12 +40,9 @@ namespace RobAndRepeat
             NoticeRemaining=Mathf.Max(0,NoticeRemaining-dt);
             // Leaving the site's coordinate frame must not cancel a call in progress.
             foreach(var w in Witnesses)
-                if (!w.Health.Incapacitated && w.Call.Pending && w.AdvanceCall(this,dt))
+                if (!w.BankGuard && !w.Health.Incapacitated && w.Call.Pending && w.AdvanceCall(this,dt))
                     CompleteReport(w);
-            if (guardReport!=Crime.None && (reportDelay-=dt)<=0)
-            {
-                FinishGuardReport();
-            }
+            AdvanceGuardReport(dt);
         }
 
         internal void EndCityIncident(Crime peak)
@@ -189,7 +186,7 @@ namespace RobAndRepeat
                 if (!shop.Lethal || !FacingTarget)
                     Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(direction),650*dt);
                 float speed=Withdrawing ? 2 : city.Responding ? 4.25f : Assignment is Duty.Search or Duty.Guard ? Profile.searchSpeed*.86f : Profile.Speed;
-                var delta=Vector3.ClampMagnitude(direction,shop.TravelDistance(speed,dt));
+                var delta=Vector3.ClampMagnitude(direction,shop.TravelDistance(speed,dt,Health));
                 foreach(var peer in shop.Responders)
                 {
                     if (peer==this || !peer.Ready) continue;

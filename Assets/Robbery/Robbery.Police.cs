@@ -60,8 +60,9 @@ namespace RobAndRepeat
         {
             if (!officer.Ready || officer.Withdrawing) return;
             var vision=officer.Vision;
-            if (!OfficerMarker(vision,officer.Profile.noticeSeconds)) return;
-            var display=markerModes[(int)MarkerType.Awareness];
+            bool calling=index==Store.SecuritySlot && store.GuardCalling;
+            if (!calling && !OfficerMarker(vision,officer.Profile.noticeSeconds)) return;
+            var display=markerModes[(int)(calling ? MarkerType.Calling : MarkerType.Awareness)];
             if (display==MarkerMode.Off) return;
             var eyes=officer.Head.position+Vector3.up*.18f;
             var pixel=view.WorldToScreenPoint(eyes);
@@ -88,7 +89,12 @@ namespace RobAndRepeat
                 point.y=Mathf.Max(crown-40,MarkerCeiling(point.x,halfW,halfH));
             }
             if (!PlaceMarker(index,officer,visible,ref point,halfH)) return;
-            if (!visible) DrawBearing(point+bearing*49,bearing,color);
+            if (!visible) DrawBearing(point+bearing*49,bearing,calling ? Coral : color);
+            if (calling)
+            {
+                DrawCallMarker(point,store.GuardCall);
+                return;
+            }
             var matrix=GUI.matrix;
             GUI.matrix=matrix*Matrix4x4.Translate(point);
             Panel(-30,-30,60,60,vision.Confirmed ? color : Slate,30);

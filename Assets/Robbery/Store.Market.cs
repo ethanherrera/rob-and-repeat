@@ -20,8 +20,20 @@ namespace RobAndRepeat
 
         readonly System.Collections.Generic.List<Rect> restrictedRooms=new();
 
+        internal bool InMarketOffice(Vector3 position)
+        {
+            if(!Market || Royale || officeRoom==null)return false;
+            var local=root.InverseTransformPoint(position)-officeOrigin;
+            return Mathf.Abs(local.x)<officeRoom.width/2 && local.z>officeRoom.front && local.z<officeRoom.front+officeRoom.depth;
+        }
+
         internal bool Restricted(Vector3 position)
         {
+            if(AtBank)
+            {
+                var delta=position-MissionBend.BankEntrance;
+                if(Mathf.Abs(delta.x)<11 && delta.z< -8.9f && delta.z> -27.7f) return true;
+            }
             var point=new Vector2(position.x,position.z);
             foreach(var room in restrictedRooms)
                 if (room.Contains(point)) return true;
@@ -45,8 +57,8 @@ namespace RobAndRepeat
                     box.width,box.height,box.depth);
                 collider.transform.SetParent(instance,true);
                 ConfigureCover(collider,box.cover);
-                if (CityShop && IsFrontWindow(room,box))
-                    city.AddPane(collider);
+                if (IsFrontWindow(room,box) || room==sales && !Market && box.label=="Wall" && box.x>4.8f)
+                    windowWalls.Add(collider);
                 if (box.browse) browseSurfaces.Add(collider);
             }
             return instance;

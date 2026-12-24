@@ -92,7 +92,7 @@ namespace RobAndRepeat
                 {
                     point.y=0;
                     float length=Vector3.Distance(point,from);
-                    if (length<.55f || length>3.65f || !shop.map.Clear(from,point) || Occupied(shop,point)) return;
+                    if (length<.55f || length>3.65f || !Walkable(shop,from,point) || Occupied(shop,point)) return;
                     var away=point-danger;
                     float gain=away.magnitude-(from-danger).magnitude;
                     if (Mind.Remembers && (gain<-.4f || away.sqrMagnitude<1.6f)) return;
@@ -149,9 +149,9 @@ namespace RobAndRepeat
                 {
                     var pos=Pivot.position;
                     var delta=refuge-pos;
-                    var move=Vector3.ClampMagnitude(delta,shop.TravelDistance(.72f,dt));
+                    var move=Vector3.ClampMagnitude(delta,shop.TravelDistance(.72f,dt,Health));
                     move=AvoidPlayer(pos,move,Floor(shop.transform.position));
-                    if (pressure>.8f || delta.sqrMagnitude<.02f || !shop.map.Clear(pos,pos+move) ||
+                    if (pressure>.8f || delta.sqrMagnitude<.02f || !Walkable(shop,pos,pos+move) ||
                         Occupied(shop,pos+move) || move.sqrMagnitude<.0000001f)
                     {
                         shuffling=false;
@@ -224,8 +224,8 @@ namespace RobAndRepeat
                         Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,turn,480*dt);
                         if (Quaternion.Angle(Pivot.rotation,turn)>22) return;
                         float speed=Profile.walkSpeed*(Mind.Type==Persona.Runner ? 1.16f : Mind.Type==Persona.Composed ? .88f : 1);
-                        var move=AvoidPlayer(from,Vector3.ClampMagnitude(delta,shop.TravelDistance(speed,dt)),Floor(shop.transform.position));
-                        if (!shop.map.Clear(from,from+move)) move=Vector3.zero;
+                        var move=AvoidPlayer(from,Vector3.ClampMagnitude(delta,shop.TravelDistance(speed,dt,Health)),Floor(shop.transform.position));
+                        if (!Walkable(shop,from,from+move)) move=Vector3.zero;
                         foreach(var other in shop.Witnesses)
                         {
                             if (other==this || other.Gone || other.Health.Incapacitated) continue;

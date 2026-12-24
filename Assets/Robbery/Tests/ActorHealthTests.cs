@@ -5,6 +5,69 @@ namespace RobAndRepeat.Tests
 {
     public sealed class ActorHealthTests
     {
+        [TestCase(HitZone.LeftArm)]
+        [TestCase(HitZone.RightArm)]
+        public void RearArmStabDisablesWeaponsWithoutInstantKill(object value)
+        {
+            var zone=(HitZone)value;
+            var actor=new ActorHealth();
+            Assert.False(actor.Apply(StrikeKind.Stab,true,zone));
+            Assert.AreEqual(3,actor.Remaining);
+            Assert.True(actor.Disarmed);
+            Assert.AreEqual(1f,actor.Mobility);
+            Assert.True(actor.Apply(StrikeKind.Bullet,false,zone));
+            Assert.False(actor.Incapacitated);
+            Assert.False(actor.Apply(StrikeKind.Bullet,false,zone));
+            Assert.True(actor.Dead);
+            actor.Restore();
+            Assert.False(actor.Disarmed);
+        }
+
+        [TestCase(HitZone.Head)]
+        [TestCase(HitZone.LeftLeg)]
+        [TestCase(HitZone.RightArm)]
+        public void LimbNeedsItsOwnThresholdEvenOnLethalSlash(object value)
+        {
+            var zone=(HitZone)value;
+            var actor=new ActorHealth();
+            Assert.False(actor.Apply(StrikeKind.Swing,true,zone));
+            Assert.True(actor.Apply(StrikeKind.Swing,true,zone));
+            Assert.True(actor.Dead);
+            Assert.False(actor.Apply(StrikeKind.Swing,true,zone));
+            actor.Restore();
+            actor.Apply(StrikeKind.Swing,true,HitZone.Torso);
+            Assert.AreEqual(zone==HitZone.Head,actor.Apply(StrikeKind.Swing,true,zone));
+        }
+
+        [Test]
+        public void PistolHeadshotAndKnifeFinisherSeparateButTorsoAndFreshLimbStayIntact()
+        {
+            var actor=new ActorHealth();
+            Assert.True(actor.Apply(StrikeKind.Bullet,false,HitZone.Head));
+            actor.Restore();
+            Assert.False(actor.Apply(StrikeKind.Stab,false,HitZone.Torso));
+            Assert.False(actor.Apply(StrikeKind.Stab,false,HitZone.LeftArm));
+            actor.Restore();
+            Assert.False(actor.Apply(StrikeKind.Stab,true,HitZone.Torso));
+            actor.Restore();
+            Assert.False(actor.Apply(StrikeKind.Bullet,false,HitZone.RightArm));
+            Assert.False(actor.Apply(StrikeKind.Bullet,false,HitZone.Torso));
+            Assert.False(actor.Apply(StrikeKind.Bullet,false,HitZone.LeftArm));
+            Assert.True(actor.Dead);
+        }
+
+        [Test]
+        public void LegSlowDoesNotStackOrDisableWeapons()
+        {
+            var actor=new ActorHealth();
+            actor.Apply(StrikeKind.Bullet,false,HitZone.LeftLeg);
+            actor.Apply(StrikeKind.Swing,false,HitZone.RightLeg);
+            Assert.AreEqual(.65f,actor.Mobility);
+            Assert.False(actor.Disarmed);
+            actor.Restore();
+            Assert.AreEqual(1f,actor.Mobility);
+        }
+
         [TestCase(StrikeKind.Swing, false, false, 3)]
         [TestCase(StrikeKind.Swing, true, false, 2)]
         [TestCase(StrikeKind.Stab, false, false, 2)]
@@ -26,23 +89,25 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(0, actor.Remaining);
         }
 
-        [TestCase(true,false)]
-        [TestCase(false,true)]
-        public void OnlyTheFinishingBulletDecidesKnockout(bool earlyLimb,bool finalLimb)
+        [TestCase(HitZone.LeftArm,false)]
+        [TestCase(HitZone.RightLeg,true)]
+        public void LocalDamageAccumulatesBeforeDeath(object value,bool down)
         {
+            var zone=(HitZone)value;
             var actor=new ActorHealth();
-            actor.Hit(StrikeKind.Bullet,false,false,earlyLimb);
-            actor.Hit(StrikeKind.Bullet,false,false,earlyLimb);
-            Assert.False(actor.Incapacitated);
-            actor.Hit(StrikeKind.Bullet,false,false,finalLimb);
-            Assert.True(actor.Incapacitated);
-            Assert.AreEqual(finalLimb,actor.KnockedOut);
-            Assert.AreEqual(!finalLimb,actor.Dead);
-            Assert.AreEqual(finalLimb ? Crime.Assault : Crime.Killing,actor.Injury);
-            actor.Hit(StrikeKind.Bullet,false,true);
-            Assert.AreEqual(finalLimb,actor.KnockedOut);
+            Assert.False(actor.Apply(StrikeKind.Swing,false,zone));
+            Assert.True(actor.Apply(StrikeKind.Bullet,false,zone));
+            Assert.AreEqual(4,actor.DamageAt(zone));
+            Assert.AreEqual(2,actor.Remaining);
+            Assert.AreEqual(down,actor.KnockedOut);
+            Assert.False(actor.Dead);
+            Assert.False(actor.Apply(StrikeKind.Bullet,false,HitZone.Torso));
+            Assert.True(actor.Dead);
+            Assert.False(actor.KnockedOut);
+            Assert.AreEqual(Crime.Killing,actor.Injury);
             actor.Restore();
-            Assert.False(actor.Incapacitated || actor.KnockedOut || actor.Dead);
+            Assert.AreEqual(0,actor.DamageAt(zone));
+            Assert.False(actor.Incapacitated);
         }
 
         [Test]

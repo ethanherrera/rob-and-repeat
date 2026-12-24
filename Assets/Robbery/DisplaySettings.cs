@@ -11,7 +11,9 @@ namespace RobAndRepeat
         const string Scale = "Display.RenderPercent", Samples = "Display.Samples", Sync = "Display.VSync";
         static readonly int[] Percentages = { 50, 67, 75, 85, 100 };
         static readonly int[] SampleCounts = { 1, 2, 4 };
-        internal static readonly string[] Names = { "Display mode", "3D resolution", "Anti-aliasing", "VSync" };
+        internal static readonly string[] Names = { "Display mode", "3D resolution", "Anti-aliasing", "VSync", "Gore" };
+        const string GoreKey="Display.Gore";
+        internal static int Gore { get; private set; }=2;
         static bool windowed, vsync;
         static int percent, samples;
         static bool Live => !Application.isEditor && !Application.isBatchMode;
@@ -35,6 +37,7 @@ namespace RobAndRepeat
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Initialize()
         {
+            Gore=Mathf.Clamp(PlayerPrefs.GetInt(GoreKey,2),0,2);
             windowed=PlayerPrefs.GetInt(Windowed,0)==1;
             percent=Select(Percentages,PlayerPrefs.GetInt(Scale,100),0,100);
             samples=Select(SampleCounts,PlayerPrefs.GetInt(Samples,2),0,2);
@@ -93,6 +96,7 @@ namespace RobAndRepeat
             0 => "Fullscreen uses your display’s native resolution.",
             1 => "Lower the 3D resolution to improve frame rate. UI stays sharp.",
             2 => "Smooth jagged edges. Higher settings use more GPU power.",
+            4 => "Controls blood and dismemberment on new hits.",
             _ => "Sync frames with your display to reduce screen tearing."
         };
 
@@ -101,6 +105,7 @@ namespace RobAndRepeat
             0 => windowed ? "Windowed" : "Fullscreen",
             1 => percent==100 ? "Native" : percent+"%",
             2 => samples==1 ? "Off" : samples+"× MSAA",
+            4 => Gore==0 ? "Off" : Gore==1 ? "Blood only" : "Full",
             _ => vsync ? "On" : "Off"
         };
 
@@ -123,6 +128,10 @@ namespace RobAndRepeat
                     samples=Select(SampleCounts,samples,step,2);
                     PlayerPrefs.SetInt(Samples,samples);
                     ApplyGraphics();
+                    break;
+                case 4:
+                    Gore=(Gore+step+3)%3;
+                    PlayerPrefs.SetInt(GoreKey,Gore);
                     break;
                 case 3:
                     vsync=!vsync;

@@ -172,8 +172,154 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(0,cop.Inventory.Grid.Count);
         }
 
+        [UnityTest]
+        public IEnumerator BladeArmHitStopsGuardAndDetachesOnLethalRepeat()
+        {
+            var guard=shop.Security;
+            guard.Pivot.position=new Vector3(4,8,0);
+            Physics.SyncTransforms();
+            Assert.True(shop.Taser.Begin(Store.SecuritySlot,player.transform.position));
+            var arm=guard.Limbs[2];
+            var point=arm.GetComponent<MeshRenderer>().bounds.center;
+            var ray=new Ray(point-guard.Pivot.forward*.4f,guard.Pivot.forward);
+            Assert.True(shop.Strike(ray,StrikeKind.Swing,out _));
+            Assert.True(guard.Health.Disarmed);
+            Assert.AreEqual(-1,shop.Taser.Owner);
+            Assert.False(guard.Weapon.gameObject.activeSelf);
+            guard.EquipPistol(false);
+            Assert.False(guard.Weapon.gameObject.activeSelf);
+            for (int i=0;i<2 && !guard.Health.Dead;i++)
+                Assert.True(shop.Strike(ray,StrikeKind.Swing,out _));
+            Assert.True(guard.Health.Dead);
+            var body=guard.Inventory.Body;
+            Assert.True(body);
+            Assert.True(body.Detached);
+            yield return null;
+            Assert.False(body.Detached.GetComponent<CharacterJoint>());
+            Assert.True(body.Detached.GetComponent<Collider>());
+        }
+
+        [UnityTest]
+        public IEnumerator BloodSettlesWithoutAdditionalDamage()
+        {
+            var w=shop.Witnesses[1];
+            w.Pivot.position=new Vector3(0,0,-3);
+            Physics.SyncTransforms();
+            var arm=w.Limbs[3];
+            var point=arm.GetComponent<MeshRenderer>().bounds.center;
+            Assert.True(shop.Strike(new Ray(point-arm.forward*.35f,arm.forward),StrikeKind.Bullet,out _));
+            Assert.True(w.Health.Disarmed);
+            Assert.AreEqual(4,w.Health.Remaining);
+            var fx=Object.FindAnyObjectByType<BloodEffects>();
+            Assert.True(fx);
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.AreEqual(4,w.Health.Remaining);
+            Assert.True(fx.transform.Find("Blood stains").GetComponent<MeshFilter>().sharedMesh.vertexCount>0);
+        }
+
         [Test]
-        public void FinishingLimbShotsUseTheVisibleRigAcrossRoles()
+        public void PistolHeadshotBurstsWithoutDroppingAnIntactHead()
+        {
+            var cop=shop.patrol[0];
+            cop.Spawn(new Vector3(8,8,0),true);
+            Physics.SyncTransforms();
+            var head=cop.Head.GetChild(0).GetComponent<MeshRenderer>();
+            Assert.True(shop.Strike(new Ray(head.bounds.center+Vector3.up,Vector3.down),StrikeKind.Bullet,out _));
+            Assert.True(cop.Health.Dead);
+            Assert.False(cop.Inventory.Body.Detached);
+            Assert.True(cop.Inventory.Body.BurstOrigin.HasValue);
+            var sections=cop.Inventory.Body.GetComponent<HeadSections>();
+            Assert.AreSame(sections.Retained,head.GetComponent<MeshFilter>().sharedMesh);
+            Assert.True(head.enabled);
+        }
+
+        [TestCase("CashierActor")]
+        [TestCase("CashierWoman")]
+        [TestCase("CustomerWomanA")]
+        [TestCase("CustomerWomanB")]
+        [TestCase("CustomerWomanC")]
+        [TestCase("RoyaleAssociateA")]
+        [TestCase("RoyaleAssociateB")]
+        [TestCase("RoyaleAssociateWomanA")]
+        [TestCase("RoyaleAssociateWomanB")]
+        [TestCase("PatrolOfficer")]
+        [TestCase("PatrolOfficerWoman")]
+        public void PistolSectionsPreserveAllHeadVariants(string model)
+        {
+            var actor=Object.Instantiate(Resources.Load<GameObject>(model));
+            try
+            {
+                int count=0;
+                foreach (var renderer in actor.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (renderer.name!="Head" && renderer.name!="HeadA" && renderer.name!="HeadB") continue;
+                    var owner=new GameObject("Section test");
+                    owner.transform.SetParent(actor.transform,false);
+                    var source=renderer.GetComponent<MeshFilter>().sharedMesh;
+                    var sections=owner.AddComponent<HeadSections>();
+                    sections.Break(renderer.transform,Vector3.forward,player,owner.transform);
+                    Assert.AreNotSame(source,sections.Retained);
+                    Assert.Greater(sections.Retained.vertexCount,0);
+                    Assert.AreEqual(2,owner.GetComponentsInChildren<Rigidbody>().Length);
+                    foreach (var part in owner.GetComponentsInChildren<Rigidbody>())
+                        Assert.Greater(part.GetComponent<MeshFilter>().sharedMesh.vertexCount,0);
+                    count++;
+                }
+                Assert.AreEqual(model.StartsWith("Patrol") ? 2 : 1,count);
+            }
+            finally { Object.Destroy(actor); }
+        }
+
+        [TestCase(StrikeKind.Swing)]
+        [TestCase(StrikeKind.Stab)]
+        public void KnifeKeepsHeadWhole(StrikeKind kind)
+        {
+            var cop=shop.patrol[0];
+            cop.Spawn(new Vector3(8,8,0),true);
+            Physics.SyncTransforms();
+            var head=cop.Head.GetChild(0).GetComponent<MeshRenderer>();
+            var source=head.GetComponent<MeshFilter>().sharedMesh;
+            var ray=new Ray(head.bounds.center+Vector3.up,Vector3.down);
+            for (int i=0;i<3 && !cop.Health.Dead;i++) Assert.True(shop.Strike(ray,kind,out _));
+            Assert.True(cop.Health.Dead);
+            Assert.True(cop.Inventory.Body.Detached);
+            Assert.False(cop.Inventory.Body.BurstOrigin.HasValue);
+            Assert.AreSame(source,head.GetComponent<MeshFilter>().sharedMesh);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void GoreOnlyChangesPresentation(int level)
+        {
+            int original=DisplaySettings.Gore;
+            try
+            {
+                DisplaySettings.Change(4,level-original);
+                var officer=shop.patrol[0];
+                officer.Spawn(new Vector3(8,8,0),true);
+                officer.EquipPistol(true);
+                officer.Gun.Advance(.05f,true);
+                Assert.True(officer.Gun.Tracking);
+                Physics.SyncTransforms();
+                var part=officer.Limbs[6];
+                var center=part.GetComponent<MeshRenderer>().bounds.center;
+                var ray=new Ray(center+officer.Pivot.forward*.4f,-officer.Pivot.forward);
+                Assert.True(shop.Strike(ray,StrikeKind.Swing,out _));
+                Assert.True(officer.Health.Disarmed);
+                Assert.False(officer.Gun.Tracking);
+                Assert.False(officer.Health.Incapacitated);
+                Assert.True(shop.Strike(ray,StrikeKind.Swing,out _));
+                Assert.False(officer.Health.Incapacitated);
+                Assert.AreEqual(level!=2,part.GetComponent<MeshRenderer>().enabled);
+                Assert.True(officer.Body.enabled);
+                Assert.AreEqual(level!=0,Object.FindAnyObjectByType<BloodEffects>()!=null);
+            }
+            finally { DisplaySettings.Change(4,original-DisplaySettings.Gore); }
+        }
+
+        [Test]
+        public void RepeatedLimbShotsSeparateBeforeDeathAcrossRoles()
         {
             var cop=shop.patrol[0];
             cop.Spawn(new Vector3(8,8,0),true);
@@ -189,18 +335,28 @@ namespace RobAndRepeat.Tests
             {
                 var center=limb.GetComponent<MeshRenderer>().bounds.center;
                 var ray=new Ray(center-limb.forward*.4f,limb.forward);
-                for (int i=0;i<3;i++)
-                    Assert.True(shop.Strike(ray,StrikeKind.Bullet,out _),limb.name);
-                Assert.True(health.KnockedOut && !health.Dead,limb.name);
-                Assert.False(movement.enabled);
-                Assert.IsTrue(inventory.Body);
-                Assert.AreSame(inventory,shop.FallenPockets(ray,2));
+                Assert.True(shop.Strike(ray,StrikeKind.Bullet,out _),limb.name);
+                Assert.True(limb.GetComponent<MeshRenderer>().enabled);
+                Assert.True(shop.Strike(ray,StrikeKind.Bullet,out _),limb.name);
+                Assert.AreEqual(2,health.Remaining);
+                bool leg=health.Mobility<1;
+                Assert.AreEqual(leg,health.KnockedOut);
+                Assert.AreEqual(!leg,movement.enabled);
+                if (leg) Assert.True(inventory.Body.Detached);
+                else Assert.False(limb.GetComponent<MeshRenderer>().enabled,limb.name);
             }
             Check(customer.Health,customer.Actor.transform.Find("ShinL"),customer.Body,customer.Inventory);
             Check(cashier.Health,cashier.Actor.transform.Find("Torso/SleeveR"),cashier.Body,cashier.Inventory);
             Check(guard.Health,guard.Limbs[1],guard.Body,guard.Inventory);
             Check(cop.Health,cop.Limbs[6],cop.Body,cop.Inventory);
-            Assert.False(guard.Ready || cop.Ready);
+            Assert.True(guard.Health.Mobility<1 && cop.Health.Disarmed);
+            var fallen=guard.Inventory.Body;
+            var chest=guard.Torso.GetComponent<MeshRenderer>().bounds.center;
+            Assert.True(shop.Strike(new Ray(chest+guard.Pivot.forward*.4f,-guard.Pivot.forward),
+                StrikeKind.Bullet,out _));
+            Assert.True(guard.Health.Dead);
+            Assert.AreSame(fallen,guard.Inventory.Body);
+            Assert.AreEqual(1,guard.Pivot.GetComponents<CashierRagdoll>().Length);
         }
 
         [Test]
@@ -478,6 +634,13 @@ namespace RobAndRepeat.Tests
             victim.Pivot.position+=guard.Eyes+guard.Head.forward*3-victim.Head.position;
             Physics.SyncTransforms();
             shop.ObserveWeapon(WeaponType.Fists,game.transform.position,.02f);
+            Assert.True(shop.GuardCalling);
+            Assert.True(victim.Evidence.Reportable);
+            Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+            shop.AdvanceRemote(2);
+            Assert.AreEqual(Crime.None,shop.Dispatch.Heat);
+            shop.AdvanceRemote(1.2f);
+            Assert.False(shop.GuardCalling);
             Assert.AreEqual(Crime.Robbery,shop.Dispatch.Heat);
             Assert.True(victim.Located);
             Assert.False(shop.GuardHostile || shop.Dispatch.Pursued);

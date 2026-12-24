@@ -54,7 +54,7 @@ namespace RobAndRepeat
                         {
                             if (!peer.Restrained || peer.Health.Incapacitated ||
                                 (peer.Pivot.position-pos).sqrMagnitude>3.24f ||
-                                !shop.map.Clear(pos,peer.Pivot.position) || !Sees(peer.Head.position,peer.Body)) continue;
+                                !Walkable(shop,pos,peer.Pivot.position) || !Sees(peer.Head.position,peer.Body)) continue;
                             helping=peer;
                             break;
                         }
@@ -68,7 +68,7 @@ namespace RobAndRepeat
                             var box=nearby[i];
                             if (!box.TryGetComponent<DroppedItem>(out var drop) || drop.enabled ||
                                 !(drop.Content.IsCash || drop.Content.IsJewelry) ||
-                                !shop.map.Clear(pos,Floor(drop.transform.position)) ||
+                                !Walkable(shop,pos,Floor(drop.transform.position)) ||
                                 Physics.Linecast(Head.position,drop.transform.position,out var hit) && hit.collider!=box && hit.collider!=Body) continue;
                             loose=drop;
                             scavenging=true;
@@ -89,9 +89,9 @@ namespace RobAndRepeat
                     Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(-delta),320*dt);
                 if (delta.sqrMagnitude>1)
                 {
-                    var step=Vector3.ClampMagnitude(delta,shop.TravelDistance(.95f,dt));
+                    var step=Vector3.ClampMagnitude(delta,shop.TravelDistance(.95f,dt,Health));
                     step=AvoidPlayer(pos,step,Floor(shop.transform.position));
-                    if (!shop.map.Clear(pos,pos+step) || step.sqrMagnitude<.000001f)
+                    if (!Walkable(shop,pos,pos+step) || step.sqrMagnitude<.000001f)
                     {
                         CancelHelp();
                         return false;

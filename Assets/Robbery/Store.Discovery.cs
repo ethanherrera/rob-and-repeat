@@ -40,6 +40,14 @@ namespace RobAndRepeat
         {
             for(int i=Bodies.Count-1;i>=0;i--)
                 if (!Bodies[i].Present) Bodies.RemoveAt(i);
+            // A second hit can turn a downed survivor into a fatality on the same rig.
+            if (item.Ragdoll)
+                for (int i=Bodies.Count-1;i>=0;i--)
+                    if (Bodies[i].Ragdoll==item.Ragdoll)
+                    {
+                        item.Incident=Bodies[i].Incident;
+                        Bodies.RemoveAt(i);
+                    }
             Bodies.Add(item);
             return item;
         }
@@ -128,7 +136,7 @@ namespace RobAndRepeat
             Vector3 lastBody;
             float lost,hesitation;
             bool runFromBody,walkingToBody;
-            internal bool Dialing => Call.Calling && hesitation<=0 && !Fleeing && !Health.Incapacitated;
+            internal bool Dialing => BankGuard ? home.guards.Caller==this && home.GuardCalling : Call.Calling && hesitation<=0 && !Fleeing && !Health.Incapacitated;
 
             internal void Recognize(Store shop,Evidence item,Vector3 point)
             {
@@ -256,9 +264,17 @@ namespace RobAndRepeat
                     cop.Examined.RemoveWhere(ExpiredEvidence);
                     cop.Examined.Add(item);
                     if (item.Severity==Crime.Robbery) item.Civilian.Located=true;
-                    if (cop==Security) { guardLead=Floor(item.Point); inspectLead=5; }
-                    else if (!Dispatch.Pursued) cop.Order(Duty.Investigate,Floor(item.Point));
-                    ReportBody(item,item.Point);
+                    if (cop==Security)
+                    {
+                        guardLead=InteriorLead(item.Point);
+                        inspectLead=5;
+                        if (item.Reportable) QueueGuardReport(item.Point,item.Severity,item);
+                    }
+                    else
+                    {
+                        if (!Dispatch.Pursued) cop.Order(Duty.Investigate,Floor(item.Point));
+                        ReportBody(item,item.Point);
+                    }
                     break;
                 }
             }

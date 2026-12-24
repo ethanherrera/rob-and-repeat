@@ -10,7 +10,14 @@ namespace RobAndRepeat
         internal struct Source
         {
             public string id;
-            public int count,dollars;
+            public int count,dollars,minimum,maximum;
+            internal void Roll(System.Random random)
+            {
+                if(maximum==0)return;
+                if(minimum<count || maximum<minimum || maximum>count*ItemInstance.CashLimit)
+                    throw new InvalidOperationException("Invalid cash roll");
+                dollars=random.Next(minimum/50,maximum/50+1)*50;
+            }
 
             internal int ValueAt(int index)
             {
@@ -33,6 +40,17 @@ namespace RobAndRepeat
         public Display[] cases;
         [NonSerialized] internal int jewelryTotal;
         internal int Total => register.dollars+safe.dollars+jewelryTotal;
+
+        internal (string,int) RingSlot(System.Random random)
+        {
+            (string,int) chosen=default;
+            int count=0;
+            foreach(var display in cases)
+                for(int i=0;i<display.slots.Length;i++)
+                    if(display.slots[i]=="Premium" && random.Next(++count)==0) chosen=(display.id,i);
+            if(count==0) throw new InvalidOperationException("Royale needs a premium display");
+            return chosen;
+        }
 
         internal Display Case(string id) => Array.Find(cases,c=>c.id==id)
             ?? throw new InvalidOperationException("Missing display "+id);

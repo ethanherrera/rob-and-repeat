@@ -13,6 +13,54 @@ namespace RobAndRepeat.Tests
         static T Read<T>(object owner, string name) => (T)owner.GetType().GetField(name, Fields).GetValue(owner);
 
         [UnityTest]
+        public IEnumerator FinalContractUsesTheSuccessTrackOnceEvenWithoutCash()
+        {
+            if(Application.productName!="RobAndRepeatRegression")Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Selected;
+            var old=GameSession.Current;
+            var random=Random.state;
+            try
+            {
+                var data=GameSaveData.NewCareer();
+                var progress=data.progress;
+                progress.Award(Objective.Till);
+                progress.Award(Objective.TwoStores);
+                foreach(var id in MissionCareer.Chapter)if(id!=Objective.Fingers)progress.Award(id);
+                GameSession.Reattach(data);
+                GameSession.Selected=GameSession.Job.MissionBend;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Object.FindAnyObjectByType<Robbery>();
+                foreach(var cue in new[]{Cue.SecurityBypass,Cue.TrackerPlacement,Cue.TrackerActivation})
+                {
+                    var source=SpatialSound.PlayAt(cue,game.transform.position);
+                    Assert.AreSame(cue.Clip(),source.clip);
+                    Assert.AreEqual(1,source.spatialBlend);
+                    Assert.False(source.loop);
+                }
+                Read<JobTravel>(game,"travel").Release();
+                var staffKey=ItemInstance.Create(ItemDefinition.StaffKey);
+                Assert.True(Read<Backpack>(game,"bag").Receive(staffKey));
+                RaidFacts.Active.lifted.Add(staffKey.uuid);
+                game.EndJob(JobOutcome.Escaped);
+                Assert.True(progress.ChapterComplete);
+                var music=Read<AudioSource>(game,"shopMusic");
+                Assert.AreSame(Cue.ExitWithCash.Clip(),music.clip);
+                Assert.False(music.loop);
+                game.EndJob(JobOutcome.Escaped);
+                Assert.AreEqual(1,progress.raids);
+                Assert.AreEqual(1,System.Array.FindAll(game.GetComponents<AudioSource>(),s=>s.clip==music.clip).Length);
+            }
+            finally
+            {
+                GameSession.Selected=previous;
+                GameSession.Reattach(old);
+                Random.state=random;
+                Time.timeScale=1;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MissionBendLoopsItsOwnMusicUntilGarageReturn()
         {
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");

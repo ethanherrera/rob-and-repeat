@@ -65,6 +65,23 @@ namespace RobAndRepeat.Tests
             Assert.True(w.BeginRestraint());
         }
 
+        [Test] public void WoundedArmCancelsAimedCivilianShot()
+        {
+            var w=Encounter(WeaponType.Pistol,4);
+            w.Identify();
+            for(int i=0;i<100 && w.Resistance.Phase!=ResistancePhase.Aim;i++)
+                w.Fight(shop,.05f,WeaponType.Fists);
+            Assert.AreEqual(ResistancePhase.Aim,w.Resistance.Phase);
+            var arm=w.Limbs[3];
+            var point=arm.GetComponent<MeshRenderer>().bounds.center;
+            Assert.True(shop.Strike(new Ray(point-arm.forward*.35f,arm.forward),StrikeKind.Bullet,out _));
+            Assert.True(w.Health.Disarmed);
+            for(int i=0;i<120;i++) w.Fight(shop,.05f,WeaponType.Fists);
+            Assert.False(w.Fighting);
+            Assert.AreEqual(4,w.Resistance.Rounds);
+            Assert.AreEqual(4,w.Health.Remaining);
+        }
+
         [Test] public void PistolChecksCoverAndConsumesOnlyRealRounds()
         {
             var w=Encounter(WeaponType.Pistol,4);

@@ -156,13 +156,65 @@ namespace RobAndRepeat.Tests
             Physics.SyncTransforms();
         }
 
+        [Test]
+        public void LocalSecurityHandsOffOneCallWithoutSharingSightWithPolice()
+        {
+            Move(MissionBend.BankEntrance+Vector3.back*4);
+            var team=System.Array.FindAll(city.Active.Witnesses,w=>w.BankGuard);
+            foreach (var w in city.Active.Witnesses)
+                if (!w.BankGuard) w.Health.Hit(StrikeKind.Bash,true,false);
+            team[0].Alarm(Crime.Assault);
+            team[1].Alarm(Crime.Assault);
+            Step(15);
+            Assert.True(team[0].Dialing);
+            Assert.False(team[1].Dialing);
+            Assert.AreEqual(Crime.None,city.Dispatch.Heat);
+            float progress=city.Active.GuardCall.RingProgress;
+            team[0].Health.Hit(StrikeKind.Bash,true,false);
+            Step(1);
+            Assert.True(team[1].Dialing);
+            Assert.Less(city.Active.GuardCall.RingProgress,progress);
+            Step(62);
+            Assert.AreEqual(Crime.Assault,city.Dispatch.Heat);
+            var incident=city.Lead;
+            Move(MissionBend.BankEntrance+Vector3.back*8);
+            Step(4);
+            Assert.AreEqual(incident,city.Lead);
+        }
+
+        [Test]
+        public void BankIncidentAndUnfinishedWiringSurviveOtherShopVisits()
+        {
+            Move(MissionBend.BankEntrance+Vector3.back*4);
+            var roster=city.Active.Witnesses;
+            var relay=city.Stations.Find(s=>s.kind==MissionBend.Fixture.Relay);
+            var v=city.Vault;
+            v.Tools=true;
+            for(int i=0;i<4 && !city.CutLead();i++) v.Move(1);
+            city.TripBank(relay);
+            Assert.AreEqual(Crime.Robbery,city.Dispatch.Heat);
+            Assert.AreEqual(Vector3.Scale(city.CityPoint(relay.Origin),new Vector3(1,0,1)),city.Lead);
+            Assert.AreEqual(MissionBend.BankSite,city.Perimeter);
+            Assert.True(city.AtReportedShop(MissionBend.BankEntrance+Vector3.back*26));
+            for(int i=0;i<MissionBend.Capacity;i++) Assert.True(city.Routes.Open(city.Post(i)));
+            Step(85);
+            Assert.GreaterOrEqual(Count(),2);
+            Move(city.Address(shops[1]));
+            Assert.False(city.Active.AtBank);
+            Move(MissionBend.BankEntrance+Vector3.back*4);
+            Assert.AreSame(roster,city.Active.Witnesses);
+            Assert.AreEqual(1,city.Vault.Cuts);
+            Assert.True(city.Vault.Tools);
+            Step(10);
+        }
+
         void Alarm(Store shop)=>typeof(Store).GetMethod("SoundAlarm",Private).Invoke(shop,new object[]{Vector3.zero});
         int Count()=>System.Array.FindAll(city.Roster,c=>c.Ready && !c.Withdrawing).Length;
 
         [Test]
         public void ShopsShareOfficersAndRedirectEvenWithoutEscalation()
         {
-            Assert.AreEqual(shops[0].PotentialLoot+shops[1].PotentialLoot+shops[2].PotentialLoot,city.PotentialLoot);
+            Assert.AreEqual(shops[0].PotentialLoot+shops[1].PotentialLoot+shops[2].PotentialLoot+city.BankValue,city.PotentialLoot);
             Move(MissionBend.Garden);
             Alarm(shops[0]);
             Step(85);
@@ -388,7 +440,7 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void StreetReportDoesNotInventAStoreAndAttackingEndsTheWarning()
+        public void StreetReportDoesNotInventAStore()
         {
             city.Report(city.Spawn,true);
             Assert.AreEqual(-1,city.Perimeter);
@@ -396,9 +448,7 @@ namespace RobAndRepeat.Tests
             var centre=city.Address(shops[0]);
             city.Report(centre,false);
             city.Dispatch.Report(Crime.Killing,true);
-            Assert.False(city.FireAllowed);
-            city.OfficerAttacked(city.WorldPoint(centre));
-            Assert.True(city.FireAllowed);
+            Assert.AreEqual(0,city.Perimeter);
         }
 
         [TestCase(0)]
@@ -424,7 +474,30 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void WindowHasAWarningPeriodAndSolidBase()
+        public void ArmedOfficerShootsFromThePerimeterWithoutEntering()
+        {
+            var centre=city.Address(shops[0]);
+            Move(centre+new Vector3(-2,0,-4));
+            Alarm(shops[0]);
+            city.Dispatch.Report(Crime.Killing);
+            city.Dispatch.Advance(PoliceDispatch.ResponseSeconds);
+            var post=city.WorldPoint(centre+new Vector3(-2,0,-10));
+            city.Active.SpawnCity(0,post,player.transform.position);
+            var officer=city.Roster[0];
+            officer.Vision.Confirm(0);
+            var rounds=officer.Gun.Rounds;
+            for (int i=0;i<55 && officer.Gun.Rounds==rounds;i++)
+            {
+                officer.Pivot.SetPositionAndRotation(post,Quaternion.identity);
+                Step(1);
+            }
+            Assert.Less(officer.Gun.Rounds,rounds);
+            Assert.AreEqual(Store.Duty.Contain,officer.Assignment);
+            Assert.False(city.Active.Inside(officer.Pivot.position));
+        }
+
+        [Test]
+        public void WindowAllowsImmediateFireAboveSolidBase()
         {
             var centre=city.Address(shops[0]);
             Move(centre+new Vector3(-2,0,-4));
@@ -433,12 +506,29 @@ namespace RobAndRepeat.Tests
             var post=city.WorldPoint(centre+new Vector3(-2,0,-10));
             city.Active.SpawnCity(0,post,player.transform.position);
             var officer=city.Roster[0];
-            Assert.True(ActorVision.CanSee(post+Vector3.up*1.5f,Vector3.forward,player.transform.position+Vector3.up*1.5f,officer.Body,null,16,city));
-            Assert.False(ActorVision.CanSee(post+Vector3.up*.4f,Vector3.forward,player.transform.position+Vector3.up*.4f,officer.Body,null,16,city));
-            city.TickPerimeter(7.9f);
-            Assert.False(city.FireAllowed);
-            city.TickPerimeter(.2f);
-            Assert.True(city.FireAllowed);
+            Assert.True(ActorVision.CanSee(post+Vector3.up*1.5f,Vector3.forward,player.transform.position+Vector3.up*1.5f,officer.Body,null,16));
+            Assert.False(ActorVision.CanSee(post+Vector3.up*.4f,Vector3.forward,player.transform.position+Vector3.up*.4f,officer.Body,null,16));
+            var ray=new Ray(post+Vector3.up*1.5f,Vector3.forward);
+            Assert.True(Physics.Raycast(ray,out var wall,6f));
+            Assert.True(GlassPane.Passes(wall,out var pane));
+            Assert.True(pane.Surface.enabled);
+            city.Active.FirstSurface(ray,StrikeKind.Bullet,out _,out _,out var impact,officer);
+            Assert.AreNotSame(wall.collider,impact.collider);
+            Assert.True(pane.Surface.enabled,"Checking aim must leave the pane intact");
+            var barrier=new GameObject("Solid cover");
+            try
+            {
+                barrier.transform.position=ray.GetPoint(3);
+                barrier.AddComponent<BoxCollider>();
+                Physics.SyncTransforms();
+                city.Active.Strike(new Ray(ray.GetPoint(1),ray.direction),StrikeKind.Bullet,out _);
+                Assert.True(pane.Surface.enabled,"Solid cover stops the shot before the glass");
+            }
+            finally { Object.DestroyImmediate(barrier); }
+            city.Active.Strike(new Ray(ray.GetPoint(1),ray.direction),StrikeKind.Bullet,out _);
+            Assert.False(pane.Surface.enabled);
+            Assert.True(wall.collider.enabled);
+            Assert.AreEqual(0,city.Perimeter);
         }
 
         [Test]

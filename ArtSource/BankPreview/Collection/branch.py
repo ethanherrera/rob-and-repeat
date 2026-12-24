@@ -20,7 +20,7 @@ for c in load('RoyaleCast',list(positions)):
  o.location=x,y,.03;o.rotation_euler.z=a+(0 if 'guard' in c.name else pi)
 def install(c,x,y,z,u,v,a=0):
  delta=Matrix.Translation((x,y,z))@Matrix.Rotation(a,4,'Z')@Matrix.Translation((-u,-v,0))
- for o in c.objects:o.matrix_world=delta@o.matrix_world
+ for o in c.objects:o.matrix_basis=delta@o.matrix_basis
 rack,boxes,brochure,counter,reader=load('RoyaleFixtures',['01  Staff lockers','02  Safe deposit boxes','03  Brochure stand','06  Note counter','07  Staff reader'])
 install(rack,9.82,17.32,0,-1.89,0)
 install(boxes,-10.63,25.71,0,-.47,0,pi/2)

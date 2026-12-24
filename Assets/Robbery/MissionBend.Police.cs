@@ -24,9 +24,9 @@ namespace RobAndRepeat
         internal readonly PlayerStatus Status=new();
         internal readonly Store.Officer[] Roster=new Store.Officer[Capacity];
         internal CityRoutes Routes { get; private set; }
-        internal int PotentialLoot => shops[0].PotentialLoot+shops[1].PotentialLoot+shops[2].PotentialLoot;
+        internal int PotentialLoot => BankValue+shops[0].PotentialLoot+shops[1].PotentialLoot+shops[2].PotentialLoot;
         internal Vector3 Address(Store shop) => sites[System.Array.IndexOf(shops,shop)].localPosition;
-        internal void StopAlarms() { foreach(var shop in shops) shop.StopAlarm(); }
+        internal void StopAlarms() { if(bankAlarm) bankAlarm.Stop(); foreach(var shop in shops) shop.StopAlarm(); }
         internal void EndIncident(Crime peak)
         {
             foreach(var shop in shops) shop.EndCityIncident(peak);
@@ -157,7 +157,7 @@ namespace RobAndRepeat
 
         bool Street(Vector3 p)
         {
-            if ((p-Parking).sqrMagnitude<100 || (p-Garden).sqrMagnitude<100) return false;
+            if (InBank(p) || (p-Parking).sqrMagnitude<100 || (p-Garden).sqrMagnitude<100) return false;
             foreach(var site in sites)
             {
                 var local=Quaternion.Inverse(site.localRotation)*(p-site.localPosition);

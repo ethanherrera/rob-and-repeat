@@ -98,14 +98,17 @@ applies. Cop shots can frighten civilians without reporting the player again.
 
 These are local balance choices in metres. Walking, crouching, reloading and
 melee swings emit no AI hearing event. Sight, damage and breaking glass still
-apply independently. Sprint strides and landings carry 3 m. Picks
-carry 2 m, broken picks 4 m, doors and safes 2.5 m, registers
+apply independently. Sprint strides and landings carry 3 m. Ordinary door
+and safe movements carry 2.5 m, registers
 3.5 m, hard impacts 8 m and shattered glass 14 m. These use distance without
 wall attenuation. Civilian reactions to player gunfire remain shop-wide.
 A glance or search clue does not automatically add Heat.
 
 Civilians use the existing sight cone, occlusion and suspicion meter for
-active lockpicking and trespassing. Trespassing takes 1.6 times the normal
+active lockpicking, cutting bank wires, dialing the vault and trespassing.
+Minigame cues and the opening animation on lockpick completion play for the
+player. Witnesses can still see the opening, and security circuits can report
+independently. Trespassing takes 1.6 times the normal
 notice time. A room's placed footprint defines its restricted area. Every
 office and supply closet is private, plus Royale's entire back corridor and
 restroom. Market's hall and restroom remain public. Hearing glass break can
@@ -128,15 +131,35 @@ describes points of interest and detection tests. The separate senses in
 [Mafia III, sections 2–3](https://www.gameaipro.com/GameAIProOnlineEdition2021/GameAIProOnlineEdition2021_Chapter16_Open-world_Enemy_AI_in_Mafia_III.pdf)
 fit the existing hearing events and occlusion tests. No external code or new
 navigation package is needed. Local tuning gives three seconds to leave a
-restricted area, a 1.5 second radio delay on a witnessed offense and six
-seconds of searching after loss of sight. A direct shot still reports itself.
+restricted area and six seconds of searching after loss of sight. Security
+responds locally on detection. The old 1.5 second timer and immediate body
+report made the guard feel like police. Royale and bank security now use
+the fastest civilian call timing (0.35 seconds to reach and 2.75 to dial).
+A guard can retaliate while reporting. Incapacitation stops the call.
+A separate alarm, completed witness report or direct police observation
+can still raise Heat. Guard sight and guard-only arrest progress do not
+count as police contact.
 
 The guard shares movement, sight checks, taser ownership, arrest progress,
 hit reactions and audio with cops. A distinct roster slot keeps guard deaths
 out of squad loss counts. The guard always uses a taser. A guard and two
 associates can swing doors temporarily without solving locks. Following one
 through an open door is possible and exposes the player to trespass checks.
-Check the hinge and overlapping traffic before adding more guards.
+Room doors always allow exit from the interior without solving the entry lock.
+The team uses limited response slots, drawing on the squad scheduling and
+perception references above. A sighting stays local for six seconds. At most
+two guards investigate and two cover exits. Other guards keep their posts.
+A single radio call records the incident location. Another available guard
+restarts an interrupted call from zero. A later sighting changes the local
+search point without moving the original report. The same sight checks and
+weapon handling still apply to each actor.
+
+Standalone police arriving at an occupied site hold outside for 12 seconds
+once near the entrance. Officers already inside can respond. San Rosario
+retains its district perimeter. In both modes, pistol officers with a clear shot
+can fire during containment, including through breakable shop glass.
+These timings are local tuning. Review the exit lane, guard crowding and
+whether players can read an interrupted call before increasing staffing.
 
 For ordinary shopping, a single pair takes turns talking. This keeps the
 store readable and limits simultaneous route searches. Small mouth marks,

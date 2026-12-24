@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -39,6 +40,7 @@ namespace RobAndRepeat.Tests
                 yield return null;
                 var city=Object.FindAnyObjectByType<MissionBend>();
                 var player=city.GetComponentInParent<CharacterController>();
+                MeshRenderer brokenCorner=null;
                 foreach(var site in new[]{"corner","market","jewelry","corner"})
                 {
                     var point=city.DebugPoint(site,out float yaw);
@@ -48,29 +50,43 @@ namespace RobAndRepeat.Tests
                     city.Approach(player,ref yaw);
                     Physics.SyncTransforms();
                     var root=(Transform)typeof(Store).GetField("root",Private).GetValue(city.Active);
-                    int panes=0;
+                    var panes=new List<(MeshRenderer surface,Collider wall,Ray shot)>();
                     foreach(var renderer in root.GetComponentsInChildren<MeshRenderer>())
                     {
-                        if(renderer.name!="Storefront glass") continue;
-                        panes++;
+                        if(renderer.name!="Storefront glass" && !renderer.name.StartsWith("StreetPane")) continue;
                         Assert.True(renderer.sharedMaterial.shader.isSupported);
                         Assert.IsNull(renderer.GetComponent<Collider>());
-                        Assert.Greater(renderer.bounds.size.y,1.5f);
-                        var normal=renderer.transform.forward;
+                        Assert.Greater(renderer.bounds.size.y,.15f);
+                        var normal=renderer.name.StartsWith("StreetPane") ? Vector3.forward : renderer.transform.forward;
                         Assert.True(Physics.Raycast(renderer.bounds.center-normal*.4f,normal,out var hit,.8f));
                         Assert.That(hit.collider.name,Is.EqualTo("Window").Or.EqualTo("Wall"));
+                        Assert.True(GlassPane.Passes(hit,out var panel),renderer.name);
+                        Assert.AreSame(renderer,panel.Surface);
+                        panes.Add((renderer,hit.collider,new Ray(renderer.bounds.center-normal*.4f,normal)));
                         foreach(var direction in new[]{normal,-normal})
                         {
                             var origin=renderer.bounds.center-direction*.4f;
                             city.Active.FirstSurface(new Ray(origin,direction),StrikeKind.Bullet,out bool stopped,out _,out var impact);
-                            Assert.True(stopped,site);
-                            Assert.AreSame(hit.collider,impact.collider,site);
-                            Assert.False((bool)typeof(Store).GetMethod("ClearShot",Private).Invoke(city.Active,
+                            Assert.True(!stopped || impact.distance>.8f,site);
+                            Assert.AreNotSame(hit.collider,impact.collider,site);
+                            Assert.True((bool)typeof(Store).GetMethod("ClearShot",Private).Invoke(city.Active,
                                 new object[]{city.Roster[0],origin,origin+direction*.8f}),site);
                         }
                     }
-                    Assert.AreEqual(site=="corner"?3:site=="market"?2:0,panes,site);
+                    Assert.AreEqual(site=="corner" ? 20 : site=="market" ? 14 : 8,panes.Count,site);
                     Assert.False(Physics.Raycast(new Vector3(0,1.5f,-5.3f),Vector3.forward,1),site);
+                    if (site=="corner" && brokenCorner)
+                    {
+                        Assert.False(brokenCorner.enabled,"The pane stays broken on returning to the shop");
+                        continue;
+                    }
+
+                    var target=panes[0];
+                    Assert.Greater(panes.FindAll(p=>p.wall==target.wall).Count,1);
+                    city.Active.Strike(target.shot,StrikeKind.Bullet,out _);
+                    foreach (var pane in panes)
+                        Assert.AreEqual(pane.surface!=target.surface,pane.surface.enabled,site);
+                    if (site=="corner") brokenCorner=target.surface;
                 }
             }
             finally { GameSession.Selected=previous; }
@@ -124,7 +140,7 @@ namespace RobAndRepeat.Tests
                     Assert.True(shop.CityShop && shop.HasRegister && shop.Ready);
                     Assert.IsNotNull(shop.Cashier);
                     Assert.AreEqual(3,shop.Witnesses.Length);
-                    Assert.AreEqual(LootBudget.Load(GameSession.Job.Corner).Total,shop.PotentialLoot);
+                    Assert.That(shop.PotentialLoot,Is.InRange(900,1500));
                     Assert.IsNotNull(GameObject.Find("Back office camera"));
                     Assert.IsNotNull(GameObject.Find("Sales floor camera"));
                     var weapons=Object.FindAnyObjectByType<WeaponView>();
@@ -205,11 +221,14 @@ namespace RobAndRepeat.Tests
                         Assert.AreEqual("Backpack",Read("mode").ToString());
                         var pack=(Backpack)Read("bag");
                         int count=pack.Count;
+                        var droppedId=pack.ItemAt(0).uuid;
                         Invoke("DropItem",0);
                         Assert.AreEqual(count-1,pack.Count);
                         Press(Key.Tab);
                         Assert.AreEqual("Playing",Read("mode").ToString());
-                        var drop=Object.FindAnyObjectByType<DroppedItem>();
+                        var pickups=Object.FindObjectsByType<DroppedItem>();
+                        Assert.AreEqual(2,System.Array.FindAll(pickups,x=>x.ShelfStock).Length);
+                        var drop=System.Array.Find(pickups,x=>x.Content.uuid==droppedId);
                         Assert.IsNotNull(drop);
                         game.transform.LookAt(drop.transform);
                         game.Tick(.01f,true,false);
@@ -282,7 +301,12 @@ namespace RobAndRepeat.Tests
                         CheckEntrance();
                         Assert.True(market.Market && !market.Royale && market.HasRegister);
                         Assert.AreEqual(4,market.Witnesses.Length);
-                        Assert.AreEqual(2400,market.PotentialLoot);
+                        Assert.IsTrue(market.stock.Count>0);
+                        int units=0;
+                        foreach(var rack in market.stock.Values)
+                            for(int i=0;i<rack.Grid.Count;i++)units+=rack.Grid.ItemAt(i).Quantity;
+                        Assert.AreEqual(18,units,"One of 19 goods is on the checkout counter");
+                        Assert.That(market.PotentialLoot,Is.InRange(1800,2600));
                         Assert.AreSame(shop.Dispatch,market.Dispatch);
                         Assert.AreEqual(Crime.Robbery,market.Dispatch.Heat);
                         typeof(Store).GetMethod("TriggerAlarm",Private).Invoke(market,new object[]{Vector3.zero});
@@ -290,6 +314,7 @@ namespace RobAndRepeat.Tests
                         CheckEntrance();
                         Assert.True(royale.Royale && royale.HasRegister && royale.Security.Ready);
                         Assert.AreEqual(5,royale.Witnesses.Length);
+                        Assert.IsTrue(System.Linq.Enumerable.Any(royale.stock.Values,r=>r.Title=="DROP-OFF"));
                         var ray=new Ray(new Vector3(2.48f,1.9f,-2.6f),Vector3.down);
                         Assert.AreEqual(Store.OfficeTarget.Glass,royale.UpdateOffice(ray,false,0,player,dangerPressed:true));
                         Assert.AreEqual(Store.OfficeTarget.Jewelry,royale.UpdateOffice(ray,false,0,player));

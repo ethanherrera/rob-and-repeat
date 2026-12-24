@@ -10,9 +10,14 @@ namespace RobAndRepeat
         [SerializeField] List<RectInt> slots = new();
         [SerializeField] bool large;
         [System.NonSerialized] internal bool IsPocket;
+        [System.NonSerialized] internal RaidFacts Delivery;
+        internal bool Accepts(ItemInstance item)=>!IsPocket || (Delivery!=null && !Delivery.delivered &&
+            item.definitionId=="parcel" && Delivery.Original(item));
         internal static Backpack Pockets() => new() { IsPocket=true };
         public int Width => IsPocket ? 3 : large ? 8 : Columns;
-        public int Height => IsPocket ? 2 : large ? 6 : Rows;
+        [System.NonSerialized] internal int DisplaySlots;
+        [System.NonSerialized] internal System.Action<ItemInstance> Removed;
+        public int Height => DisplaySlots>0 ? (DisplaySlots+2)/3 : IsPocket ? 2 : large ? 6 : Rows;
         public int Used
         {
             get
@@ -410,7 +415,7 @@ namespace RobAndRepeat
         public bool Transfer(int index, Backpack target, Vector2Int cell, bool rotate)
         {
             if (index < 0 || index >= Count || target == null) return false;
-            if (target.IsPocket && target!=this) return false;
+            if (Delivery!=null || target.DisplaySlots>0 || target!=this && !target.Accepts(items[index])) return false;
             if (target == this) return Move(index, cell, rotate);
             if (MergeInto(target,index,cell)) return true;
             var area = slots[index];
@@ -420,6 +425,7 @@ namespace RobAndRepeat
 
             target.items.Add(items[index]);
             target.slots.Add(area);
+            if(target.Delivery!=null)target.Delivery.delivered=true;
             Discard(index);
             return true;
         }
@@ -427,7 +433,7 @@ namespace RobAndRepeat
         public bool QuickTransfer(int index, Backpack target)
         {
             if (target == null || target == this || index < 0 || index >= Count) return false;
-            if (target.IsPocket) return false;
+            if (Delivery!=null || !target.Accepts(items[index]))return false;
             if (IsPocket)
             {
                 if (!target.Receive(items[index])) return false;
@@ -485,6 +491,7 @@ namespace RobAndRepeat
 
         public void Discard(int index)
         {
+            Removed?.Invoke(items[index]);
             slots.RemoveAt(index);
             items.RemoveAt(index);
         }

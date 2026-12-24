@@ -54,7 +54,8 @@ namespace RobAndRepeat
                 angle*new Vector3(46.2f,0,7.8f),-.374f*Mathf.Rad2Deg);
             Physics.SyncTransforms();
             ResistanceDirector.Cast(shops[1],shops[2],new System.Random(System.Guid.NewGuid().GetHashCode()));
-            Routes=new CityRoutes(streets,shops);
+            Routes=new CityRoutes(streets,shops,barrier);
+            shops[0].BuildBankRoster();
             BuildPerimeters();
             return Active;
         }
@@ -64,9 +65,12 @@ namespace RobAndRepeat
         internal bool Approach(CharacterController body,ref float yaw)
         {
             var city=CityPoint(body.transform.position);
+            var local=city-BankEntrance;
+            bool bank=Mathf.Abs(local.x)<14 && local.z<5 && local.z> -31;
+            shops[0].EnterBank(bank);
             for (int i=0;i<sites.Length;i++)
             {
-                if (i==current || (city-sites[i].localPosition).sqrMagnitude>21*21) continue;
+                if (i==current || (bank ? i!=0 : (city-sites[i].localPosition).sqrMagnitude>21*21)) continue;
                 Active.StopDial();
                 Active.StopTaser();
                 var bearing=Heading(yaw);
@@ -110,6 +114,7 @@ namespace RobAndRepeat
             Spawn=Random.Range(0,2)==0 ? Parking : Garden;
             site.transform.Find(Spawn==Parking ? "Parking Exit" : "Garden Exit").gameObject.SetActive(false);
             paints=Store.ApplyPaints(site.transform);
+            BuildBank(site.transform);
             var layout=JsonUtility.FromJson<Layout>(Resources.Load<TextAsset>("MissionBendCollision").text);
             foreach (var part in layout.solids)
             {
@@ -141,6 +146,7 @@ namespace RobAndRepeat
 
         void OnDestroy()
         {
+            if (sealInk) Destroy(sealInk);
             if (radar) Destroy(radar);
             if (paints!=null) foreach (var paint in paints) Destroy(paint);
         }

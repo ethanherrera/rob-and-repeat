@@ -11,6 +11,15 @@ namespace RobAndRepeat
         public ArrestMeter(int slots=2) => progress=new float[slots];
         public float Progress { get; private set; }
         public bool Busted => Progress>=1;
+        internal bool PoliceContact
+        {
+            get
+            {
+                for(int i=0;i<progress.Length && i<Store.SecuritySlot;i++)
+                    if(progress[i]>0) return true;
+                return false;
+            }
+        }
 
         public void Interrupt(int slot)
         {

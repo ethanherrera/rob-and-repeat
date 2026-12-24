@@ -29,7 +29,7 @@ namespace RobAndRepeat
             playerLead=aboutPlayer;
         }
 
-        internal enum SoundEvent { Sprint, Landing, Pick, BrokenPick, Door, Safe, Register, Glass, Impact, Gunshot, CopGunshot }
+        internal enum SoundEvent { Sprint, Landing, Door, Safe, Register, Glass, Impact, Gunshot, CopGunshot }
 
         internal void HearCityShot(Vector3 point,float radius)
         {
@@ -56,8 +56,6 @@ namespace RobAndRepeat
                 SoundEvent.Gunshot or SoundEvent.CopGunshot => !CityShop && Inside(point) ? float.PositiveInfinity : 26f,
                 SoundEvent.Glass => 14,
                 SoundEvent.Impact => 8,
-                SoundEvent.BrokenPick => 4,
-                SoundEvent.Pick => 2,
                 SoundEvent.Register => 3.5f,
                 SoundEvent.Safe or SoundEvent.Door => 2.5f,
                 SoundEvent.Sprint or SoundEvent.Landing => 3,
@@ -76,7 +74,7 @@ namespace RobAndRepeat
                 city.BroadcastShot(point,radius);
                 foreach(var cop in patrol)
                 {
-                    if (!cop.Ready || !ActorVision.CanSee(cop.Eyes,cop.Head.forward,point,cop.Body,null,16,city)) continue;
+                    if (!cop.Ready || !ActorVision.CanSee(cop.Eyes,cop.Head.forward,point,cop.Body,null,16)) continue;
                     CityReport(Crime.Assault,city.CityPoint(point));
                     Dispatch.HearGunshot();
                     return;
@@ -155,7 +153,7 @@ namespace RobAndRepeat
             if (Dispatch.OnScene) leadTime=Mathf.Max(0,leadTime-dt);
             foreach(var w in Witnesses)
             {
-                if (w.Gone) continue;
+                if (w.Gone || w.BankGuard) continue;
                 if (w.Health.Incapacitated || w.Restrained) continue;
                 if (visible || reportCooldown>0 || !w.Call.Panicked || w.Actor.Recovering ||
                     (w.Activity!=WitnessActivity.None && !w.Fleeing) || !w.Sees(transform.position)) continue;
@@ -375,21 +373,27 @@ namespace RobAndRepeat
             {
                 var pos=Pivot.position;
                 if (Assignment==Duty.Hold) return 0;
-                var goal=this==shop.Security ? shop.StaffRoute(pos,Destination) : shop.DoorRoute(pos,Destination);
-                bool guarding=Assignment==Duty.Guard;
+                var goal=guardRole ? shop.StaffRoute(pos,shop.InteriorLead(Destination)) :
+                    Assignment==Duty.Contain ? Destination : shop.DoorRoute(pos,Destination);
+                bool guarding=Assignment is Duty.Guard or Duty.Contain;
                 bool searching=Assignment is Duty.Search or Duty.Investigate or Duty.Patrol;
                 // Once at a search point, stop steering toward it so the sight cone can sweep.
-                if (searching && goal==Destination && (pos-goal).sqrMagnitude<(this==shop.Security ? .2f : 1.1f))
+                if (searching && goal==Destination && (pos-goal).sqrMagnitude<(guardRole ? .2f : 1.1f))
                 {
                     Pivot.rotation*=Quaternion.Euler(0,side*125*dt,0);
                     return 0;
                 }
                 bool shooting=shop.Lethal && Gun.Tracking;
-                float stop=guarding || this==shop.Security && Assignment!=Duty.Chase ? .14f : this!=shop.Security && shop.Lethal && SeesPlayer && Assignment==Duty.Chase ? 4f : .86f;
+                float stop=guarding || guardRole && Assignment!=Duty.Chase ? .14f : !guardRole && shop.Lethal && SeesPlayer && Assignment==Duty.Chase ? 4f : .86f;
                 float run=Follow(shop,goal,other,dt,stop,searching ? Profile.searchSpeed : shooting ? Profile.Speed*.55f : Profile.Speed);
                 stalled=searching && run==0 ? stalled+dt : 0;
-                if (guarding && (pos-goal).sqrMagnitude<.4f)
-                    Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.Euler(0,-31,0),480*dt);
+                if (Assignment==Duty.Contain && pos.z>-9)
+                {
+                    var entrance=Vector3.back*4.8f;
+                    Pivot.rotation=Quaternion.LookRotation(entrance-pos);
+                }
+                else if (guarding && (pos-goal).sqrMagnitude<.4f)
+                    Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.Euler(0,guardRole ? 180 : -31,0),480*dt);
                 if (rescue!=null)
                 {
                     if (rescue.Health.Incapacitated || !rescue.Restrained || (pos-Destination).sqrMagnitude>1.15f ||

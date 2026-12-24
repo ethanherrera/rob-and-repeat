@@ -41,13 +41,27 @@ for room,x,y in [('Showroom',0,0),('Hall',2.79,10),('Office',6.1,12.1),('Restroo
  name='Royale'+room
  cols=[c for c in b.data.collections if c.name[:2] in ('01','02','03','04','05','07','08')] if room=='Showroom' else [b.data.collections[name]]
  parts=[]
+ glazing=[]
  for col in cols:
   for o in col.objects:
    if o.name.split('.')[0] in ['Till','Drawer','Door','KeyCylinder','Handle','Housing'] or (o.parent and o.parent.name=='SafeSmall'):continue
    key='Architecture'
+   # Split each source sheet at the four openings between the facade posts.
+   if col.name.startswith('04 Street front') and abs(o.dimensions.x-6.92)<.01 and abs(o.dimensions.z-1.88)<.01:
+    sign=-1 if o.location.x<0 else 1
+    side='Left' if sign<0 else 'Right'
+    for bay in range(4):
+     pane=o.copy()
+     b.context.scene.collection.objects.link(pane)
+     pane.location.x=sign*(1.09+(bay+.5)*1.72)
+     pane.scale.x*=(1.72-.23)/o.dimensions.x
+     glazing.append(pane)
+     parts.append((pane,f'StreetPane{side}{bay+1}'))
+    continue
    if o.parent and ' hinge' in o.parent.name:key=o.parent.name.replace(' hinge','Leaf').replace('.001','B')
    parts.append((o,key))
  bake('Rooms/'+name,parts,(x,y))
+ for pane in glazing:b.data.objects.remove(pane,do_unlink=True)
  path=dest/'Rooms'/(name+'.room.json');data=json.loads((src/'Showroom'/path.name).read_text())
  if room=='Showroom':
   data['routes']=[dict(stops=[dict(x=a,z=z,yaw=angle) for a,z,angle in route]) for route in [

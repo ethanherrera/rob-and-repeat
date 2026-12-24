@@ -1,0 +1,7 @@
+site,source,mean,p10,median,p90
+Corner,register,399.75,300,400,500
+Corner,safe,800.67,600,800,1000
+Market,register,800.2,600,800,1000
+Market,safe,1399.51,1200,1400,1600
+Royale,register,500,500,500,500
+Royale,safe,1500,1500,1500,1500

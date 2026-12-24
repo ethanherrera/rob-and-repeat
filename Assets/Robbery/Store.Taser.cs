@@ -86,8 +86,8 @@ namespace RobAndRepeat
             sparkSeconds=Mathf.Max(0,sparkSeconds-dt);
             foreach (var cop in Responders) cop.Recharge=Mathf.Max(0,cop.Recharge-dt);
             if (!suspect) suspect=GetComponentInParent<CharacterController>();
-            if (CityShop && city.Perimeter>=0) alerted=false;
-            if (!suspect || (!alerted && !GuardHostile) || !Status.Vulnerable)
+            if (HoldingEntrance || CityShop && city.Perimeter>=0) alerted=false;
+            if (!suspect || (!alerted && !GuardEngaging) || !Status.Vulnerable)
             {
                 if (Taser.Owner>=0) CancelAim();
                 return;
@@ -97,7 +97,7 @@ namespace RobAndRepeat
             bool InRange(Officer cop)
             {
                 float distance=Vector3.Distance(cop.Pivot.position,suspect.transform.position);
-                return cop.Ready && distance>ArrestMeter.Range && distance<=Tuning.range;
+                return cop.Ready && !cop.Health.Disarmed && distance>ArrestMeter.Range && distance<=Tuning.range;
             }
 
             if (Taser.Owner<0)
@@ -108,7 +108,7 @@ namespace RobAndRepeat
                 for (int i=0;i<Responders.Length;i++)
                 {
                     var candidate=Responders[i];
-                    if (candidate==Security ? !GuardHostile : Lethal || !alerted) continue;
+                    if (candidate==Security ? !GuardEngaging : Lethal || !alerted) continue;
                     if (CityShop && candidate!=Security && (candidate.Withdrawing || city.Pursuit.Rank(i)<0)) continue;
                     if (!InRange(candidate) || !candidate.Vision.Confirmed || !candidate.SeesPlayer || candidate.Recharge>0 ||
                         candidate.Vision.AlertRemaining>0 || !Trace(candidate,target,out _)) continue;
@@ -125,7 +125,7 @@ namespace RobAndRepeat
 
             var shooter=TaserActor(Taser.Owner);
             // Once raised, finish the shot even if another cop closes in. Never track through cover.
-            if (!shooter.Ready || shooter.Withdrawing || (shooter==Security ? !GuardHostile : !alerted || Lethal))
+            if (!shooter.Ready || shooter.Health.Disarmed || shooter.Withdrawing || (shooter==Security ? !GuardEngaging : !alerted || Lethal))
             {
                 CancelAim();
                 return;

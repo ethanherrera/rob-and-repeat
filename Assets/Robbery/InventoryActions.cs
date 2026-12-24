@@ -15,6 +15,11 @@ namespace RobAndRepeat
             if (action==ItemAction.Drop && Jewelry.Price(id)>0) return Cue.JewelryDrop;
             Cue? specific = (id, action) switch
             {
+                ("energy", ItemAction.Collect or ItemAction.Move or ItemAction.Drop) => Cue.CanHandling,
+                ("cigarettes" or "chocolate" or "parcel", ItemAction.Collect or ItemAction.Move or ItemAction.Drop) => Cue.PlasticWrap,
+                ("alcohol", ItemAction.Collect or ItemAction.Move or ItemAction.Drop) => Cue.GlassBottle,
+                ("board" or "module", ItemAction.Collect or ItemAction.Move or ItemAction.Drop) => Cue.ElectronicPart,
+                ("records" or "red_ledger", ItemAction.Collect or ItemAction.Move or ItemAction.Drop) => Cue.PaperDocument,
                 (ItemDefinition.StaffCard, ItemAction.Use) => Cue.KeycardAccess,
                 (ItemDefinition.StaffKey, ItemAction.Use) => Cue.LockpickSuccess,
                 (ItemDefinition.StaffKey, ItemAction.Collect or ItemAction.Drop) => Cue.StaffKeyPickup,

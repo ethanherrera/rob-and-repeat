@@ -31,10 +31,10 @@
     {
       "key": "Clean",
       "name": "Clean Hands",
-      "goal": "Escape with $1,000 in new loot and no kills.",
+      "goal": "Escape with $2,000 in new loot and no kills.",
       "reward": "Black Envelope trophy",
       "requires": "Till",
-      "threshold": 1000,
+      "threshold": 2000,
       "art": "black_envelope"
     },
     {
@@ -81,6 +81,132 @@
       "requires": "",
       "threshold": 3,
       "art": "RoyaleBrief"
+    },
+    {
+      "key": "Reserve",
+      "name": "Gold Standard",
+      "goal": "Escape with a gold bar from the Royale Bank vault.",
+      "reward": "Reserve bullion trophy",
+      "requires": "",
+      "threshold": 1,
+      "art": "GoldBar"
+    },
+    {
+      "key": "Shopping",
+      "name": "Shopping List",
+      "goal": "Hand in 3 energy drinks, 2 cigarettes and a lighter from your stash.",
+      "reward": "Standard duffle and $500",
+      "requires": "Till",
+      "threshold": 1,
+      "art": "Goods/energy"
+    },
+    {
+      "key": "Employees",
+      "name": "Employees Only",
+      "goal": "Enter the back office at 8/12 Market and escape.",
+      "reward": "Access to Window Shopping",
+      "requires": "Till",
+      "threshold": 1,
+      "art": "EightTwelve"
+    },
+    {
+      "key": "Inspect",
+      "name": "Window Shopping",
+      "goal": "Inspect the Royale glass alarm panel and escape.",
+      "reward": "Access to Off Grid",
+      "requires": "Employees",
+      "threshold": 1,
+      "art": "Goods/module"
+    },
+    {
+      "key": "Fingers",
+      "name": "Light Fingers",
+      "goal": "Pickpocket a staff key and escape with it without drawing Heat.",
+      "reward": "Light Fingers distinction",
+      "requires": "Till",
+      "threshold": 1,
+      "art": "StaffKey"
+    },
+    {
+      "key": "Grid",
+      "name": "Off Grid",
+      "goal": "Disable the Royale glass alarm and escape with new jewelry.",
+      "reward": "Off Grid distinction",
+      "requires": "Inspect",
+      "threshold": 1,
+      "art": "Goods/bypass"
+    },
+    {
+      "key": "Business",
+      "name": "A Little Business",
+      "goal": "Sell $2,500 of jewelry at the Fence.",
+      "reward": "Access to Blood Diamond",
+      "requires": "",
+      "threshold": 2500,
+      "art": "RoyaleBrief"
+    },
+    {
+      "key": "Delivery",
+      "name": "Special Delivery",
+      "goal": "Move the sealed parcel from 8/12 office storage to the Royale appraisal bench and escape.",
+      "reward": "Access to Case the Joint",
+      "requires": "Shopping",
+      "threshold": 1,
+      "art": "Goods/parcel"
+    },
+    {
+      "key": "Track",
+      "name": "Case the Joint",
+      "goal": "Place trackers on a teller drawer, relay and vault door at Royale Bank. Escape.",
+      "reward": "Access to Inside Information",
+      "requires": "Delivery",
+      "threshold": 3,
+      "art": "Goods/tracker"
+    },
+    {
+      "key": "Tools",
+      "name": "Tools of the Trade",
+      "goal": "Hand in 2 circuit boards and a security module from your stash.",
+      "reward": "3 trackers",
+      "requires": "Till",
+      "threshold": 1,
+      "art": "Goods/board"
+    },
+    {
+      "key": "Diamond",
+      "name": "Blood Diamond",
+      "goal": "Hand in a diamond ring from the stash. Choose your payment.",
+      "reward": "Reserve cutters or $135",
+      "requires": "Business",
+      "threshold": 1,
+      "art": "ReserveCutters"
+    },
+    {
+      "key": "Records",
+      "name": "Inside Information",
+      "goal": "Retrieve records at the bank daily seal and escape with them.",
+      "reward": "Inside Information distinction",
+      "requires": "Track",
+      "threshold": 1,
+      "art": "Goods/records"
+    },
+    {
+      "key": "Odds",
+      "name": "Against the Odds",
+      "goal": "Escape three times.",
+      "reward": "Against the Odds distinction",
+      "requires": "",
+      "threshold": 3,
+      "art": "EightTwelve"
+    },
+    {
+      "key": "Professional",
+      "name": "Professional",
+      "goal": "Escape with bank gold without drawing Heat.",
+      "reward": "Professional distinction",
+      "requires": "",
+      "threshold": 1,
+      "art": "GoldBar"
     }
   ]
 }

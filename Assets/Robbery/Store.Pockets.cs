@@ -8,7 +8,8 @@ namespace RobAndRepeat
         internal readonly Backpack Grid=Backpack.Pockets();
         internal readonly string Owner;
         internal CashierRagdoll Body;
-        internal Pockets(string owner) => Owner=owner;
+        internal readonly string Title;
+        internal Pockets(string owner,string title="POCKETS") { Owner=owner;Title=title; }
         internal void Give(string definition) => Grid.Receive(ItemInstance.Create(definition));
     }
 
@@ -106,8 +107,10 @@ namespace RobAndRepeat
             if (pocketTarget==null) return false;
             canThreaten=canCompliment=false;
             if (!interact || tieElapsed>0) return false;
+            if(stealing && facts!=null)
+                for(int i=0;i<pocketTarget.Grid.Count;i++) facts.lifted.Add(pocketTarget.Grid.ItemAt(i).uuid);
             store.NoticeTheft(ray.origin);
-            facts?.TagPockets(pocketTarget.Grid,store);
+            facts?.TagPockets(pocketTarget.Grid,store.AtBank ? district : store);
             stash.ShowPockets(bag,pocketTarget);
             SetMode(ScreenMode.Stash);
             return true;

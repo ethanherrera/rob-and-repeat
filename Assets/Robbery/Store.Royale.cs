@@ -96,6 +96,28 @@ namespace RobAndRepeat
             internal AudioSource Loop;
             int selected;
             internal Piece Current => Pieces.Count==0 ? null : Pieces[selected];
+            internal int Capacity;
+            Pockets display;
+            internal Pockets Open(Store site,RaidFacts facts)
+            {
+                if(display!=null)return display;
+                display=new Pockets("ROYALE","DISPLAY CASE");
+                display.Grid.DisplaySlots=Capacity;
+                for(int i=0;i<Pieces.Count;i++)
+                {
+                    var item=Pieces[i].item;
+                    display.Grid.Import(new RectInt(i%3,i/3,1,1),item);
+                    facts?.Register(item,site,RaidFacts.Source.Case);
+                }
+                display.Grid.Removed=item=>{
+                    int i=Pieces.FindIndex(p=>p.item==item);
+                    if(i<0)return;
+                    Pieces[i].model.gameObject.SetActive(false);
+                    Pieces.RemoveAt(i);
+                    selected=0;
+                };
+                return display;
+            }
             internal int Amount => Current?.item.Worth??0;
             internal string Next => Current?.item.definitionId;
             internal void Aim(Ray ray)
@@ -154,6 +176,7 @@ namespace RobAndRepeat
             AddLeaf(showroom,"STAFFLeaf",6.07f,5.2f,1.08f,LockPuzzle.Roll());
             JewelrySeed=System.Guid.NewGuid().GetHashCode();
             var random=new System.Random(JewelrySeed);
+            var guaranteed=Budget.RingSlot(random);
             var ids=new HashSet<string>();
             if (Budget.cases.Length!=sales.fixtures.Length) throw new System.InvalidOperationException("Missing case budget");
             foreach (var fixture in sales.fixtures)
@@ -174,6 +197,7 @@ namespace RobAndRepeat
                         // Cover the brass seams too. An intact case must have no usable sightline.
                         glass.size*=1.06f;
                         panes.Add(glass);
+                        GlassPane.Attach(this,glass,part.GetComponent<Renderer>(),true);
                     }
                     if (!part.name.StartsWith("Loot")) continue;
                     int index=part.name[4]-'0';
@@ -183,8 +207,9 @@ namespace RobAndRepeat
                 for (int i=0;i<slots.Length;i++)
                 {
                     if (!anchors[i]) throw new System.InvalidOperationException("Missing pad "+fixture.stackId);
-                    var definition=Jewelry.Pool(slots[i]).Roll(random);
+                    var definition=guaranteed==(fixture.stackId,i) ? Jewelry.Get(Barter.Ring) : Jewelry.Pool(slots[i]).Roll(random);
                     var piece=PlaceJewel(anchors[i],definition,fixture.asset=="Pedestal",i==4);
+                    tray.Capacity=slots.Length;
                     tray.Pieces.Add(piece);
                     Budget.jewelryTotal+=piece.item.Worth;
                 }
@@ -201,7 +226,7 @@ namespace RobAndRepeat
             }
         }
 
-        OfficeTarget ShowroomTarget(Collider hit,bool pressed,Backpack pack,Ray ray)
+        OfficeTarget ShowroomTarget(Collider hit,bool pressed,Backpack pack,Ray ray,bool fromLockpick)
         {
             if (trays.TryGetValue(hit,out var tray))
             {
@@ -213,14 +238,14 @@ namespace RobAndRepeat
             {
                 if (hit!=leaf.Box) continue;
                 StaffPassage=leaf.Puzzle!=null;
-                if (StaffPassage && !leaf.Puzzle.Solved && !(pressed && TryAccess(leaf.Puzzle,OfficeTarget.PickDoor,pack,hit.bounds.center)))
+                if (NeedsDoorKey(leaf.Box,leaf.Open,leaf.Puzzle,ray,pressed,pack))
                 {
                     focusedDoorLock=leaf.Puzzle;
                     return OfficeTarget.PickDoor;
                 }
                 if (pressed)
                 {
-                    EmitSound(SoundEvent.Door,hit.bounds.center);
+                    if (!fromLockpick) EmitSound(SoundEvent.Door,hit.bounds.center);
                     SetDoor(ref leaf.Open,!leaf.Open,leaf.Sound);
                     if (leaf.Open && leaf.Puzzle!=null) WitnessEvent(hit.bounds.center);
                 }
@@ -238,13 +263,20 @@ namespace RobAndRepeat
                 glassReported=true;
                 SoundAlarm(hit.point);
             }
-            var pane=hit.collider;
-            var bounds=pane.bounds;
-            var material=pane.GetComponent<Renderer>().sharedMaterial;
-            pane.gameObject.SetActive(false);
-            SpatialSound.PlayAt(Cue.ImpactGlass,hit.point);
-            EmitSound(SoundEvent.Glass,hit.point);
-            WitnessEvent(hit.point);
+            var surface=hit.collider.GetComponent<Renderer>();
+            surface.gameObject.SetActive(false);
+            ScatterGlass(surface,hit.point,direction);
+            return true;
+        }
+
+        void ScatterGlass(Renderer surface,Vector3 point,Vector3 direction)
+        {
+            var bounds=surface.bounds;
+            var material=surface.sharedMaterial;
+            surface.enabled=false;
+            SpatialSound.PlayAt(Cue.ImpactGlass,point);
+            EmitSound(SoundEvent.Glass,point);
+            WitnessEvent(point);
             if (!shard)
             {
                 shard=new Mesh { name="Glass fragment", vertices=new Vector3[] {
@@ -265,11 +297,11 @@ namespace RobAndRepeat
                 shape.convex=true;
                 var body=piece.AddComponent<Rigidbody>();
                 body.mass=.015f;
-                body.linearVelocity=direction+Random.insideUnitSphere*2;
+                body.linearVelocity=direction.normalized+Random.insideUnitSphere*2;
                 body.angularVelocity=Random.insideUnitSphere*7;
                 Destroy(piece,5);
             }
-            return true;
+
         }
     }
 }

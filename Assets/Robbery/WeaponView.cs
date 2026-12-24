@@ -133,7 +133,7 @@ namespace RobAndRepeat
                     gunWrist.localPosition = new(-.096f,-.07f,-.007f);
                     gunWrist.SetParent(gunGrip, true);
                     pistol.transform.SetLocalPositionAndRotation(GunOffset, GunInHand);
-                    if (part.TryGetComponent<Animator>(out var animator)) animator.enabled = false;
+                    WeaponLoadout.PrepareAnimatedWeapon(part);
                     pistol.SetActive(false);
                 }
                 foreach (var mesh in meshes)

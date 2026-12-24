@@ -93,6 +93,14 @@ namespace RobAndRepeat
                 first.Valid(seen,a.id) && second.Valid(seen,b.id);
         }
 
+        // Standalone players require an Animator on the root sampled by non-legacy clips.
+        internal static void PrepareAnimatedWeapon(GameObject model)
+        {
+            if (!model.TryGetComponent<Animator>(out var animator))
+                animator=model.AddComponent<Animator>();
+            animator.enabled=true;
+        }
+
         internal static void PrepareProp(Transform model)
         {
             if (model.TryGetComponent<Animator>(out var animator)) animator.enabled=false;

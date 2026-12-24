@@ -1,0 +1,27 @@
+{
+ "items":[
+ {"id":"energy","name":"Energy drink","price":15,"limit":3},
+ {"id":"cigarettes","name":"Cigarettes","price":20,"limit":5},
+ {"id":"lighter","name":"Lighter","price":15,"limit":3},
+ {"id":"batteries","name":"Batteries","price":25,"limit":5},
+ {"id":"chocolate","name":"Chocolate","price":10,"limit":3},
+ {"id":"alcohol","name":"Alcohol","price":35,"limit":2},
+ {"id":"board","name":"Circuit board","price":80,"limit":2},
+ {"id":"module","name":"Security module","price":150,"limit":1},
+ {"id":"tracker","name":"Tracker","price":0,"limit":3},
+ {"id":"bypass","name":"Bypass device","price":100,"limit":1},
+ {"id":"parcel","name":"Sealed parcel","price":0,"limit":1},
+ {"id":"records","name":"Bank records","price":0,"limit":1}
+ ],
+ "sources":[
+ {"site":"Corner","fixture":"Counter","count":3,"pool":["cigarettes","cigarettes","lighter","lighter","batteries"]},
+ {"site":"Corner","fixture":"Coolers","count":3,"pool":["energy","energy","energy","alcohol"]},
+ {"site":"Corner","fixture":"Shelves","count":3,"pool":["chocolate","chocolate","chocolate","batteries","batteries"]},
+ {"site":"Corner","fixture":"StockRack","count":1,"pool":["batteries","chocolate","chocolate","lighter","board"]},
+ {"site":"Market","fixture":"Counter","count":5,"pool":["cigarettes","cigarettes","cigarettes","lighter","batteries"]},
+ {"site":"Market","fixture":"Coolers","count":6,"pool":["energy","energy","energy","alcohol"]},
+ {"site":"Market","fixture":"Shelves","count":6,"pool":["chocolate","chocolate","batteries","batteries","batteries"]},
+ {"site":"Market","fixture":"StockRack","count":2,"pool":["board","board","batteries","batteries","chocolate"]},
+ {"site":"Royale","fixture":"Records","count":2,"pool":["module","board","batteries"]}
+ ]
+}

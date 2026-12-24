@@ -432,7 +432,7 @@ namespace RobAndRepeat.Tests
 
         // An intentional schema change requires a migration decision and updated round-trip examples.
         [TestCase(typeof(GameSaveData),"progress formatVersion careerId gameVersion savedUtc inventory garageDrops slot1 slot2 inserted spareIssued fenceRate tutorialEnabled lessons")]
-        [TestCase(typeof(MissionCareer),"raids escapes deaths arrests abandons kills heads safes locks bestHaul bestStores peak pickedUp extracted jewels sales spent completed displayed grants recent")]
+        [TestCase(typeof(MissionCareer),"raids escapes deaths arrests abandons kills heads safes locks bestHaul bestStores peak pickedUp extracted jewels sales jewelrySales spent completed displayed grants recent")]
         [TestCase(typeof(MissionCareer.Grant),"from item count claimed")]
         [TestCase(typeof(MissionCareer.Kill),"raid seconds location actor weapon head")]
         [TestCase(typeof(GarageInventory),"pack stash")]

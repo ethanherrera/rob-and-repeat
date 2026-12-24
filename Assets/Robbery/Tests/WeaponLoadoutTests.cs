@@ -7,6 +7,22 @@ namespace RobAndRepeat.Tests
     public sealed class WeaponLoadoutTests
     {
         [Test]
+        public void AnimatedPistolSuppliesThePlayerRuntimeSampler()
+        {
+            var model=UnityEngine.Object.Instantiate(Resources.Load<GameObject>(WeaponLoadout.PistolModel));
+            try
+            {
+                WeaponLoadout.PrepareProp(model.transform);
+                WeaponLoadout.PrepareAnimatedWeapon(model);
+                Assert.IsTrue(model.GetComponent<Animator>().isActiveAndEnabled);
+                foreach (var clip in Resources.LoadAll<AnimationClip>(WeaponLoadout.PistolModel))
+                    if (clip.name=="Fire" || clip.name=="ReloadPartial")
+                        clip.SampleAnimation(model,clip.length*.5f);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(model); }
+        }
+
+        [Test]
         public void DefaultArtAndBindingsResolve()
         {
             var gear=new WeaponLoadout(Resources.Load<TextAsset>("WeaponLoadout").text);

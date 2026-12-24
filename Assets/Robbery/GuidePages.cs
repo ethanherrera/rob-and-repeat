@@ -133,9 +133,9 @@ namespace RobAndRepeat
             new("Losing a job","Garage","Guide/Confirm","Stuck in a job? Pause and choose Abandon Robbery.",
                 ("Know what you risk","Getting caught, dying or abandoning costs your backpack contents and loaded magazine. Your weapons and stash stay safe."),
                 ("Starting over","If you have no cash duffle in either grid, Robme offers a free compact replacement. Make room in the stash first.")),
-            new("Bank preview","Job concept","Guide/BankClearing","Royale Bank isn’t playable yet. That wheel behind the office door is your last stop.",
-                ("Find the cutters","Check Supplies for wire cutters. In Security, match the symbol on the vault panel to the wire you need to cut."),
-                ("Read the seal","Find today’s seal in Records. Take it through Cash Counting to Clearing. Turn the vault rings to match the seal, then spin the wheel.")),
+            new("Royale Bank","San Rosario","Guide/BankClearing","Find the bank on the district map. Teller cash is behind the counter. Gold is in the reserve.",
+                ("Reserve cutters","Trade a Royale diamond ring at Robme. Pack the cutters. Get the relay order in Supplies. Your first cut uses the kit. Wrong cuts trip the alarm."),
+                ("Read the seal","Find today’s seal in Records. Memorize it and head to Clearing. Turn the vault rings to match the seal, then spin the wheel.")),
         };
     }
 }

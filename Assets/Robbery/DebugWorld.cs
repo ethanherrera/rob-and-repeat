@@ -47,6 +47,7 @@ namespace RobAndRepeat
         static System.Collections.Generic.IEnumerable<(string name,string id)> GrantCatalog()
         {
             foreach(var grant in Grants) yield return grant;
+            yield return ("cutters",ItemDefinition.Cutters);
             yield return ("adrenaline shot",ItemDefinition.Adrenaline);
             yield return ("pistol bullets",ItemDefinition.Bullet);
             yield return ("cash 50",ItemDefinition.Change);
@@ -207,7 +208,7 @@ namespace RobAndRepeat
             foreach(var shop in GetComponents<Store>())
             {
                 shop.StopDial();shop.StopTaser();shop.StopAlarm();
-                shop.guardReport=Crime.None;shop.alarmRemaining=0;shop.alarmTriggered=false;
+                shop.CancelGuardReport();shop.alarmRemaining=0;shop.alarmTriggered=false;
                 if(shop.Security!=null)
                 {
                     Arrest.Interrupt(SecuritySlot);

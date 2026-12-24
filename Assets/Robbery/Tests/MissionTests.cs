@@ -36,6 +36,59 @@ namespace RobAndRepeat.Tests
             facts.Register(item,shop,source);
             Assert.True(pack.Receive(item));
         }
+        [Test] public void BankUsesEveryOrderAndChecksAllRingsTogether()
+        {
+            var seen=new System.Collections.Generic.HashSet<string>();
+            for(int seed=0;seed<512;seed++)
+            {
+                var v=new BankVault(new System.Random(seed));
+                Assert.False(v.Cut());
+                v.Tools=true;
+                string order="";
+                for(int i=0;i<3;i++)
+                {
+                    order+=v.Terminal(i);
+                    for(int n=0;n<4 && !v.Cut();n++) v.Move(1);
+                    Assert.AreEqual(i+1,v.Cuts);
+                }
+                seen.Add(order);
+                // No inspection flag. Knowing the digits is sufficient.
+                v.Digits[0]=(v.Seal[0]-'0'+1)%10;
+                Assert.True(v.SetRing());
+                Assert.True(v.SetRing());
+                Assert.False(v.SetRing());
+                Assert.AreEqual(0,v.Ring);
+                foreach(char c in v.Seal)
+                {
+                    for(int j=0;j<c-'0';j++) v.Move(1);
+                    Assert.True(v.SetRing());
+                }
+                Assert.AreEqual(3,v.Ring);
+            }
+            Assert.AreEqual(24,seen.Count);
+        }
+        [Test] public void OnlyExtractedReserveGoldGrantsTheTrophy()
+        {
+            var bar=ItemInstance.Create("GoldBar");
+            Assert.True(pack.Receive(ItemInstance.Create("jewel_pouch")));
+            Assert.True(pack.Receive(bar));
+            facts.Inspect(pack);
+            Assert.AreEqual(0,facts.Progress(Objective.Reserve));
+            facts.Register(bar,b,RaidFacts.Source.Bullion);
+            facts.Finish(JobOutcome.Escaped,pack);
+            Assert.True(career.displayed.Contains(Objective.Reserve));
+            int slot=data.inventory.stash.Count;
+            Assert.True(pack.QuickTransfer(0,data.inventory.stash));
+            var restored=JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(data));
+            Assert.True(SaveValidator.Valid(restored));
+            Assert.True(restored.progress.Done(Objective.Reserve));
+            Assert.AreEqual(bar.uuid,restored.inventory.stash.ItemAt(slot).cashIds[0]);
+            var offer=new FenceMarket(restored,"GoldBar");
+            Assert.AreEqual(550,offer.Value);
+            Assert.True(offer.Sell(restored));
+            Assert.False(offer.Sell(restored));
+            Assert.True(SaveValidator.Valid(restored));
+        }
         [Test] public void CatalogResolvesArtAndRejectsCycles()
         {
             var text=Resources.Load<TextAsset>("Loot/Missions").text;

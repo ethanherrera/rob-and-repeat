@@ -6,6 +6,8 @@ a separate implementation decision.
 
 | Question | Evidence and decision |
 |---|---|
+| Why would I return to a particular store? | [Missions, loot and barter](Gameplay/MissionProgression.md) · [Raid balance](Gameplay/RaidBalance.md) · [San Rosario simulations](Gameplay/Economy/README.md) |
+| How does the bank branch work? | [Royale Bank](Bank.md) |
 | When can a civilian fight back? | [Civilian resistance](AI/CivilianResistance.md) |
 | How do civilians respond and recover? | [Civilian behavior](AI/Civilians.md) |
 | Can this actor see or remember me? | [Perception](AI/Perception.md) |

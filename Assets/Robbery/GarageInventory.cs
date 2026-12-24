@@ -9,17 +9,17 @@ namespace RobAndRepeat
         public Backpack pack = new();
         public Backpack stash = Backpack.Stash();
 
-        public enum PurchaseStatus { Ready, InsufficientCash, NoSpace }
+        public enum PurchaseStatus { Ready, InsufficientCash, NoSpace, MissingItem }
         public int DufflePrice => Price(BagCatalog.Get(ItemDefinition.Duffle));
         internal int Price(BagSpec spec) => spec.id==ItemDefinition.Duffle && !pack.HasDuffle && !stash.HasDuffle ? 0 : spec.price;
 
         // Loose stacks spent at checkout may clear the delivery footprint.
         public PurchaseStatus QuoteDuffle(out RectInt delivery) => QuoteBag(BagCatalog.Get(ItemDefinition.Duffle),out delivery);
 
-        internal PurchaseStatus QuoteBag(BagSpec spec,out RectInt delivery)
+        internal PurchaseStatus QuoteBag(BagSpec spec,out RectInt delivery) => QuoteBag(spec,Price(spec),out delivery);
+        PurchaseStatus QuoteBag(BagSpec spec,int price,out RectInt delivery)
         {
             delivery = default;
-            int price = Price(spec);
             if (stash.Value < price) return PurchaseStatus.InsufficientCash;
             for (int turn=0; turn<(spec.width==spec.height?1:2); turn++)
             for (int y=0; y<stash.Height; y++)
@@ -42,10 +42,10 @@ namespace RobAndRepeat
         }
 
         public bool BuyDuffle() => BuyBag(BagCatalog.Get(ItemDefinition.Duffle));
-        internal bool BuyBag(BagSpec spec)
+        internal bool BuyBag(BagSpec spec) => BuyBag(spec,Price(spec));
+        internal bool BuyBag(BagSpec spec,int remaining)
         {
-            if (QuoteBag(spec,out var area)!=PurchaseStatus.Ready) return false;
-            int remaining=Price(spec);
+            if (QuoteBag(spec,remaining,out var area)!=PurchaseStatus.Ready) return false;
             // Clear the reserved cells first, then spend other loose cash before bagged cash.
             for (int pass=0; pass<2 && remaining>0; pass++)
                 for (int i=stash.Count-1; i>=0 && remaining>0; i--)

@@ -75,6 +75,8 @@ namespace RobAndRepeat
             node.transform.SetPositionAndRotation(part.position, part.rotation);
             var renderer = part.GetComponent<MeshRenderer>();
             var shape = node.AddComponent<BoxCollider>();
+            // A chain lost while animated must not collide again when the actor falls.
+            shape.enabled=renderer.enabled;
             var bounds = renderer.localBounds;
             shape.center = node.transform.InverseTransformPoint(part.TransformPoint(bounds.center));
             var size = Vector3.Scale(bounds.size, part.lossyScale);
@@ -105,6 +107,98 @@ namespace RobAndRepeat
                 joint.projectionDistance = .04f;
             }
             return body;
+        }
+
+        static int Chain(HitZone zone) => zone switch
+        {
+            HitZone.LeftLeg => 0, HitZone.LeftArm => 1,
+            HitZone.RightLeg => 2, _ => 3
+        };
+
+        static Vector3 Kick(Vector3 direction,Vector3 outward)
+            => direction*2.4f+outward*3.2f+Vector3.up*1.9f;
+
+        // Copy only visible geometry. Leave animated bones, audio and equipment on the actor.
+        internal static void ReleaseLimb(Transform root,Transform[] limbs,HitZone zone,
+            Vector3 direction,Collider owner,CharacterController player)
+        {
+            int length=limbs.Length/4;
+            int start=Chain(zone)*length;
+            var first=limbs[start];
+            if (!first.GetComponent<MeshRenderer>().enabled) return;
+            var other=limbs[(Chain(zone)^2)*length];
+            var outward=Vector3.ProjectOnPlane(first.position-other.position,Vector3.up).normalized;
+            var piece=new GameObject("Loose "+zone);
+            piece.transform.SetParent(root,false);
+            piece.transform.position=first.position;
+            var body=piece.AddComponent<Rigidbody>();
+            body.mass=5;
+            body.interpolation=RigidbodyInterpolation.Interpolate;
+            for (int i=start;i<start+length;i++)
+            {
+                var part=limbs[i];
+                var source=part.GetComponent<MeshRenderer>();
+                var copy=new GameObject(part.name);
+                copy.layer=LayerMask.NameToLayer("Ignore Raycast");
+                copy.transform.SetPositionAndRotation(part.position,part.rotation);
+                copy.transform.localScale=part.lossyScale;
+                copy.transform.SetParent(piece.transform,true);
+                copy.AddComponent<MeshFilter>().sharedMesh=part.GetComponent<MeshFilter>().sharedMesh;
+                copy.AddComponent<MeshRenderer>().sharedMaterials=source.sharedMaterials;
+                var shape=copy.AddComponent<BoxCollider>();
+                shape.center=source.localBounds.center;
+                shape.size=source.localBounds.size*.91f;
+                Physics.IgnoreCollision(shape,owner);
+                Physics.IgnoreCollision(shape,player);
+                source.enabled=false;
+            }
+            body.linearVelocity=Kick(direction,outward);
+            body.angularVelocity=Vector3.Cross(outward,Vector3.up)*6;
+            Destroy(piece,20);
+        }
+
+        internal Vector3? BurstOrigin { get; private set; }
+        internal Rigidbody Detached { get; private set; }
+
+        internal void Separate(HitZone zone,Vector3 direction,StrikeKind kind)
+        {
+            if (BurstOrigin.HasValue || zone==HitZone.Torso) return;
+            if (zone==HitZone.Head)
+            {
+                var head=links[1];
+                if (kind==StrikeKind.Bullet)
+                {
+                    BurstOrigin=head.shape.bounds.center;
+                    var sections=gameObject.AddComponent<HeadSections>();
+                    sections.Break(head.visual,direction,player,transform);
+                    // Keep the surviving section attached to the existing neck joint.
+                    var box=(BoxCollider)head.shape;
+                    box.size*=.65f;
+                }
+                else
+                {
+                    Detached=head.body;
+                    Destroy(Detached.GetComponent<CharacterJoint>());
+                    var side=Vector3.Cross(Vector3.up,direction).normalized;
+                    Detached.AddForce(direction*1.6f+side*2.3f+Vector3.up*1.5f,ForceMode.VelocityChange);
+                    Detached.AddTorque(Vector3.Cross(side,Vector3.up)*5+direction*3,ForceMode.VelocityChange);
+                }
+                return;
+            }
+            int chain=(count-2)/4;
+            int index=2+Chain(zone)*chain;
+            if (!links[index].shape.enabled || links[index].body==Detached) return;
+            // Detach only at the root. Elbows, knees and hands keep their joints.
+            Detached=links[index].body;
+            Destroy(Detached.GetComponent<CharacterJoint>());
+            // Push the entire chain away from its opposite side so it clears the falling torso.
+            int opposite=index<2+2*chain ? index+2*chain : index-2*chain;
+            var outward=Vector3.ProjectOnPlane(Detached.worldCenterOfMass-
+                links[opposite].body.worldCenterOfMass,Vector3.up).normalized;
+            var impulse=Kick(direction,outward);
+            for (int i=index;i<index+chain;i++)
+                links[i].body.AddForce(impulse,ForceMode.VelocityChange);
+            Detached.AddTorque(Vector3.Cross(outward,Vector3.up)*6,ForceMode.VelocityChange);
         }
 
         internal Vector3 Center => links[0].body.worldCenterOfMass;

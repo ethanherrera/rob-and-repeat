@@ -7,6 +7,82 @@ namespace RobAndRepeat.Tests
     public sealed class RobmeTests
     {
         [Test]
+        public void RingExchangeSurvivesSaveAndOnlyFirstAttemptConsumesCutters()
+        {
+            var data=GameSaveData.NewCareer();
+            var inv=data.inventory;
+            inv.pack.Receive(ItemInstance.Create(Barter.Ring));
+            Assert.False(Barter.Cutters.Buy(inv));
+            inv.stash.Receive(ItemInstance.Create("jewel_pouch"));
+            inv.stash.Receive(ItemInstance.Create(Barter.Ring));
+            inv.stash.Receive(ItemInstance.Create("Ruby"));
+            string ruby=inv.stash.ItemAt(1).cashIds[1];
+            Assert.True(Barter.Cutters.Buy(inv));
+            Assert.False(Barter.Cutters.Buy(inv));
+            Assert.AreEqual(ruby,inv.stash.ItemAt(1).cashIds[0]);
+            var kit=inv.stash.ItemAt(2);
+            Assert.True(kit.IsCutters);
+            Assert.True(Barter.Art);
+            Assert.True(Resources.Load<GameObject>("ReserveCutters"));
+            string dir=Path.Combine(Path.GetTempPath(),"rr-barter-"+System.Guid.NewGuid());
+            try
+            {
+                Assert.True(new SaveManager(dir).TrySave(data));
+                var loaded=new SaveManager(dir).Load(null);
+                Assert.True(SaveValidator.Valid(loaded));
+                Assert.AreEqual(kit.uuid,loaded.inventory.stash.ItemAt(2).uuid);
+                Assert.AreEqual(ruby,loaded.inventory.stash.ItemAt(1).cashIds[0]);
+            }
+            finally { if(Directory.Exists(dir)) Directory.Delete(dir,true); }
+            var pack=new Backpack();
+            var vault=new BankVault(new System.Random(12)){Tools=true};
+            Assert.False(vault.CommitKit(pack));
+            pack.Receive(kit);
+            pack.Receive(ItemInstance.Create(ItemDefinition.Cutters));
+            Assert.True(vault.CanTrace(pack));
+            Assert.AreEqual(2,pack.Count);
+            vault.Wire=vault.Terminal(0)==3 ? 1 : 0;
+            Assert.True(vault.CommitKit(pack));
+            Assert.False(vault.Cut());
+            Assert.True(vault.CommitKit(pack));
+            Assert.AreEqual(1,pack.Count);
+        }
+
+        [Test]
+        public void MixedRollPaymentIsAtomicEvenWhenStashIsFull()
+        {
+            var inv=GameSaveData.NewCareer().inventory;
+            inv.stash.Receive(ItemInstance.Create("Ruby"));
+            for(int i=0;i<8;i++) inv.stash.Pack();
+            Assert.False(Barter.Roll.Buy(inv));
+            inv.stash.Pack();
+            while(inv.stash.Receive(ItemInstance.Create(ItemDefinition.Cutters))) {}
+            string before=JsonUtility.ToJson(inv.stash);
+            Assert.False(Barter.Roll.Buy(inv));
+            Assert.AreEqual(before,JsonUtility.ToJson(inv.stash));
+            for(int i=inv.stash.Count-1;i>=0;i--)
+                if(inv.stash.ItemAt(i).IsCutters) inv.stash.Discard(i);
+            Assert.True(Barter.Roll.Buy(inv));
+            Assert.AreEqual(0,inv.stash.Value);
+            Assert.AreEqual(0,FenceMarket.Collect(inv.stash,"Ruby").Count);
+            Assert.AreEqual("jewel_roll",inv.stash.ItemAt(1).definitionId);
+        }
+
+        [Test]
+        public void GuaranteedRingVariesAmongPremiumPads()
+        {
+            var budget=LootBudget.Load(GameSession.Job.Royale);
+            var pads=new System.Collections.Generic.HashSet<(string,int)>();
+            for(int seed=0;seed<200;seed++)
+            {
+                var pad=budget.RingSlot(new System.Random(seed));
+                Assert.AreEqual("Premium",budget.Case(pad.Item1).slots[pad.Item2]);
+                pads.Add(pad);
+            }
+            Assert.AreEqual(9,pads.Count);
+        }
+
+        [Test]
         public void AmmoPurchasesPayFromStashAndNeverReloadTheGun()
         {
             var data=GameSaveData.NewCareer();

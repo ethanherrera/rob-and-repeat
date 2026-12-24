@@ -214,10 +214,12 @@ namespace RobAndRepeat
                 Text(458,199,99,46,(jewelPage+1)+" / "+PageCount,19,Paper);
             }
             Panel(-610,169,488,92,Chip,8);
+            string tradeHint=null;
             if (jewelSelection>=0)
             {
                 var loose=insideBag ? null : jewelGrid.ItemAt(jewelSelection);
                 string id=insideBag ? jewelBag.EntryAt(jewelSelection).kind : loose.definitionId;
+                tradeHint=Barter.Use(id);
                 var d=Jewelry.Get(id);
                 Text(-593,177,225,28,d.rarity,18,d.Color,Left,heavy);
                 Text(-593,201,247,47,d.title.ToUpperInvariant(),29,Paper,Left,headline);
@@ -227,7 +229,7 @@ namespace RobAndRepeat
             }
             else Text(-592,181,449,62,"Select a piece",22,Muted,Left);
             Card(-646,297,1292,64);
-            Text(-626,305,384,47,jewelNotice??"",18,Yellow,Left,heavy);
+            Text(-626,305,384,47,jewelNotice??tradeHint??"",18,Yellow,Left,heavy);
             Hint(-235,328,"LMB","Select / drag",false,18);
             Hint(10,328,"SHIFT + LMB","Quick transfer",false,18);
             controls.Button(CloseBag,"ESC","Back",Slate,CloseBag.Contains(menuPointer),center:true);

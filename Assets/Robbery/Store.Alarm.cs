@@ -8,6 +8,7 @@ namespace RobAndRepeat
         readonly System.Collections.Generic.List<Transform> glassDevices=new();
         BoxCollider glassPanel;
         bool glassDisabled, glassReported;
+        float bypassSeconds;
 
         Transform SecurityDevice(string model, Transform parent, Vector3 position, Vector3 normal)
         {
@@ -58,6 +59,15 @@ namespace RobAndRepeat
 
         internal void AdvanceAlarm(float dt)
         {
+            if(dt>0 && bypassSeconds>0 && (bypassSeconds-=dt)<=0)
+            {
+                glassDisabled=false;
+                foreach(var device in glassDevices)
+                {
+                    device.Find("Armed").GetComponent<Renderer>().enabled=true;
+                    device.Find("Disarmed").GetComponent<Renderer>().enabled=false;
+                }
+            }
             if (alarmRemaining <= 0 || dt <= 0) return;
             alarmRemaining -= dt;
             if (alarmRemaining > 0) return;

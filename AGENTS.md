@@ -9,8 +9,9 @@ Unity Input System. Keep one project for macOS and Windows.
 
 ## Working here
 
-- For local Mac builds requested for play, install the verified app at
-  `/Applications/Rob and Repeat.app`, replacing the previous game there.
+- Test routine changes in Unity. When Ethan requests a rebuild or asks to test
+  changes in the installed Mac app, run `make build-mac` from the current
+  workspace. Replace `/Applications/Rob and Repeat.app` with the verified build.
   Preserve player saves and launch the installed copy to verify the main menu.
 - Keep releases local by default. Publish to itch.io only when Ethan explicitly
   requests that upload. Building or notarizing a release never implies publishing.

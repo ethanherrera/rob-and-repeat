@@ -5,23 +5,31 @@ namespace RobAndRepeat
     internal sealed partial class MissionBend
     {
         internal const float HeatRadius=18;
-        readonly bool[] reported=new bool[3];
-        readonly float[] onSite=new float[3];
-        readonly Vector3[,] posts=new Vector3[3,Capacity];
-        readonly System.Collections.Generic.HashSet<Collider> panes=new();
-        readonly RaycastHit[] sightHits=new RaycastHit[32];
+        // Bank residents share the district grid, while officers contain the street entrance.
+        internal const int BankSite=3;
+        readonly bool[] reported=new bool[BankSite+1];
+        readonly float[] onSite=new float[BankSite+1];
+        readonly Vector3[,] posts=new Vector3[BankSite+1,Capacity];
         internal int Perimeter { get; private set; }=-1;
         internal bool AtReportedShop(Vector3 point)
         {
+            if(reported[BankSite] && (InBank(point) || Flat(point-BankEntrance).sqrMagnitude<=HeatRadius*HeatRadius)) return true;
             for(int i=0;i<shops.Length;i++)
                 if (reported[i] && Flat(point-sites[i].localPosition).sqrMagnitude<=HeatRadius*HeatRadius) return true;
             return false;
         }
 
-        internal bool InsideSite(Store shop,Vector3 point) => Interior(point)==System.Array.IndexOf(shops,shop);
+        internal bool InsideSite(Store shop,Vector3 point) => Interior(point)==(shop.AtBank ? BankSite : System.Array.IndexOf(shops,shop));
+
+        internal static bool InBank(Vector3 point)
+        {
+            var local=point-BankEntrance;
+            return Mathf.Abs(local.x)<11 && local.z<=0 && local.z> -27.7f;
+        }
 
         internal int Interior(Vector3 point)
         {
+            if(InBank(point)) return BankSite;
             for(int i=0;i<shops.Length;i++)
             {
                 var offset=Flat(point-sites[i].localPosition);
@@ -31,11 +39,12 @@ namespace RobAndRepeat
         }
 
         Vector3 Front(int index,float side=0,float depth=7) =>
+            index==BankSite ? BankEntrance+new Vector3(side,0,depth-4.8f) :
             sites[index].localPosition+sites[index].localRotation*new Vector3(side,0,-depth);
 
         void BuildPerimeters()
         {
-            for(int i=0;i<shops.Length;i++)
+            for(int i=0;i<reported.Length;i++)
             {
                 // Reserve the centre lane for the getaway. Partners watch from opposite sides.
                 for(int slot=0;slot<Capacity;slot++)
@@ -85,30 +94,6 @@ namespace RobAndRepeat
                 onSite[i]+=dt;
                 return;
             }
-        }
-
-        internal void OfficerAttacked(Vector3 origin)
-        {
-            int i=Interior(CityPoint(origin));
-            if(i>=0) onSite[i]=Mathf.Max(onSite[i],10);
-        }
-
-        internal bool FireAllowed => Perimeter<0 || onSite[Perimeter]>=(Dispatch.Heat switch
-        {
-            Crime.Lockdown=>2, Crime.Manhunt=>5, _=>8
-        });
-
-        internal void AddPane(Collider pane)=>panes.Add(pane);
-        internal bool ClearPane(RaycastHit hit) => hit.point.y>1.1f && hit.point.y<2.4f && panes.Contains(hit.collider);
-
-        // Only the glazed band is transparent. Continue checking for shelves, walls and people.
-        internal bool ThroughGlass(Vector3 target,Vector3 direction,float distance,Collider observer)
-        {
-            int count=Physics.RaycastNonAlloc(target,direction,sightHits,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
-            if(count==sightHits.Length) return false;
-            for(int i=0;i<count;i++)
-                if(sightHits[i].collider!=observer && !ClearPane(sightHits[i])) return false;
-            return true;
         }
     }
 }

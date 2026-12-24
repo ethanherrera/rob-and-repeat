@@ -19,7 +19,7 @@ namespace RobAndRepeat
         LockpickPin, LockpickTurn, LockpickSuccess,
         GarageMusic, CornerStoreMusic, MissionBendMusic, MissionBendSolo, ExitEmpty, ExitWithCash, JewelryLoot, JewelryDrop,
         PlayerImpact, PlayerPain, PlayerHeartbeat,
-        WomanHitGrunt, WomanNpcSuspicion, WomanNpcGasp, ShoeSqueak, ClothRustle, StaffKeyPickup, KeycardAccess
+        WomanHitGrunt, WomanNpcSuspicion, WomanNpcGasp, ShoeSqueak, ClothRustle, StaffKeyPickup, KeycardAccess, CanHandling, PlasticWrap, GlassBottle, ElectronicPart, PaperDocument, OpenContainer, TradeComplete, TradeDenied, MissionComplete, TrackerActivation, TrackerPlacement, SecurityBypass
     }
 
     internal enum AudioRoute { World, Hud, Music }
@@ -30,7 +30,7 @@ namespace RobAndRepeat
         internal static AudioRoute Route(this Cue cue) => cue switch
         {
             Cue.GarageMusic or Cue.CornerStoreMusic or Cue.MissionBendMusic or Cue.MissionBendSolo or Cue.ExitEmpty or Cue.ExitWithCash => AudioRoute.Music,
-            Cue.IbuprofenBottleOpen or Cue.AdrenalineInjection or Cue.AdrenalineActivation or
+            Cue.TradeComplete or Cue.TradeDenied or Cue.MissionComplete or Cue.IbuprofenBottleOpen or Cue.AdrenalineInjection or Cue.AdrenalineActivation or
             Cue.PlayerPain or Cue.PlayerImpact or Cue.PlayerHeartbeat or Cue.PistolDryFire or Cue.MenuClick or Cue.PlayerAlert or Cue.PhoneDial or Cue.BuildingAlarm or Cue.BustedPolice
                 or Cue.HeatSiren or Cue.HeatCleared or Cue.GunKill or Cue.TaserAim or Cue.TaserFire
                 or Cue.TaserStun or Cue.LockDigit or Cue.LockCodeSuccess or Cue.LockpickBreak

@@ -27,12 +27,12 @@ namespace RobAndRepeat
                 {
                     int index=(nextVisitor+i)%n;
                     var a=Witnesses[index];
-                    if (a.Mind.Staff || !a.CanChat || a.Returning) continue;
+                    if (a.Bank || a.Mind.Staff || !a.CanChat || a.Returning) continue;
                     float best=float.PositiveInfinity;
                     for(int j=0;j<n;j++)
                     {
                         var b=Witnesses[j];
-                        if (a==b || b.Mind.Staff==customerPair || !b.CanChat || Restricted(b.Pivot.position)) continue;
+                        if (b.Bank || a==b || b.Mind.Staff==customerPair || !b.CanChat || Restricted(b.Pivot.position)) continue;
                         float distance=(a.Pivot.position-b.Pivot.position).sqrMagnitude;
                         if (distance>=best) continue;
                         visitor=a;
@@ -131,7 +131,7 @@ namespace RobAndRepeat
                 var facing=Quaternion.LookRotation(-delta);
                 Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,facing,320*dt);
                 if (Quaternion.Angle(Pivot.rotation,facing)>40) return false;
-                var move=AvoidPlayer(pos,Vector3.ClampMagnitude(delta,shop.TravelDistance(Profile.walkSpeed,dt)),Floor(shop.transform.position));
+                var move=AvoidPlayer(pos,Vector3.ClampMagnitude(delta,shop.TravelDistance(Profile.walkSpeed,dt,Health)),Floor(shop.transform.position));
                 if (!staff && !shop.Restricted(pos) && shop.Restricted(pos+move)) return false;
                 if (move.sqrMagnitude<.000001f || !shop.map.Clear(pos,pos+move)) return false;
                 Pivot.position+=move;

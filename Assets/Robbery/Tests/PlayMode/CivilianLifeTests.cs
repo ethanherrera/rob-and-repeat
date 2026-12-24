@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -204,7 +205,12 @@ namespace RobAndRepeat.Tests
                 Assert.Zero(w.Vision.Suspicion);
                 shop.ReactToAttack(false,shop.transform.position);
                 Assert.IsFalse(w.Call.Panicked,"A swing behind a witness is silent.");
-                shop.EmitSound(Store.SoundEvent.Pick,shop.transform.position);
+                var attention=typeof(Store.Witness).GetField("attentionTime",BindingFlags.NonPublic|BindingFlags.Instance);
+                float before=(float)attention.GetValue(w);
+                var game=shop.GetComponent<Robbery>();
+                typeof(Robbery).GetMethod("BeginPick",BindingFlags.NonPublic|BindingFlags.Instance)
+                    .Invoke(game,new object[]{LockPuzzle.Roll()});
+                Assert.AreEqual(before,attention.GetValue(w),"Starting a pick never turns an NPC toward its sound");
                 Assert.IsFalse(w.Call.Panicked);
                 shop.EmitSound(Store.SoundEvent.Glass,shop.transform.position);
                 Assert.IsTrue(w.Call.Panicked);

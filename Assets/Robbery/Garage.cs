@@ -23,6 +23,59 @@ namespace RobAndRepeat
         Material[] finishes;
         internal bool IsCabinet(Collider target)=>target==cabinet;
 
+        internal enum Interaction { None, Collection, Stash, Computer, Save, Exit }
+
+        const float InteractReach = 2.35f;
+        const float RetainReach = InteractReach + .12f;
+        const float RetainAim = .0524f; // Tan of three degrees.
+        static readonly Vector2[] FocusOffsets =
+        {
+            Vector2.right, Vector2.left, Vector2.up, Vector2.down,
+            new(.707f,.707f), new(-.707f,.707f), new(.707f,-.707f), new(-.707f,-.707f)
+        };
+
+        Interaction Target(Collider collider)
+        {
+            if (IsCabinet(collider)) return Interaction.Collection;
+            if (IsChest(collider)) return Interaction.Stash;
+            if (IsComputer(collider)) return Interaction.Computer;
+            if (IsTypewriter(collider)) return Interaction.Save;
+            if (IsExit(collider)) return Interaction.Exit;
+            return Interaction.None;
+        }
+
+        internal Interaction Focus(Transform view,Interaction previous,out DroppedItem pickup)
+        {
+            pickup=null;
+            var origin=view.position;
+            var forward=view.forward;
+            if (Physics.Raycast(origin,forward,out var hit,RetainReach,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            {
+                var direct=Target(hit.collider);
+                if (hit.distance<=InteractReach)
+                {
+                    if (hit.collider.TryGetComponent(out pickup)) return Interaction.None;
+                    if (direct!=Interaction.None) return direct;
+                }
+                else if (direct==previous) return direct;
+            }
+            if (previous==Interaction.None) return Interaction.None;
+
+            // Retain only the same prop if a nearby ray can still see it.
+            var horizontal=view.right*RetainAim;
+            var vertical=view.up*RetainAim;
+            foreach (var offset in FocusOffsets)
+            {
+                var direction=forward+horizontal*offset.x+vertical*offset.y;
+                if (Physics.Raycast(origin,direction,out hit,RetainReach,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) &&
+                    Target(hit.collider)==previous)
+                    return previous;
+            }
+            return Interaction.None;
+        }
+
         internal void SyncCollection(MissionCareer progress)
         {
             if(!cabinet)
@@ -37,7 +90,8 @@ namespace RobAndRepeat
                 for(int i=0;i<trophies.Length;i++)
                 {
                     var obj=Instantiate(Resources.Load<GameObject>(Robbery.TrophyModels[i]),shelf.transform,false);
-                    obj.transform.localPosition=new Vector3(i==3?0:(i-1)*.64f,i==3?.889f:1.54f,0);
+                    obj.transform.localPosition=new Vector3(i==3?0:i==4?-.64f:(i-1)*.64f,i>=3?.889f:1.54f,0);
+                    if(i==4) obj.transform.localScale*=2.4f;
                     trophies[i]=obj;
                 }
                 finishes=Store.ApplyPaints(shelf.transform);

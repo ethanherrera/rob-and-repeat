@@ -36,7 +36,7 @@ namespace RobAndRepeat
             Footsteps steps;
 
             internal Witness(CashierReactions actor,Transform pivot,BoxCollider body,Vector3[] path=null,
-                System.Action<int> onFirstThreat=null,bool counterDuty=false)
+                System.Action<int> onFirstThreat=null,bool counterDuty=false,bool bankGuard=false)
             {
                 var profiles=ActorProfiles.Load();
                 Profile=counterDuty ? profiles.cashier : profiles.customer;
@@ -53,7 +53,8 @@ namespace RobAndRepeat
                 right=Head.Find("EyeR");
                 Parts=actor.GetComponentsInChildren<MeshRenderer>();
                 actor.Voice.Listen(Vision);
-                Call=new WitnessCall(UnityEngine.Random.value,UnityEngine.Random.value);
+                BankGuard=bankGuard;
+                Call=bankGuard ? WitnessCall.SecurityRadio() : new WitnessCall(UnityEngine.Random.value,UnityEngine.Random.value);
                 rightArm=new Arm(actor.transform,"R",pivot);
                 leftArm=new Arm(actor.transform,"L",pivot);
                 route=path;
@@ -402,7 +403,7 @@ namespace RobAndRepeat
                     Actor.ShopWalk(true);
                 }
                 var target=route[stop];
-                if (Returning || Actor.JewelryWorker)
+                if (!Bank && (Returning || Actor.JewelryWorker))
                 {
                     if (!Travel(shop,Floor(target),dt,Actor.JewelryWorker)) return;
                     if (!Actor.JewelryWorker)
@@ -425,7 +426,7 @@ namespace RobAndRepeat
                 if (Quaternion.Angle(Pivot.rotation,facing)>5) return;
                 if (!arrived)
                 {
-                    var move=Vector3.ClampMagnitude(delta,shop.TravelDistance(Profile.walkSpeed,dt));
+                    var move=Vector3.ClampMagnitude(delta,shop.TravelDistance(Profile.walkSpeed,dt,Health));
                     var gap=Vector3.ProjectOnPlane(player-position,Vector3.up);
                     if (gap.sqrMagnitude>.75f*.75f || Vector3.Dot(gap,move)<=0)
                     {
@@ -473,8 +474,13 @@ namespace RobAndRepeat
         void AddCustomer(int index,Vector3[] path)
         {
             var actor=shoppers[index-1];
+            Witnesses[index]=SpawnCustomer(actor,actor.JewelryWorker ? "Royale associate" : "Customer "+index,path,true);
+        }
+
+        Witness SpawnCustomer(CashierReactions actor,string role,Vector3[] path,bool walking,bool bankGuard=false)
+        {
             var first=path[0];
-            var pivot=new GameObject(actor.JewelryWorker ? "Royale associate" : "Customer "+index).transform;
+            var pivot=new GameObject(role).transform;
             pivot.SetParent(root,false);
             pivot.position=new Vector3(first.x,0,first.z);
             actor.transform.position=pivot.position;
@@ -482,7 +488,7 @@ namespace RobAndRepeat
             var body=Block("Customer body",first.x,.97f,first.z,.65f,1.94f,.45f);
             body.transform.SetParent(pivot,true);
             pivot.rotation=Quaternion.Euler(0,first.y,0);
-            Witnesses[index]=new Witness(actor,pivot,body,path);
+            return new Witness(actor,pivot,body,walking?path:null,bankGuard:bankGuard);
         }
 
         Witness BodyOwner(Collider body)
@@ -531,15 +537,7 @@ namespace RobAndRepeat
                     w.Alarm(crime);
                     w.NoticeDisturbance(point);
                 }
-            if (GuardSees(point,subject))
-            {
-                AlertSecurity(point,crime);
-                if (crime==guardReport && evidence!=null)
-                {
-                    guardSource=evidence;
-                    guardReportPoint=CityShop ? city.CityPoint(point) : point;
-                }
-            }
+            if (GuardSees(point,subject)) AlertSecurity(point,crime,evidence);
             ObserveCrime(point,crime,subject,evidence);
         }
 
@@ -573,7 +571,7 @@ namespace RobAndRepeat
             if (dial) dial.Stop();
         }
 
-        internal void ObserveWeapon(WeaponType equipped,Vector3 weaponPosition,float dt,bool picking=false)
+        internal void ObserveWeapon(WeaponType equipped,Vector3 weaponPosition,float dt,bool tampering=false)
         {
 #if UNITY_EDITOR || DEBUG
             if(DebugSettings.Current?.Silent==true)
@@ -594,8 +592,8 @@ namespace RobAndRepeat
                     }
             nextEscape=Mathf.Max(0,nextEscape-dt);
             recentShot=Mathf.Max(0,recentShot-dt);
-            ObservePatrolOffense(equipped,weaponPosition,picking,dt);
-            ObserveSecurity(equipped,weaponPosition,picking,dt);
+            ObservePatrolOffense(equipped,weaponPosition,tampering,dt);
+            ObserveSecurity(equipped,weaponPosition,tampering,dt);
             CheckResponders();
             AdvancePolice(dt);
             AdvanceAlarm(dt);
@@ -618,8 +616,8 @@ namespace RobAndRepeat
                 var vision=w.Vision;
                 // One shared meter. Seeing multiple violations never adds time twice.
                 bool weapon=armed && !vision.Confirmed && w.Sees(weaponPosition);
-                bool suspicious=weapon || (!vision.Confirmed && (picking || trespassing) && w.Sees(transform.position));
-                float notice=w.Profile.noticeSeconds*(weapon || picking ? 1f : 1.6f);
+                bool suspicious=weapon || (!vision.Confirmed && (tampering || trespassing) && w.Sees(transform.position));
+                float notice=w.Profile.noticeSeconds*(weapon || tampering ? 1f : 1.6f);
                 if (suspicious) w.CancelInspection();
                 bool inspecting=!suspicious && w.InspectBody(this,dt);
                 if (!inspecting) w.Browse(this,dt,transform.position);
@@ -643,6 +641,11 @@ namespace RobAndRepeat
                     }
                 }
                 w.Call.Acknowledge(LocalReports);
+                if (w.BankGuard)
+                {
+                    CoordinateGuard(w,dt,equipped);
+                    continue;
+                }
                 if (w.Fight(this,dt,equipped)) continue;
                 if (!w.AdvanceCall(this,dt)) continue;
                 if (CityShop || w.source!=null && w.source.Severity==w.Call.Known) CompleteReport(w);
@@ -653,12 +656,12 @@ namespace RobAndRepeat
                 }
             }
             if (report!=Crime.None) ReportCrime(report);
-            bool anyCalling=false;
+            bool anyCalling=GuardCalling;
             foreach (var w in Witnesses)
             {
                 if (w.Gone || w.Fleeing || w.BeingTied) continue;
                 w.Call.Acknowledge(LocalReports);
-                if (!w.Health.Incapacitated && !w.Fighting) w.Respond(this,dt);
+                if (!w.Health.Incapacitated && !w.Fighting && !w.BankGuard) w.Respond(this,dt);
                 anyCalling |= w.Dialing;
                 w.Pose();
             }

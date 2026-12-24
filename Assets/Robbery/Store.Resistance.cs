@@ -44,7 +44,7 @@ namespace RobAndRepeat
 
             internal void InterruptFight()
             {
-                if (Health.Incapacitated) { EndFight(); return; }
+                if (Health.Disarmed || Health.Incapacitated) { EndFight(); return; }
                 Identify();
                 Resistance?.Hit();
                 if (reloadSound) reloadSound.Stop();
@@ -52,7 +52,7 @@ namespace RobAndRepeat
 
             internal bool Defend(WeaponType threat)
             {
-                if (Resistance==null || Down || PerformingOrder || Fleeing || Actor.Recovering) return false;
+                if (Health.Disarmed || Resistance==null || Down || PerformingOrder || Fleeing || Actor.Recovering) return false;
                 Identify();
                 if (!Resistance.Challenge(threat==WeaponType.Pistol,Mind.Nerve))
                 {
@@ -60,7 +60,7 @@ namespace RobAndRepeat
                     return false;
                 }
                 Alarm();
-                Call.Interrupt();
+                if (!BankGuard) Call.Interrupt();
                 return true;
             }
 
@@ -68,7 +68,7 @@ namespace RobAndRepeat
             {
                 var ai=Resistance;
                 if (ai==null || ai.Phase==ResistancePhase.Finished) return false;
-                if (Health.Incapacitated || BeingTied || Activity!=WitnessActivity.None || Gone || Actor.Recovering)
+                if (Health.Disarmed || Health.Incapacitated || BeingTied || Activity!=WitnessActivity.None || Gone || Actor.Recovering)
                 {
                     if (Fighting) EndFight();
                     return false;
@@ -79,7 +79,7 @@ namespace RobAndRepeat
                 var player=shop.suspect;
                 if (!player || !shop.targetPlayer || shop.targetPlayer.Health<=0) { EndFight(); return false; }
                 var center=player.transform.TransformPoint(player.center);
-                var visible=Sees(shop.transform.position) || Sees(center,player);
+                var visible=(!BankGuard || MissionBend.InBank(center)) && (Sees(shop.transform.position) || Sees(center,player));
                 if (visible && (equipped!=WeaponType.Fists || shop.Restricted(shop.transform.position)))
                     Identify();
                 var delta=Floor(center-Pivot.position);
@@ -104,7 +104,7 @@ namespace RobAndRepeat
                     StopRetreat();
                     CancelHelp();
                     CancelInspection();
-                    Call.Interrupt();
+                    if (!BankGuard) Call.Interrupt();
                     if (handset) handset.gameObject.SetActive(false);
                     hesitation=refusedFor=0;
                     replayingGasp=false;
@@ -154,9 +154,9 @@ namespace RobAndRepeat
                 shop.RefreshNavigation();
                 var from=Pivot.position;
                 var goal=from+delta;
-                var next=shop.map.Clear(from,goal) ? goal : shop.map.Next(from,goal);
-                var move=Vector3.ClampMagnitude(Floor(next-from),Mathf.Min(shop.TravelDistance(Resistance.Profile.approachSpeed,dt),delta.magnitude-.82f));
-                if (move.sqrMagnitude<.000001f || !shop.map.Clear(from,from+move)) return false;
+                var next=Walkable(shop,from,goal) ? goal : Waypoint(shop,from,goal);
+                var move=Vector3.ClampMagnitude(Floor(next-from),Mathf.Min(shop.TravelDistance(Resistance.Profile.approachSpeed,dt,Health),delta.magnitude-.82f));
+                if (move.sqrMagnitude<.000001f || !Walkable(shop,from,from+move)) return false;
                 foreach(var other in shop.Witnesses)
                 {
                     if (other==this || other.Gone || other.Health.Incapacitated) continue;
@@ -172,7 +172,7 @@ namespace RobAndRepeat
             {
                 var origin=Pivot.position+Vector3.up*1.29f;
                 var point=center+Vector3.up*.12f;
-                bool clear=inRange && (!shop.CombatTrace(this,origin,point,out var hit) ||
+                bool clear=inRange && (!shop.CombatTrace(this,origin,point,out var hit,StrikeKind.Swing) ||
                     hit.distance>=(point-origin).magnitude);
                 bool blade=Resistance.Weapon==WeaponType.Knife;
                 if (clear)

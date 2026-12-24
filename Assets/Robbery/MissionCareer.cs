@@ -5,7 +5,7 @@ using UnityEngine;
 namespace RobAndRepeat
 {
     // Persistent identifiers. Add new entries at the end.
-    internal enum Objective { Till=0, TwoStores=1, Ledger=2, Clean=3, Office=4, Crown=5, Safes=6, Headshots=7, ThreeStores=8 }
+    internal enum Objective { Till=0, TwoStores=1, Ledger=2, Clean=3, Office=4, Crown=5, Safes=6, Headshots=7, ThreeStores=8, Reserve=9, Shopping=10, Employees=11, Inspect=12, Fingers=13, Grid=14, Business=15, Delivery=16, Track=17, Tools=18, Diamond=19, Records=20, Odds=21, Professional=22 }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal sealed class Contract
@@ -73,17 +73,22 @@ namespace RobAndRepeat
             public bool head;
         }
         public int raids,escapes,deaths,arrests,abandons,kills,heads,safes,locks,bestHaul,bestStores,peak;
+        public long jewelrySales;
         public long pickedUp,extracted,jewels,sales,spent;
         public List<Objective> completed=new(), displayed=new();
         public List<Grant> grants=new();
         public List<Kill> recent=new();
+        internal static readonly Objective[] Chapter={Objective.Till,Objective.Shopping,Objective.Employees,
+            Objective.Ledger,Objective.Inspect,Objective.Fingers,Objective.Grid,Objective.Business,Objective.Delivery,
+            Objective.Office,Objective.Crown,Objective.Track,Objective.Tools,Objective.Diamond,Objective.Records,Objective.Reserve};
+        internal bool ChapterComplete=>Array.TrueForAll(Chapter,Done);
         internal bool Done(Objective id)=>completed.Contains(id);
         internal bool Open(Objective id)=>!Done(id) && (!(Contract.Get(id).prerequisite is Objective pre)||Done(pre));
         internal int Waiting
         {
             get { int n=0; foreach(var line in grants) if(!line.claimed) n++; return n; }
         }
-        internal static bool Trophy(Objective id)=>id is Objective.Ledger or Objective.Crown or Objective.Clean or Objective.Safes;
+        internal static bool Trophy(Objective id)=>id is Objective.Ledger or Objective.Crown or Objective.Clean or Objective.Safes or Objective.Reserve;
         internal void Award(Objective id)
         {
             if (!Open(id)) return;
@@ -108,7 +113,7 @@ namespace RobAndRepeat
 
         internal bool Valid()
         {
-            if (completed==null||displayed==null||grants==null||recent==null||recent.Count>64||recent.Count>kills||
+            if (jewelrySales<0 || jewelrySales>sales || completed==null||displayed==null||grants==null||recent==null||recent.Count>64||recent.Count>kills||
                 raids<0||escapes<0||deaths<0||arrests<0||abandons<0||raids!=(long)escapes+deaths+arrests+abandons||
                 kills<0||heads<0||heads>kills||safes<0||locks<0||bestHaul<0||bestStores<0||peak<0||
                 pickedUp<0||extracted<0||jewels<0||sales<0||spent<0) return false;
@@ -126,7 +131,7 @@ namespace RobAndRepeat
                 if (g.from!=Objective.TwoStores||g.item!="duffle_standard"||g.count!=1) return false;
             }
             foreach(var k in recent)
-                if(k==null||k.raid<1||k.raid>raids||k.seconds<0||k.location is not ("Corner Shop" or "8/12 Market" or "Royale")||
+                if(k==null||k.raid<1||k.raid>raids||k.seconds<0||k.location is not ("Corner Shop" or "8/12 Market" or "Royale" or "Royale Bank")||
                     k.actor is not ("Civilian" or "Guard" or "Officer")||
                     (uint)k.weapon>(uint)StrikeKind.Bash) return false;
             return grants.Count==(Done(Objective.Till)?1:0)+(Done(Objective.TwoStores)?2:0);
@@ -136,7 +141,7 @@ namespace RobAndRepeat
         {
             if(i==null) return 0;
             int gear=i.Bag?.price ?? (i.IsMedicine ? GarageInventory.MedicinePrice(i.IsShot)*i.Quantity :
-                i.IsTool ? GarageInventory.ToolPrice*i.Quantity : i.IsMagazine ? GarageInventory.MagazinePrice : 0);
+                i.Goods!=null ? i.Goods.price*i.Quantity : i.IsCutters ? Jewelry.Price(Barter.Ring) : i.IsTool ? GarageInventory.ToolPrice*i.Quantity : i.IsMagazine ? GarageInventory.MagazinePrice : 0);
             return i.Worth+gear+i.Rounds*GarageInventory.BulletPrice/ItemInstance.StackLimit;
         }
         internal static int Worth(GameSaveData data)

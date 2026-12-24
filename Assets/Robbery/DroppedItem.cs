@@ -6,6 +6,7 @@ namespace RobAndRepeat
     {
         [SerializeField] ItemInstance content;
         internal ItemInstance Content => content;
+        internal bool ShelfStock;
         public bool IsDuffle => content.IsDuffle;
         public int Cash => content.Cash;
         Rigidbody body;
@@ -30,9 +31,9 @@ namespace RobAndRepeat
             return drop;
         }
 
-        static Vector3 Size(ItemInstance item) => item.MissionItem ? new Vector3(.27f,.27f,.23f) : item.IsWeapon ? new Vector3(.30f,.06f,.16f) : item.IsAccess ? new Vector3(.08f,.022f,.13f) : item.IsJewelry ? new Vector3(.22f,.07f,.22f) : item.IsMagazine ? new Vector3(.085f,.055f,.19f) :
+        static Vector3 Size(ItemInstance item) => item.Goods!=null ? Vector3.one*.18f : item.MissionItem ? new Vector3(.27f,.27f,.23f) : item.IsWeapon ? new Vector3(.30f,.06f,.16f) : item.IsAccess ? new Vector3(.08f,.022f,.13f) : item.IsJewelry ? new Vector3(.22f,.07f,.22f) : item.IsMagazine ? new Vector3(.085f,.055f,.19f) :
             item.IsMedicine ? (item.IsShot ? new Vector3(.039f,.15f,.039f) : new Vector3(.09f,.13f,.09f)) :
-            item.IsBullet ? new Vector3(.095f,.045f,.08f) : item.IsLockpick ? new Vector3(.20f,.035f,.21f) : item.IsZipTie ? new Vector3(.105f,.019f,.28f) : item.IsBag ? item.Bag.size : new Vector3(.16f,.069f,.205f);
+            item.IsCutters ? new Vector3(.32f,.05f,.22f) : item.IsBullet ? new Vector3(.095f,.045f,.08f) : item.IsLockpick ? new Vector3(.20f,.035f,.21f) : item.IsZipTie ? new Vector3(.105f,.019f,.28f) : item.IsBag ? item.Bag.size : new Vector3(.16f,.069f,.205f);
 
         internal static bool TryDrop(CharacterController player, ItemInstance content, Transform source, Transform root = null, Collider cashierBody = null)
         {
@@ -87,7 +88,7 @@ namespace RobAndRepeat
             if (content.IsWeapon) source=Resources.Load<GameObject>(content.WeaponInfo.Model).transform;
             if (content.IsAccess) source=Resources.Load<GameObject>(content.AccessModel).transform;
             if (content.IsJewelry) source=Jewelry.Get(content.definitionId).Model.transform;
-            if (content.IsTool) source=Resources.Load<GameObject>(content.IsMedicine ? content.MedicineModel : content.IsLockpick?"Lockpicks":"ZipTies").transform;
+            if (content.IsTool) source=Resources.Load<GameObject>(content.Goods!=null ? "Merchandise/"+content.definitionId : content.IsCutters ? "ReserveCutters" : content.IsMedicine ? content.MedicineModel : content.IsLockpick?"Lockpicks":"ZipTies").transform;
             if (content.IsAmmo)
                 source=Resources.Load<GameObject>("Parts/R19"+(content.IsBullet ? "Casing" :
                     content.Rounds>0 ? "LoadedMagazine" : "EmptyMagazine")).transform;
@@ -127,7 +128,7 @@ namespace RobAndRepeat
             }
             else if (content.IsAccess || content.IsTool || content.IsJewelry)
             {
-                if (content.IsTool && !content.IsMedicine) foreach (Transform part in model)
+                if (content.IsLockpick || content.IsZipTie) foreach (Transform part in model)
                     part.gameObject.SetActive(content.IsLockpick ? content.Quantity>1 || part.name=="HookPick" : (part.name=="ClosedTie")==(content.Quantity==1));
                 var meshes=model.GetComponentsInChildren<MeshRenderer>();
                 var bounds=meshes[0].bounds;

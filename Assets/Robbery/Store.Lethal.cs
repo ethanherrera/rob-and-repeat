@@ -34,7 +34,7 @@ namespace RobAndRepeat
                 var cop=patrol[i];
                 teamGuns[i]=cop.Gun;
                 eligible[i]=false;
-                if (!cop.Ready) continue;
+                if (!cop.Ready || cop.Health.Disarmed) continue;
                 cop.pressure.Advance(dt);
                 var origin=cop.Pivot.position+Vector3.up*1.46f;
                 cop.FacingTarget=confirmed && cop.SeesPlayer && (!CityShop || !cop.Withdrawing && city.Pursuit.Rank(i)>=0);
@@ -56,7 +56,7 @@ namespace RobAndRepeat
                     cop.FacingPoint=aim;
                     cop.AimPoint=clear ? cop.Aim.Point : aim;
                 }
-                eligible[i]=clear && (!CityShop || city.FireAllowed) && !cop.Retreating && !cop.pressure.Pinned && cop.duck<.02f;
+                eligible[i]=clear && !cop.Retreating && !cop.pressure.Pinned && cop.duck<.02f;
             }
             int shooter=fireControl.Step(teamGuns,eligible,dt);
             if (shooter<0) return;
@@ -82,6 +82,7 @@ namespace RobAndRepeat
             float entry=CopAim.Entry(ray,center,suspect.radius,suspect.height);
             bool blocked=CombatTrace(shooter,muzzle,point,out var hit);
             float stop=blocked ? hit.distance : float.PositiveInfinity;
+            ShatterAlong(ray,Mathf.Min(entry,stop));
             if (float.IsPositiveInfinity(entry) && NearMiss(ray,center,suspect.radius,suspect.height,stop,out float pass))
                 StartCoroutine(FlyBy(ray,pass,stop));
             if (entry<stop)
@@ -127,10 +128,10 @@ namespace RobAndRepeat
             !CombatTrace(cop,origin,point,out var hit) || hit.distance>=(point-origin).magnitude;
 
         // Share player hitscan filtering, including solid tray triggers. Civilians block fire.
-        bool CombatTrace(ICombatant shooter,Vector3 origin,Vector3 point,out RaycastHit hit)
+        bool CombatTrace(ICombatant shooter,Vector3 origin,Vector3 point,out RaycastHit hit,StrikeKind kind=StrikeKind.Bullet)
         {
             var ray=new Ray(origin,point-origin);
-            float distance=FirstSurface(ray,StrikeKind.Bullet,out bool found,out _,out hit,shooter);
+            float distance=FirstSurface(ray,kind,out bool found,out _,out hit,shooter);
             foreach (var w in Witnesses)
                 if (w!=shooter && !w.Gone && !w.Health.Incapacitated && w.Body.Raycast(ray,out var body,distance))
                 { hit=body; distance=body.distance; found=true; }
@@ -172,7 +173,7 @@ namespace RobAndRepeat
                 var asset=WeaponLoadout.PistolModel;
                 var model=Object.Instantiate(Resources.Load<GameObject>(asset),Torso,false);
                 pistol=model.transform;
-                if (model.TryGetComponent<Animator>(out var animator)) animator.enabled=false;
+                WeaponLoadout.PrepareAnimatedWeapon(model);
                 grip=pistol.Find("Grip");
                 freshMagazine=grip.Find("FreshMagazine").gameObject;
                 muzzleFlash=grip.Find("MuzzleFlash").gameObject;
@@ -191,6 +192,16 @@ namespace RobAndRepeat
 
             void OnOfficerHit()
             {
+                if (Health.Disarmed)
+                {
+                    Gun.Interrupt();
+                    ReloadAudio.Stop();
+                    FacingTarget=false;
+                    raised=0;
+                    Weapon.gameObject.SetActive(false);
+                    pistol.gameObject.SetActive(false);
+                    return;
+                }
                 if (!pistol.gameObject.activeSelf) return;
                 Gun.Interrupt();
                 if (!Health.Incapacitated) Pressure(.68f);
@@ -202,8 +213,8 @@ namespace RobAndRepeat
 
             internal void EquipPistol(bool enabled)
             {
-                Weapon.gameObject.SetActive(!enabled);
-                pistol.gameObject.SetActive(enabled);
+                Weapon.gameObject.SetActive(!enabled && !Health.Disarmed);
+                pistol.gameObject.SetActive(enabled && !Health.Disarmed);
                 ReloadAudio.Stop();
                 Gun.Reset(0);
                 Aim=default;
@@ -220,7 +231,7 @@ namespace RobAndRepeat
                     forearms[i].localRotation=Quaternion.Euler(-32,0,0);
                     forearms[i].localScale=enabled ? PistolForearmScale : Vector3.one;
                 }
-                if (enabled) PistolPose(0);
+                if (enabled && !Health.Disarmed) PistolPose(0);
             }
 
             void PistolPose(float dt)

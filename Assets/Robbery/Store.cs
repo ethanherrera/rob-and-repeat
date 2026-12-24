@@ -19,7 +19,7 @@ namespace RobAndRepeat
         MissionBend city;
         internal bool CityShop => city;
         internal float MovementScale => PlayerMotion.SpeedScale(CityShop);
-        internal float TravelDistance(float speed,float dt) => speed*MovementScale*dt;
+        internal float TravelDistance(float speed,float dt,ActorHealth actor=null) => speed*MovementScale*dt*(actor?.Mobility ?? 1f);
         internal int CityTaken;
         internal bool CityOpened;
         internal void AttachSite(Transform site) => root.SetParent(site,false);
@@ -38,7 +38,8 @@ namespace RobAndRepeat
         public CashierReactions Cashier { get; private set; }
         BoxCollider cashierBody;
 
-        internal static Material[] ApplyPaints(Transform root, CashierReactions[] customers=null,Transform security=null)
+        internal static Material[] ApplyPaints(Transform root, CashierReactions[] customers=null,Transform security=null,
+            System.Func<MeshRenderer,string,string> wardrobe=null)
         {
             var paints = new Dictionary<string, Material>();
             foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
@@ -47,6 +48,7 @@ namespace RobAndRepeat
                 for (int i = 0; i < materials.Length; i++)
                 {
                     string name = materials[i].name;
+                    if(wardrobe!=null) name=wardrobe(renderer,name);
                     if (security && renderer.transform.IsChildOf(security))
                         name=name switch
                         {
@@ -121,6 +123,12 @@ namespace RobAndRepeat
             city=GetComponent<MissionBend>();
             var job=city ? city.Building : GameSession.Selected;
             Budget=LootBudget.Load(job);
+            if(CityShop)
+            {
+                var rolls=new System.Random(System.Guid.NewGuid().GetHashCode());
+                Budget.register.Roll(rolls);
+                Budget.safe.Roll(rolls);
+            }
             Royale = job==GameSession.Job.Royale;
             Market = job==GameSession.Job.Market || Royale;
             layout = Royale ? new RoyaleLayout() : Market ? new EightTwelveLayout() : new CornerShopLayout();
@@ -154,6 +162,7 @@ namespace RobAndRepeat
                 }
             }
             BuildOffice();
+            if(CityShop) StockGoods(job);
             if (!Royale) PlaceSecurityCameras();
             duffleModel = Instantiate(Resources.Load<GameObject>("CompactDuffle"),root,false).transform;
             SetUpPolice();

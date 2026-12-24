@@ -6,14 +6,22 @@ namespace RobAndRepeat
     public sealed partial class Store
     {
         Material storefrontGlass;
+        readonly System.Collections.Generic.List<BoxCollider> windowWalls=new();
 
         void GlazeStorefront()
         {
-            // Royale already includes glass in its imported street front.
-            if (Royale) return;
+            if (Royale)
+            {
+                foreach(var surface in root.GetComponentsInChildren<MeshRenderer>())
+                    if (surface.name.StartsWith("StreetPane"))
+                        foreach(var wall in windowWalls)
+                            if (new Bounds(wall.center,wall.size).Contains(wall.transform.InverseTransformPoint(surface.transform.TransformPoint(surface.localBounds.center))))
+                                GlassPane.Attach(this,wall,surface);
+                return;
+            }
             storefrontGlass=new Material(Resources.Load<Shader>("StorefrontGlass"));
             var quad=Resources.GetBuiltinResource<Mesh>("Quad.fbx");
-            void Pane(Vector3 center,float width,float bottom,float top,float yaw)
+            void Pane(BoxCollider wall,Vector3 center,float width,float bottom,float top,float yaw)
             {
                 var pane=new GameObject("Storefront glass");
                 pane.transform.SetParent(root,false);
@@ -24,14 +32,37 @@ namespace RobAndRepeat
                 renderer.sharedMaterial=storefrontGlass;
                 renderer.shadowCastingMode=ShadowCastingMode.Off;
                 renderer.receiveShadows=false;
+                GlassPane.Attach(this,wall,renderer);
             }
 
-            // The original solid walls retain movement, sight and hit rules.
-            foreach(var box in sales.solids)
-                if(IsFrontWindow(sales,box))
-                    Pane(salesOrigin+new Vector3(box.x,0,box.z),box.width,
-                        Market ? .55f : .52f,Market ? 2.49f : 2.6f,0);
-            if(!Market) Pane(salesOrigin+new Vector3(4.82f,0,-1.26f),7.08f,.86f,2.42f,90);
+            // The room models already have mullions and a horizontal rail.
+            void Panes(BoxCollider wall,Vector3 center,Vector3 across,int columns,float span,
+                float upright,float sill,float rail,float top,float railWidth,float yaw)
+            {
+                float stride=span/columns;
+                for (int column=0;column<columns;column++)
+                {
+                    var bay=center+across*((column+.5f)*stride-span*.5f);
+                    Pane(wall,bay,stride-upright,sill+railWidth*.5f,rail-railWidth*.5f,yaw);
+                    Pane(wall,bay,stride-upright,rail+railWidth*.5f,top-railWidth*.5f,yaw);
+                }
+            }
+
+            foreach (var wall in windowWalls)
+            {
+                var bounds=new Bounds(wall.transform.position,wall.size);
+                if (bounds.size.z>bounds.size.x)
+                    Panes(wall,salesOrigin+new Vector3(4.82f,0,-1.26f),Vector3.forward,
+                        4,7.04f,.087f,.86f,1.15f,2.42f,.06f,90);
+                else if (Market)
+                {
+                    int columns=Mathf.RoundToInt(bounds.size.x/2);
+                    var center=Floor(bounds.center)+Vector3.right*Mathf.Sign(bounds.center.x)*.05f;
+                    Panes(wall,center,Vector3.right,columns,columns*2,.083f,.55f,1.06f,2.49f,.069f,0);
+                }
+                else
+                    Panes(wall,Floor(bounds.center),Vector3.right,3,3.9f,.09f,.52f,1.05f,2.6f,.065f,0);
+            }
         }
 
         bool IsFrontWindow(RoomDefinition room,RoomDefinition.Solid box) =>

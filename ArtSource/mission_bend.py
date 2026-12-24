@@ -358,6 +358,10 @@ for marker,x,y in [("Parking Exit",51.6,116),("Garden Exit",208.6,26.3)]:
         a=j*pi/8;box(1.7*cos(a),1.7*sin(a),.13,.16,.54,.07,'LFFC445',a=a)
 marker=None
 exec((Path(__file__).parent/'BankPreview/district.py').read_text())
+# The bank library brings its own Swatch names into this Blender session.
+# Unity resolves paint by exact hex name. Do not let Blender append .001.
+for source in bpy.data.materials:
+    if source.name.startswith('Swatch_'):source.name='Source_'+source.name
 materials={}
 for key,(verts,faces,colors) in meshes.items():
     mesh=bpy.data.meshes.new('Block')

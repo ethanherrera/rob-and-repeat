@@ -19,6 +19,96 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
+        public IEnumerator GaragePromptsStayUsableDuringSmallAimAndReachChanges()
+        {
+            if(Application.productName!="RobAndRepeatRegression") Assert.Ignore("Isolated Play Mode only");
+            var previous=GameSession.Current;
+            var random=Random.state;
+            GameSession.Reattach(GameSaveData.NewCareer());
+            BoxCollider obstruction=null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Garage");
+                yield return null;
+                obstruction=new GameObject("Interaction test cover").AddComponent<BoxCollider>();
+                obstruction.enabled=false;
+                var game=Object.FindAnyObjectByType<Robbery>();
+                var garage=Object.FindAnyObjectByType<Garage>();
+                var camera=game.transform;
+                var tick=typeof(Robbery).GetMethod("TickGarage",Private);
+                var prompt=typeof(Robbery).GetProperty("garagePrompt",Private);
+                var mode=typeof(Robbery).GetField("mode",Private);
+                void Tick(bool press=false)
+                {
+                    Physics.SyncTransforms();
+                    tick.Invoke(game,new object[]{press});
+                }
+                foreach (var (field,away,label,screen) in new[]
+                {
+                    ("typewriter",Vector3.forward,"Save game","SaveGame"),
+                    ("chest",Vector3.right,"Open stash","Stash"),
+                    ("cabinet",Vector3.left,"View collection","Pause"),
+                })
+                {
+                    var prop=(BoxCollider)typeof(Garage).GetField(field,Private).GetValue(garage);
+                    var center=prop.bounds.center;
+                    float depth=Vector3.Dot(prop.bounds.extents,new Vector3(Mathf.Abs(away.x),0,Mathf.Abs(away.z)));
+                    camera.SetPositionAndRotation(center+away*(depth+1.45f),Quaternion.LookRotation(-away));
+                    obstruction.enabled=false;
+                    Tick();
+                    Assert.AreEqual(label,prompt.GetValue(game));
+
+                    camera.position=center+away*(depth+2.40f);
+                    Tick();
+                    Assert.AreEqual(label,prompt.GetValue(game),"Walking slightly past the reach limit");
+                    camera.position=center+away*(depth+2.55f);
+                    Tick();
+                    Assert.IsNull(prompt.GetValue(game),"Walking beyond the retention margin");
+                    camera.position=center+away*(depth+2.40f);
+                    Tick();
+                    Assert.IsNull(prompt.GetValue(game),"Fresh focus uses the normal range");
+
+                    camera.position=center+away*(depth+1.45f);
+                    Tick();
+                    obstruction.enabled=true;
+                    obstruction.size=Vector3.one*.03f;
+                    for (int i=0;i<6;i++)
+                    {
+                        obstruction.transform.position=camera.position+camera.forward*.7f+
+                            camera.right*(i%2==0 ? .08f : 0);
+                        Tick();
+                        Assert.AreEqual(label,prompt.GetValue(game),"The center ray alternates between the prop and a small obstruction");
+                    }
+                    obstruction.size=Vector3.one*.5f;
+                    Tick(true);
+                    Assert.IsNull(prompt.GetValue(game));
+                    Assert.AreEqual("Playing",mode.GetValue(game).ToString());
+
+                    obstruction.enabled=false;
+                    Tick();
+                    camera.rotation=Quaternion.LookRotation(away);
+                    Tick();
+                    Assert.IsNull(prompt.GetValue(game),"Looking away releases focus immediately");
+
+                    camera.rotation=Quaternion.LookRotation(-away);
+                    Tick();
+                    obstruction.enabled=true;
+                    obstruction.size=Vector3.one*.03f;
+                    Tick(true);
+                    Assert.AreEqual(screen,mode.GetValue(game).ToString(),"E activates the retained prop");
+                    Select(game,"SetMode","mode","Playing");
+                }
+            }
+            finally
+            {
+                if (obstruction) Object.Destroy(obstruction.gameObject);
+                GameSession.Reattach(previous);
+                Random.state=random;
+                Time.timeScale=1;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GarageCollectionAndPausedCareerViews()
         {
             if(Application.productName!="RobAndRepeatRegression") Assert.Ignore("Isolated Play Mode only");
@@ -96,7 +186,7 @@ namespace RobAndRepeat.Tests
                 Select(game,"SetMode","mode","Pause");
                 var backdrop=(MenuBackdrop)typeof(Robbery).GetField("backdrop",Private).GetValue(game);
                 backdrop.Release();
-                foreach(string name in new[]{"Missions","Career","Milestones","Collection","Rewards"})
+                foreach(string name in new[]{"Missions","Career","Milestones","Collection","Rewards","Requests"})
                 {
                     Select(game,"OpenJournal","section",name);
                     Assert.AreEqual(0,Time.timeScale);

@@ -41,6 +41,13 @@
       "price": 300,
       "legacy": 1200,
       "rarity": "Legendary"
+    },
+    {
+      "id": "GoldBar",
+      "title": "Gold bar",
+      "price": 550,
+      "legacy": 550,
+      "rarity": "Legendary"
     }
   ],
   "tables": [

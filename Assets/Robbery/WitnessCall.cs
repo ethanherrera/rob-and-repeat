@@ -6,6 +6,7 @@ namespace RobAndRepeat
     public sealed class WitnessCall
     {
         public readonly float ReachSeconds, DialSeconds;
+        internal static WitnessCall SecurityRadio() => new WitnessCall(0,0);
         public float Duration => ReachSeconds+DialSeconds;
 
         // Sample once per witness. Squaring independent uniform rolls favors

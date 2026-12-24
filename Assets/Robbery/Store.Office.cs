@@ -115,7 +115,17 @@ namespace RobAndRepeat
             return true;
         }
 
-        public OfficeTarget UpdateOffice(Ray ray, bool pressed, float dt, CharacterController player, bool dangerPressed=false, Backpack pack=null)
+        // All staff thresholds face the sales floor (-Z) in the building frame.
+        // Use the fixed hinge plane even when the leaf has swung away from it.
+        bool NeedsDoorKey(BoxCollider door,bool open,LockPuzzle puzzle,Ray ray,bool pressed,Backpack pack)
+        {
+            if (open || puzzle==null || puzzle.Solved || ray.origin.z>door.transform.parent.position.z)
+                return false;
+            return !pressed || !TryAccess(puzzle,OfficeTarget.PickDoor,pack,door.bounds.center);
+        }
+
+        public OfficeTarget UpdateOffice(Ray ray, bool pressed, float dt, CharacterController player,
+            bool dangerPressed=false, Backpack pack=null, bool fromLockpick=false)
         {
             TargetTray=null;
             StaffPassage=false;
@@ -130,14 +140,24 @@ namespace RobAndRepeat
             {
                 if (hit.collider==glassPanel && !glassDisabled)
                 {
-                    if (!dangerPressed) return OfficeTarget.GlassPanel;
+                    var raid=RaidFacts.Active;
+                    if(pressed && raid!=null && !raid.inspected)
+                    {
+                        raid.inspected=true;
+                        SpatialSound.PlayAt(Cue.ElectronicPart,hit.point);
+                        return OfficeTarget.GlassPanel;
+                    }
+                    if(!dangerPressed && !(pressed && pack!=null && pack.UseTool(pack.SmallestStack("bypass"))))
+                        return OfficeTarget.GlassPanel;
+                    if(raid!=null) { raid.inspected=true;raid.disabled=true; }
+                    if(!dangerPressed) bypassSeconds=60;
                     glassDisabled=true;
                     foreach (var device in glassDevices)
                     {
                         device.Find("Armed").GetComponent<Renderer>().enabled=false;
                         device.Find("Disarmed").GetComponent<Renderer>().enabled=true;
                     }
-                    SpatialSound.PlayAt(Cue.LockCodeSuccess,hit.point);
+                    SpatialSound.PlayAt(Cue.SecurityBypass,hit.point);
                     return OfficeTarget.None;
                 }
                 if (panes.Contains(hit.collider))
@@ -145,20 +165,20 @@ namespace RobAndRepeat
                     if (dangerPressed) BreakGlass(hit,ray.direction);
                     return OfficeTarget.Glass;
                 }
-                var interaction=ShowroomTarget(hit.collider,pressed,pack,ray);
+                var interaction=ShowroomTarget(hit.collider,pressed,pack,ray,fromLockpick);
                 if (interaction!=OfficeTarget.None) return interaction;
             }
             if (hit.collider == staffDoor)
             {
                 StaffPassage=true;
-                if (!doorLock.Solved && !(pressed && TryAccess(doorLock,OfficeTarget.PickDoor,pack,hit.point))) return OfficeTarget.PickDoor;
+                if (NeedsDoorKey(staffDoor,staffOpen,doorLock,ray,pressed,pack)) return OfficeTarget.PickDoor;
                 if (pressed)
                 {
-                    EmitSound(SoundEvent.Door,staffDoor.bounds.center);
+                    if (!fromLockpick) EmitSound(SoundEvent.Door,staffDoor.bounds.center);
                     SetDoor(ref staffOpen, !staffOpen, staffDoorSound);
                     if (staffOpen)
                     {
-                        AlarmCashier();
+                        if (!fromLockpick) AlarmCashier();
                         WitnessEvent(staffDoor.bounds.center);
                     }
                 }
@@ -169,7 +189,7 @@ namespace RobAndRepeat
                 if (!safeLock.Solved && !(pressed && TryAccess(safeLock,OfficeTarget.PickSafe,pack,hit.point))) return OfficeTarget.PickSafe;
                 if (pressed)
                 {
-                    EmitSound(SoundEvent.Safe,safeDoor.bounds.center);
+                    if (!fromLockpick) EmitSound(SoundEvent.Safe,safeDoor.bounds.center);
                     SetDoor(ref safeOpen, !safeOpen, safeDoorSound);
                     if (safeOpen)
                     {

@@ -26,32 +26,72 @@ namespace RobAndRepeat
         };
         int round;
         Vector3 guardLead;
-        float inspectLead,guardQuiet,nod,reportDelay,roundPause,roundTime;
-        Crime guardReport;
-        Evidence guardSource;
-        Vector3 guardReportPoint;
-        void FinishGuardReport()
+        float inspectLead,guardQuiet,nod,roundPause,roundTime;
+        readonly SecurityTeam guards=new();
+        internal WitnessCall GuardCall => guards.Call;
+        internal bool GuardCalling => guards.Caller?.Available==true && guards.Pending>LocalReports;
+        void CancelGuardReport() => guards.Cancel();
+
+        void QueueGuardReport(Vector3 point,Crime crime,Evidence source=null)
         {
-            if (Security.Ready && guardReport>LocalReports)
-            {
-                if (guardSource!=null)
-                    ReportBody(guardSource,CityShop ? city.WorldPoint(guardReportPoint) : guardReportPoint);
-                else if (CityShop && guardReport==Crime.Assault)
-                    CityReport(guardReport,guardReportPoint,fromCaller:true);
-                else ReportCrime(guardReport);
-                if (!CityShop || city.Active==this) radio.Play();
-            }
-            guardSource=null;
-            guardReport=Crime.None;
+            if (crime>LocalReports)
+                guards.Request(Security,crime,CityShop ? city.CityPoint(point) : point,source);
         }
+
+        void AdvanceGuardReport(float dt)
+        {
+            guards.Age(dt);
+            if (!guards.Advance(dt,LocalReports)) return;
+            var crime=guards.Pending;
+            if (guards.Source!=null)
+                ReportBody(guards.Source,CityShop ? city.WorldPoint(guards.Incident) : guards.Incident);
+            else if (CityShop) CityReport(crime,guards.Incident,fromCaller:true);
+            else ReportCrime(crime);
+            if (!CityShop || city.Active==this) radio.Play();
+            guards.Cancel();
+        }
+
+        // Armed witness rigs keep their own sensing and weapon actions. The team can
+        // supply a search point but never certifies a clear shot for another member.
+        void CoordinateGuard(Witness w,float dt,WeaponType equipped)
+        {
+            if (!((ISecurityMember)w).Available)
+            {
+                if (w.Call.Compliance>0 && !w.Restrained) w.AdvanceCall(this,dt);
+                return;
+            }
+            bool sees=w.RecognizedSuspect && MissionBend.InBank(transform.position) && w.Sees(transform.position);
+            if (sees) guards.Sight(Floor(transform.position));
+            if (w.Call.Pending)
+            {
+                var incident=w.ShotLocation ?? (w.source!=null ? w.reportPoint :
+                    city.CityPoint(sees ? transform.position : w.Pivot.position));
+                guards.Request(w,w.Call.Known,incident,w.source);
+            }
+            var post=guards.Assignment(w);
+            if (post!=SecurityTeam.Post.Patrol && !w.Call.Panicked)
+            {
+                w.Alarm();
+                w.Identify();
+                w.Mind.Hear(guards.LastSeen);
+            }
+            w.Fight(this,dt,equipped);
+            if (sees || w.Down || w.Health.Incapacitated || w.Sees(transform.position)) return;
+            if (post==SecurityTeam.Post.Respond) w.SecurePost(this,guards.LastSeen,dt);
+            if (post==SecurityTeam.Post.Exit) w.SecurePost(this,MissionBend.BankEntrance+Vector3.back*2,dt);
+        }
+
+        internal bool GuardEngaging => GuardHostile && Inside(transform.position);
+        static readonly Vector3 LobbyPost=new(0,0,-3.65f);
+        Vector3 InteriorLead(Vector3 point) => Inside(point) ? Floor(point) : LobbyPost;
         internal bool GuardHostile => Security!=null && Security.Ready && Security.Vision.Confirmed;
-        bool GuardWatching => GuardHostile && Security.SeesPlayer;
         internal bool Warning => Security!=null && Security.Ready && !GuardHostile &&
             Security.Vision.Suspicion>0 && Restricted(transform.position);
 
         void SetUpSecurity()
         {
             Security=new Officer(root,RollFemale(),SecuritySlot,Arrest);
+            guards.Register(Security);
             Security.Pivot.name="Royale security";
             Security.EquipPistol(false);
             Security.Spawn(new Vector3(3.65f,0,-3.25f),true);
@@ -71,7 +111,7 @@ namespace RobAndRepeat
         bool GuardSees(Vector3 point,Collider subject=null) => Security!=null && Security.Ready &&
             ActorVision.CanSee(Security.Eyes,Security.Head.forward,point,Security.Body,subject);
 
-        void AlertSecurity(Vector3 point,Crime crime)
+        void AlertSecurity(Vector3 point,Crime crime,Evidence evidence=null)
         {
 #if UNITY_EDITOR || DEBUG
             if(DebugSettings.Current?.Silent==true) return;
@@ -79,12 +119,8 @@ namespace RobAndRepeat
             if (Security==null || !Security.Ready) return;
             Security.Vision.Confirm(Security.Profile.alertSeconds);
             guardQuiet=inspectLead=nod=0;
-            guardLead=Floor(point);
-            if (crime<=LocalReports || crime<=guardReport) return;
-            if (guardReport==Crime.None) reportDelay=1.5f;
-            guardSource=null;
-            guardReportPoint=CityShop ? city.CityPoint(point) : point;
-            guardReport=crime;
+            guardLead=InteriorLead(point);
+            QueueGuardReport(point,crime,evidence);
         }
 
         void SecuritySound(SoundEvent sound,Vector3 point,float reach)
@@ -94,24 +130,24 @@ namespace RobAndRepeat
             if (sound==SoundEvent.Gunshot) AlertSecurity(point,Crime.Assault);
             else if (!GuardHostile)
             {
-                guardLead=Floor(point);
+                guardLead=InteriorLead(point);
                 inspectLead=5;
                 nod=0;
             }
         }
 
-        void ObserveSecurity(WeaponType weapon,Vector3 point,bool picking,float dt)
+        void ObserveSecurity(WeaponType weapon,Vector3 point,bool tampering,float dt)
         {
             var g=Security;
             if (g==null || !g.Ready) return;
-            bool visible=GuardSees(transform.position);
-            bool armed=CanThreatenAt(g.Pivot.position,weapon) && GuardSees(point);
-            bool warning=visible && Restricted(transform.position) && !armed && !picking;
+            bool visible=Inside(transform.position) && GuardSees(transform.position);
+            bool armed=Inside(transform.position) && CanThreatenAt(g.Pivot.position,weapon) && GuardSees(point);
+            bool warning=visible && Restricted(transform.position) && !armed && !tampering;
             g.SeeSuspect(visible);
-            if (g.Vision.Advance(armed || visible && picking || warning,dt,warning ? 3f : g.Profile.noticeSeconds,g.Profile.alertSeconds))
+            if (g.Vision.Advance(armed || visible && tampering || warning,dt,warning ? 3f : g.Profile.noticeSeconds,g.Profile.alertSeconds))
                 AlertSecurity(transform.position,Crime.Robbery);
             if (GuardHostile) return;
-            if (armed || visible && (warning || picking))
+            if (armed || visible && (warning || tampering))
             {
                 guardLead=Floor(transform.position);
                 inspectLead=.5f;
@@ -123,22 +159,24 @@ namespace RobAndRepeat
         void AdvanceSecurity(float dt)
         {
             var g=Security;
-            if (guardReport!=Crime.None && (reportDelay-=dt)<=0)
-            {
-                FinishGuardReport();
-            }
             if (GuardHostile)
             {
                 if (g.SeesPlayer)
                 {
-                    guardLead=Floor(transform.position);
+                    guards.Sight(Floor(transform.position));
+                    guardLead=guards.LastSeen;
                     guardQuiet=0;
                 }
                 else if ((guardQuiet+=dt)>6) g.StandDown();
             }
             if (GuardHostile)
             {
-                if (g.SeesPlayer) g.Order(Duty.Chase,guardLead);
+                if (!Inside(transform.position) && GuardSees(transform.position))
+                {
+                    guardLead=LobbyPost;
+                    g.Order(Duty.Guard,LobbyPost);
+                }
+                else if (g.SeesPlayer) g.Order(Duty.Chase,guardLead);
                 else g.Search(layout,guardLead,0,true,false,true,dt);
             }
             else if (g.Vision.Suspicion>0) g.Order(Duty.Investigate,guardLead);
@@ -165,8 +203,9 @@ namespace RobAndRepeat
             nod=Mathf.Max(0,nod-dt);
         }
 
-        internal sealed partial class Officer
+        internal sealed partial class Officer : ISecurityMember
         {
+            bool ISecurityMember.Available => guardRole && Ready && Pivot.gameObject.activeInHierarchy;
             internal void SeeSuspect(bool visible) => SeesPlayer=visible;
             internal void SecurityStep(Store shop,float dt,float nod)
             {
