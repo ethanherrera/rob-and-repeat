@@ -1,33 +1,9 @@
 # Private Mac alpha
 
-Keep releases local by default. `make release` sends a signed ZIP to Apple
-for notarization and saves the verified result locally. It never contacts
-itch.io. For a local build without Apple notarization, use `make package-mac`.
-Keep account credentials out of the repository, builds, logs and chat.
-
-## Drag-to-Applications DMG
-
-Run from the project root on macOS with the prerequisites below. Use these
-targets whenever preparing a disk image. They never invoke Butler or create ZIPs.
-
-- `make dmg-mac` builds a new universal app and packages a local test image.
-- `make dmg-existing` packages the existing app for the current version without
-  starting Unity. It may predate current source changes.
-- `make release-dmg` builds a new app, signs a copy and its disk image, submits
-  the DMG to Apple, staples the ticket and verifies the result locally.
-- `make notarize-dmg` uses the existing app for the same Apple flow. Verify
-  the build and developer account first. Use this for retries.
-
-Find the verified DMG and its SHA-256 in `~/Downloads/`. The app stays in
-`Builds/MacAlpha/<version>/`. Local images use `-mac-local.dmg` and release
-images use `-mac.dmg`. If a name is taken, the script adds a number before
-`.dmg` and prints the new path. The script mounts the image
-read-only, checks the app and Applications link and ejects it. On a test Mac,
-open the release DMG, drag the app to Applications, eject and launch the copy.
-Check the terminal output, `Logs/MacAlpha.log` for fresh builds and
-`Logs/MacNotary-*.json` for Apple submissions. On failure correct the reported
-issue and retry or restore the previous verified image and checksum.
-The separate `publish-alpha` command still publishes the ZIP only.
+Produce a signed, notarized universal drag-to-Applications DMG for every Mac
+release. Release commands keep the installer local. Upload to the restricted
+itch.io project only on explicit request. Keep credentials out of source,
+builds, logs and chat.
 
 ## One-time setup
 
@@ -63,57 +39,44 @@ make test
 make release
 ```
 
-The build runs in an isolated project with a copy of the current working
-tree, including uncommitted assets. Use `make build-mac` for just the app.
-The first scene must be MainMenu. The build installs the starter duffle from
-`ArtSource/AppIcon.icns` as `PlayerIcon.icns` before signing. Package checks
-compare the embedded icon with that source after extraction. A change to the
-icon requires a fresh signature and notarization. The packaging step checks the app before
-and after ZIP extraction for version, Intel and Apple Silicon executables,
-signature integrity and stray career files. Find the app, ZIP and SHA-256
-under `Builds/MacAlpha/<version>/`. Launch the extracted copy on a test Mac.
-Check New Game on a clean profile, save at the typewriter, and confirm
-Load Game appears after restart. Never clear an existing player's saves.
-An ad hoc signature does not provide Developer ID notarization.
+The isolated build copies the current workspace including uncommitted assets.
+Confirm the expected commit and working tree first. The release installs
+ArtSource/AppIcon.icns and verifies the app version, signature, architectures,
+icon and absence of player data. The script signs native code and the app with
+Developer ID and hardened runtime, signs the DMG and submits it to Apple.
+It staples and validates the ticket, mounts the image read-only and checks
+the app, Gatekeeper acceptance and Applications link.
 
-## Local verification
+- `make release`, `make package-mac` and `make release-dmg` are equivalent.
+- `make notarize-mac` and `make notarize-dmg` sign an existing app. Use only
+  after confirming the current app is the intended build.
+- `make build-mac` builds the development app alone. For local tests only,
+  `make dmg-mac` packages a fresh local build and `make dmg-existing` packages
+  an existing one. These images end in -mac-local.dmg.
 
-`make release` checks credentials, builds, packages, signs the native code
-and app with hardened runtime, waits for Apple, staples the ticket and
-verifies the extracted ZIP with Gatekeeper. The Mono player uses the JIT
-entitlement. Use the verified `*-mac-notarized.zip` for testing. The original
-ad hoc package stays separate. To notarize an existing local package, use
-`make notarize-mac`. After an interruption check `xcrun notarytool history
--p RobAndRepeat` or the submission record in `Logs/MacNotary-*.json`.
-Check status with `xcrun notarytool info ID -p RobAndRepeat` or fetch
-rejection details with `xcrun notarytool log ID -p RobAndRepeat`.
-Correct signing errors before retrying.
+The release file is Rob-and-Repeat-<version>-mac.dmg. Keep the verified image
+and checksum in Builds/MacAlpha/<version>/ and copy only the installer to
+~/Downloads, adding a number there if the name is taken. Review Logs/MacAlpha.log,
+Logs/EditMode.xml, Logs/PlayMode.xml and Logs/MacNotary-*.json. For interrupted
+submissions run `xcrun notarytool history -p RobAndRepeat` and inspect errors
+with `xcrun notarytool log ID -p RobAndRepeat`. Resolve failures before uploading.
+Test the mounted app on an isolated profile and confirm a typewriter save loads
+after restart. Never clear live player data.
 
-## Optional publishing
+## Restricted itch.io distribution
 
-Only after explicit approval for that upload, check **Restricted** on
-[Rob & Repeat](https://ethanherrera.itch.io/rob-and-repeat). Install the
-[official Butler client](https://itch.io/docs/butler/installing) on PATH
-or at `~/.local/share/rob-and-repeat/butler/butler`. Run `make itch-login`
-once, then `make publish-alpha` to upload the existing verified ZIP to
-mac-alpha. Verify the new download before hiding any previous manual upload.
-Confirm the page remains Restricted and test a fresh download.
+After explicit upload approval, run `make publish-alpha`. It verifies the
+current version’s release checksum, signature, team, stapled ticket and
+Gatekeeper status. It reveals the verified image in Finder and opens the
+[creator dashboard](https://itch.io/game/edit/5703399). This is a manual upload
+step so the download stays a standalone DMG. Confirm the intended build first.
+Sign in as the owner and verify Restricted visibility. Choose Upload files,
+select the verified DMG, mark it as a macOS executable, label it with the
+version and short commit, then save and view the project.
 
-For a requested DMG upload, use the creator dashboard instead of the ZIP
-command. Sign in as the project owner, verify Restricted visibility and open
-Edit game → Upload files. Select the verified installer from `make release-dmg`
-in Downloads. Mark it as a macOS executable, label it with the version and
-short Git commit, save and view the project. Leave older downloads intact
-until the new one is verified. Download the DMG from the restricted page
-and compare its SHA-256 with the local release. If verification fails, hide
-the new download and retain the previous working one. Do this only for an
-explicitly requested release.
-
-Track the version and upload in the creator dashboard. Build and test logs
-are in Logs/MacAlpha.log, Logs/EditMode.log and Logs/PlayMode.log alongside
-the test XML. Keep the previous known-good ZIP and checksum.
-
-If checks fail, stop before uploading. Resolve the error and repackage.
-If a bad version goes live, hide its download and restore the last tested
-ZIP via the same dashboard or push that ZIP to the same Butler channel
-with its original version. Verify again before inviting testers.
+Download the new file from the restricted page. Compare with the release
+using `cmp "path/to/download.dmg" "path/to/release.dmg"`. Confirm Restricted
+visibility again. Keep the previous working download until verification passes.
+If a release fails, hide that download and restore the previous working one
+using the dashboard. Record the commit, file, test results and upload in the
+release handoff. Never publish on a routine local rebuild.

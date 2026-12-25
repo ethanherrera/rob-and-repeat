@@ -4,8 +4,7 @@ version=$(awk '/^  bundleVersion: / {print $2; exit}' ProjectSettings/ProjectSet
 case "$version" in ''|*[!0-9A-Za-z.-]*) echo 'Invalid Unity bundleVersion' >&2; exit 1;; esac
 dir="$PWD/Builds/MacAlpha/$version"
 app="$dir/Rob and Repeat.app"
-archive="Rob-and-Repeat-$version-mac.zip"
-target=ethanherrera/rob-and-repeat:mac-alpha
+release="Rob-and-Repeat-$version-mac.dmg"
 mkdir -p "$dir" Logs
 cleanup() {
     case "$temp" in
@@ -36,7 +35,6 @@ check_app() {
         exit 1
     fi
 }
-signed="Rob-and-Repeat-$version-mac-notarized.zip"
 profile=RobAndRepeat
 team=2GZDYB5XCG
 check_credentials() {
@@ -57,14 +55,6 @@ check_signer() {
     printf '%s\n' "$details" | grep -q '^Authority=Developer ID Application:' || return 1
     printf '%s\n' "$details" | grep -Fxq "TeamIdentifier=$team"
 }
-verify_release() {
-    ditto -xk "$1" "$temp/check"
-    candidate="$temp/check/Rob and Repeat.app"
-    check_app "$candidate"
-    check_signer "$candidate"
-    xcrun stapler validate "$candidate"
-    spctl --assess --type execute --verbose=2 "$candidate"
-}
 submit_to_apple() {
     receipt="$PWD/Logs/MacNotary-$version-$(date -u +%Y%m%dT%H%M%SZ).json"
     echo "Waiting for Apple. Submission record at $receipt"
@@ -79,14 +69,14 @@ deliver_dmg() {
     mkdir -p "$downloads"
     name="$image"
     n=1
-    while [ -e "$downloads/$name" ] || [ -L "$downloads/$name" ] ||
-          [ -e "$downloads/$name.sha256" ] || [ -L "$downloads/$name.sha256" ]; do
+    while [ -e "$downloads/$name" ] || [ -L "$downloads/$name" ]; do
         name="${image%.dmg} ($n).dmg"
         n=$((n+1))
     done
-    mv -n "$disk" "$downloads/$name"
-    test ! -e "$disk"
-    (cd "$downloads" && set -C && shasum -a 256 "$name" > "$name.sha256")
+    mv "$disk" "$dir/$image"
+    (cd "$dir" && shasum -a 256 "$image" > "$image.sha256")
+    cp -n "$dir/$image" "$downloads/$name"
+    cmp "$dir/$image" "$downloads/$name"
     echo "$downloads/$name"
 }
 cleanup_image() {
@@ -110,7 +100,7 @@ dmg|notarize-dmg)
         check_credentials
         sh runbooks/mac-sign.sh "$candidate" "$identity"
         check_signer "$candidate"
-        image="Rob-and-Repeat-$version-mac.dmg"
+        image="$release"
     fi
     disk="$temp/$image"
     hdiutil create -volname "Rob and Repeat" -fs HFS+ -format UDZO -srcfolder "$temp/source" "$disk"
@@ -137,24 +127,6 @@ dmg|notarize-dmg)
     ;;
 check)
     check_credentials
-    ;;
-notarize)
-    check_credentials
-    (cd "$dir" && shasum -a 256 -c "$archive.sha256")
-    temp=$(mktemp -d "$dir/.package.XXXXXXXX")
-    trap 'cleanup' EXIT
-    ditto -xk "$dir/$archive" "$temp/input"
-    candidate="$temp/input/Rob and Repeat.app"
-    check_app "$candidate"
-    sh runbooks/mac-sign.sh "$candidate" "$identity"
-    check_signer "$candidate"
-    ditto -c -k --keepParent "$candidate" "$temp/submit.zip"
-    submit_to_apple "$temp/submit.zip"
-    xcrun stapler staple "$candidate"
-    ditto -c -k --keepParent "$candidate" "$temp/$signed"
-    verify_release "$temp/$signed"
-    mv "$temp/$signed" "$dir/$signed"
-    (cd "$dir" && shasum -a 256 "$signed" "$archive" > "$signed.sha256")
     ;;
 build)
     df -h . "${TMPDIR:-/tmp}"
@@ -184,25 +156,17 @@ build)
     mv "$built" "$app"
     echo "$app"
     ;;
-package)
-    check_app "$app"
-    temp=$(mktemp -d "$dir/.package.XXXXXXXX")
-    trap 'cleanup' EXIT
-    ditto -c -k --norsrc --noextattr --keepParent "$app" "$temp/$archive"
-    ditto -xk "$temp/$archive" "$temp/check"
-    check_app "$temp/check/Rob and Repeat.app"
-    mv "$temp/$archive" "$dir/$archive"
-    (cd "$dir" && shasum -a 256 "$archive" > "$archive.sha256")
-    echo "$dir/$archive"
-    ;;
 publish)
-    test -x "$2" || { echo 'Install Butler as described in runbooks/mac-alpha.md' >&2; exit 1; }
-    (cd "$dir" && shasum -a 256 -c "$signed.sha256")
-    temp=$(mktemp -d "$dir/.package.XXXXXXXX")
-    trap 'cleanup' EXIT
-    verify_release "$dir/$signed"
-    "$2" push "$dir/$signed" "$target" --userversion "$version" --if-changed
-    "$2" status ethanherrera/rob-and-repeat
+    cd "$dir"
+    shasum -a 256 -c "$release.sha256"
+    codesign --verify --strict "$release"
+    check_signer "$release"
+    xcrun stapler validate "$release"
+    spctl --assess --type open --context context:primary-signature -v "$release"
+    echo "Upload $dir/$release under Upload files. Confirm Restricted visibility and select macOS."
+    open -R "$dir/$release"
+    open "https://itch.io/game/edit/5703399"
+    echo "Dashboard opened. Complete the upload there and verify the download."
     ;;
 *) exit 2;;
 esac

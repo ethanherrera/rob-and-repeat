@@ -29,50 +29,39 @@ test-edit test-play:
 combat-baseline: test-edit
 	@grep '^COMBAT cops=' Logs/EditMode.log | LC_ALL=C sort
 
-BUTLER ?= $(shell command -v butler 2>/dev/null || echo "$(HOME)/.local/share/rob-and-repeat/butler/butler")
-.PHONY: build-mac package-mac publish-alpha itch-login
-itch-login:
-	@"$(BUTLER)" login
-
+.PHONY: build-mac package-mac release release-dmg notarize-mac notarize-dmg
+.PHONY: mac-signing-check mac-notary-login dmg-mac dmg-existing publish-alpha
 build-mac: setup
 	@sh runbooks/mac-alpha.sh build "$(UNITY_EDITOR_BIN)"
 
-package-mac: build-mac
-	@sh runbooks/mac-alpha.sh package
-
-# Publishing always uses the last verified package. It never rebuilds behind the tester’s back.
-publish-alpha:
-	@sh runbooks/mac-alpha.sh publish "$(BUTLER)"
-
-.PHONY: mac-signing-check mac-notary-login notarize-mac release
 mac-signing-check:
 	@sh runbooks/mac-alpha.sh check
 
 mac-notary-login:
 	@xcrun notarytool store-credentials RobAndRepeat
 
-# Use the already packaged build for signing retries without another Unity import.
-notarize-mac:
-	@sh runbooks/mac-alpha.sh notarize
+# All distribution commands produce the same signed installer.
+release package-mac: release-dmg
 
-# Apple notarization only. Distribution requires a separate publish-alpha invocation.
-release: mac-signing-check
-	@$(MAKE) package-mac
-	@$(MAKE) notarize-mac
+release-dmg: mac-signing-check
+	@$(MAKE) build-mac
+	@$(MAKE) notarize-dmg
 
-.PHONY: dmg-mac dmg-existing release-dmg notarize-dmg
+notarize-mac: notarize-dmg
+
+notarize-dmg:
+	@sh runbooks/mac-alpha.sh notarize-dmg
+
+# Local development only. These images are never selected for publishing.
 dmg-mac: build-mac
 	@$(MAKE) dmg-existing
 
 dmg-existing:
 	@sh runbooks/mac-alpha.sh dmg
 
-release-dmg: mac-signing-check
-	@$(MAKE) build-mac
-	@$(MAKE) notarize-dmg
-
-notarize-dmg:
-	@sh runbooks/mac-alpha.sh notarize-dmg
+# Direct dashboard uploads preserve the DMG as a standalone download.
+publish-alpha:
+	@sh runbooks/mac-alpha.sh publish
 
 .PHONY: lab lab-test lab-models lab-baseline
 LAB_PORT ?= 8742
