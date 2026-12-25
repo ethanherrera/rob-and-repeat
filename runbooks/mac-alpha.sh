@@ -157,16 +157,16 @@ build)
     echo "$app"
     ;;
 publish)
+    test -x "$2" || { echo "Install Butler first. See runbooks/mac-alpha.md." >&2; exit 1; }
+    target=ethanherrera/rob-and-repeat:mac-alpha
     cd "$dir"
     shasum -a 256 -c "$release.sha256"
     codesign --verify --strict "$release"
     check_signer "$release"
     xcrun stapler validate "$release"
     spctl --assess --type open --context context:primary-signature -v "$release"
-    echo "Upload $dir/$release under Upload files. Confirm Restricted visibility and select macOS."
-    open -R "$dir/$release"
-    open "https://itch.io/game/edit/5703399"
-    echo "Dashboard opened. Complete the upload there and verify the download."
+    "$2" push "$dir/$release" "$target" --userversion "$version" --if-changed
+    "$2" status "$target"
     ;;
 *) exit 2;;
 esac

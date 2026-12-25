@@ -65,18 +65,29 @@ after restart. Never clear live player data.
 
 ## Restricted itch.io distribution
 
-After explicit upload approval, run `make publish-alpha`. It verifies the
-current version’s release checksum, signature, team, stapled ticket and
-Gatekeeper status. It reveals the verified image in Finder and opens the
-[creator dashboard](https://itch.io/game/edit/5703399). This is a manual upload
-step so the download stays a standalone DMG. Confirm the intended build first.
-Sign in as the owner and verify Restricted visibility. Choose Upload files,
-select the verified DMG, mark it as a macOS executable, label it with the
-version and short commit, then save and view the project.
+Install [Butler](https://itch.io/docs/butler/installing) on PATH or at
+`~/.local/share/rob-and-repeat/butler/butler`. Run `make itch-login` once
+and approve the official CLI in the owner account. Keep its sign-in private.
+Confirm Restricted visibility on the [project](https://ethanherrera.itch.io/rob-and-repeat)
+and check the intended version and build before publishing.
 
-Download the new file from the restricted page. Compare with the release
-using `cmp "path/to/download.dmg" "path/to/release.dmg"`. Confirm Restricted
-visibility again. Keep the previous working download until verification passes.
-If a release fails, hide that download and restore the previous working one
-using the dashboard. Record the commit, file, test results and upload in the
-release handoff. Never publish on a routine local rebuild.
+After explicit approval run `make publish-alpha`. It verifies the release
+checksum, Developer ID signature, team, stapled ticket and Gatekeeper status.
+It passes the [single DMG file](https://itch.io/docs/butler/single-files.html)
+directly to Butler on `ethanherrera/rob-and-repeat:mac-alpha` and prints the
+channel status. It never rebuilds. Wait for processing before verifying.
+
+```sh
+BUTLER=$(command -v butler || echo "$HOME/.local/share/rob-and-repeat/butler/butler")
+version=$(awk '/^  bundleVersion: / {print $2; exit}' ProjectSettings/ProjectSettings.asset)
+image="Rob-and-Repeat-$version-mac.dmg"
+verify=$(mktemp -d)
+"$BUTLER" fetch ethanherrera/rob-and-repeat:mac-alpha "$verify"
+cmp "$verify/$image" "Builds/MacAlpha/$version/$image"
+```
+
+Confirm the DMG is visible on the restricted page before hiding an older
+manual upload. Keep the previous verified DMG for rollback. On failure,
+check channel status before retrying, hide a defective upload and restore
+the previous working download in the dashboard. Record the build ID and
+checks in the release handoff. Never publish on a routine local rebuild.

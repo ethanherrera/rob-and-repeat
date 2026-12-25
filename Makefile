@@ -59,9 +59,14 @@ dmg-mac: build-mac
 dmg-existing:
 	@sh runbooks/mac-alpha.sh dmg
 
-# Direct dashboard uploads preserve the DMG as a standalone download.
+BUTLER ?= $(shell command -v butler 2>/dev/null || echo "$(HOME)/.local/share/rob-and-repeat/butler/butler")
+.PHONY: itch-login
+itch-login:
+	@"$(BUTLER)" login
+
+# Push the verified installer as one file, without rebuilding.
 publish-alpha:
-	@sh runbooks/mac-alpha.sh publish
+	@sh runbooks/mac-alpha.sh publish "$(BUTLER)"
 
 .PHONY: lab lab-test lab-models lab-baseline
 LAB_PORT ?= 8742
