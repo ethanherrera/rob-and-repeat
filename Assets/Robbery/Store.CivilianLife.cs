@@ -130,7 +130,7 @@ namespace RobAndRepeat
                     return;
                 }
                 recoveringIncident=false;
-                if (evacuate)
+                if (evacuate && !CarriesCredential)
                 {
                     BeginFlight(evacuating:true);
                     return;

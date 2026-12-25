@@ -22,16 +22,16 @@ namespace RobAndRepeat
 
         void ChooseTips(Keyboard key,Mouse mouse)
         {
-            if (key.escapeKey.wasPressedThisFrame || MenuClick(TipsBack,mouse))
+            if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || MenuClick(TipsBack,mouse))
             {
                 choosingTips=false;
                 pressedButton=null;
                 return;
             }
-            if (key.leftArrowKey.wasPressedThisFrame) skipTips=false;
-            if (key.rightArrowKey.wasPressedThisFrame) skipTips=true;
-            if (key.tabKey.wasPressedThisFrame || key.upArrowKey.wasPressedThisFrame ||
-                key.downArrowKey.wasPressedThisFrame) skipTips=!skipTips;
+            if ((key.leftArrowKey.wasPressedThisFrame || Pad.X<0)) skipTips=false;
+            if ((key.rightArrowKey.wasPressedThisFrame || Pad.X>0)) skipTips=true;
+            if (key.tabKey.wasPressedThisFrame || (key.upArrowKey.wasPressedThisFrame || Pad.Y<0) ||
+                (key.downArrowKey.wasPressedThisFrame || Pad.Y>0)) skipTips=!skipTips;
             if (mouse.delta.ReadValue()!=Vector2.zero && (WithTips.Contains(menuPointer)||WithoutTips.Contains(menuPointer)))
                 skipTips=WithoutTips.Contains(menuPointer);
             if (MenuClick(WithTips,mouse)) skipTips=false;
@@ -90,7 +90,7 @@ namespace RobAndRepeat
             float dt=Time.deltaTime;
             quietTime-=dt;
             tipLeft-=dt;
-            moved|=key.wKey.isPressed || key.aKey.isPressed || key.sKey.isPressed || key.dKey.isPressed;
+            moved|=Pad.Move.sqrMagnitude>.01f || key.wKey.isPressed || key.aKey.isPressed || key.sKey.isPressed || key.dKey.isPressed;
             if (currentTip!=Lesson.None && (tipLeft<=0 || TipDone()))
             {
                 currentTip=Lesson.None;
@@ -143,6 +143,36 @@ namespace RobAndRepeat
             _=>false
         };
 
+        bool DrawControllerTip(float x,float y,string title)
+        {
+            (string first,string action,string second,string detail) tip=currentTip switch
+            {
+                Lesson.Move=>("Left stick","Move","Right stick","Look around"),
+                Lesson.Mobility=>("L3","Sprint forward","CROUCH","Crouch"),
+                Lesson.Kit=>("TAB","Open your backpack","JUMP","Jump"),
+                Lesson.Door=>("E","Use the orange garage door","ESC","Back out before leaving"),
+                Lesson.Gun=>("RT","Hold to fire","WEST","Reload away from objects"),
+                Lesson.Knife=>("RT","Swing","LT","Stab"),
+                Lesson.Cashier=>("F","Threaten with a weapon","E","Open the register yourself"),
+                Lesson.Tie=>("E","Hold to restrain with a zip tie",null,"Release to cancel."),
+                Lesson.Register=>("E","Open the register",null,"You don’t need a weapon."),
+                Lesson.Collect=>("E","Hold to collect cash",null,"Release when you’re done."),
+                Lesson.Cash=>("TAB","Check capacity",null,"Cash fills duffles first."),
+                Lesson.Return=>("E","Open the green chest","WEST","Quick transfer"),
+                Lesson.Save=>("E","Use the typewriter",null,"Returning home doesn’t save."),
+                Lesson.Computer=>("E","Use the computer","LT/RT","Browse sites"),
+                _=>default
+            };
+            if(tip.first==null)return false;
+            Card(x,y,414,153);
+            Panel(x,y+12,5,129,Yellow,2);
+            Text(x+23,y+8,370,44,title.ToUpperInvariant(),34,Yellow,Left,headline);
+            Hint(x+23,y+73,tip.first,tip.action,false,17);
+            if(tip.second!=null)Hint(x+23,y+116,tip.second,tip.detail,false,17);
+            else Text(x+23,y+98,370,36,tip.detail,18,Paper,Left);
+            return true;
+        }
+
         void DrawTutorial(float halfW,float halfH)
         {
             if (!career.tutorialEnabled || currentTip==Lesson.None || Stunned || !hasFocus) return;
@@ -166,11 +196,13 @@ namespace RobAndRepeat
                 _=>("Garage computer","Use E at the computer to buy gear, sell\njewelry or read Thief’s Guide.")
             };
             float x=halfW-454,y=168-halfH;
+            if(Pad.Active && DrawControllerTip(x,y,title))return;
             Card(x,y,414,141);
             Panel(x,y+12,5,117,Yellow,2);
             Text(x+23,y+8,370,44,title.ToUpperInvariant(),34,Yellow,Left,headline);
             Text(x+23,y+50,382,54,bodyText,19,Paper,Left);
-            Text(x+23,y+104,370,29,"Esc  /  Pause for controls or to skip tips",16,Muted,Left);
+            if(Pad.Active)Hint(x+23,y+116,"PAUSE","Controls and tips",false,15);
+            else Text(x+23,y+104,370,29,"Esc  /  Pause for controls or to skip tips",16,Muted,Left);
         }
 
         void DrawMenuTip()
@@ -185,7 +217,16 @@ namespace RobAndRepeat
             float y=menuTip==Lesson.Brief ? 352 : -398;
             Panel(-565,y,1130,41,Dark,7);
             Text(-546,y,88,41,"TIP",21,Yellow,Left,headline);
-            Text(-489,y,1038,41,text,19,Paper,Left);
+            if(!Pad.Active)Text(-489,y,1038,41,text,19,Paper,Left);
+            else if(menuTip is Lesson.Pack or Lesson.Stash)
+            {
+                Hint(-475,y+20,"OK","Pick up or place",false,18);
+                Hint(-206,y+20,"RT","Actions",false,18);
+                Hint(35,y+20,menuTip==Lesson.Pack?"NORTH":"WEST",menuTip==Lesson.Pack?"Sort":"Quick transfer",false,18);
+                Hint(333,y+20,"F1","Help",false,18);
+            }
+            else if(menuTip==Lesson.Brief)Hint(-475,y+20,"OK","Leave for San Rosario",false,18);
+            else Hint(-475,y+20,"OK","Return to the garage",false,18);
         }
     }
 }

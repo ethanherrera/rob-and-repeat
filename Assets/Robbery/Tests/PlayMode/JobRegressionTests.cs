@@ -9,13 +9,79 @@ using UnityEngine.InputSystem.LowLevel;
 
 namespace RobAndRepeat.Tests
 {
-    public sealed class JobRegressionTests
+    public abstract class DesktopInputTests
     {
+        // These tests dispatch simulated desktop input directly to HandleInput.
+        // A physical controller connected to the test Mac must not select the pad UI.
+        readonly System.Collections.Generic.List<Gamepad> connected=new();
+        [OneTimeSetUp] public void DesktopInput()
+        {
+            if(Application.productName!="RobAndRepeatRegression")return;
+            foreach(var pad in Gamepad.all)if(pad.enabled)connected.Add(pad);
+            foreach(var pad in connected)InputSystem.DisableDevice(pad,keepSendingEvents:true);
+        }
+        [OneTimeTearDown] public void RestoreDevices()
+        {
+            foreach(var pad in connected)if(pad.added)InputSystem.EnableDevice(pad);
+            connected.Clear();
+        }
+
+    }
+
+    public sealed class JobRegressionTests : DesktopInputTests
+    {
+        static void FillTestStacks(Backpack pack)
+        {
+            foreach (var id in new[]{ItemDefinition.Lockpick,ItemDefinition.ZipTie,ItemDefinition.Ibuprofen,ItemDefinition.Adrenaline})
+            {
+                int index=pack.SmallestStack(id);
+                for (int i=index<0 ? 0 : pack.ItemAt(index).Quantity;i<5;i++)
+                    Assert.True(pack.Receive(ItemInstance.Create(id)));
+            }
+        }
+
+        [SetUp] public void FreshCareer()
+        {
+            if (Application.productName=="RobAndRepeatRegression") GameSession.Reattach(GameSaveData.NewCareer());
+        }
+
         const BindingFlags Private=BindingFlags.NonPublic|BindingFlags.Instance;
         static T Read<T>(object owner,string field) =>
             (T)owner.GetType().GetField(field,Private).GetValue(owner);
         static void Invoke(object owner,string method,params object[] args) =>
             owner.GetType().GetMethod(method,Private).Invoke(owner,args);
+
+        [UnityTest]
+        public IEnumerator CareerClockIncludesInventoryAndExcludesPause()
+        {
+            if(Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("Garage");
+            yield return null;
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            var stats=GameSession.Current.progress.statistics;
+            var mode=Read<object>(game,"mode").GetType();
+            var key=InputSystem.AddDevice<Keyboard>();
+            var mouse=InputSystem.AddDevice<Mouse>();
+            try
+            {
+                Invoke(game,"SetMode",System.Enum.Parse(mode,"Stash"));
+                double before=stats.Total;
+                Invoke(game,"TrackTime",key,mouse);
+                Assert.Greater(stats.inventorySeconds,0);
+                Assert.AreEqual(stats.Total-before,stats.inventorySeconds,.001);
+                Invoke(game,"SetMode",System.Enum.Parse(mode,"Pause"));
+                before=stats.Total;
+                Invoke(game,"TrackTime",key,mouse);
+                Assert.AreEqual(before,stats.Total);
+            }
+            finally
+            {
+                Invoke(game,"SetMode",System.Enum.Parse(mode,"Playing"));
+                InputSystem.RemoveDevice(key);
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
 
         [UnityTest]
         public IEnumerator NewGameOffersTipsAndSkipWithIdenticalGear()
@@ -60,9 +126,10 @@ namespace RobAndRepeat.Tests
                     var home=Object.FindAnyObjectByType<Robbery>();
                     var data=Read<GameSaveData>(home,"career");
                     Assert.AreEqual(!skip,data.tutorialEnabled);
-                    Assert.AreEqual(5,data.inventory.pack.PickCount);
+                    Assert.AreEqual(0,data.inventory.pack.PickCount);
+                    Assert.AreEqual(-1,data.inventory.pack.ZipTieIndex);
                     foreach (string id in new[]{ItemDefinition.Ibuprofen,ItemDefinition.Adrenaline})
-                        Assert.AreEqual(5,data.inventory.pack.ItemAt(data.inventory.pack.SmallestStack(id)).Quantity);
+                        Assert.AreEqual(id==ItemDefinition.Ibuprofen ? 3 : 1,data.inventory.pack.ItemAt(data.inventory.pack.SmallestStack(id)).Quantity);
                     Assert.IsTrue(data.inventory.pack.HasDuffle && data.inventory.stash.HasDuffle);
                     Invoke(home,"TickTutorial",keyboard);
                     Assert.AreEqual(skip?Lesson.None:Lesson.Move,Read<Lesson>(home,"currentTip"));
@@ -298,16 +365,29 @@ namespace RobAndRepeat.Tests
                 Click(-350,-280);
                 Click(-190,215);
                 Assert.True(Read<int>(game,"bagChoice")==4);
-                Click(240,106);
-                Assert.True(Read<bool>(game,"mixed"));
-                Press(Key.Space);
-                Assert.False(Read<bool>(game,"mixed"));
                 Press(Key.Space);
                 Click(480,220);
-                Assert.AreEqual(100,inv.stash.Value);
-                Assert.AreEqual(900,data.progress.spent);
+                Assert.AreEqual(after,JsonUtility.ToJson(inv.stash));
+                foreach(var id in new[]{"Ruby","Ruby","Emerald","Emerald"})
+                    Assert.True(inv.stash.Receive(ItemInstance.Create(id)));
+                Click(480,220);
+                Assert.AreEqual(1000,inv.stash.Value);
+                Assert.Zero(data.progress.spent);
                 Assert.GreaterOrEqual(inv.stash.SmallestStack("jewel_roll"),0);
                 Assert.AreEqual(0,FenceMarket.Collect(inv.stash,"Ruby").Count);
+                foreach(var key in new[]{Key.Digit2,Key.Digit3,Key.Digit5})
+                {
+                    Press(key);
+                    string unchanged=JsonUtility.ToJson(inv.stash);
+                    Press(Key.Enter);
+                    Assert.AreEqual(unchanged,JsonUtility.ToJson(inv.stash));
+                    var recipe=(SupplyRequest)typeof(Robbery).GetProperty("Trade",Private).GetValue(game);
+                    foreach(var cost in recipe.costs)
+                        for(int i=0;i<cost.count;i++) Assert.True(inv.stash.Receive(ItemInstance.Create(cost.id)));
+                    Press(Key.Enter);
+                    Assert.GreaterOrEqual(inv.stash.SmallestStack(recipe.product),0);
+                    Assert.AreEqual(1000,inv.stash.Value);
+                }
                 Press(Key.Escape);
             }
             finally
@@ -556,7 +636,7 @@ namespace RobAndRepeat.Tests
             player.enabled=false;
             player.transform.position=new Vector3(-1.35f,0,-10.8f);
             player.enabled=true;
-            Invoke(shop,"ReportCrime",Crime.Assault);
+            Invoke(shop,"ReportCrime",Crime.Robbery);
             shop.Dispatch.Advance(PoliceDispatch.ResponseSeconds);
             var cop=shop.patrol[0];
             var partner=shop.patrol[1];
@@ -572,6 +652,11 @@ namespace RobAndRepeat.Tests
             Invoke(shop,"AdvancePolice",.02f);
             Assert.AreEqual(0,shop.Taser.Owner);
             shop.Arrest.Advance(new[]{true,false},.6f);
+            Invoke(shop,"ReportCrime",Crime.Assault);
+            Assert.AreEqual(Crime.Assault,shop.Dispatch.Heat);
+            Assert.AreEqual(-1,shop.Taser.Owner);
+            Assert.Zero(shop.Arrest.Progress);
+            Assert.True(Read<Transform>(cop,"pistol").gameObject.activeInHierarchy);
             var origin=player.bounds.center;
             Assert.IsTrue(shop.Strike(new Ray(origin,cop.Pivot.position+Vector3.up-origin),StrikeKind.Bullet,out _));
             Assert.AreEqual(Crime.Killing,shop.Dispatch.Heat);
@@ -640,17 +725,17 @@ namespace RobAndRepeat.Tests
             game.TickVitals(5);
             Assert.AreEqual(50,game.Health);
             game.TickVitals(1);
-            Assert.AreEqual(55,game.Health);
+            Assert.AreEqual(50,game.Health);
             Mode("Backpack");
             Assert.True(game.Dose(pack,0));
-            Assert.AreEqual(155,game.Health);
+            Assert.AreEqual(150,game.Health);
             Assert.AreEqual(1,pack.ItemAt(0).Quantity);
             var stamina=Read<PlayerStamina>(game,"stamina");
             stamina.Tick(10,true);
             Assert.True(stamina.Exhausted);
             Assert.True(game.Dose(pack,1));
             Assert.False(game.Dose(pack,1));
-            Assert.AreEqual(135,game.Health);
+            Assert.AreEqual(130,game.Health);
             Assert.False(stamina.Exhausted);
             Assert.AreEqual(PlayerMotion.SprintSpeed*1.25f,stamina.SprintSpeed);
             Mode("Playing");
@@ -675,7 +760,35 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator HealthIsJobLocalAndDeathEndsTheRunOnce()
+        public IEnumerator InjuriesSurviveExtractionAndGarageTreatmentCarriesIntoNextJob()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            game.TakeDamage(140,Vector3.right);
+            game.TickVitals(600);
+            Assert.AreEqual(60,game.Health);
+            game.EndJob(JobOutcome.Escaped);
+            Assert.AreEqual(60,GameSession.Current.Health);
+            yield return ReturnHome(game);
+            game=Object.FindAnyObjectByType<Robbery>();
+            game.TickVitals(600);
+            Assert.AreEqual(60,game.Health);
+            Read<JobTravel>(game,"travel").Release();
+            Invoke(game,"SetMode",System.Enum.Parse(Read<object>(game,"mode").GetType(),"Backpack"));
+            var bag=Read<Backpack>(game,"bag");
+            Assert.True(game.Dose(bag,bag.SmallestStack(ItemDefinition.Ibuprofen)));
+            Assert.AreEqual(160,GameSession.Current.Health);
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            game=Object.FindAnyObjectByType<Robbery>();
+            Assert.AreEqual(160,game.Health);
+        }
+
+        [UnityTest]
+        public IEnumerator DeathEndsTheRunOnceAndReturnsToGarageAtOneHealth()
         {
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
             yield return SceneManager.LoadSceneAsync("Prototype");
@@ -699,12 +812,141 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual("Results",Read<object>(game,"mode").ToString());
             game.EndJob(JobOutcome.Busted);
             Assert.AreEqual(JobOutcome.Died,Read<JobOutcome>(game,"outcome"));
-            yield return SceneManager.LoadSceneAsync("Garage");
-            yield return null;
+            yield return ReturnHome(game);
             game=Object.FindAnyObjectByType<Robbery>();
             Read<JobTravel>(game,"travel").Release();
             game.TakeDamage(100,Vector3.left);
-            Assert.AreEqual(Robbery.MaxHealth,game.Health);
+            game.TickVitals(600);
+            Assert.AreEqual(1,game.Health);
+        }
+
+        [UnityTest]
+        public IEnumerator PocketDragPersistsAcrossRealArrestAndGarageReturn()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var data=GameSession.Current;
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            Invoke(game,"SetMode",System.Enum.Parse(Read<object>(game,"mode").GetType(),"Backpack"));
+            var pack=Read<Backpack>(game,"bag");
+            var pockets=Read<Backpack>(game,"pockets");
+            var index=pack.SmallestStack(ItemDefinition.Ibuprofen);
+            var uuid=pack.ItemAt(index).uuid;
+            var previous=InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            var editor=InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            var mouse=InputSystem.AddDevice<Mouse>();
+            InputSystem.QueueStateEvent(mouse,new MouseState());
+            InputSystem.Update();
+            try
+            {
+                void Drag(Rect area,bool down)
+                {
+                    InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left,down));
+                    InputSystem.Update();
+                    Assert.True(down?mouse.leftButton.wasPressedThisFrame:mouse.leftButton.wasReleasedThisFrame,"Injected mouse state");
+                    typeof(Robbery).GetField("menuPointer",Private).SetValue(game,area.center+Vector2.right*Robbery.BackpackOffset);
+                    Invoke(game,"HandleDrag",mouse,InventoryCommand.None);
+                }
+                Drag(Robbery.ScreenSlot(pack[index]),true);
+                Assert.AreEqual(index,Read<int>(game,"dragging"));
+                Drag(Robbery.PackSlot(pockets,new RectInt(0,0,1,1)),false);
+                Assert.AreEqual(1,pockets.Count,Read<string>(game,"inventoryNotice"));
+                Assert.AreEqual(uuid,pockets.ItemAt(0).uuid);
+                Assert.Zero(data.inventory.Pockets.Count);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior=previous;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode=editor;
+#endif
+            }
+            Invoke(game,"SetMode",System.Enum.Parse(Read<object>(game,"mode").GetType(),"Playing"));
+            game.EndJob(JobOutcome.Busted);
+            yield return ReturnHome(game);
+            Assert.AreEqual(uuid,data.inventory.Pockets.ItemAt(0).uuid);
+            Assert.AreEqual(1,data.inventory.stash.UnitsOf(ItemDefinition.Ibuprofen));
+            Assert.Zero(data.inventory.pack.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator BustedAlsoReturnsOnlyToGarage()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var data=GameSession.Current;
+            data.inventory.stash=Backpack.Stash();
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            game.EndJob(JobOutcome.Busted);
+            Assert.AreEqual(JobOutcome.Busted,Read<JobOutcome>(game,"outcome"));
+            Assert.AreEqual(5,data.refill.Delivered.Count);
+            game.EndJob(JobOutcome.Died);
+            Assert.AreEqual(5,data.refill.Delivered.Count,"Results cannot settle twice");
+            yield return ReturnHome(game);
+            game=Object.FindAnyObjectByType<Robbery>();
+            Read<JobTravel>(game,"travel").Release();
+            typeof(Robbery).GetField("hasFocus",Private).SetValue(game,true);
+            yield return null;
+            Assert.IsNull(data.refill);
+            Assert.AreEqual("ADDED TO STASH",Read<string>(game,"toastTitle"));
+            Assert.AreEqual(5,Read<System.Array>(game,"toastRows").Length);
+            Assert.AreEqual(5f,Read<float>(game,"toastSeconds"));
+            float expires=Read<float>(game,"toastUntil");
+            yield return null;
+            Assert.AreEqual(expires,Read<float>(game,"toastUntil"));
+        }
+
+        static IEnumerator ReturnHome(Robbery game)
+        {
+            var travel=Read<JobTravel>(game,"travel");
+            var previous=InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            var editor=InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            var mouse=InputSystem.AddDevice<Mouse>();
+            bool triangle=Pad.Triangle;
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.R));
+                InputSystem.Update();
+                Assert.True(keyboard.rKey.wasPressedThisFrame);
+                Pad.Triangle=true;
+                Invoke(game,"HandleInput",keyboard,mouse);
+                Assert.False(travel.Loading);
+                Assert.AreEqual("Results",Read<object>(game,"mode").ToString());
+                Pad.Triangle=false;
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.Enter));
+                InputSystem.Update();
+                Invoke(game,"HandleInput",keyboard,mouse);
+            }
+            finally
+            {
+                Pad.Triangle=triangle;
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior=previous;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode=editor;
+#endif
+            }
+            var operation=Read<AsyncOperation>(travel,"load");
+            Assert.NotNull(operation);
+            travel.Release();
+            yield return operation;
+            yield return null;
+            Assert.AreEqual("Garage",SceneManager.GetActiveScene().name);
         }
 
         [UnityTest]
@@ -750,14 +992,13 @@ namespace RobAndRepeat.Tests
                     var saved=box.cashIds[2];
                     Invoke(game,"SetMode",System.Enum.Parse(Read<object>(game,"mode").GetType(),inStash?"Stash":"Backpack"));
                     if(inStash) screen.Show(inv);
-                    var origin=inStash ? new Vector2(-40,-204) : new Vector2(-305,-162);
-                    var point=origin+((Vector2)grid[0].position+Vector2.one*.5f)*(inStash ? 80 : 130);
+                    var point=inStash ? StashScreen.Slot(grid,grid[0]).center : Robbery.ScreenSlot(grid[0]).center+Vector2.right*Robbery.BackpackOffset;
                     Tap(point,Key.E);
                     Assert.AreSame(box,Read<ItemInstance>(game,"jewelBag"));
                     var third=new Vector2(240,-166);
                     Tap(third,Key.E);
                     Assert.AreEqual(saved,grid.ItemAt(3).uuid);
-                    var center=new Vector2(-610,-206)+((Vector2)grid[3].position+Vector2.one*.5f)*(inStash?61:122);
+                    var center=new Vector2(-610,-206)+((Vector2)grid[3].position+Vector2.one*.5f)*61;
                     Step(center,true,Key.LeftShift);Step(center);
                     Assert.AreEqual(saved,box.cashIds[28]);
                     Assert.AreEqual(1,Read<int>(game,"jewelPage"));
@@ -770,7 +1011,7 @@ namespace RobAndRepeat.Tests
                     Assert.AreEqual(29,box.Occupied);
                     Step(third,true);Step(center);
                     Assert.AreEqual(28,box.Occupied);
-                    Assert.AreEqual(center,new Vector2(-610,-206)+((Vector2)grid[3].position+Vector2.one*.5f)*(inStash?61:122));
+                    Assert.AreEqual(center,new Vector2(-610,-206)+((Vector2)grid[3].position+Vector2.one*.5f)*61);
                     Step(center,true);Step(third);
                     Assert.AreEqual(29,box.Occupied);
                     Tap(Vector2.zero,Key.Digit3);
@@ -816,6 +1057,7 @@ namespace RobAndRepeat.Tests
             try
             {
                 var inventory=GameSaveData.NewCareer().inventory;
+                FillTestStacks(inventory.pack);
                 typeof(Robbery).GetField("bag",Private).SetValue(game,inventory.pack);
                 var screen=Read<StashScreen>(game,"stash");
                 void Mode(string value) => Invoke(game,"SetMode",System.Enum.Parse(Read<object>(game,"mode").GetType(),value));
@@ -829,7 +1071,7 @@ namespace RobAndRepeat.Tests
                         Assert.True(inventory.pack.QuickTransfer(index,inventory.stash));
                         screen.Show(inventory);
                         var cell=inventory.stash[inventory.stash.SmallestStack(ItemDefinition.Ibuprofen)];
-                        screen.Tick(keyboard,mouse,new Vector2(-40,-204)+((Vector2)cell.position+Vector2.one*.5f)*80);
+                        screen.Tick(keyboard,mouse,StashScreen.Slot(inventory.stash,cell).center);
                     }
                     else typeof(Robbery).GetField("selectedItem",Private).SetValue(game,index);
                     void Step(bool down,bool elapsed=false)
@@ -878,10 +1120,30 @@ namespace RobAndRepeat.Tests
             var mouse=InputSystem.AddDevice<Mouse>();
             try
             {
+                var storage=new GarageInventory();
+                var last=ItemInstance.Create(ItemDefinition.Lockpick);
+                storage.stash.Import(new RectInt(7,11,1,1),last);
+                var window=new StashScreen(new InteractionUI(),_=>false,new InventoryActions(_=>{}),()=>{});
+                window.Show(storage);
+                void ScrollTick(MouseState state)
+                {
+                    InputSystem.QueueStateEvent(mouse,state);
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.LeftShift));
+                    InputSystem.Update();
+                    window.Tick(keyboard,mouse,StashScreen.Slot(storage.stash,new RectInt(7,7,1,1)).center);
+                }
+                for(int i=0;i<8;i++) ScrollTick(new MouseState{scroll=new Vector2(0,-120)});
+                Assert.AreEqual(4,Read<StashViewport>(window,"scroll").First);
+                ScrollTick(new MouseState().WithButton(MouseButton.Left));
+                ScrollTick(new MouseState());
+                Assert.AreEqual(0,storage.stash.Count);
+                Assert.AreEqual(last.uuid,storage.pack.ItemAt(0).uuid);
+                window.Close();
                 foreach (bool inStash in new[]{ false,true })
                 {
                     var data=GameSaveData.NewCareer().inventory;
                     var pack=data.pack;
+                    FillTestStacks(pack);
                     var mag=pack.ItemAt(3);
                     var bullets=pack.ItemAt(4);
                     int sounds=0;
@@ -891,7 +1153,7 @@ namespace RobAndRepeat.Tests
                     var hold=inStash ? Read<Withdrawal>(screen,"withdrawal") : new Withdrawal();
                     Backpack grid=pack;
                     int index=4;
-                    Vector2 point=new Vector2(-576,-204)+((Vector2)pack[index].position+Vector2.one*.5f)*92;
+                    Vector2 point=StashScreen.Slot(pack,pack[index]).center;
                     void Tick(bool down,bool elapsed=false,bool shift=false)
                     {
                         InputSystem.QueueStateEvent(keyboard,down ? (shift ? new KeyboardState(Key.LeftShift,Key.E) : new KeyboardState(Key.E)) : new KeyboardState());
@@ -919,13 +1181,13 @@ namespace RobAndRepeat.Tests
                     Assert.AreEqual(2,sounds);
                     // Combine the last single into the largest pile without touching the empty magazine.
                     index=pack.Count-1;
-                    point=new Vector2(-576,-204)+((Vector2)pack[index].position+Vector2.one*.5f)*92;
+                    point=StashScreen.Slot(pack,pack[index]).center;
                     Tick(true,shift:true); Tick(false);
                     Assert.AreEqual(9,bullets.Quantity);
                     Assert.AreEqual(0,mag.Rounds);
                     Assert.AreEqual(3,sounds);
                     index=4;
-                    point=new Vector2(-576,-204)+((Vector2)pack[index].position+Vector2.one*.5f)*92;
+                    point=StashScreen.Slot(pack,pack[index]).center;
                     Tick(true); Tick(false);
                     Assert.AreEqual(9,mag.Rounds);
                     Assert.AreEqual(4,sounds);
@@ -938,7 +1200,7 @@ namespace RobAndRepeat.Tests
                         Assert.GreaterOrEqual(index,0);
                         var stack=grid.ItemAt(index);
                         screen.Show(data);
-                        point=inStash ? new Vector2(-40,-204)+((Vector2)grid[index].position+Vector2.one*.5f)*80 : Vector2.zero;
+                        point=inStash ? StashScreen.Slot(grid,grid[index]).center : Vector2.zero;
                         int before=sounds;
                         Tick(true); Tick(false);
                         Assert.AreEqual(before,sounds);
@@ -1055,7 +1317,8 @@ namespace RobAndRepeat.Tests
                 Assert.AreEqual(Jewelry.Price(tray.Next),tray.Amount);
                 var bag=new Backpack();
                 var full=new Backpack();
-                for (int i=0;i<12;i++) Assert.IsTrue(full.Pack());
+                for (int i=0;i<full.Width*full.Height-1;i++) Assert.IsTrue(full.Pack());
+                Assert.True(full.Receive(ItemInstance.Create(ItemDefinition.Lockpick)));
                 Assert.IsFalse(tray.Take(full));
                 Assert.AreSame(original,tray.Current);
                 Assert.IsTrue(tray.Take(bag));
@@ -1230,7 +1493,7 @@ namespace RobAndRepeat.Tests
             }
 
             Move(new Vector3(-7,.01f,6));
-            Invoke(shop,"ReportCrime",Crime.Assault);
+            Invoke(shop,"ReportCrime",Crime.Robbery);
             dispatch.Advance(PoliceDispatch.ResponseSeconds-Store.Officer.ApproachSeconds);
             Step(181);
             var a=Pivot(0).position;
@@ -1290,7 +1553,7 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator DamageAndCoverRemoveOnlyOneCopsArrestProgress()
+        public IEnumerator DamageAndCoverPreserveContinuousArrestContact()
         {
             if (Application.productName!="RobAndRepeatRegression")
                 Assert.Ignore("Use make test-play to isolate career files and input devices.");
@@ -1304,7 +1567,7 @@ namespace RobAndRepeat.Tests
             player.enabled=false;
             player.transform.position=new Vector3(0,.01f,-9);
             player.enabled=true;
-            Invoke(shop,"ReportCrime",Crime.Assault);
+            Invoke(shop,"ReportCrime",Crime.Robbery);
             dispatch.Advance(PoliceDispatch.ResponseSeconds);
             Transform Pivot(int i)=>Read<Transform>(team.GetValue(i),"Pivot");
             for(int i=0;i<2;i++)
@@ -1320,26 +1583,26 @@ namespace RobAndRepeat.Tests
                 Invoke(shop,"AdvancePolice",.02f);
             }
             Step();
-            Assert.AreEqual(.015f,meter.Progress,.0001f,"Contact works before either cop faces the player");
+            Assert.AreEqual(.01f,meter.Progress,.0001f,"Contact works before either cop faces the player");
             for(int i=0;i<25;i++) Step();
             float both=meter.Progress;
-            Assert.AreEqual(.39f,both,.001f);
+            Assert.AreEqual(.26f,both,.001f);
             var origin=player.bounds.center;
-            // Isolate per-cop progress. A reported attack now escalates the entire team.
+            // Isolate contact interruption. A reported attack now escalates the entire team.
             shop.patrol[0].Health.Hit(StrikeKind.Bullet,false,false);
-            Assert.AreEqual(both/2,meter.Progress,.001f);
+            Assert.AreEqual(both,meter.Progress,.001f);
             Step();
-            Assert.AreEqual(both/2+.015f,meter.Progress,.001f);
+            Assert.AreEqual(both+.01f,meter.Progress,.001f);
             var wall=new GameObject("Contact obstruction").AddComponent<BoxCollider>();
             wall.transform.position=Vector3.Lerp(origin,Pivot(1).position+Vector3.up,.5f);
             wall.size=new Vector3(.05f,3,1);
             Step();
-            Assert.AreEqual(.0175f,meter.Progress,.001f,"Cover clears only the blocked cop");
+            Assert.AreEqual(both+.02f,meter.Progress,.001f,"Another officer still has contact");
             wall.enabled=false;
             Step();
             var health=(ActorHealth)team.GetValue(0).GetType().GetProperty("Health",Private).GetValue(team.GetValue(0));
             health.Hit(StrikeKind.Stab,true,false);
-            Assert.AreEqual(.0075f,meter.Progress,.001f);
+            Assert.AreEqual(both+.03f,meter.Progress,.001f);
             Object.Destroy(wall.gameObject);
         }
 
@@ -1435,7 +1698,6 @@ namespace RobAndRepeat.Tests
             Tick(3);
             Assert.IsTrue(status.Vulnerable);
             Assert.AreEqual(0,shot.Owner);
-            Invoke(shop,"ReportCrime",Crime.Assault);
             var second=team.GetValue(1);
             var partner=Read<Transform>(second,"Pivot");
             second.GetType().GetField("elapsed",Private).SetValue(second,4f);
@@ -1456,10 +1718,10 @@ namespace RobAndRepeat.Tests
             health.Hit(StrikeKind.Bullet,false,true);
             Tick(.1f);
             Assert.AreEqual(-1,shot.Owner);
-            Invoke(shop,"ReportCrime",Crime.Killing);
+            Invoke(shop,"ReportCrime",Crime.Assault);
             Tick(1.6f);
             Invoke(shop,"AdvancePolice",.01f);
-            Assert.AreEqual(-1,shot.Owner,"Heat 3 cancels tasers");
+            Assert.AreEqual(-1,shot.Owner,"Heat 2 cancels tasers");
             Tick(1.21f);
             Assert.IsFalse(status.Stunned);
             Assert.AreEqual(0,shop.Arrest.Progress);
@@ -1597,7 +1859,9 @@ namespace RobAndRepeat.Tests
             Read<BoxCollider>(fallen,"Body").enabled=false;
             shop.transform.position=new Vector3(-7,1.62f,2);
             Physics.SyncTransforms();
-            dispatch.UpdatePursuit(true,false,false,13.99f);
+            // Let residual gunshot suspicion expire before counting uninterrupted cooling.
+            Step(180);
+            Invoke(shop,"CoolDown",true,false,false,14f);
             Step(2);
             Assert.AreEqual(Crime.None,dispatch.Heat);
             Assert.AreSame(fallen,team.GetValue(0));

@@ -6,18 +6,24 @@ namespace RobAndRepeat
     [System.Serializable]
     public sealed partial class Backpack
     {
-        public const int Columns = 4, Rows = 3, StackValue = 100;
+        public const int Columns = 5, Rows = 5, StackValue = 100;
         [SerializeField] List<RectInt> slots = new();
         [SerializeField] bool large;
+        // IsPocket refers to a searchable NPC or world container, never the player's pockets.
         [System.NonSerialized] internal bool IsPocket;
+        [System.NonSerialized] internal bool IsProtected;
+        internal static Backpack Protected() => new() { IsProtected=true };
+        static bool Protectable(ItemInstance item) => !item.IsBag && !item.IsAccess &&
+            item.definitionId is not ("records" or "parcel");
         [System.NonSerialized] internal RaidFacts Delivery;
-        internal bool Accepts(ItemInstance item)=>!IsPocket || (Delivery!=null && !Delivery.delivered &&
+        internal bool Accepts(ItemInstance item)=>IsProtected ? Protectable(item) : !IsPocket || (Delivery!=null && !Delivery.delivered &&
             item.definitionId=="parcel" && Delivery.Original(item));
         internal static Backpack Pockets() => new() { IsPocket=true };
-        public int Width => IsPocket ? 3 : large ? 8 : Columns;
+        internal bool IsPlayerPack => !large && !IsPocket && !IsProtected;
+        public int Width => IsProtected ? 2 : IsPocket ? 3 : large ? 8 : Columns;
         [System.NonSerialized] internal int DisplaySlots;
         [System.NonSerialized] internal System.Action<ItemInstance> Removed;
-        public int Height => DisplaySlots>0 ? (DisplaySlots+2)/3 : IsPocket ? 2 : large ? 6 : Rows;
+        public int Height => DisplaySlots>0 ? (DisplaySlots+2)/3 : IsPocket || IsProtected ? 2 : large ? 12 : Rows;
         public int Used
         {
             get
@@ -28,6 +34,12 @@ namespace RobAndRepeat
             }
         }
         public int Count => slots.Count;
+        internal int UnitsOf(string id)
+        {
+            int units=0;
+            foreach(var item in items)if(item.definitionId==id)units+=item.Quantity;
+            return units;
+        }
         public static Backpack Stash() => new() { large = true };
         public const int DuffleCapacity = 1000;
         public event System.Action DuffleFilled;
@@ -199,12 +211,13 @@ namespace RobAndRepeat
             return best;
         }
 
-        public bool MoveToDuffle(int source,int? destination=null)
+        public bool MoveToDuffle(int source,int? destination=null,Backpack other=null)
         {
             if (!IsLoot(source)) return false;
             var piece=items[source];
             int target=destination ?? items.IndexOf(Preferred(piece.IsJewelry,piece.IsCash ? 1 : piece.Worth));
-            return DepositAt(source,this,target);
+            if (target>=0 || destination.HasValue || other==null || other.IsPocket) return DepositAt(source,this,target);
+            return DepositAt(source,other,other.items.IndexOf(other.Preferred(piece.IsJewelry,1)));
         }
 
         public bool AddDuffle(int cash)
@@ -216,6 +229,7 @@ namespace RobAndRepeat
 
         internal bool Receive(ItemInstance item)
         {
+            if (IsProtected && !Accepts(item)) return false;
             if (item.MaxQuantity>1) return ReceiveStack(item,true);
             if (item.IsCash || item.IsJewelry)
             {
@@ -226,6 +240,9 @@ namespace RobAndRepeat
             }
             return PlaceSquare(item);
         }
+
+        // Save migration and recovery must not merge, split or auto-load items.
+        internal bool PlaceIntact(ItemInstance item) => item.IsCash ? PackLoose(item) : PlaceSquare(item);
 
         bool PlaceSquare(ItemInstance item)
         {
@@ -268,13 +285,26 @@ namespace RobAndRepeat
             return true;
         }
 
-        public bool Withdraw(int index)
+        public bool Withdraw(int index,bool bulk=false)
         {
             var bag = At(index);
             if (bag == null || bag.cashIds.Count == 0) return false;
             int last = bag.cashIds.Count-1;
             if (bag.IsJewelBag) return TakePiece(index,last,this);
             var entry=bag.EntryAt(last);
+            int target=bulk && bag.IsDuffle ? CashTarget() : -1;
+            if (target>=0)
+            {
+                int space=ItemInstance.CashLimit-items[target].Cash;
+                if (entry.value>space)
+                {
+                    var part=ItemInstance.Loot(ItemDefinition.Cash,space);
+                    RaidFacts.Active?.Split(bag.cashIds[last],part.uuid);
+                    bag.Spend(space);
+                    items[target].AppendCash(part);
+                    return true;
+                }
+            }
             if (bag.IsDuffle && entry.value>ItemInstance.CashLimit)
             {
                 var portion=ItemInstance.Loot(ItemDefinition.Cash,ItemInstance.CashLimit);
@@ -291,9 +321,11 @@ namespace RobAndRepeat
 
         public RectInt this[int index] => slots[index];
 
-        public bool Fits(RectInt area, int ignore = -1)
+        public bool Fits(RectInt area, int ignore = -1) => FitsWithin(area,ignore,Width,Height);
+
+        bool FitsWithin(RectInt area,int ignore,int width,int height)
         {
-            if (area.x < 0 || area.y < 0 || area.width <= 0 || area.height <= 0 || area.x > Width - area.width || area.y > Height - area.height)
+            if (area.x < 0 || area.y < 0 || area.width <= 0 || area.height <= 0 || area.x > width - area.width || area.y > height - area.height)
                 return false;
             for (int i = 0; i < Count; i++)
                 if (i != ignore && slots[i].Overlaps(area)) return false;
@@ -373,31 +405,58 @@ namespace RobAndRepeat
                 items.Add(item);
                 return true;
             }
-            // Plan around existing stacks so this pickup won't strand free cells.
-            // Keep just the first placement, even when several stacks would fit.
-            int before = Count;
-            for (int count = (Columns * Rows - Used) / 2; count > 0; count--)
-            {
-                if (!TryPack(count, 0)) continue;
-                slots.RemoveRange(before + 1, count - 1);
-                items.Add(item);
-                return true;
-            }
-            return false;
+            if (!FindCashPair(out var pair)) return false;
+            slots.Add(pair);
+            items.Add(item);
+            return true;
         }
 
-        bool TryPack(int remaining, int start)
+        // Every two-cell bill joins opposite checkerboard colors. Find a maximum
+        // matching so the first placement never strands another possible bill.
+        bool FindCashPair(out RectInt pair)
         {
-            if (remaining == 0) return true;
-            for (int cell = start; cell < Columns * Rows; cell++)
-                for (int w = 2; w >= 1; w--)
-                {
-                    var area = new RectInt(cell % Columns, cell / Columns, w, 3 - w);
-                    if (!Fits(area)) continue;
-                    slots.Add(area);
-                    if (TryPack(remaining - 1, cell + 1)) return true;
-                    slots.RemoveAt(Count - 1);
-                }
+            int width=Width, total=width*Height;
+            System.Span<int> matches=stackalloc int[total];
+            matches.Fill(-1);
+            foreach(var slot in slots)
+                for(int y=slot.y;y<slot.yMax;y++)
+                    for(int x=slot.x;x<slot.xMax;x++)matches[y*width+x]=-2;
+            System.Span<bool> seen=stackalloc bool[total];
+            for(int i=0;i<total;i++)
+            {
+                if(matches[i]==-2 || ((i%width+i/width)&1)!=0)continue;
+                seen.Clear();
+                Match(i,width,matches,seen);
+            }
+            pair=default;
+            int first=total;
+            for(int i=0;i<total;i++)
+            {
+                if(matches[i]<0)continue;
+                int start=Mathf.Min(i,matches[i]);
+                if(start>=first)continue;
+                first=start;
+                int w=Mathf.Abs(i-matches[i])==1?2:1;
+                pair=new RectInt(start%width,start/width,w,3-w);
+            }
+            return first<total;
+        }
+
+        static bool Match(int cell,int width,System.Span<int> matches,System.Span<bool> seen)
+        {
+            int x=cell%width;
+            System.Span<int> adjacent=stackalloc int[]{x>0?cell-1:-1,x+1<width?cell+1:-1,cell+width,cell-width};
+            // Prefer a free horizontal neighbor before rerouting earlier matches.
+            for(int pass=0;pass<2;pass++)
+            foreach(int n in adjacent)
+            {
+                if((uint)n>=matches.Length || seen[n] || matches[n]==-2)continue;
+                if(pass==0 && matches[n]>=0)continue;
+                seen[n]=true;
+                if(matches[n]>=0 && !Match(matches[n],width,matches,seen))continue;
+                matches[n]=cell;
+                return true;
+            }
             return false;
         }
 
@@ -475,14 +534,15 @@ namespace RobAndRepeat
             items.Add(item);
         }
 
-        internal bool Valid(bool stash, HashSet<System.Guid> seen)
+        internal bool Valid(bool stash, HashSet<System.Guid> seen,bool legacy=false)
         {
-            if (large != stash || slots == null || items == null || items.Count != Count || Count > Width * Height) return false;
+            int width=legacy?6:Width,height=legacy?6:Height;
+            if (large != stash || slots == null || items == null || items.Count != Count || Count > width * height) return false;
             for (int i = 0; i < Count; i++)
             {
-                if (items[i] == null || !items[i].Valid(seen)) return false;
+                if (items[i] == null || !items[i].Valid(seen) || (IsProtected && !Accepts(items[i]))) return false;
                 var r = slots[i];
-                if (!Fits(r, i) || (items[i].Bag is BagSpec spec ? r.size!=spec.Cells && r.size!=new Vector2Int(spec.height,spec.width) :
+                if (!FitsWithin(r,i,width,height) || (items[i].Bag is BagSpec spec ? r.size!=spec.Cells && r.size!=new Vector2Int(spec.height,spec.width) :
                     items[i].IsJewelry || items[i].IsTool || items[i].IsAmmo || items[i].IsWeapon || items[i].IsChange ? r.width!=1 || r.height!=1 :
                     !((r.width == 2 && r.height == 1) || (r.width == 1 && r.height == 2)))) return false;
             }

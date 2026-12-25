@@ -5,10 +5,23 @@ Use the RobAndRepeat namespace. Keep editor-only code under an Editor folder.
 Depend on packages declared in the project manifest. Keep credentials and local
 configuration out of imported assets and player builds.
 
+Before creating or redesigning assets or UI, follow the root
+[mockup approval rule](../AGENTS.md#mockups-and-ui-copy), including its
+task-specific exceptions.
+
 Run `make open` from the repository root to inspect the active scene. Keep each
 asset paired with its .meta file when adding, moving or deleting it. Check the
 Console, enter Play Mode and exercise the affected interaction. With Unity closed,
 run `make verify` before submitting.
+
+## Accessible keyholders
+
+Assign every location credential to an NPC in a room reachable before using
+that credential. Keep the carrier in that room through patrol, social behavior,
+panic, combat, rescue and recovery until the last required credential leaves
+their inventory. Use the shared item classification and room bounds. Test both
+randomized assignments and a carrier who never opens the locked door. Do not
+solve the access problem by unlocking the door or duplicating the key.
 
 ## UI and interaction consistency
 

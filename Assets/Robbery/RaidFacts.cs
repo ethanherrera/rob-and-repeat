@@ -25,7 +25,14 @@ namespace RobAndRepeat
         internal bool Open(Objective id)=>career.Open(id);
         internal int Stores=>carried.Count;
         internal string summary;
-        internal RaidFacts(MissionCareer career) { this.career=career; }
+        // Keep the garage snapshot unchanged until the same settlement that commits loot.
+        internal readonly CareerStatistics statistics;
+        internal RaidFacts(MissionCareer career)
+        {
+            this.career=career;
+            statistics=JsonUtility.FromJson<CareerStatistics>(JsonUtility.ToJson(career.statistics));
+            statistics.Begin(career.raids+1);
+        }
         internal void TagPockets(Backpack pockets,Component site)
         {
             for(int i=0;i<pockets.Count;i++)
@@ -41,12 +48,14 @@ namespace RobAndRepeat
             int amount=loot.Cash;
             origins[loot.uuid]=(store,source);
             if(!pack.Receive(loot)) { origins.Remove(loot.uuid);return false; }
+            statistics.Record("loot."+source,amount);
             picked+=amount;
             return true;
         }
         internal void Register(ItemInstance loot,Component site,Source source)
         {
             origins[loot.uuid]=(site,source);
+            statistics.Record("loot."+source,loot.Worth);
             picked+=loot.Cash;
         }
         internal void Split(string original,string part)
@@ -55,16 +64,20 @@ namespace RobAndRepeat
         }
         internal void Pick(Store site,bool office)
         {
+            statistics.Record("lock");
             locks++;
             if(office) doors.Add(site);
         }
         internal void OpenSafe(Component site)
         {
-            if(safes.Add(site)&&doors.Contains(site)) sequences.Add(site);
+            if(!safes.Add(site)) return;
+            statistics.Record("safe");
+            if(doors.Contains(site)) sequences.Add(site);
         }
         internal void Kill(Store store,StrikeKind kind,bool head,string actor)
         {
             if(settled) return;
+            statistics.Record("kill."+kind,head?1:0);
             kills++;
             if(head) heads++;
             if(log.Count==64) log.RemoveAt(0);
@@ -81,7 +94,8 @@ namespace RobAndRepeat
         internal bool Issued(string id)=>issued.ContainsKey(id);
         internal void Issue(ItemInstance item)=>issued.Add(item.definitionId,item.uuid);
 
-        internal void Inspect(Backpack pack)
+        internal Backpack ProtectedItems;
+        internal void Inspect(Backpack pack,bool extracting=false)
         {
             carried.Clear();
             cash=jewelry=goods=0;
@@ -90,19 +104,21 @@ namespace RobAndRepeat
             {
                 if(value<=0||!origins.TryGetValue(uuid,out var src)) return;
                 carried.Add(src.site);
+                if(settled && extracting) statistics.Record("secured."+src.kind,value);
                 bullion|=src.kind==Source.Bullion;
                 if(jewel) jewelry+=value; else cash+=value;
                 till|=src.kind is Source.Register or Source.Counter;
                 inside|=src.kind==Source.Safe&&sequences.Contains(src.site);
             }
-            for(int i=0;i<pack.Count;i++)
+            for(int i=0;i<pack.Count+(ProtectedItems?.Count??0);i++)
             {
-                var item=pack.ItemAt(i);
+                var item=i<pack.Count ? pack.ItemAt(i) : ProtectedItems.ItemAt(i-pack.Count);
                 if(item.Goods is {price:>0})
                 {
                     void CountGoods(string id)
                     {
                         if(!origins.TryGetValue(id,out var src))return;
+                        if(settled && extracting) statistics.Record("goods."+item.definitionId);
                         goods++;
                         carried.Add(src.site);
                     }
@@ -139,12 +155,13 @@ namespace RobAndRepeat
         {
             if(settled) return;
             settled=true;
-            Inspect(pack);
             bool escaped=outcome==JobOutcome.Escaped;
+            Inspect(pack,escaped);
             var earned=new List<Objective>();
             foreach(var job in Contract.All)
                 if((escaped||job.id is Objective.Safes or Objective.Headshots)&&career.Open(job.id)&&Progress(job.id)>=job.threshold)
                     earned.Add(job.id);
+            career.statistics=statistics;
             career.raids++;
             career.kills+=kills; career.heads+=heads; career.locks+=locks; career.safes+=safes.Count;
             career.pickedUp+=picked;
@@ -161,6 +178,7 @@ namespace RobAndRepeat
             else career.abandons++;
             bool before=career.ChapterComplete;
             foreach(var id in earned) career.Award(id);
+            career.statistics.Finish(this,outcome,safes.Count);
             chapterCompleted=!before && career.ChapterComplete;
             if(earned.Count>0) summary=Contract.Get(earned[0]).name+(earned.Count>1?"  +"+(earned.Count-1):"");
         }

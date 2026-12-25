@@ -38,7 +38,7 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void EveryBagHasAssetsAndCanBeBoughtAndMoved()
+        public void EveryBagHasAssetsAndOnlyCompactCanBeBoughtForCash()
         {
             Assert.AreEqual(6,BagCatalog.All.Length);
             foreach (var spec in BagCatalog.All)
@@ -47,8 +47,14 @@ namespace RobAndRepeat.Tests
                 Assert.IsTrue(spec.Art);
                 var inv=new GarageInventory();
                 for (int i=0;i<4;i++) inv.stash.AddDuffle(1000);
-                Assert.IsTrue(inv.BuyBag(spec));
-                Assert.AreEqual(4000-spec.price,inv.stash.Value);
+                bool compact=spec.id==ItemDefinition.Duffle;
+                Assert.AreEqual(compact,inv.BuyBag(spec));
+                Assert.AreEqual(compact?3500:4000,inv.stash.Value);
+                if(!compact)
+                {
+                    Assert.NotNull(Barter.For(spec.id));
+                    Assert.True(inv.stash.Receive(ItemInstance.Create(spec.id)));
+                }
                 Assert.IsTrue(inv.stash.QuickTransfer(inv.stash.Count-1,inv.pack));
                 Assert.AreEqual(spec.Cells,inv.pack[0].size);
                 if (spec.width!=spec.height)
@@ -59,7 +65,33 @@ namespace RobAndRepeat.Tests
             }
         }
 
-        [TestCase("jewel_pouch",6)]
+        [Test]
+        public void SixPiecePouchRetainsItsContentsAndFitsThreeMoreAfterReload()
+        {
+            var data=GameSaveData.NewCareer();
+            var stash=data.inventory.stash;
+            var pouch=ItemInstance.Create("jewel_pouch");
+            Assert.True(stash.Receive(pouch));
+            string[] mix={"Royale","Ruby","Solitaire"};
+            for(int i=0;i<6;i++)Assert.True(stash.Receive(ItemInstance.Create(mix[i%3])));
+            var copy=JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(data));
+            Assert.True(SaveValidator.Valid(copy));
+            var grid=copy.inventory.stash;
+            var restored=grid.ItemAt(1);
+            Assert.AreEqual(pouch.uuid,restored.uuid);
+            CollectionAssert.AreEqual(pouch.cashIds,restored.cashIds);
+            int used=grid.Used;
+            foreach(var kind in mix)Assert.True(grid.Receive(ItemInstance.Create(kind)));
+            Assert.AreEqual(used,grid.Used);
+            Assert.AreEqual(9,restored.Occupied);
+            var ids=restored.cashIds.ToArray();
+            Assert.True(new InventoryActions(_=>{}).WithdrawAll(grid,1,Assert.Fail));
+            Assert.Zero(restored.Occupied);
+            for(int i=0;i<ids.Length;i++)Assert.AreEqual(ids[i],grid.ItemAt(grid.Count-1-i).uuid);
+            Assert.True(SaveValidator.Valid(copy));
+        }
+
+        [TestCase("jewel_pouch",9)]
         [TestCase("jewel_roll",22)]
         [TestCase("jewel_case",66)]
         public void PieceLimitAndIndexedTransfersSurviveSaleAndSave(string kind,int limit)
@@ -116,7 +148,7 @@ namespace RobAndRepeat.Tests
             Assert.IsTrue(pack.TakePiece(0,0,pack,1));
             Assert.AreEqual(piece.uuid,pack.ItemAt(1).cashIds.Single());
             Assert.IsFalse(pack.TakePiece(1,0,pack,cell:Vector2Int.zero));
-            for (int i=0;i<9;i++) Assert.IsTrue(pack.Receive(ItemInstance.Create(ItemDefinition.Magazine)));
+            while (pack.Used<pack.Width*pack.Height) Assert.IsTrue(pack.Receive(ItemInstance.Create(ItemDefinition.Magazine)));
             Assert.IsFalse(pack.TakePiece(1,0,pack));
             Assert.AreEqual(piece.uuid,pack.ItemAt(1).cashIds.Single());
             Assert.AreEqual(125,pack.LootValue);
@@ -183,12 +215,13 @@ namespace RobAndRepeat.Tests
         {
             var inv=new GarageInventory();
             inv.stash.Receive(ItemInstance.Loot(ItemDefinition.Cash,63));
-            Assert.IsTrue(inv.BuyZipTie());
+            Assert.IsTrue(inv.BuyBullets());
             Assert.AreEqual(13,inv.stash.Value);
             inv.stash.Receive(ItemInstance.Loot(ItemDefinition.Cash,187));
-            Assert.IsTrue(inv.BuyAmmo(true));
+            Assert.IsTrue(inv.BuyBullets());
+            Assert.IsTrue(inv.BuyBullets());
             Assert.AreEqual(100,inv.stash.Value);
-            Assert.IsTrue(inv.BuyLockpick());
+            Assert.IsTrue(inv.BuyBullets());
             Assert.AreEqual(50,inv.stash.Value);
         }
     }

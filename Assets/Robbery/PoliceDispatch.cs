@@ -8,6 +8,7 @@ namespace RobAndRepeat
         public const float ResponseSeconds=10f;
         public const int MaxLevel=5;
         internal const int MaxSquadSize=4;
+        internal static bool UsesFirearms(Crime level)=>level>=Crime.Assault;
         public static float QuietSeconds(Crime level) => level switch
         {
             Crime.Robbery => 6, Crime.Assault => 8, Crime.Killing => 12,

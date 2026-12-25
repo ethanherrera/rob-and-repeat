@@ -4,7 +4,7 @@ namespace RobAndRepeat
 {
     public sealed partial class Store
     {
-        bool Lethal => Dispatch.Heat>=Crime.Killing;
+        bool Lethal => PoliceDispatch.UsesFirearms(Dispatch.Heat);
         Robbery targetPlayer;
         readonly CopFireControl fireControl=new();
         CopPistol[] teamGuns=new CopPistol[PatrolSize];

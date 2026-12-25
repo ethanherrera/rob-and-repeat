@@ -44,14 +44,26 @@ namespace RobAndRepeat
     internal interface IInventoryActions
     {
         bool Combine(Backpack bag,int index,out string message);
-        bool Primary(Backpack bag,int index,out string message);
+        bool Primary(Backpack bag,int index,out string message,Backpack other=null);
         bool Separate(Backpack bag,int index);
+        bool WithdrawAll(Backpack bag,int index,Action<string> notice);
     }
 
     internal sealed class InventoryActions : IInventoryActions
     {
         readonly Action<Cue> play;
-        internal InventoryActions(Action<Cue> play) => this.play = play;
+        readonly Action<string> track;
+        internal InventoryActions(Action<Cue> play,Action<string> track=null)
+        {
+            this.play=play;
+            this.track=track;
+        }
+        void Transferred(Backpack from,Backpack to,string id)
+        {
+            var action=TransferAction(from,to);
+            track?.Invoke(action==ItemAction.Collect?"pocket."+id:from==to?"inventory.move":"inventory.transfer");
+            play(ItemSounds.Resolve(id,action));
+        }
 
         static ItemAction TransferAction(Backpack from,Backpack to) =>
             from.IsPocket && from!=to ? ItemAction.Collect : ItemAction.Move;
@@ -63,7 +75,15 @@ namespace RobAndRepeat
             var item = from.ItemAt(index);
             if (!from.Transfer(index, to, cell, rotate)) return false;
             if (from != to || area.position != cell || (rotate && area.width != area.height))
-                play(ItemSounds.Resolve(item.definitionId, TransferAction(from,to)));
+                Transferred(from,to,item.definitionId);
+            return true;
+        }
+
+        internal bool Sort(Backpack grid)
+        {
+            if(!grid.Compact())return false;
+            track?.Invoke("inventory.move");
+            play(ItemSounds.Resolve(null,ItemAction.Move));
             return true;
         }
 
@@ -72,13 +92,14 @@ namespace RobAndRepeat
             if (index < 0 || index >= from.Count) return false;
             string id = from.ItemAt(index).definitionId;
             if (!from.QuickTransfer(index, to)) return false;
-            play(ItemSounds.Resolve(id, TransferAction(from,to)));
+            Transferred(from,to,id);
             return true;
         }
 
         internal int StashAll(Backpack from, Backpack to)
         {
             int moved = from.StashAll(to);
+            if (moved > 0) track?.Invoke("inventory.stashAll");
             if (moved > 0) play(ItemSounds.Resolve(null, ItemAction.Move));
             return moved;
         }
@@ -88,6 +109,7 @@ namespace RobAndRepeat
             if (index<0 || index>=from.Count || entry<0 || entry>=from.ItemAt(index).cashIds.Count) return false;
             string id=from.ItemAt(index).EntryAt(entry).kind;
             if (!from.TakePiece(index,entry,to,target,cell)) return false;
+            track?.Invoke("bag.withdraw");
             play(ItemSounds.Resolve(id,ItemAction.Collect));
             return true;
         }
@@ -96,18 +118,20 @@ namespace RobAndRepeat
         {
             string id=from.ItemAt(index).definitionId;
             if (!from.DepositAt(index,to,target)) return false;
+            track?.Invoke("bag.deposit");
             play(ItemSounds.Resolve(id,ItemAction.Collect));
             return true;
         }
 
-        internal bool Cash(Backpack bag, int index, int? target = null)
+        internal bool Cash(Backpack bag, int index, int? target = null,Backpack other=null)
         {
             if (!bag.IsLoot(index) && !bag.IsBag(index)) return false;
             var item = bag.ItemAt(index);
             string id = item.IsBag
                 && item.cashIds.Count>0 ? item.EntryAt(item.cashIds.Count-1).kind
                 : item.definitionId;
-            if (!(item.IsBag ? bag.Withdraw(index) : bag.MoveToDuffle(index, target))) return false;
+            if (!(item.IsBag ? bag.Withdraw(index) : bag.MoveToDuffle(index, target,other))) return false;
+            track?.Invoke(item.IsBag?"bag.withdraw":"bag.deposit");
             play(ItemSounds.Resolve(id, ItemAction.Collect));
             return true;
         }
@@ -118,27 +142,31 @@ namespace RobAndRepeat
             if (index<0 || index>=bag.Count || !bag.ItemAt(index).IsStackable) return false;
             string definition=bag.ItemAt(index).definitionId;
             bool combined=bag.CombineStacks(index);
+            if (combined) track?.Invoke("inventory.combine");
             if (combined) play(ItemSounds.Resolve(definition,ItemAction.Move));
             message=combined ? "Stacks combined" : "No stacks to combine";
             return combined;
         }
 
-        public bool Primary(Backpack bag,int index,out string message)
+        public bool Primary(Backpack bag,int index,out string message,Backpack other=null)
         {
+            // Only player storage is a fallback. A shelf, body or delivery slot
+            // may supply loot, but is never an automatic destination.
+            if (other==bag || other?.IsPocket==true) other=null;
             IInventoryItemControls item=bag.ItemAt(index);
             switch (item.Primary)
             {
                 case InventoryPrimary.CombineStacks:
                     return Combine(bag,index,out message);
                 case InventoryPrimary.LoadMagazine:
-                    bool loaded=LoadBullets(bag,index);
+                    bool loaded=LoadBullets(bag,index,other);
                     message=loaded ? "Moved to magazine" : "No magazine with space";
                     return loaded;
                 case InventoryPrimary.DepositCash:
                     bool jewelry=bag.ItemAt(index).IsJewelry;
-                    bool stored=Cash(bag,index);
+                    bool stored=Cash(bag,index,other:other);
                     message=jewelry ? stored ? "Moved to jewelry bag" : "No jewelry bag with room" :
-                        stored ? "Moved to duffle" : bag.HasDuffle ? "Duffle full" : "No duffle in this grid";
+                        stored ? "Moved to duffle" : bag.HasDuffle || other?.HasDuffle==true ? "Duffle full" : "No duffle available";
                     return stored;
                 case InventoryPrimary.Separate:
                     bool split=Separate(bag,index);
@@ -150,18 +178,41 @@ namespace RobAndRepeat
             }
         }
 
+        public bool WithdrawAll(Backpack bag,int index,Action<string> notice)
+        {
+            if (index<0 || index>=bag.Count) return false;
+            var item=bag.ItemAt(index);
+            if (!item.CanWithdrawAll) return false;
+            string id=item.IsBag ? item.EntryAt(item.cashIds.Count-1).kind : ItemDefinition.Bullet;
+            bool moved=false;
+            while (item.CanWithdrawAll)
+            {
+                if (!(item.IsBag ? bag.Withdraw(index,true) : bag.Separate(index)))
+                {
+                    notice?.Invoke("No space in inventory");
+                    break;
+                }
+                moved=true;
+                track?.Invoke(item.IsBag?"bag.withdraw":"inventory.split");
+            }
+            if (moved) play(ItemSounds.Resolve(id,item.IsBag ? ItemAction.Collect : ItemAction.Move));
+            return moved;
+        }
+
         public bool Separate(Backpack bag,int index)
         {
             var item=bag.ItemAt(index);
             if (item.IsBag) return Cash(bag,index);
             if (!bag.Separate(index)) return false;
+            track?.Invoke("inventory.split");
             play(ItemSounds.Resolve(item.IsMagazine ? ItemDefinition.Bullet : item.definitionId,ItemAction.Move));
             return true;
         }
 
-        internal bool LoadBullets(Backpack bag,int index)
+        internal bool LoadBullets(Backpack bag,int index,Backpack other=null)
         {
-            if (!bag.LoadBullets(index)) return false;
+            if (!bag.LoadBullets(index,other)) return false;
+            track?.Invoke("magazine.load");
             play(ItemSounds.Resolve(ItemDefinition.Bullet,ItemAction.Move));
             return true;
         }
@@ -170,6 +221,7 @@ namespace RobAndRepeat
         {
             string id = bag.ItemAt(index).definitionId;
             bag.Discard(index);
+            track?.Invoke("discard."+id);
             play(ItemSounds.Resolve(id, ItemAction.Discard));
         }
     }

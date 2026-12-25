@@ -32,6 +32,28 @@ namespace RobAndRepeat.Tests
             Physics.SyncTransforms();
         }
 
+        [UnityTest]
+        public IEnumerator CalmAssociatesCustomersAndSecurityCanRespondToCompliments()
+        {
+            foreach(var witness in shop.Witnesses)
+            {
+                if(witness==null)continue;
+                var animator=witness.Actor.GetComponent<Animator>();
+                animator.Play("Base Layer.Idle",0,0);
+                animator.Update(.02f);
+                Assert.True(witness.CanCompliment,witness.Actor.name);
+                witness.Compliment();
+                animator.Update(.18f);
+                Assert.True(animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Happy"));
+                Assert.False(witness.CanCompliment);
+            }
+            Assert.True(shop.Security.CanCompliment);
+            shop.Security.Compliment();
+            Assert.Greater(shop.Security.Greeting,0);
+            Assert.False(shop.Security.CanCompliment);
+            yield return null;
+        }
+
         [Test]
         public void CrossingCiviliansDoNotHideMarkersButWallsBehindThemDo()
         {
@@ -215,6 +237,51 @@ namespace RobAndRepeat.Tests
             yield return new WaitForSecondsRealtime(.1f);
             Assert.AreEqual(4,w.Health.Remaining);
             Assert.True(fx.transform.Find("Blood stains").GetComponent<MeshFilter>().sharedMesh.vertexCount>0);
+        }
+
+        [UnityTest]
+        public IEnumerator FullSpillsMoreThanBloodOnlyAndRepeatedHitsSettle()
+        {
+            int original=DisplaySettings.Gore;
+            var floor=new GameObject("Blood test floor");
+            floor.transform.position=Vector3.up*50;
+            floor.AddComponent<BoxCollider>().size=new Vector3(20,1,20);
+            Physics.SyncTransforms();
+            var fx=floor.AddComponent<BloodEffects>();
+            var mesh=floor.transform.Find("Blood stains").GetComponent<MeshFilter>().sharedMesh;
+            void Hit() => fx.Spill(shop,Vector3.up*52,Vector3.forward,null);
+            try
+            {
+                DisplaySettings.Change(4,1-original);
+                Hit();
+                yield return null;
+                int light=mesh.vertexCount;
+                Assert.AreEqual(15*8,light);
+                DisplaySettings.Change(4,1);
+                Hit();
+                yield return null;
+                Assert.Greater(mesh.vertexCount,2*light);
+                for (int wave=0;wave<4;wave++)
+                {
+                    for (int i=0;i<10;i++) Hit();
+                    yield return new WaitForSeconds(1);
+                    Assert.LessOrEqual(mesh.vertexCount,5200);
+                    Assert.LessOrEqual(mesh.GetIndexCount(0),14400);
+                }
+                yield return new WaitForSeconds(7);
+                Assert.False(fx.enabled);
+                Assert.Greater(mesh.vertexCount,0);
+                Hit();
+                Assert.True(fx.enabled);
+            }
+            finally
+            {
+                DisplaySettings.Change(4,original-DisplaySettings.Gore);
+                Object.Destroy(floor);
+            }
+            yield return null;
+            yield return null;
+            Assert.False(mesh);
         }
 
         [Test]
@@ -446,7 +513,7 @@ namespace RobAndRepeat.Tests
                 w.Pivot.SetPositionAndRotation(point,Quaternion.identity);
                 player.enabled=false;
                 player.transform.position=point+Vector3.forward;
-                var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var floor=new GameObject("Blood test floor");
                 floor.transform.position=point-Vector3.up*.5f;
                 floor.transform.localScale=new Vector3(5,1,5);
                 player.enabled=true;
@@ -520,9 +587,9 @@ namespace RobAndRepeat.Tests
             game.enabled=false;
             player.enabled=false;
             typeof(Robbery).GetField("hasFocus",Private).SetValue(game,true);
-            var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var floor=new GameObject("Blood test floor");
             floor.transform.position=new Vector3(0,7.5f,0);
-            floor.transform.localScale=new Vector3(20,1,20);
+            floor.AddComponent<BoxCollider>().size=new Vector3(20,1,20);
             foreach (bool knockout in new[]{true,false})
             {
                 var cop=shop.patrol[knockout ? 0 : 1];
@@ -786,7 +853,7 @@ namespace RobAndRepeat.Tests
             var grid=Backpack.Pockets();
             var pack=new Backpack();
             Assert.True(pack.AddDuffle(0));
-            for(int i=0;i<8;i++) Assert.True(pack.Receive(ItemInstance.Create(ItemDefinition.Magazine)));
+            while(pack.Used<pack.Width*pack.Height) Assert.True(pack.Receive(ItemInstance.Create(ItemDefinition.Magazine)));
             var key=ItemInstance.Create(ItemDefinition.StaffKey);
             Assert.True(grid.Receive(key));
             Assert.False(grid.QuickTransfer(0,pack));

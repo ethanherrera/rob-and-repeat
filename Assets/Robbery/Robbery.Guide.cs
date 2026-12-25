@@ -13,7 +13,7 @@ namespace RobAndRepeat
         int guideIndex,stashPart;
         Texture2D guidePicture;
         string guideImage;
-        GuidePages.Page[] Pages => manual ? GuidePages.Controls : GuidePages.Articles;
+        GuidePages.Page[] Pages => manual ? Pad.Active?ControllerGuide.Pages:GuidePages.Controls : GuidePages.Articles;
         bool StashDiagram => manual && guideIndex==GuidePages.Stash;
         static Rect GuideRow(int i) => new(-660,-206+i*46,221,43);
         static Rect PartRow(int i) => new(178,-166+i*78,474,66);
@@ -23,9 +23,13 @@ namespace RobAndRepeat
             new(.07f,.09f,.31f,.48f), new(.46f,.09f,.47f,.75f), new(.227f,.36f,.068f,.225f),
             new(.08f,.60f,.30f,.18f), new(.08f,.78f,.30f,.065f), new(.065f,.875f,.87f,.08f)
         };
+        static readonly Rect[] controllerRegions={
+            new(.11f,.19f,.25f,.47f), new(.515f,.19f,.34f,.62f), new(.11f,.19f,.084f,.16f),
+            new(.10f,.67f,.27f,.09f), new(.10f,.76f,.27f,.095f), new(.08f,.91f,.84f,.084f)
+        };
         Rect DiagramRegion(int index)
         {
-            var r=stashRegions[index];
+            var r=Pad.Active?controllerRegions[index]:stashRegions[index];
             return new Rect(-410+r.x*555,-156+r.y*312,r.width*555,r.height*312);
         }
         Rect Marker(int i)
@@ -43,16 +47,17 @@ namespace RobAndRepeat
 
         void UpdateGuide(Keyboard key,Mouse mouse)
         {
-            if (!browsingGuide && (key.escapeKey.wasPressedThisFrame || MenuClick(ManualBack,mouse)))
+            if (!browsingGuide && ((key.escapeKey.wasPressedThisFrame || Pad.Back) || MenuClick(ManualBack,mouse)))
             {
                 manual=false;
                 pressedButton=null;
                 return;
             }
-            if (browsingGuide && MenuClick(GuideSwitch,mouse)) { OpenGuide(!manual); return; }
+            if (browsingGuide && (Pad.Triangle || MenuClick(GuideSwitch,mouse))) { OpenGuide(!manual); return; }
             var pages=Pages;
-            int step=key.leftArrowKey.wasPressedThisFrame || key.upArrowKey.wasPressedThisFrame ? -1 :
-                key.rightArrowKey.wasPressedThisFrame || key.downArrowKey.wasPressedThisFrame ? 1 : 0;
+            int step=(key.leftArrowKey.wasPressedThisFrame || Pad.X<0) || (key.upArrowKey.wasPressedThisFrame || Pad.Y<0) ? -1 :
+                (key.rightArrowKey.wasPressedThisFrame || Pad.X>0) || (key.downArrowKey.wasPressedThisFrame || Pad.Y>0) ? 1 : 0;
+            if(Pad.Tab!=0)step=Pad.Tab;
             int next=(guideIndex+step+pages.Length)%pages.Length;
             for (int i=0;i<pages.Length;i++)
                 if (MenuClick(GuideRow(i),mouse)) next=i;
@@ -65,6 +70,7 @@ namespace RobAndRepeat
                 return;
             }
             if (!StashDiagram) return;
+            if(Pad.Confirm)stashPart=(stashPart+1)%stashRegions.Length;
             for (int i=0;i<stashRegions.Length;i++)
                 if (key[(Key)((int)UnityEngine.InputSystem.Key.Digit1+i)].wasPressedThisFrame ||
                     MenuClick(PartRow(i),mouse) || MenuClick(Marker(i),mouse)) stashPart=i;
@@ -82,10 +88,11 @@ namespace RobAndRepeat
         {
             var pages=Pages;
             var page=pages[guideIndex];
-            if (guideImage!=page.Image)
+            string picture=Pad.Active?ControllerGuide.Picture(page.Image,Pad.Sony):page.Image;
+            if (guideImage!=picture)
             {
-                guidePicture=Resources.Load<Texture2D>("JobUI/"+page.Image);
-                guideImage=page.Image;
+                guidePicture=Resources.Load<Texture2D>("JobUI/"+picture);
+                guideImage=picture;
             }
             if (browsingGuide)
             {
@@ -93,7 +100,7 @@ namespace RobAndRepeat
                 Panel(-720,-330,1440,102,Yellow);
                 Text(-660,-330,440,102,"THIEF’S GUIDE",58,Dark,Left,headline);
                 Text(-253,-330,560,102,manual?"CONTROLS":page.Title.ToUpperInvariant(),23,Dark,Left,heavy);
-                controls.Button(GuideSwitch,null,manual?"Guide articles":"Controls",Dark,GuideSwitch.Contains(menuPointer),center:true);
+                controls.Button(GuideSwitch,Pad.Active?"NORTH":null,manual?"Guide articles":"Controls",Dark,GuideSwitch.Contains(menuPointer),center:true);
             }
             else
             {
@@ -111,7 +118,9 @@ namespace RobAndRepeat
             Text(-409,-219,720,63,(manual?page.Title:page.Name).ToUpperInvariant(),45,Paper,Left,headline);
             var image=new Rect(-410,-156,555,312);
             Panel(image.x,image.y,image.width,image.height,Slate,8);
-            if (guidePicture) GUI.DrawTexture(image,guidePicture,StashDiagram?ScaleMode.StretchToFill:ScaleMode.ScaleToFit);
+            if (guidePicture && Pad.Active && ControllerGuide.CropHud(picture))
+                GUI.DrawTextureWithTexCoords(image,guidePicture,new Rect(.215f,.235f,.57f,.57f));
+            else if (guidePicture) GUI.DrawTexture(image,guidePicture,StashDiagram?ScaleMode.StretchToFill:ScaleMode.ScaleToFit);
             string note=page.Note;
             if (StashDiagram)
             {
@@ -125,8 +134,8 @@ namespace RobAndRepeat
                 {
                     var button=PartRow(i);
                     bool active=i==stashPart;
-                    controls.Keycap(Marker(i),(i+1).ToString(),active?Yellow:Paper,Dark,17);
-                    controls.Button(button,(i+1).ToString(),page.Rows[i].Key,active?Yellow:Slate,button.Contains(menuPointer),light:active);
+                    if(!Pad.Active)controls.Keycap(Marker(i),(i+1).ToString(),active?Yellow:Paper,Dark,17);
+                    controls.Button(button,Pad.Active?(active?"OK":null):(i+1).ToString(),page.Rows[i].Key,active?Yellow:Slate,button.Contains(menuPointer),light:active);
                 }
             }
             else if (manual)
@@ -146,13 +155,18 @@ namespace RobAndRepeat
                 {
                     float y=-174+i*226;
                     Text(187,y,470,57,page.Rows[i].Key.ToUpperInvariant(),36,Yellow,Left,headline);
-                    Wrapped(187,y+51,466,143,page.Rows[i].Detail,23,Paper);
+                    Wrapped(187,y+51,466,143,Pad.Active?ControllerGuide.Article(page.Rows[i].Key,page.Rows[i].Detail):page.Rows[i].Detail,23,Paper);
                 }
             }
             Panel(-410,174,555,131,Slate,8);
             Panel(-410,184,5,111,Yellow,2);
             Wrapped(-386,178,506,122,note,21,Paper);
-            Text(-406,317,1048,41,"←   →    Change topic"+(StashDiagram?"      /      1–6    Inspect the stash":""),18,Muted,Left);
+            if(Pad.Active)
+            {
+                Hint(-406,338,"D-pad","Change topic",false,18);
+                if(StashDiagram)Hint(-82,338,"OK","Inspect next area",false,18);
+            }
+            else Text(-406,317,1048,41,"←   →    Change topic"+(StashDiagram?"      /      1–6    Inspect the stash":""),18,Muted,Left);
         }
     }
 }

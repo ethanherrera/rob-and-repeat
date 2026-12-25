@@ -1,49 +1,42 @@
 using UnityEngine;
-using Status=RobAndRepeat.GarageInventory.PurchaseStatus;
 
 namespace RobAndRepeat
 {
-    internal sealed class Barter
+    // Shop and Requests share the same recipes and checkout path.
+    internal static class Barter
     {
         internal const string Ring="Solitaire";
-        internal static readonly Barter Cutters=new(ItemDefinition.Cutters,Ring,0,"Reserve cutters");
-        internal static readonly Barter Roll=new("jewel_roll","Ruby",900,"Jewelry roll");
-        internal readonly string Product,Payment,Title;
-        internal readonly int Cash;
         static Texture2D art;
         internal static Texture2D Art=>art ? art : art=Resources.Load<Texture2D>("JobUI/ReserveCutters");
-        Barter(string product,string payment,int cash,string title)
+        internal static readonly SupplyRequest Cutters=new("Reserve cutters","Reserve cutters",ItemDefinition.Cutters,1,0,null,(Ring,1));
+        internal static readonly SupplyRequest Picks=new("Pocket tools","5 lockpicks",ItemDefinition.Lockpick,5,0,null,("cigarettes",2),("lighter",1));
+        internal static readonly SupplyRequest Pro=new("Time is money","Pro duffle","duffle_pro",1,0,null,("Royale",2),(Ring,3));
+        internal static readonly SupplyRequest[] Gear={
+            Picks,
+            new("Zip ties","2 zip ties",ItemDefinition.ZipTie,2,0,null,("Bangle",2),("Ruby",1)),
+            new("Pistol magazine","Empty magazine",ItemDefinition.Magazine,1,0,null,("batteries",1),("energy",1)),
+            new("Jewelry pouch","Jewelry pouch","jewel_pouch",1,0,null,("cigarettes",3),("batteries",2),("alcohol",2)),
+            new("Standard duffle","Standard duffle","duffle_standard",1,0,null,("Emerald",3),(Ring,2)),
+            new("Jewelry roll","Jewelry roll","jewel_roll",1,0,null,("Ruby",3),("Emerald",2)),
+            Pro,
+            new("Jewelry case","Jewelry case","jewel_case",1,0,null,("Royale",2),("Pearls",3),(Ring,2)),
+            Cutters
+        };
+        internal static SupplyRequest For(string id)
         {
-            Product=product;
-            Payment=payment;
-            Cash=cash;
-            Title=title;
+            foreach(var recipe in Gear) if(recipe.product==id) return recipe;
+            return null;
         }
-        internal static string Use(string id)=>id==Cutters.Payment ? "Robme trade for reserve cutters" :
-            id==Roll.Payment ? "Robme trade for a jewelry roll" : null;
 
-        // Simulate the entire exchange, including space freed by either payment.
-        internal Status Quote(GarageInventory inventory,out int count,out Backpack delivered)
+        static readonly System.Collections.Generic.Dictionary<string,string> hints=new();
+        internal static string Use(string id)
         {
-            delivered=null;
-            var lot=FenceMarket.Collect(inventory.stash,Payment);
-            count=lot.Count;
-            if(count==0) return Status.MissingItem;
-            if(inventory.stash.Value<Cash) return Status.InsufficientCash;
-            var copy=JsonUtility.FromJson<Backpack>(JsonUtility.ToJson(inventory.stash));
-            FenceMarket.Remove(copy,lot,1);
-            var trial=new GarageInventory{stash=copy,pack=inventory.pack};
-            bool fits=BagCatalog.Get(Product) is BagSpec bag ? trial.BuyBag(bag,Cash) :
-                Cash==0 && copy.Receive(ItemInstance.Create(Product));
-            if(!fits) return Status.NoSpace;
-            delivered=copy;
-            return Status.Ready;
-        }
-        internal bool Buy(GarageInventory inventory)
-        {
-            if(Quote(inventory,out _,out var delivered)!=Status.Ready) return false;
-            inventory.stash=delivered;
-            return true;
+            if(hints.TryGetValue(id,out var hint)) return hint;
+            foreach(var recipe in Gear)
+                foreach(var cost in recipe.costs)
+                    if(cost.id==id)
+                        hint=hint==null ? "Trade for "+recipe.title.ToLowerInvariant() : "Used in multiple Robme trades";
+            return hints[id]=hint;
         }
     }
 }

@@ -14,14 +14,14 @@
  {"id":"records","name":"Bank records","price":0,"limit":1}
  ],
  "sources":[
- {"site":"Corner","fixture":"Counter","count":3,"pool":["cigarettes","cigarettes","lighter","lighter","batteries"]},
- {"site":"Corner","fixture":"Coolers","count":3,"pool":["energy","energy","energy","alcohol"]},
- {"site":"Corner","fixture":"Shelves","count":3,"pool":["chocolate","chocolate","chocolate","batteries","batteries"]},
- {"site":"Corner","fixture":"StockRack","count":1,"pool":["batteries","chocolate","chocolate","lighter","board"]},
- {"site":"Market","fixture":"Counter","count":5,"pool":["cigarettes","cigarettes","cigarettes","lighter","batteries"]},
- {"site":"Market","fixture":"Coolers","count":6,"pool":["energy","energy","energy","alcohol"]},
- {"site":"Market","fixture":"Shelves","count":6,"pool":["chocolate","chocolate","batteries","batteries","batteries"]},
- {"site":"Market","fixture":"StockRack","count":2,"pool":["board","board","batteries","batteries","chocolate"]},
- {"site":"Royale","fixture":"Records","count":2,"pool":["module","board","batteries"]}
+ {"site":"Corner","fixture":"Counter","monitored":true,"chance":65,"count":3,"pool":["cigarettes","cigarettes","lighter","lighter","batteries"]},
+ {"site":"Corner","fixture":"Coolers","chance":80,"count":3,"pool":["energy","energy","energy","alcohol"]},
+ {"site":"Corner","fixture":"Shelves","chance":60,"count":3,"guaranteed":"cigarettes","minimum":1,"pool":["chocolate","chocolate","chocolate","batteries","batteries"]},
+ {"site":"Corner","fixture":"StockRack","monitored":true,"chance":60,"count":1,"pool":["batteries","chocolate","chocolate","lighter","board"]},
+ {"site":"Market","fixture":"Counter","monitored":true,"chance":65,"count":5,"pool":["cigarettes","cigarettes","cigarettes","lighter","batteries"]},
+ {"site":"Market","fixture":"Coolers","chance":80,"count":6,"pool":["energy","energy","energy","alcohol"]},
+ {"site":"Market","fixture":"Shelves","chance":60,"count":6,"guaranteed":"cigarettes","minimum":2,"pool":["chocolate","chocolate","batteries","batteries","batteries"]},
+ {"site":"Market","fixture":"StockRack","monitored":true,"chance":60,"count":2,"pool":["board","board","batteries","batteries","chocolate"]},
+ {"site":"Royale","fixture":"Records","chance":75,"restricted":true,"count":2,"pool":["module","board","batteries"]}
  ]
 }

@@ -9,7 +9,7 @@ namespace RobAndRepeat.Tests
         {
             var inv=new GarageInventory();
             inv.stash.AddDuffle(1000);
-            for (int i=0;i<count;i++) Assert.IsTrue(inv.BuyLockpick());
+            for (int i=0;i<count;i++) Assert.IsTrue(inv.stash.Receive(ItemInstance.Create(ItemDefinition.Lockpick)));
             inv.stash.Discard(0);
             inv.stash.StashAll(inv.pack);
             return inv.pack;
@@ -119,8 +119,8 @@ namespace RobAndRepeat.Tests
         {
             var inv=new GarageInventory();
             inv.stash.AddDuffle(100);
-            inv.BuyZipTie();
-            inv.BuyLockpick();
+            inv.stash.Receive(ItemInstance.Create(ItemDefinition.ZipTie));
+            inv.stash.Receive(ItemInstance.Create(ItemDefinition.Lockpick));
             var game=new LockPuzzle(LockPuzzle.Game.Timing);
             Wait(game,false);
             Assert.AreEqual(LockPuzzle.Result.Empty,game.Press(inv.stash));
@@ -135,9 +135,8 @@ namespace RobAndRepeat.Tests
         {
             var data=GameSaveData.NewCareer();
             var inv=data.inventory;
-            for (int i=0;i<6;i++) inv.stash.Pack();
-            inv.BuyZipTie();
-            for (int i=0;i<11;i++) Assert.IsTrue(inv.BuyLockpick());
+            inv.stash.Receive(ItemInstance.Create(ItemDefinition.ZipTie));
+            for (int i=0;i<11;i++) Assert.IsTrue(inv.stash.Receive(ItemInstance.Create(ItemDefinition.Lockpick)));
             var copy=JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(data));
             Assert.IsTrue(SaveValidator.Valid(copy));
             var stash=copy.inventory.stash;

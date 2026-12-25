@@ -28,26 +28,23 @@ namespace RobAndRepeat
 
         Font body, heavy, headline;
         Texture2D weaponHudFill;
-        Texture2D flagIcon, bagIcon, diamondIcon, duffleIcon, billIcon, receipt, stripes, rings, callIcon, surrenderIcon, restrainedIcon, tieIcon, bundleIcon, pickIcon, picksIcon, cylinderIcon;
+        Texture2D flagIcon, bagIcon, diamondIcon, duffleIcon, receipt, stripes, rings, callIcon, surrenderIcon, restrainedIcon, bundleIcon, picksIcon, cylinderIcon;
         GUIStyle label;
         bool controlsOpen;
 
         void LoadStyle()
         {
-            controls = new InteractionUI();
+            controls ??= new InteractionUI();
             body = Resources.Load<Font>("JobUI/Barlow-SemiBold");
             heavy = Resources.Load<Font>("JobUI/Barlow-ExtraBold");
             headline = Resources.Load<Font>("JobUI/BarlowCondensed-ExtraBoldItalic");
             flagIcon = Resources.Load<Texture2D>("JobUI/Flag");
             diamondIcon = Resources.Load<Texture2D>("JobUI/Diamond");
             bagIcon = Resources.Load<Texture2D>("JobUI/Bag");
-            pickIcon=Resources.Load<Texture2D>("JobUI/HookPick");
             picksIcon=Resources.Load<Texture2D>("JobUI/Lockpicks");
             cylinderIcon=Resources.Load<Texture2D>("JobUI/LockCylinder");
-            tieIcon=Resources.Load<Texture2D>("JobUI/ZipTie");
             bundleIcon=Resources.Load<Texture2D>("JobUI/TieBundle");
             restrainedIcon=Resources.Load<Texture2D>("JobUI/Restrained");
-            billIcon = Resources.Load<Texture2D>("JobUI/Bill");
             receipt = Resources.Load<Texture2D>("JobUI/Receipt");
             stripes = Resources.Load<Texture2D>("JobUI/Stripes");
             rings = Resources.Load<Texture2D>("JobUI/Rings");
@@ -94,6 +91,7 @@ namespace RobAndRepeat
         void UpdateMenuPointer(Mouse mouse)
         {
             if (UiScale<=0) return;
+            if(Pad.Active){pressedButton=null;if(mode!=ScreenMode.Map)menuPointer=new Vector2(-2000,-2000);return;}
             InteractionUI.UpdatePointer(ref menuPointer,mouse,UiScale,Time.frameCount>ignoreLookUntil,
                 MenuSpeed);
             if (!mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame)
@@ -102,7 +100,7 @@ namespace RobAndRepeat
 
         void DrawMenuPointer()
         {
-            if (!hasFocus || !PointerCaptured || Event.current.type!=EventType.Repaint) return;
+            if (Pad.Active || !hasFocus || !PointerCaptured || Event.current.type!=EventType.Repaint) return;
             InteractionUI.Pointer(menuPointer,ref pointerIcon);
         }
 
@@ -110,7 +108,7 @@ namespace RobAndRepeat
         {
             bool hover=r.Contains(mode==ScreenMode.Backpack ? BagPointer : menuPointer);
             controls.Button(r,key,title,fill,hover,light,danger,center:mode!=ScreenMode.Backpack);
-            if (!GUI.enabled || !hasFocus || !hover || Event.current.type!=EventType.Repaint) return false;
+            if (Pad.Active || !GUI.enabled || !hasFocus || !hover || Event.current.type!=EventType.Repaint) return false;
             var mouse=Mouse.current;
             if (mouse==null) return false;
             if (mouse.leftButton.wasPressedThisFrame) pressedButton=r;
@@ -159,7 +157,12 @@ namespace RobAndRepeat
                 DrawMenuPointer();
             }
             else if (travel.Loading) travel.DrawTravel(halfW,halfH);
-            else if (FullscreenActivity is { } activity) activity.Draw(this,halfW,halfH);
+            else if (FullscreenActivity is { } activity)
+            {
+                activity.Draw(this,halfW,halfH);
+                if (mode==ScreenMode.Playing && store && Event.current.type==EventType.Repaint)
+                    DrawArrest(-halfH+4,compact:true);
+            }
             else if (mode==ScreenMode.Playing)
             {
                 if (Event.current.type==EventType.Repaint)
@@ -167,6 +170,7 @@ namespace RobAndRepeat
                     DrawHud(halfW,halfH,scale);
                     DrawVitals(halfW,halfH);
                     DrawTutorial(halfW,halfH);
+                    if (CrosshairVisible) InteractionUI.Crosshair();
                     if (!garage || garagePrompt == null && !pickup) travel.DrawArrival(garage != null,halfW,halfH);
                 }
             }
@@ -216,10 +220,13 @@ namespace RobAndRepeat
             }
         }
 #endif
+        // Aiming belongs to the gameplay HUD, independent of cursor capture
+        // and which device supplied the most recent input.
+        bool CrosshairVisible => hasFocus && !Stunned && mode==ScreenMode.Playing && FullscreenActivity==null;
+
         void DrawHud(float halfW,float halfH,float scale)
         {
             if (store) DrawTaserEffects(halfW,halfH,scale);
-            if (!Stunned && hasFocus && PointerCaptured) InteractionUI.Crosshair();
             if (store) DrawJobObjective(halfW,halfH,scale);
             if (district)
             {
@@ -355,8 +362,8 @@ namespace RobAndRepeat
         void DrawBagHud(float right,float y)
         {
             var storage=garage ? career.inventory.stash : null;
-            int cash=bag.Value, stored=storage?.Value ?? 0;
-            int jewels=bag.LootValue-cash, storedJewels=(storage?.LootValue ?? 0)-stored;
+            int cash=CarriedCash, stored=storage?.Value ?? 0;
+            int jewels=CarriedValue-cash, storedJewels=(storage?.LootValue ?? 0)-stored;
             label.font=headline;
             label.fontSize=BalanceFontSize;
             float Column(int amount) => Mathf.Max(86,Mathf.Ceil(label.CalcSize(new GUIContent(Money(amount))).x)+4);
@@ -426,8 +433,9 @@ namespace RobAndRepeat
                 Hint(40,y,"TAB","Backpack",false,19);
                 return;
             }
-            if(aimedStock!=null){controls.Prompt(y,aimedStock.Grid.Delivery!=null?"Deliver parcel":"Search "+aimedStock.Title.ToLowerInvariant(),true,"E");return;}
+            if(aimedStock!=null){controls.Prompt(y,aimedStock.Grid.Delivery!=null?"Deliver parcel":"Search "+aimedStock.Title.ToLowerInvariant(),aimedStock.IllegalSearch,"E");return;}
             if(bankFocus!=null) { controls.Prompt(y,BankHint(bankFocus),true,"E");
+                if(BankCash(bankFocus))Panel(-105,y+30,210*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
                 if(BankTask(bankFocus) is string task)controls.Prompt(y-54,task,true,"F"); return; }
             if (pickup)
             {
@@ -528,7 +536,7 @@ namespace RobAndRepeat
             if (LootEmpty) Text(-124,y-25,248,50,targetingSafe?"Safe empty":"Register empty",22,Paper);
             else
             {
-                Hint(-154,y,"E","Steal cash",true,22);
+                Hint(-154,y,"E","Hold to steal cash",true,20);
                 Text(74,y-20,82,40,"+"+Money(store.CashAmount(targetingSafe,targetingPile,taken)),22,Mint,Right,heavy);
                 Panel(-174,y+30,348*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
             }

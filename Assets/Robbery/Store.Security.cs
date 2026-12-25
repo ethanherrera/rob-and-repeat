@@ -26,7 +26,8 @@ namespace RobAndRepeat
         };
         int round;
         Vector3 guardLead;
-        float inspectLead,guardQuiet,nod,roundPause,roundTime;
+        float inspectLead,guardQuiet,roundPause,roundTime;
+        float nod { get=>Security.Greeting; set=>Security.Greeting=value; }
         readonly SecurityTeam guards=new();
         internal WitnessCall GuardCall => guards.Call;
         internal bool GuardCalling => guards.Caller?.Available==true && guards.Pending>LocalReports;
@@ -100,7 +101,7 @@ namespace RobAndRepeat
 
         internal void ComplimentSecurity()
         {
-            if (!GuardHostile && Security.Ready && Security.Vision.Suspicion==0) nod=1.1f;
+            Security?.Compliment();
         }
         internal void ThreatenSecurity()
         {
@@ -203,8 +204,15 @@ namespace RobAndRepeat
             nod=Mathf.Max(0,nod-dt);
         }
 
-        internal sealed partial class Officer : ISecurityMember
+        internal sealed partial class Officer : ISecurityMember,IComplimentTarget
         {
+            internal float Greeting;
+            public bool CanCompliment => Ready && !Vision.Confirmed && Vision.Suspicion==0 && Greeting<=0 &&
+                (guardRole || Assignment==Duty.Patrol);
+            public void Compliment()
+            {
+                if (CanCompliment) Greeting=1.1f;
+            }
             bool ISecurityMember.Available => guardRole && Ready && Pivot.gameObject.activeInHierarchy;
             internal void SeeSuspect(bool visible) => SeesPlayer=visible;
             internal void SecurityStep(Store shop,float dt,float nod)

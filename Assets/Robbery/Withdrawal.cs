@@ -14,6 +14,29 @@ namespace RobAndRepeat
         float start;
         public void Cancel() { id=null; pendingTap=false; }
 
+        internal static bool OnConfirm(ItemInstance item)=>item.Primary==InventoryPrimary.Separate && !item.IsJewelBag;
+
+        internal bool Repeat(Backpack bag,int index,IInventoryActions actions,Action<string> notice)
+        {
+            var item=bag.ItemAt(index);
+            bool confirm=OnConfirm(item);
+            bool pressed=confirm?Pad.Confirm:Pad.Square;
+            bool held=confirm?Pad.ConfirmHeld:Pad.SquareHeld;
+            if(!item.CanSeparate || !held || id!=item.uuid || pointer)Cancel();
+            if(!item.CanSeparate || !held || (id==null && !pressed))return false;
+            if(id!=null && Time.unscaledTime-start<Interval)return true;
+            id=item.uuid;
+            pointer=pendingTap=false;
+            start=Time.unscaledTime;
+            if(!actions.Separate(bag,index))
+            {
+                notice("No space in inventory");
+                Cancel();
+            }
+            else if(!item.CanSeparate)Cancel();
+            return true;
+        }
+
         public bool Tick(Backpack bag,int index,ref InventoryCommand command,Keyboard key,Mouse mouse,
             bool overButton,IInventoryActions actions,Action<string> notice)
         {

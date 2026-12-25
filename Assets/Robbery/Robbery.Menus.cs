@@ -85,7 +85,7 @@ namespace RobAndRepeat
             DrawChoices();
             Text(-269,138,538,35,DisplaySettings.Description(optionIndex),19,Muted,Left);
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            Text(-269,185,538,35,"Cmd + F   Toggle fullscreen",19,Mint,Left,heavy);
+            if(!Pad.Active)Text(-269,185,538,35,"Cmd + F   Toggle fullscreen",19,Mint,Left,heavy);
 #elif UNITY_EDITOR
             Text(-269,185,538,35,"Display changes apply in the standalone game.",18,Mint,Left);
 #endif
@@ -94,7 +94,7 @@ namespace RobAndRepeat
 
         void CloseSettings()
         {
-            graphicsOpen=settingsOpen=false;
+            graphicsOpen=settingsOpen=padSettings=false;
             pressedButton=null;
             PlayerPrefs.Save();
         }
@@ -103,7 +103,7 @@ namespace RobAndRepeat
         {
             var key = UnityEngine.InputSystem.Keyboard.current;
             optionIndex = StepMenu(key,optionIndex,SliderCount+ChoiceCount);
-            int direction = (key.rightArrowKey.wasPressedThisFrame ? 1 : 0) - (key.leftArrowKey.wasPressedThisFrame ? 1 : 0);
+            int direction = ((key.rightArrowKey.wasPressedThisFrame || Pad.X>0) ? 1 : 0) - ((key.leftArrowKey.wasPressedThisFrame || Pad.X<0) ? 1 : 0);
             for (int i=0;i<ChoiceCount;i++)
             {
                 var row=SettingRow(i);
@@ -180,6 +180,7 @@ namespace RobAndRepeat
             if (settingsOpen)
             {
                 if (graphicsOpen) { DrawGraphics(); return; }
+                if(padSettings){DrawControllerSettings();return;}
                 Card(-542,-368,1084,736);
                 Panel(0,-310,1,550,Slate);
                 Text(35,-324,470,72,"NOTIFICATIONS",43,Paper,Left,headline);
@@ -193,12 +194,14 @@ namespace RobAndRepeat
                 DrawSlider(MusicTrack,"Music",MusicLevel);
                 DrawSlider(CameraTrack,"Camera sensitivity",cameraLevel);
                 DrawSlider(MenuTrack,"Menu sensitivity",menuLevel);
+                ControllerTab();
                 DrawOptionsBack();
                 return;
             }
             if (controlsOpen)
             {
                 if (manual) { DrawGuide(); return; }
+                if(Pad.Active){DrawPadHelp();return;}
                 Card(-630,-377,1260,754);
                 controls.Button(OpenManual,"F1","Illustrated controls",Slate,OpenManual.Contains(menuPointer),center:true);
                 GUI.DrawTexture(new Rect(-589,-337,74,9),stripes);
@@ -243,7 +246,7 @@ namespace RobAndRepeat
                 if(facts?.goods>0) Row(59,"Goods secured",facts.goods.ToString());
                 if(facts?.summary!=null) Row(108,facts.chapterCompleted?"Chapter complete":"Completed",facts.summary);
             }
-            if(ActionButton(new Rect(-164,escaped?165:65,328,66),"ENTER","Return to garage",Yellow,true)) LeaveResults(true);
+            if(ActionButton(new Rect(-164,escaped?165:65,328,66),"ENTER","Return to garage",Yellow,true)) LeaveResults();
         }
     }
 }

@@ -9,7 +9,6 @@ namespace RobAndRepeat
     {
         static readonly Rect MedicineArea=new(118,-22,318,42);
         MedicineHold medicine;
-        float recoveryDelay, recovered;
         Volume adrenalineBlur;
         UniversalAdditionalCameraData effectCamera;
         bool previousPostProcessing;
@@ -49,16 +48,6 @@ namespace RobAndRepeat
             bool boosted=stamina.Boosted;
             stamina.Tick(dt,sprinting);
             if (boosted && !stamina.Boosted) { SyncHeartbeat(); SyncAdrenalineBlur(); }
-            if (Health<=0 || Health>=MaxHealth || dt<=0) return;
-            float wait=Mathf.Min(dt,recoveryDelay);
-            recoveryDelay-=wait;
-            recovered+=(dt-wait)*5;
-            int gain=(int)recovered;
-            if (gain==0) return;
-            recovered-=gain;
-            bool low=Health<=Quarter;
-            Health=Mathf.Min(MaxHealth,Health+gain);
-            if (low && Health>Quarter) SyncHeartbeat();
         }
 
         bool CanDose(ItemInstance item) => Health>0 && item.IsMedicine &&
@@ -70,6 +59,7 @@ namespace RobAndRepeat
                 index<0 || index>=source.Count) return false;
             var item=source.ItemAt(index);
             if (!CanDose(item) || !source.UseTool(index)) return false;
+            Tracking?.Record("use."+item.definitionId);
             if (!medicineAudio) medicineAudio=SpatialSound.Attach(gameObject,AudioRoute.Hud);
             var cue=ItemSounds.Resolve(item.definitionId,ItemAction.Use);
             medicineAudio.PlayOneShot(cue.Clip(),cue.Gain());
@@ -83,7 +73,6 @@ namespace RobAndRepeat
                     return true;
                 }
                 stamina.Boost();
-                recoveryDelay=stamina.BoostLeft;
                 if (!activation) activation=SpatialSound.Attach(gameObject,Cue.AdrenalineActivation);
                 activation.PlayDelayed(.59f);
             }
@@ -102,7 +91,6 @@ namespace RobAndRepeat
             bool pointer;
             float start;
             internal MedicineHold(Robbery game) => this.game=game;
-            internal Texture2D Art(bool shot) => game.MedicineArt(shot);
             internal void Cancel() => held=null;
             internal bool Tick(Backpack source,int index,InventoryCommand command,Keyboard key,Mouse mouse,bool over)
             {
@@ -116,11 +104,11 @@ namespace RobAndRepeat
                 if (held==null)
                 {
                     pointer=over && mouse.leftButton.wasPressedThisFrame;
-                    if (!pointer && !key.fKey.wasPressedThisFrame) return false;
+                    if (!pointer && !key.fKey.wasPressedThisFrame && !(Pad.InActions && Pad.Confirm)) return false;
                     held=item;
                     start=Time.unscaledTime;
                 }
-                bool down=pointer ? over && mouse.leftButton.isPressed : key.fKey.isPressed && !mouse.leftButton.isPressed;
+                bool down=pointer ? over && mouse.leftButton.isPressed : (key.fKey.isPressed || Pad.InActions && Pad.ConfirmHeld) && !mouse.leftButton.isPressed;
                 if (held!=item || !down) { Cancel(); return false; }
                 if (Time.unscaledTime-start>=Duration)
                 {
@@ -136,7 +124,7 @@ namespace RobAndRepeat
                 bool fatal=item.IsShot && game.Health<=MaxHealth/10;
                 string title=!enabled ? (item.IsShot ? "Adrenaline active" : "Health full") :
                     fatal ? "Hold to use (lethal)" : "Hold to use";
-                controls.Button(area,enabled ? "F" : null,title,enabled ? (fatal ? Coral : Yellow) : Slate,hover,
+                controls.Button(area,enabled ? Pad.Active?"OK":"F" : null,title,enabled ? (fatal ? Coral : Yellow) : Slate,hover,
                     light:true,center:true,enabled:enabled);
                 if (held==item) Panel(area.x,area.yMax-5,area.width*Mathf.Clamp01((Time.unscaledTime-start)/Duration),5,Dark);
             }

@@ -32,6 +32,29 @@ Unity Input System. Keep one project for macOS and Windows.
 - Never commit license files, tokens, signing material or local environment
   settings. Keep credentials out of the Unity project and player builds.
 
+## Track work in Linear
+
+Use the [Rob and Repeat project](https://linear.app/rob-and-repeat/project/rob-and-repeat-c8b24a0cb9da)
+in the ROB team as the source of truth for feature planning, epics, bugs and
+progress. Use the Linear plugin and verify the workspace before writing.
+Never put game work in Tuno.
+
+- Before planning or starting work, read the relevant milestone, issues and
+  recent comments. Reuse existing issues. Create a missing issue with the
+  agreed scope and acceptance criteria. Group related work under an epic
+  milestone. Label bugs and record impact, reproduction steps, expected
+  behavior and actual behavior.
+- Keep ideas in Backlog and agreed next tasks in Todo. Move work to In Progress
+  when it starts and In Review when ready for review. Use the team's equivalent
+  states. Mark Done only when the agreed scope is complete and verified.
+- Update Linear as work unfolds. Record decisions and reasons, scope changes,
+  blockers and handoffs as issue comments. Link relevant commits, PRs, builds
+  and evidence. Keep milestone progress current across chats.
+- Before handing off, record what changed, checks and results, remaining work
+  and linked follow-ups. Include the issue link in the handoff. If Linear is
+  unavailable, disclose the gap, keep a temporary note and backfill it when
+  access returns.
+
 ## Keep shared behavior in sync
 
 When a rule applies to multiple types, scenes or input paths, look for an
@@ -93,6 +116,20 @@ Exercise input and gameplay in isolated Play Mode and verify release exclusion.
 
 ## Career persistence
 
+- Treat format 4 and every subsequent released save format as player data
+  we must keep loading. The retirement of formats 1–3 was a one-time decision.
+  Never make a supported slot appear empty, reset a career or discard progress
+  to accommodate a change. Any exception needs Ethan's explicit approval.
+- Keep saved item and mission IDs stable. Apply starter gear changes only to
+  new careers. Check inventory limits, barter rules and mission changes against
+  items already owned, completed objectives and rewards already claimed.
+- Prefer backward-compatible defaults. When a layout or rule changes, retain
+  the old reader and migrate in memory before validation as needed. If loading
+  fails, protect the slot and its backup. Never write a migration on load.
+- For changes that could affect existing careers, test a populated pre-change
+  fixture through load, manual save and reload. Verify item UUIDs, quantities,
+  stash and equipment, health and mission progress. Isolate automated tests
+  and build smoke checks from live saves. Never commit personal saves as fixtures.
 - For every feature, fix or refactor, ask what should survive saving, quitting
   and reloading. Review new, changed and removed state, including changes to
   existing items or rules that introduce no new fields.
@@ -104,6 +141,26 @@ Exercise input and gameplay in isolated Play Mode and verify release exclusion.
 - Persistent features need capture, restoration, validation, a migration decision
   and a round-trip test. Preserve existing item UUIDs across every ownership change.
   Only the garage typewriter commits a career. Use isolated paths for tests.
+
+## Career statistics and Balance Lab
+
+- For each gameplay change, review what a playtest should tell us. Check the
+  shared success, failure and settlement paths for missions, stores, loot,
+  gear, trades, puzzles and encounters. Extend existing counters first. Explain
+  intentional gaps in the handoff. Never infer gameplay outcomes from audio,
+  polling UI draws, or attempted actions that did not take effect.
+- Keep career statistics in progress.statistics inside the typewriter save.
+  Use Robbery.Tracking or RaidFacts.statistics during play. Keep the working
+  raid isolated and settle once on every outcome. Use stable catalog keys,
+  active seconds and bounded histories. Retain lifetime totals independently.
+  Never record names, free text, raw inputs, exact movement trails or device IDs.
+  No automatic writes, separate player logs, cloud telemetry or live-save tests.
+- When changing tracked fields or definitions, update PERSISTENCE.md,
+  validation, older-save defaults, BalanceLab/careers.py, charts, labels and
+  synthetic tests together. Check the 90-minute target against the chapter
+  catalog. Keep incomplete careers separate from finishes and simulated runs.
+  Verify an isolated save round trip, Play Mode settlement and make lab-test.
+  Check local refresh and duplicate imports when changing the reader.
 
 ## Gameplay audio
 
@@ -149,7 +206,17 @@ behavior changes and balance passes. Keep routine fixes and cosmetic edits light
 
 ## Mockups and UI copy
 
-When Ethan asks for a mock, keep it outside Unity until he approves integration.
+Before creating or redesigning game assets or UI, make a mockup outside Unity,
+show it to Ethan in chat and ask for approval. Wait for explicit approval
+before producing final assets, implementing UI or integrating either into Unity.
+If Ethan requests revisions, show the revised mockup for approval. Reuse an
+existing approval when the design and scope are unchanged.
+
+For a task started with `/goal` or when Ethan says "just go", "don't ask for
+feedback" or otherwise directs autonomous execution, proceed without pausing
+for approval. This exception applies only to that task. Still mock first
+unless Ethan explicitly skips mockups. Respect any review step he requests.
+
 Use real game assets, including the existing fonts, icons, inventory art and
 gameplay captures. Model new props, characters and environments in Blender
 and show renders from the editable scene. Follow ArtSource/AGENTS.md.

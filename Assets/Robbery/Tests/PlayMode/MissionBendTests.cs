@@ -10,12 +10,47 @@ using UnityEngine.TestTools;
 
 namespace RobAndRepeat.Tests
 {
-    public sealed class MissionBendTests
+    public sealed class MissionBendTests : DesktopInputTests
     {
         const BindingFlags Private=BindingFlags.NonPublic|BindingFlags.Instance;
 
+        // Count actual searchable fixtures, including empty ones. Counter unit zero
+        // becomes the loose prop. A cyclic start offset does not change occupancy.
+        static void MeasureStock(Store store,string site)
+        {
+            const int trials=5000;
+            int before=0,after=0,spots=0;
+            foreach(var source in Merchandise.All.sources)
+            {
+                if(source.site!=site)continue;
+                int racks=0;
+                foreach(var row in store.stock)if(row.Key.name==source.fixture)racks++;
+                Assert.Positive(racks);
+                spots+=racks;
+                int first=source.fixture=="Counter"?1:0;
+                before+=Mathf.Min(source.count-first,racks);
+                var filled=new bool[racks];
+                for(int seed=0;seed<trials;seed++)
+                {
+                    System.Array.Clear(filled,0,racks);
+                    var random=new System.Random(seed);
+                    for(int i=0;i<source.count;i++)
+                    {
+                        if(!source.Stock(random,i))continue;
+                        source.Roll(random,i);
+                        if(i<first || filled[i%racks])continue;
+                        filled[i%racks]=true;
+                        after++;
+                    }
+                }
+            }
+            TestContext.WriteLine($"{site} occupied fixtures {before}/{spots} to {(double)after/trials}/{spots}");
+            Assert.Less(after,before*trials);
+        }
+
         static void Unlock(LockPuzzle puzzle, Backpack pack)
         {
+            Assert.True(pack.Receive(ItemInstance.Create(ItemDefinition.Lockpick)));
             puzzle.Begin();
             for (int i=0;i<3000 && !puzzle.Solved;i++)
             {
@@ -122,6 +157,7 @@ namespace RobAndRepeat.Tests
                     {
                         InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
                         InputSystem.Update();
+                        Pad.Poll(keyboard,mouse,false);
                         Invoke("HandleInput",keyboard,mouse);
                         InputSystem.QueueStateEvent(keyboard,new KeyboardState());
                         InputSystem.Update();
@@ -163,6 +199,7 @@ namespace RobAndRepeat.Tests
                             typeof(Robbery).GetField("menuPointer",Private).SetValue(game,point);
                             InputSystem.QueueStateEvent(mouse,state);
                             InputSystem.Update();
+                            Pad.Poll(keyboard,mouse,false);
                             Invoke("HandleInput",keyboard,mouse);
                         }
                         Press(Key.M);
@@ -227,7 +264,9 @@ namespace RobAndRepeat.Tests
                         Press(Key.Tab);
                         Assert.AreEqual("Playing",Read("mode").ToString());
                         var pickups=Object.FindObjectsByType<DroppedItem>();
-                        Assert.AreEqual(2,System.Array.FindAll(pickups,x=>x.ShelfStock).Length);
+                        int expectedLoose=0;
+                        foreach(var site in game.GetComponents<Store>())if(site.looseCounter)expectedLoose++;
+                        Assert.AreEqual(expectedLoose,System.Array.FindAll(pickups,x=>x.ShelfStock).Length);
                         var drop=System.Array.Find(pickups,x=>x.Content.uuid==droppedId);
                         Assert.IsNotNull(drop);
                         game.transform.LookAt(drop.transform);
@@ -273,7 +312,18 @@ namespace RobAndRepeat.Tests
                         Physics.SyncTransforms();
                         game.transform.LookAt(Part("cashTray").bounds.center);
                         int initial=((Backpack)Read("bag")).Value;
-                        game.Tick(.8f,false,true);
+                        for(int i=0;i<20;i++)
+                        {
+                            game.Tick(.03f,true,true);
+                            game.Tick(.04f,false,true);
+                            game.Tick(.02f,false,false);
+                        }
+                        Assert.AreEqual(initial,pack.Value,"Tapping cannot collect register cash");
+                        game.Tick(.7f,false,true);
+                        game.Tick(.01f,false,false);
+                        game.Tick(.1f,false,true);
+                        Assert.AreEqual(initial,pack.Value,"Release cancels an incomplete stack");
+                        game.Tick(.7f,false,true);
                         Assert.AreEqual(initial+shop.CashAmount(false,false,0),pack.Value);
 
                         var district=game.GetComponent<MissionBend>();
@@ -301,16 +351,27 @@ namespace RobAndRepeat.Tests
                         CheckEntrance();
                         Assert.True(market.Market && !market.Royale && market.HasRegister);
                         Assert.AreEqual(4,market.Witnesses.Length);
-                        Assert.IsTrue(market.stock.Count>0);
+                        int AisleStock(Store site)
+                        {
+                            int count=0;
+                            foreach(var rack in site.stock)
+                                if(rack.Key.name=="Shelves")count+=rack.Value.Grid.UnitsOf("cigarettes");
+                            return count;
+                        }
+                        Assert.GreaterOrEqual(AisleStock(shop),1);
+                        Assert.GreaterOrEqual(AisleStock(market),2);
                         int units=0;
                         foreach(var rack in market.stock.Values)
                             for(int i=0;i<rack.Grid.Count;i++)units+=rack.Grid.ItemAt(i).Quantity;
-                        Assert.AreEqual(18,units,"One of 19 goods is on the checkout counter");
+                        Assert.That(units,Is.InRange(2,18),"The loose checkout draw is separate from the 18 container draws");
                         Assert.That(market.PotentialLoot,Is.InRange(1800,2600));
                         Assert.AreSame(shop.Dispatch,market.Dispatch);
                         Assert.AreEqual(Crime.Robbery,market.Dispatch.Heat);
                         typeof(Store).GetMethod("TriggerAlarm",Private).Invoke(market,new object[]{Vector3.zero});
                         var royale=Enter(new Vector2(121,64));
+                        MeasureStock(shop,"Corner");
+                        MeasureStock(market,"Market");
+                        MeasureStock(royale,"Royale");
                         CheckEntrance();
                         Assert.True(royale.Royale && royale.HasRegister && royale.Security.Ready);
                         Assert.AreEqual(5,royale.Witnesses.Length);

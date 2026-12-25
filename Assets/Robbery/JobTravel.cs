@@ -193,7 +193,7 @@ namespace RobAndRepeat
             Text(new Rect(-267,-126,534,90),GameSession.JobName,display,69,Paper);
             Step(10,"O B J E C T I V E","Explore the district and choose your targets.",false);
             Box(-246,58,2,19,Slate);
-            Step(82,"E S C A P E","Clear Heat and find your exit on the map (M).",true);
+            Step(82,"E S C A P E",Pad.Active?"Clear Heat and find your exit on the map.":"Clear Heat and find your exit on the map (M).",true);
             Box(-267,153,534,1,Slate);
             if (ui.ActionButton(new Rect(-267,179,190,62),"ESC","Stay here",Slate)) cancel();
             if (ui.ActionButton(new Rect(-61,179,328,62),"ENTER","Leave garage",Yellow,true)) start();

@@ -62,8 +62,9 @@ namespace RobAndRepeat
                 return;
             }
             bool first=Dispatch.Heat==Crime.None;
+            bool armed=Lethal;
             if (!Dispatch.Report(crime,LocalPatrol)) return;
-            if (Lethal) ArmPatrol();
+            if (!armed && Lethal) ArmPatrol();
             Announce(first?"HEAT "+(int)crime:"HEAT INCREASED",heatSiren);
             foreach(var w in Witnesses) w.Call.Acknowledge(crime);
         }
@@ -305,7 +306,7 @@ namespace RobAndRepeat
             if (before==Dispatch.Heat) return;
             if (!cleared)
             {
-                if (before>=Crime.Killing && !Lethal)
+                if (PoliceDispatch.UsesFirearms(before) && !Lethal)
                 {
                     fireControl.Reset();
                     foreach(var cop in patrol) if (!cop.Health.Incapacitated) cop.EquipPistol(false);
@@ -495,6 +496,12 @@ namespace RobAndRepeat
             {
                 elapsed+=dt;
                 Pose(Execute(shop,partner,dt));
+                if (Vision.Suspicion>0) Greeting=0;
+                if (Greeting>0)
+                {
+                    Head.localRotation=Quaternion.Euler(18*Mathf.Abs(Mathf.Sin(Greeting*5.7f)),0,0);
+                    Greeting=Mathf.Max(0,Greeting-dt);
+                }
                 AimWeapon(false,default,0);
             }
 
@@ -512,6 +519,7 @@ namespace RobAndRepeat
                 elapsed=repath=scan=assisting=Flash=0;
                 searchStep=searchId=patrolStep=0;
                 scan=stalled=0;
+                Greeting=0;
                 Inventory=null;
                 foreach (var part in Parts) part.SetPropertyBlock(null);
                 Pivot.gameObject.SetActive(false);
@@ -519,6 +527,7 @@ namespace RobAndRepeat
 
             internal void Spawn(Vector3 position,bool ready=false)
             {
+                Greeting=0;
                 if (Inventory==null)
                 {
                     Inventory=new Pockets(guardRole ? "SECURITY GUARD" : "COP");

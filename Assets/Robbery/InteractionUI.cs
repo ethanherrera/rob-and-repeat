@@ -27,7 +27,7 @@ namespace RobAndRepeat
         }
 
         internal static float PromptY(float halfHeight) => halfHeight - 112;
-        static int KeyWidth(string key) => Mathf.Max(32,16+key.Length*11);
+        static int KeyWidth(string key) => Pad.Active?(int)ControllerPrompts.Width(key):Mathf.Max(32,16+key.Length*11);
 
         internal void Key(float x,float y,string key,bool dark=false,bool danger=false)
         {
@@ -36,6 +36,7 @@ namespace RobAndRepeat
 
         internal void Keycap(Rect rect,string key,Color face,Color ink,int size)
         {
+            if(Pad.Active && ControllerPrompts.Draw(rect,key,Style(heavy,size,ink,TextAnchor.MiddleCenter)))return;
             Panel(rect.x,rect.y+3,rect.width,rect.height,new Color(0,0,0,.4f),5);
             Panel(rect.x,rect.y,rect.width,rect.height,face,5);
             GUI.Label(rect,key,Style(heavy,size,ink,TextAnchor.MiddleCenter));
@@ -52,12 +53,81 @@ namespace RobAndRepeat
             GUI.Label(new Rect(r.x+inset,r.y,r.width-inset-6,r.height),item.SeparateLabel,Style(body,compact ? 17 : 18,Paper,TextAnchor.MiddleLeft));
         }
 
+        internal void StackBadge(Rect slot,int quantity)
+        {
+            if(quantity<=1) return;
+            float width=quantity>99?32:quantity>9?23:17;
+            var badge=new Rect(slot.xMax-width-5,slot.yMax-22,width,17);
+            Panel(badge.x,badge.y,width,badge.height,Chip,4);
+            GUI.Label(badge,quantity.ToString(),Style(heavy,14,Paper,TextAnchor.MiddleCenter));
+        }
+
+        readonly GUIContent hoverText=new();
+        internal void ItemName(Rect slot,ItemInstance item) => ItemName(slot,
+            item.IsWeapon ? item.WeaponInfo.FullLabel : item.IsAccess ? item.AccessName :
+            item.IsBag ? item.Bag.title : item.IsJewelry ? item.UnitName :
+            item.IsMagazine ? "Pistol magazine" : item.IsBullet ? "Pistol bullets" :
+            item.IsTool ? item.ToolName : "Cash");
+
+        internal void ItemName(Rect slot,string name)
+        {
+            if(Event.current.type!=EventType.Repaint || string.IsNullOrEmpty(name)) return;
+            var style=Style(heavy,20,Paper,TextAnchor.MiddleCenter);
+            hoverText.text=name;
+            float width=Mathf.Ceil(style.CalcSize(hoverText).x)+32;
+            var box=new Rect(slot.center.x-width/2,slot.y-43,width,36);
+            Panel(box.x,box.y+3,width,36,new Color(0,0,0,.35f),6);
+            Panel(box.x,box.y,width,36,Chip,6);
+            GUI.Label(box,hoverText,style);
+        }
+
+        readonly Texture2D pick=Resources.Load<Texture2D>("JobUI/HookPick"), picks=Resources.Load<Texture2D>("JobUI/Lockpicks");
+        readonly Texture2D tie=Resources.Load<Texture2D>("JobUI/ZipTie"), ties=Resources.Load<Texture2D>("JobUI/TieBundle");
+        readonly Texture2D pills=Resources.Load<Texture2D>("JobUI/Ibuprofen"), shot=Resources.Load<Texture2D>("JobUI/Adrenaline");
+        readonly Texture2D bill=Resources.Load<Texture2D>("JobUI/Bill");
+
+        // All inventory surfaces pass the full footprint, including during a drag.
+        internal void InventoryTile(Rect r,ItemInstance item,bool active,bool valid=true,bool hover=false,Rect clipGroup=default)
+        {
+            if (item.IsJewelry)
+            {
+                Jewel(r,item.definitionId,item.Worth,active,item.Quantity,valid);
+                return;
+            }
+            Tile(r,!valid ? Coral : active ? Yellow : new Color32(83,125,115,255),
+                !valid ? new Color32(102,48,43,255) : active ? new Color32(66,76,55,255) : new Color32(44,75,69,255));
+            if (hover && !active) Panel(r.x+5,r.y+5,r.width-10,r.height-10,new Color(1,1,1,.12f),5);
+            if (item.IsWeapon || item.IsAccess) { EquipmentIcon(r,item); return; }
+            if (item.IsAmmo) { AmmoIcon(r,item); return; }
+            if (item.IsTool)
+            {
+                int count=item.Quantity;
+                var icon=item.Goods?.Icon ?? (item.IsCutters ? Barter.Art : item.IsMedicine ? (item.IsShot ? shot : pills) :
+                    item.IsLockpick ? (count==1 ? pick : picks) : (count==1 ? tie : ties));
+                Panel(r.x+7,r.y+7,r.width-14,r.height-14,new Color32(210,214,187,255),4);
+                GUI.DrawTexture(new Rect(r.x+10,r.y+10,r.width-20,r.height-20),icon,ScaleMode.ScaleToFit);
+                StackBadge(r,count);
+                return;
+            }
+            bool tall=r.height>r.width;
+            float width=Mathf.Min(item.IsBag ? 84 : 50,r.width-16);
+            var price=new Rect(r.xMax-width-8,r.yMax-30,width,22);
+            var art=new Rect(r.x+8,r.y+8,r.width-16,r.height-16);
+            if (item.IsBag || tall || item.IsChange) art.yMax=price.y;
+            else if (r.width>100) art.xMax=price.x+12;
+            if (item.IsBag) GUI.DrawTexture(art,item.Bag.Art,ScaleMode.ScaleToFit);
+            else CashIcon(art,bill,clipGroup);
+            Panel(price.x,price.y,width,price.height,Chip,4);
+            GUI.Label(price,Money(item.Worth),Style(heavy,width<60?14:17,Mint,TextAnchor.MiddleCenter));
+        }
+
         internal void AmmoIcon(Rect r,ItemInstance item)
         {
             AmmoArt(r,item.IsMagazine,item.Rounds);
-            var badge=new Rect(r.xMax-62,r.yMax-31,54,23);
-            Panel(badge.x,badge.y,54,23,Chip,4);
-            GUI.Label(badge,item.IsMagazine ? item.Rounds+"/15" : "×"+item.Quantity,Style(heavy,15,Paper,TextAnchor.MiddleCenter));
+            if(item.IsBullet) { StackBadge(r,item.Quantity); return; }
+            var badge=new Rect(r.xMax-6-Mathf.Min(54,r.width-12),r.yMax-25,Mathf.Min(54,r.width-12),19);
+            Panel(badge.x,badge.y,badge.width,badge.height,Chip,4);
+            GUI.Label(badge,item.Rounds+"/15",Style(heavy,15,Paper,TextAnchor.MiddleCenter));
         }
 
         internal static void AmmoArt(Rect r,bool magazine,int rounds)
@@ -134,15 +204,29 @@ namespace RobAndRepeat
             GUI.Label(new Rect(x,r.y,r.xMax-x,r.height),title,Style(body,size,color,TextAnchor.MiddleLeft));
         }
 
-        internal static void CashIcon(Rect slot, Texture2D bill)
+        static void CashIcon(Rect slot, Texture2D bill,Rect clipGroup)
         {
             // Compose in grid space. RotateAroundPivot interprets the pivot in screen space.
             var prior = GUI.matrix;
+            // The matrix acts after GUI.BeginGroup translates local drawing coordinates.
+            var pivot=slot.center+clipGroup.position;
             if (slot.height > slot.width)
-                GUI.matrix = prior * Matrix4x4.Translate(slot.center) *
-                    Matrix4x4.Rotate(Quaternion.Euler(0,0,90)) * Matrix4x4.Translate(-slot.center);
-            float width = Mathf.Max(slot.width,slot.height)*.78f;
-            GUI.DrawTexture(new Rect(slot.center.x-width*.5f,slot.center.y-width*.28f,width,width*.56f),bill);
+                GUI.matrix = prior * Matrix4x4.Translate(pivot) *
+                    Matrix4x4.Rotate(Quaternion.Euler(0,0,90)) * Matrix4x4.Translate(-pivot);
+            float width = Mathf.Min(Mathf.Max(slot.width,slot.height),Mathf.Min(slot.width,slot.height)/.56f);
+            var draw=new Rect(slot.center.x-width*.5f,slot.center.y-width*.28f,width,width*.56f);
+            if (clipGroup.height>0 && slot.height>slot.width)
+            {
+                // IMGUI clips before rotation. Crop the texture along its original X
+                // axis so a vertical bill cannot project past either viewport edge.
+                float top=slot.center.y-width*.5f;
+                float start=Mathf.Clamp01(-top/width);
+                float end=Mathf.Clamp01((clipGroup.height-top)/width);
+                draw.x+=width*start;
+                draw.width=width*(end-start);
+                if (end>start) GUI.DrawTextureWithTexCoords(draw,bill,new Rect(start,0,end-start,1));
+            }
+            else GUI.DrawTexture(draw,bill);
             GUI.matrix = prior;
         }
 
@@ -160,22 +244,33 @@ namespace RobAndRepeat
         {
             var def=Jewelry.Get(id);
             Color color=def.Color;
-            Panel(r.x+3,r.y+3,r.width-6,r.height-6,!valid ? Coral : selected ? Yellow : Color.Lerp(Dark,color,.57f),7);
-            Panel(r.x+5,r.y+5,r.width-10,r.height-10,Color.Lerp(Chip,color,.21f),5);
+            Tile(r,!valid ? Coral : selected ? Yellow : Color.Lerp(Dark,color,.57f),Color.Lerp(Chip,color,.21f));
             Panel(r.x+10,r.y+10,8,8,color,4);
             bool small=r.width<75;
             GUI.DrawTexture(new Rect(r.x+7,r.y+7,r.width-14,r.height-(small?14:30)),def.Icon,ScaleMode.ScaleToFit);
+            if (count>1) { StackBadge(r,count); return; }
             if (small) return;
             float w=Mathf.Min(67,r.width-16);
             var price=new Rect(r.xMax-w-8,r.yMax-28,w,21);
             Panel(price.x,price.y,w,21,Chip,4);
-            GUI.Label(price,count>1?"×"+count:Money(value),Style(heavy,r.width<90?13:16,Paper,TextAnchor.MiddleCenter));
+            GUI.Label(price,Money(value),Style(heavy,r.width<90?13:16,Paper,TextAnchor.MiddleCenter));
+        }
+
+        // Round the gap and stroke once at the current zoom. Fractional borders
+        // otherwise disappear on alternating cells in smaller game windows.
+        internal static void Tile(Rect slot,Color border,Color fill)
+        {
+            float scale=Mathf.Max(.01f,GUI.matrix.m00);
+            float pad=Mathf.Max(1,Mathf.Round(3*scale))/scale;
+            float stroke=Mathf.Max(1,Mathf.Round(2*scale))/scale;
+            Panel(slot.x+pad,slot.y+pad,slot.width-2*pad,slot.height-2*pad,border,7);
+            pad+=stroke;
+            Panel(slot.x+pad,slot.y+pad,slot.width-2*pad,slot.height-2*pad,fill,5);
         }
 
         internal void Cell(float x,float y,float size)
         {
-            Panel(x,y,size,size,Slate,7);
-            Panel(x+1,y+1,size-2,size-2,new Color32(28,43,45,255),6);
+            Tile(new Rect(x-3,y-3,size+6,size+6),Slate,new Color32(28,43,45,255));
             GUI.Label(new Rect(x,y,size,size),"+",Style(body,24,new Color(1,1,1,.18f),TextAnchor.MiddleCenter));
         }
 

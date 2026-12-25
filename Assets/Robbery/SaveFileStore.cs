@@ -44,10 +44,17 @@ namespace RobAndRepeat
                 throw new NotSupportedException("Career requires a newer game version");
             // Unreleased formats are retired. Only a confirmed save replaces their files.
             if (data!=null && data.formatVersion is >=1 and <GameSaveData.CurrentVersion) return null;
+            if(data?.progress!=null && !file.payload.Contains("\"statistics\""))
+            {
+                data.progress.statistics=new CareerStatistics{partialHistory=true};
+
+            }
+            SaveMigrator.ResizePack(data);
             if (!SaveValidator.Valid(data) || string.IsNullOrEmpty(data.gameVersion) ||
                 !DateTime.TryParseExact(data.savedUtc,"O",System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.RoundtripKind,out _))
                 throw new InvalidDataException("Invalid career data");
+            if(data.progress.statistics.partialHistory) data.progress.statistics.Sync(data.progress);
             return data;
         }
 

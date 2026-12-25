@@ -24,3 +24,7 @@ Prioritize early deaths, median exposure time and successful escapes with
 deliberate cover use. Compare the [measured baseline](Benchmarks.md) before
 changing one variable. Proposed survival targets are hypotheses until tested
 by players. Review both the fastest deaths and typical outcomes.
+
+## Arrest coverage
+
+ROB-8 keeps the solo two-second window and each eligible actor’s unobstructed 1.5 m radius. Multiple contacts formerly shortened that window to 1.33 seconds with two and one second with three. Use the union of contacts and a single clock so the difficulty increase comes from coverage. A handoff preserves progress. A clear gap resets it. Surface the meter over live puzzles. Keep existing pause, hostility and Heat rules. These values are local tuning. Compare player reaction time and readability during Royale lockpicking before considering a different duration.

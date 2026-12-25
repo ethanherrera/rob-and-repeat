@@ -38,11 +38,18 @@ namespace RobAndRepeat
             return false;
         }
 
-        public bool LoadBullets(int index)
+        public bool LoadBullets(int index,Backpack other=null)
         {
+            if (index<0 || index>=Count || !items[index].IsBullet) return false;
             int dest=MagazineIndex(false);
-            if (dest<0 || !items[index].IsBullet) return false;
-            if (FillMagazine(items[index],items[dest])) Discard(index);
+            var destination=this;
+            if (dest<0 && other!=null && !other.IsPocket)
+            {
+                destination=other;
+                dest=other.MagazineIndex(false);
+            }
+            if (dest<0) return false;
+            if (FillMagazine(items[index],destination.items[dest])) Discard(index);
             return true;
         }
 
@@ -112,9 +119,35 @@ namespace RobAndRepeat
         public bool Reload()
         {
             int i=FullerSpare();
-            if (i<0) return false;
-            Equipped=pack.Exchange(i,Equipped);
+            return Insert(i);
+        }
+
+        // Manual swaps may deliberately choose an emptier magazine.
+        internal bool Insert(int i,Backpack source=null)
+        {
+            source??=pack;
+            if (i<0 || i>=source.Count || !source.ItemAt(i).IsMagazine) return false;
+            Equipped=source.Exchange(i,Equipped);
             onSwap?.Invoke(Equipped);
+            return true;
+        }
+
+        internal bool Eject(UnityEngine.Vector2Int? destination=null,Backpack source=null)
+        {
+            source??=pack;
+            if (Equipped==null) return false;
+            if (destination.HasValue)
+            {
+                var cell=destination.Value;
+                for (int i=0;i<source.Count;i++)
+                    if (source[i].Contains(cell)) return Insert(i,source);
+                var rect=new UnityEngine.RectInt(cell,UnityEngine.Vector2Int.one);
+                if (!source.Fits(rect)) return false;
+                source.Import(rect,Equipped);
+            }
+            else if (!source.Receive(Equipped)) return false;
+            Equipped=null;
+            onSwap?.Invoke(null);
             return true;
         }
 

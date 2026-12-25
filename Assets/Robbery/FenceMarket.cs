@@ -151,6 +151,7 @@ namespace RobAndRepeat
                 JsonUtility.ToJson(data.inventory.stash)!=snapshot)return false;
             data.inventory.stash=sale;
             data.progress.sales+=Total;
+            data.progress.statistics.Record("fence",Total);
             data.progress.jewelrySales+=JewelSales;
             if(data.progress.jewelrySales>=Contract.Get(Objective.Business).threshold)data.progress.Award(Objective.Business);
             sale=null;

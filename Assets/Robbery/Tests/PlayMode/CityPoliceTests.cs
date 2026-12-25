@@ -125,7 +125,7 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(1f,PlayerMotion.SpeedScale(false));
             float scale=PlayerMotion.FreeRoamMultiplier;
             Assert.Greater(scale,1f);
-            Assert.AreEqual(PlayerMotion.WalkSpeed*scale,game.GroundSpeed(false,false,false));
+            Assert.AreEqual(PlayerMotion.UnarmedSpeed*scale,game.GroundSpeed(false,false,false));
             Assert.AreEqual(PlayerMotion.SprintSpeed*scale,game.GroundSpeed(false,false,true));
             Assert.AreEqual(1.7f*scale,game.GroundSpeed(false,true,false));
             Assert.AreEqual(1.6f*scale,game.GroundSpeed(true,false,false));

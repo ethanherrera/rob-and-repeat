@@ -99,6 +99,16 @@ once, then `make publish-alpha` to upload the existing verified ZIP to
 mac-alpha. Verify the new download before hiding any previous manual upload.
 Confirm the page remains Restricted and test a fresh download.
 
+For a requested DMG upload, use the creator dashboard instead of the ZIP
+command. Sign in as the project owner, verify Restricted visibility and open
+Edit game → Upload files. Select the verified installer from `make release-dmg`
+in Downloads. Mark it as a macOS executable, label it with the version and
+short Git commit, save and view the project. Leave older downloads intact
+until the new one is verified. Download the DMG from the restricted page
+and compare its SHA-256 with the local release. If verification fails, hide
+the new download and retain the previous working one. Do this only for an
+explicitly requested release.
+
 Track the version and upload in the creator dashboard. Build and test logs
 are in Logs/MacAlpha.log, Logs/EditMode.log and Logs/PlayMode.log alongside
 the test XML. Keep the previous known-good ZIP and checksum.

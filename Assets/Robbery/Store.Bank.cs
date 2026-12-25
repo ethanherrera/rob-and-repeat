@@ -92,7 +92,8 @@ namespace RobAndRepeat
             }
             internal bool Bank;
             internal readonly bool BankGuard;
-            bool Walkable(Store shop,Vector3 a,Vector3 b)=>Bank ? (!BankGuard || MissionBend.InBank(b)) && shop.city.Routes.Clear(a,b) : shop.map.Clear(a,b);
+            bool Walkable(Store shop,Vector3 a,Vector3 b)=>AllowedInRoom(shop,b) &&
+                (Bank ? (!BankGuard || MissionBend.InBank(b)) && shop.city.Routes.Clear(a,b) : shop.map.Clear(a,b));
             Vector3 Waypoint(Store shop,Vector3 a,Vector3 b)=>Bank ? shop.city.Routes.Next(a,b) : shop.map.Next(a,b);
         }
     }

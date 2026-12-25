@@ -40,7 +40,8 @@ namespace RobAndRepeat.Tests
             Assert.IsFalse(Read<bool>("alarmTriggered"));
             var puzzle=new LockPuzzle(LockPuzzle.Game.SweetSpot);
             typeof(Store).GetField("safeLock",Private).SetValue(shop,puzzle);
-            var pack=GameSaveData.NewCareer().inventory.pack;
+            var pack=new Backpack();
+            Assert.True(pack.Receive(ItemInstance.Create(ItemDefinition.Lockpick)));
             for (int i=0;i<puzzle.Length;i++)
             {
                 puzzle.Advance(.3f);

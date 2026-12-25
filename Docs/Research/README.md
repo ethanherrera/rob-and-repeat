@@ -6,6 +6,7 @@ a separate implementation decision.
 
 | Question | Evidence and decision |
 |---|---|
+| How should quick sort make room for loot? | [Inventory packing](Gameplay/InventoryPacking.md) |
 | Why would I return to a particular store? | [Missions, loot and barter](Gameplay/MissionProgression.md) · [Raid balance](Gameplay/RaidBalance.md) · [San Rosario simulations](Gameplay/Economy/README.md) |
 | How does the bank branch work? | [Royale Bank](Bank.md) |
 | When can a civilian fight back? | [Civilian resistance](AI/CivilianResistance.md) |

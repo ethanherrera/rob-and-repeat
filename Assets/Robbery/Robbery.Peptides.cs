@@ -21,7 +21,8 @@ namespace RobAndRepeat
         // Preview only. Never forward input to a purchase or sale.
         void BrowsePeptides(Keyboard key,System.Func<Rect,bool> click)
         {
-            int direction=key.leftArrowKey.wasPressedThisFrame ? -1 : key.rightArrowKey.wasPressedThisFrame ? 1 : 0;
+            int direction=(key.leftArrowKey.wasPressedThisFrame || Pad.X<0) ? -1 : (key.rightArrowKey.wasPressedThisFrame || Pad.X>0) ? 1 : 0;
+            if(Pad.Tab!=0)direction=Pad.Tab;
             peptide=(peptide+direction+Peptides.Length)%Peptides.Length;
             for (int i=0;i<Peptides.Length;i++)
                 if (click(VialTab(i))) { peptide=i; pressedButton=null; return; }
@@ -60,7 +61,8 @@ namespace RobAndRepeat
                 GUI.DrawTexture(new Rect(r.x+43,r.y+4,56,76),vials[i],ScaleMode.ScaleToFit);
                 Text(r.x,r.y+76,r.width,30,Peptides[i].name,18,Paper,TextAnchor.MiddleCenter,heavy);
             }
-            Text(-638,299,596,34,"Choose a peptide     /     Left and right arrows",18,Muted);
+            if(Pad.Active)Hint(-483,315,"LB/RB","Choose a peptide",false,18);
+            else Text(-638,299,596,34,"Choose a peptide     /     Left and right arrows",18,Muted);
             Text(26,-192,612,36,item.category,18,item.color,Left,heavy);
             Text(26,-158,612,88,item.name.ToUpperInvariant(),76,Paper,Left,headline);
             Text(26,-63,612,74,item.effect,24,Paper,Left);

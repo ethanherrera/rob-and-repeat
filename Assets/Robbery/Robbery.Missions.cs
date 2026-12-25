@@ -14,7 +14,7 @@ namespace RobAndRepeat
         internal static readonly Objective[] Trophies={Objective.Ledger,Objective.Crown,Objective.Clean,Objective.Safes,Objective.Reserve};
         internal static readonly string[] TrophyModels={"red_ledger","royale_crown","black_envelope","golden_safe","JewelGoldBar"};
         static readonly Rect JournalBack=new(467,-327,175,53), JournalAction=new(-144,210,323,57),
-            JournalExtra=new(200,210,350,57), FenceJobs=new(-255,-306,175,52), FenceRewards=new(-67,-306,212,52);
+            JournalExtra=new(200,210,350,57);
         static Rect SectionArea(int i)=>new(-636+i*213,-235,204,55);
         static Rect JobRow(int i)=>new(-636,-150+i%7*61,430,55);
         static Rect GrantArea(int i)=>new(342,-138+i*105,230,58);
@@ -31,6 +31,7 @@ namespace RobAndRepeat
         }
         string journalNote;
         MissionCareer Progress=>career.progress;
+        int WaitingGear=>Progress.Waiting+career.recoveredGear.Count;
 
         int GarageWorth()
         {
@@ -60,11 +61,11 @@ namespace RobAndRepeat
             bool Click(Rect area)=>MenuClick(area,mouse);
             if(journalGuide)
             {
-                if(key.escapeKey.wasPressedThisFrame||Click(ManualBack)) { journalGuide=false; pressedButton=null; }
+                if((key.escapeKey.wasPressedThisFrame || Pad.Back)||Click(ManualBack)) { journalGuide=false; pressedButton=null; }
                 else UpdateGuide(key,mouse);
                 return;
             }
-            if(key.escapeKey.wasPressedThisFrame||Click(JournalBack))
+            if((key.escapeKey.wasPressedThisFrame || Pad.Back)||Click(JournalBack))
             {
                 journal=false;
                 pressedButton=null;
@@ -73,8 +74,8 @@ namespace RobAndRepeat
                 return;
             }
             int next=(int)section;
-            if(key.rightArrowKey.wasPressedThisFrame||key.tabKey.wasPressedThisFrame) next++;
-            if(key.leftArrowKey.wasPressedThisFrame) next--;
+            if((key.rightArrowKey.wasPressedThisFrame || Pad.X>0)||key.tabKey.wasPressedThisFrame || Pad.Right) next++;
+            if((key.leftArrowKey.wasPressedThisFrame || Pad.X<0) || Pad.Left) next--;
             for(int i=0;i<Sections.Length;i++) if(Click(SectionArea(i))) next=i;
             if(next!=(int)section)
             {
@@ -85,7 +86,8 @@ namespace RobAndRepeat
             if(section==Journal.Rewards)
             {
                 if(!garage) return;
-                if(Click(JournalExtra))
+                if(Progress.grants.Count>0)jobIndex=StepMenu(key,jobIndex,Progress.grants.Count);
+                if(Pad.Square || Click(JournalExtra))
                 {
                     journal=false;
                     returnToRewards=true;
@@ -93,11 +95,13 @@ namespace RobAndRepeat
                     SetMode(ScreenMode.Stash);
                     return;
                 }
-                bool all=Enter(key)||Click(JournalAction),any=false,attempt=false;
+                bool all=Enter(key)||Click(JournalAction);
+                bool attempt=all && career.recoveredGear.Count>0;
+                bool any=attempt && career.RecoverGear();
                 for(int i=0;i<Progress.grants.Count;i++)
                 {
                     var g=Progress.grants[i];
-                    if(g.claimed||(!all&&!Click(GrantArea(i)))) continue;
+                    if(g.claimed||(!all && !(Pad.Triangle && i==jobIndex) && !Click(GrantArea(i)))) continue;
                     attempt=true;
                     any|=Progress.Claim(career.inventory,g);
                 }
@@ -105,18 +109,18 @@ namespace RobAndRepeat
                 {
                     if(any) { ownedStock.Clear(); PlayItem(Cue.ItemPickup); Progress.peak=Mathf.Max(Progress.peak,GarageWorth()); }
                     if(fence!=null)fence=new FenceMarket(career);
-                    journalNote=any?(Progress.Waiting>0?"Collected what fits. Remaining rewards stay here.":"Collected into your stash."):"Make space in your stash. Your reward will wait.";
+                    journalNote=any?(WaitingGear>0?"Collected what fits. Remaining rewards stay here.":"Collected into your stash."):"Make space in your stash. Your reward will wait.";
                 }
                 return;
             }
             if(section==Journal.Career)
             {
-                archive=StepMenu(key,archive,3);
-                for(int i=0;i<3;i++) if(Click(ArchiveRow(i))) archive=i;
+                archive=StepMenu(key,archive,4);
+                for(int i=0;i<4;i++) if(Click(ArchiveRow(i))) archive=i;
                 if(archive==2)
                 {
-                    if(Click(JournalAction)&&historyPage>0) historyPage--;
-                    if(Click(JournalExtra)&&(historyPage+1)*6<Progress.recent.Count) historyPage++;
+                    if((Pad.Confirm || Click(JournalAction))&&historyPage>0) historyPage--;
+                    if((Pad.Square || Click(JournalExtra))&&(historyPage+1)*6<Progress.recent.Count) historyPage++;
                 }
                 return;
             }
@@ -128,15 +132,15 @@ namespace RobAndRepeat
                 return;
             }
             int count=JournalEntries.Length;
-            if(count>7 && Click(NextJobs)) { jobIndex=jobIndex/7*7+7>=count?0:jobIndex/7*7+7;return; }
+            if(count>7 && (Pad.Triangle || Click(NextJobs))) { jobIndex=jobIndex/7*7+7>=count?0:jobIndex/7*7+7;return; }
             jobIndex=StepMenu(key,jobIndex,count);
             for(int i=jobIndex/7*7;i<Mathf.Min(count,jobIndex/7*7+7);i++) if(Click(JobRow(i))) {jobIndex=i;break;}
             if(section==Journal.Missions && SupplyRequest.HandIn(Jobs[jobIndex]) is SupplyRequest request)
             {
                 if(garage && Progress.Open(Jobs[jobIndex]))
                 {
-                    if(Click(JournalAction)||Jobs[jobIndex]!=Objective.Diamond && Enter(key))Exchange(request);
-                    else if(Jobs[jobIndex]==Objective.Diamond && Click(JournalExtra)) Exchange(SupplyRequest.HandIn(Objective.Diamond,true));
+                    if(Pad.Confirm || Click(JournalAction)||Jobs[jobIndex]!=Objective.Diamond && Enter(key))Exchange(request);
+                    else if(Jobs[jobIndex]==Objective.Diamond && (Pad.Square || Click(JournalExtra))) Exchange(SupplyRequest.HandIn(Objective.Diamond,true));
                 }
                 return;
             }
@@ -163,7 +167,15 @@ namespace RobAndRepeat
 
         void JournalButton(Rect area,string name,bool selected=false)
         {
-            controls.Button(area,null,name,selected?Yellow:Slate,area.Contains(menuPointer),light:selected,center:true);
+            string token=null;
+            if(Pad.Active)
+            {
+                if(area==Review || area==NextJobs)token="NORTH";
+                else if(area==JournalExtra)token="WEST";
+                else if(area==AcceptSale || area==JournalAction)token="OK";
+                else if(area==CancelSale)token="ESC";
+            }
+            controls.Button(area,token,name,selected?Yellow:Slate,area.Contains(menuPointer),light:selected,center:true);
         }
 
         static readonly Rect NextJobs=new(151,-325,277,50);
@@ -196,7 +208,8 @@ namespace RobAndRepeat
                 Text(-78,y,630,48,(Merchandise.Find(cost.id)?.name??Jewelry.Name(cost.id))+"     "+have+" / "+cost.count,23,have>=cost.count?Mint:Paper,Left);
                 y+=55;
             }
-            if(garage)JournalButton(JournalAction,ready?"Trade from stash":"Missing items",ready);
+            if(garage && row.Locked(career)) JournalButton(JournalAction,"Complete Inside Job",false);
+            else if(garage)JournalButton(JournalAction,ready?"Trade from stash":"Missing items",ready);
             else Text(-138,170,680,62,"Trade in the garage",23,Muted,Left);
         }
 
@@ -205,15 +218,16 @@ namespace RobAndRepeat
             if(journalGuide) { DrawGuide();return; }
             Card(-687,-363,1374,726);
             Text(-637,-339,700,75,section==Journal.Missions?(Progress.ChapterComplete?"CHAPTER COMPLETE":"SMALL TIME"):Sections[(int)section].ToUpperInvariant(),54,Paper,Left,headline);
+            if(Pad.Active)Hint(223,-300,"LB/RB","Tabs",false,17);
             controls.Button(JournalBack,"ESC","Back",Slate,JournalBack.Contains(menuPointer),center:true);
             for(int i=0;i<Sections.Length;i++)
-                JournalButton(SectionArea(i),Sections[i]+(i==4&&Progress.Waiting>0?" ("+Progress.Waiting+")":""),i==(int)section);
+                JournalButton(SectionArea(i),Sections[i]+(i==4&&WaitingGear>0?" ("+WaitingGear+")":""),i==(int)section);
             if(section==Journal.Career) DrawCareer();
             else if(section==Journal.Rewards) DrawGrants();
             else if(section==Journal.Requests)DrawRequests();
             else DrawContracts();
             Text(-635,290,1270,42,journalNote??(section==Journal.Rewards?
-                "Unclaimed gear stays at the Fence. Save at the garage typewriter.":
+                "Unclaimed gear stays in Rewards. Save at the garage typewriter.":
                 section==Journal.Missions?"Contracts track automatically. Escape to keep your loot. Hand in items from your stash.":section==Journal.Requests?"Repeatable trades use items in your stash.":"Career progress is saved at the garage typewriter."),19,Muted,Left);
         }
 
@@ -273,7 +287,7 @@ namespace RobAndRepeat
 
         void DrawGrants()
         {
-            if(Progress.grants.Count==0) Text(-628,-115,1200,60,"No rewards yet. Start with First Score.",29,Paper,Left);
+            if(Progress.grants.Count==0 && WaitingGear==0) Text(-628,-115,1200,60,"No rewards yet. Start with First Score.",29,Paper,Left);
             for(int i=0;i<Progress.grants.Count;i++)
             {
                 var g=Progress.grants[i];
@@ -283,27 +297,45 @@ namespace RobAndRepeat
                 GUI.DrawTexture(new Rect(-606,y+6,96,76),Resources.Load<Texture2D>(picks?"JobUI/Lockpicks":"JobUI/StandardDuffle"),ScaleMode.ScaleToFit);
                 Text(-479,y,394,90,picks?g.count+" lockpicks":"Standard duffle",25,Paper,Left,heavy);
                 Text(-80,y,385,90,Contract.Get(g.from).name,21,Muted,Left);
-                if(!g.claimed&&garage) JournalButton(GrantArea(i),"Collect",true);
+                if(Pad.Active && jobIndex==i)ControllerGrid.Outline(new Rect(-635,y,1258,90));
+                if(!g.claimed&&garage)controls.Button(GrantArea(i),Pad.Active && jobIndex==i?"NORTH":null,"Collect",Yellow,
+                    GrantArea(i).Contains(menuPointer),light:true,center:true);
                 else Text(342,y,230,90,g.claimed?"Collected":"In the garage",22,Mint);
             }
             if(!garage) return;
+            if(career.recoveredGear.Count>0)
+                Text(-621,163,1200,40,"Make room in your stash to collect waiting gear.",22,Mint,Left,heavy);
             var grid=career.inventory.stash;
             Text(-621,209,430,57,"Stash   "+grid.Used+" / "+(grid.Width*grid.Height)+" cells",23,Mint,Left,heavy);
-            if(Progress.Waiting>0) JournalButton(JournalAction,"Collect what fits",true);
+            if(WaitingGear>0) JournalButton(JournalAction,"Collect what fits",true);
             JournalButton(JournalExtra,"Open stash");
         }
 
         void DrawCareer()
         {
             var c=Progress;
-            for(int i=0;i<3;i++) JournalButton(ArchiveRow(i),i==0?"Overview":i==1?"Wealth":"Kill history",archive==i);
+            for(int i=0;i<4;i++) JournalButton(ArchiveRow(i),i==0?"Overview":i==1?"Wealth":i==2?"Kill history":"Playtime",archive==i);
             void Row(int i,string name,string value)
             {
                 int y=-150+i*43;
                 Text(-190,y,465,42,name,22,Paper,Left);
                 Text(246,y,375,42,value,23,Mint,Right,heavy);
             }
-            if(archive==0)
+            if(archive==3)
+            {
+                var s=Tracking;
+                string Clock(double t)=>$"{(int)(t/3600)}:{(int)(t/60)%60:00}:{(int)t%60:00}";
+                Row(0,s.partialHistory?"Active since tracking began":"Active playtime",Clock(s.Total));
+                Row(1,"Garage",Clock(s.garageSeconds));
+                Row(2,"Robberies",Clock(s.raidSeconds));
+                Row(3,"Inventory and stash",Clock(s.inventorySeconds));
+                Row(4,"Shopping and guide",Clock(s.shoppingSeconds));
+                Row(5,"Map and planning",Clock(s.planningSeconds));
+                Row(6,"Last robbery",s.robberies.Count==0?"—":Clock(s.robberies[^1].seconds));
+                Row(7,"Chapter completed in",s.chapterSeconds<0?"—":Clock(s.chapterSeconds));
+                Wrapped(-190,206,801,72,"Garage and robbery times include inventory, shopping and planning.",19,Muted);
+            }
+            else if(archive==0)
             {
                 Row(0,"Raids",c.raids.ToString());Row(1,"Escapes",c.escapes+" / "+(c.raids==0?"—":(100f*c.escapes/c.raids).ToString("0")+"%"));
                 Row(2,"Deaths",c.deaths.ToString());Row(3,"Arrests",c.arrests.ToString());Row(4,"Abandoned",c.abandons.ToString());

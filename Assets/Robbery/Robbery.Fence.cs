@@ -5,7 +5,6 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery
     {
-        static readonly Rect CareerTab=new(0,-395,126,54);
         FenceMarket fence;
         string fenceReceipt;
         static readonly Rect ShopTab=new(-626,-395,148,54);
@@ -22,13 +21,17 @@ namespace RobAndRepeat
             Tab(FenceTab,"Fence",fence!=null);
             string url=browsingGuide ? "thiefsguide.onion / "+Pages[guideIndex].Name.ToLowerInvariant() : browsingPeptides ? "peptides.onion / catalog / "+Peptides[peptide].name.ToLowerInvariant() : fence!=null ? "www.definitelylegit.shop / sell" :
                 "www.robme.shop / gear / "+ProductNames[product].ToLowerInvariant();
-            Tab(CareerTab,"Career",false);
-            Text(138,-395,355,54,url,16,Muted,Left);
+            if(Pad.Active)
+            {
+                Hint(8,-369,"LT/RT","Sites",false,17);
+                Hint(219,-369,"LB/RB",fence!=null?"Panels":browsingGuide?"Topics":browsingPeptides?"Peptides":"Categories",false,17);
+            }
+            else Text(11,-395,475,54,url,16,Muted,Left);
         }
 
         static readonly Rect Review=new(49,204,548,57),AcceptSale=new(7,53,256,56),CancelSale=new(-262,53,243,56);
         static Rect TradeCell(int index,bool right)=>new((right?48:-632)+index%5*114,-154+index/5*85,110,81);
-        int dragLot=-1;
+        int dragLot=-1,fenceCell;
         bool fromSale;
         void UpdateFence(Keyboard key,System.Func<Rect,bool> click)
         {
@@ -48,12 +51,25 @@ namespace RobAndRepeat
                 fence=new FenceMarket(career);
                 return;
             }
-            if(click(FenceJobs)) { OpenJournal(Journal.Missions);return; }
-            if(click(FenceRewards)) { OpenJournal(Journal.Rewards);return; }
-            if(Enter(key)||click(Review))
+            if(Pad.Triangle || !Pad.Active && Enter(key)||click(Review))
             {
                 if(fence.Fits)fence.Confirming=true;
                 else PlayItem(Cue.TradeDenied);
+                return;
+            }
+            if(Pad.Active)
+            {
+                int x=Mathf.Clamp(fenceCell%10+Pad.X,0,9),y=Mathf.Clamp(fenceCell/10+Pad.Y,0,3);
+                if(Pad.Tab!=0)x=x%5+(Pad.Right?5:0);
+                fenceCell=x+10*y;
+                int lot=y*5+x%5;
+                menuPointer=TradeCell(lot,x>=5).center;
+                if((Pad.Confirm || Pad.Square) && lot<fence.Lots.Count)
+                {
+                    int before=fence.Staged(lot);
+                    fence.Stage(lot,(x>=5?-1:1)*(Pad.Square?fence.Lots[lot].Count:1));
+                    if(fence.Staged(lot)!=before){fenceReceipt=null;PlayItem(ItemSounds.Resolve(fence.Lots[lot].Kind,ItemAction.Move));}
+                }
                 return;
             }
             var mouse=Mouse.current;
@@ -82,8 +98,8 @@ namespace RobAndRepeat
         {
             Panel(-720,-330,1440,735,Dark);
             Text(-643,-316,364,60,"FENCE",48,Paper,Left,headline);
-            JournalButton(FenceJobs,"Missions");
-            JournalButton(FenceRewards,"Rewards ("+Progress.Waiting+")",Progress.Waiting>0);
+            string hoverName=null;
+            Rect hoverSlot=default;
             for(int k=0;k<2;k++)
             {
                 bool right=k==1;
@@ -100,15 +116,29 @@ namespace RobAndRepeat
                     if(count<1)continue;
                     var icon=Merchandise.Find(lot.Kind)?.Icon??Jewelry.Get(lot.Kind).Icon;
                     GUI.DrawTexture(new Rect(r.x+14,r.y+4,76,65),icon,ScaleMode.ScaleToFit);
-                    Text(r.x+45,r.y+49,58,30,"×"+count,18,Paper,Right,heavy);
-                    if(r.Contains(menuPointer))Text(-632,199,564,58,(Merchandise.Find(lot.Kind)?.name??Jewelry.Name(lot.Kind))+"   "+Money(lot.FirstValue)+" base",22,Mint,Left);
+                    controls.StackBadge(r,count);
+                    if(r.Contains(menuPointer))
+                    {
+                        hoverSlot=r;
+                        hoverName=Merchandise.Find(lot.Kind)?.name??Jewelry.Name(lot.Kind);
+                        Text(-632,199,564,58,hoverName+"   "+Money(lot.FirstValue)+" base",22,Mint,Left);
+                    }
                     if(dragLot==i && fromSale==right && Mouse.current?.leftButton.isPressed==true)
                         GUI.DrawTexture(new Rect(menuPointer.x-32,menuPointer.y-32,64,64),icon,ScaleMode.ScaleToFit);
                 }
             }
+            if(Pad.Active)ControllerGrid.Outline(TradeCell(fenceCell/10*5+fenceCell%5,fenceCell%10>=5));
             JournalButton(Review,"Review sale     "+fence.Units+(fence.Units==1?" item     ":" items     ")+Money(fence.Total),fence.Fits);
-            Text(-632,277,1240,42,fenceReceipt??(fence.Units>0&&!fence.Fits?"Make room for payment in the stash":"Click or drag one   /   Shift moves the stack   /   Esc cancels"),22,Paper,Left);
-            if(!fence.Confirming)return;
+            if(Pad.Active && fenceReceipt==null && (fence.Units==0 || fence.Fits))
+            {
+                Hint(-630,302,"OK","Move one");Hint(-405,302,"WEST","Move stack");Hint(-140,302,"NORTH","Review sale");
+            }
+            else Text(-632,277,1240,42,fenceReceipt??(fence.Units>0&&!fence.Fits?"Make room for payment in the stash":"Click or drag one   /   Shift moves the stack   /   Esc cancels"),22,Paper,Left);
+            if(!fence.Confirming)
+            {
+                if(dragLot<0 && hoverName!=null) controls.ItemName(hoverSlot,hoverName);
+                return;
+            }
             Card(-303,-152,606,306);
             Text(-260,-134,528,73,"SELL FOR "+Money(fence.Total)+"?",46,Paper,Left,headline);
             Wrapped(-260,-55,523,90,fence.LastRing?"This uses your last diamond ring for reserve cutters.":"Payment goes to your stash. This sale is final.",22,fence.LastRing?Yellow:Paper);

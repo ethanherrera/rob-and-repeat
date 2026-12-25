@@ -10,6 +10,17 @@ namespace RobAndRepeat
         bool targetingSafe => office == Store.OfficeTarget.Cash;
         bool targetingPile;
         float LootDuration => targetingPile ? .15f : .75f;
+        // A press starts the clock. Only time observed while continuously held
+        // counts, including when a release and another press share a frame.
+        internal static bool CashReady(ref float progress,float duration,float dt,bool pressed,bool held)
+        {
+            if(pressed || !held) { progress=0; return false; }
+            progress+=dt;
+            if(progress<duration)return false;
+            progress-=duration;
+            return true;
+        }
+
         const float CrouchFov = 62f, WalkFov = 64f, SprintFov = 74f;
         Camera view;
         WeaponView weapons;
@@ -24,14 +35,18 @@ namespace RobAndRepeat
         readonly PlayerStamina stamina = new();
         bool sprinting, crouched;
         Backpack bag = new();
+        Backpack pockets=Backpack.Protected();
+        int CarriedCash=>bag.Value+pockets.Value;
+        int CarriedValue=>bag.LootValue+pockets.LootValue;
         ItemInstance jobMagazine;
         PistolAmmo ammo;
         readonly Withdrawal withdrawal=new();
+        readonly SortTap sortTap=new();
         int startingCash;
         // Tick runs only during active shop play. The receipt retains this scene's final time.
         double robberySeconds;
         RaidFacts facts;
-        int JobHaul => bag.LootValue - startingCash;
+        int JobHaul => CarriedValue - startingCash;
         AudioSource bustedPolice;
         JobOutcome outcome;
         int PotentialLoot => district ? district.PotentialLoot : store.PotentialLoot;
@@ -48,9 +63,10 @@ namespace RobAndRepeat
 
         void DropItem(int index)
         {
-            if (Drop(bag.ItemAt(index)))
+            if (Drop(SelectedGrid.ItemAt(index)))
             {
-                bag.Discard(index);
+                Tracking?.Record("drop."+SelectedGrid.ItemAt(index).definitionId);
+                SelectedGrid.Discard(index);
                 if (garage) InventoryNotice("Dropped in garage");
             }
             else InventoryNotice("No room to drop here");
@@ -70,7 +86,8 @@ namespace RobAndRepeat
         MissionBend district;
         internal float GroundSpeed(bool draggingBody,bool crouching,bool sprint)
         {
-            float speed=draggingBody ? 1.6f : crouching ? CrouchSpeed : sprint ? stamina.SprintSpeed : PlayerMotion.WalkSpeed;
+            float speed=draggingBody ? 1.6f : crouching ? CrouchSpeed : sprint ? stamina.SprintSpeed :
+                weapons && weapons.Unarmed ? PlayerMotion.UnarmedSpeed : PlayerMotion.WalkSpeed;
             return speed*PlayerMotion.SpeedScale(district);
         }
         Garage garage;
@@ -128,7 +145,7 @@ namespace RobAndRepeat
             float level = shopMusic.volume * result.Gain();
             shopMusic.volume = level;
             shopMusic.Play();
-            // Results freeze game time. Fade before scene unload even on an early replay.
+            // Results freeze game time. Fade before scene unload on return to the garage.
             float departure = 1f;
             while (shopMusic.isPlaying)
             {
@@ -212,6 +229,11 @@ namespace RobAndRepeat
 
         void SetMode(ScreenMode next)
         {
+            Pad.Barrier();
+            sortTap.Cancel();
+            padGrid.Reset();
+            pocketFocus=false;
+            mapFocus=-1;
             if(next==ScreenMode.Brief) GameSession.Selected=GameSession.Job.MissionBend;
             garageFocus=Garage.Interaction.None;
             bankView=bankFocus=null;
@@ -266,7 +288,7 @@ namespace RobAndRepeat
 
         void OnApplicationFocus(bool active)
         {
-            if (!active) { ResetBodyAction(); SetPickTurning(false); }
+            if (!active) { Pad.Barrier(); padGrid.Reset(); ResetBodyAction(); SetPickTurning(false); }
             hasFocus = active;
             SyncHeartbeat();
             if (!active) StopJewelry();
@@ -317,6 +339,7 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
+            ReleaseDevices();
             if(RaidFacts.Active==facts) RaidFacts.Active=null;
 #if UNITY_EDITOR || DEBUG
             if(typing!=null) typing.onTextInput-=TypeChar;
@@ -351,19 +374,23 @@ namespace RobAndRepeat
 
         void OnEnable()
         {
+            Pad.Begin();
             if (titleScreen) { OpenTitle(); return; }
-            inventoryActions = new InventoryActions(cue => PlayItem(cue));
+            inventoryActions = new InventoryActions(cue => PlayItem(cue),action=>Tracking?.Record(action));
             garage = GetComponentInParent<Garage>();
             duffleIcon = Resources.Load<Texture2D>("JobUI/Duffle");
             if (player == null)
             {
                 career = GameSession.Current;
+                Health=career.Health;
                 // A job owns a working copy until the player extracts.
                 bag = garage ? career.inventory.pack :
                     JsonUtility.FromJson<Backpack>(JsonUtility.ToJson(career.inventory.pack));
                 if (!garage) jobMagazine=career.equippedMagazine==null ? null :
                     JsonUtility.FromJson<ItemInstance>(JsonUtility.ToJson(career.equippedMagazine));
-                startingCash = bag.LootValue;
+                pockets=garage ? career.inventory.Pockets :
+                    JsonUtility.FromJson<Backpack>(JsonUtility.ToJson(career.inventory.Pockets));
+                startingCash = CarriedValue;
             }
             else
             {
@@ -374,7 +401,10 @@ namespace RobAndRepeat
 #endif
                 if (garage) career.inventory.pack = bag;
             }
+            pockets.IsProtected=true;
+            if (garage) career.inventory.Pockets=pockets;
             RaidFacts.Active=facts=garage ? null : facts??new RaidFacts(career.progress);
+            if (facts!=null) facts.ProtectedItems=pockets;
             ammo=new PistolAmmo(bag,garage ? career.equippedMagazine : jobMagazine, magazine =>
             {
                 if (garage) career.equippedMagazine=magazine;
@@ -382,7 +412,7 @@ namespace RobAndRepeat
             });
             if (garage) career.IssueSpare();
             medicine=new MedicineHold(this);
-            stash = new StashScreen(new InteractionUI(),Drop,inventoryActions,PlayDuffleFull,medicine) { Inspect=InspectJewelry };
+            stash = new StashScreen(controls ??= new InteractionUI(),Drop,inventoryActions,PlayDuffleFull,medicine) { Inspect=InspectJewelry, PlayerPockets=pockets };
             if (mode == ScreenMode.Stash) mode = ScreenMode.Playing;
             bag.DuffleFilled += PlayDuffleFull;
             travel = new JobTravel(GetComponent<Camera>(), garage != null);
@@ -471,9 +501,26 @@ namespace RobAndRepeat
             if (changingScene) return;
             if (!titleScreen && travel.Loading) { travel.Tick(); return; }
             if (!hasFocus) return;
+            if (garage && mode==ScreenMode.Playing && career.refill!=null)
+            {
+                ShowRefill(career.refill);
+                career.refill=null;
+            }
             var key = Keyboard.current;
             var mouse = Mouse.current;
-            if (key == null || mouse == null) return;
+            bool lost=Pad.Poll(key,mouse,mode!=ScreenMode.Playing && mode!=ScreenMode.Map);
+            if(Pad.Changed)CancelControllerInput();
+            if(lost)
+            {
+                if(!titleScreen && mode==ScreenMode.Playing)SetMode(ScreenMode.Pause);
+                return;
+            }
+            if(Pad.Active)
+            {
+                if(key==null)key=idleKeyboard=InputSystem.AddDevice<Keyboard>();
+                if(mouse==null)mouse=idleMouse=InputSystem.AddDevice<Mouse>();
+            }
+            if(key==null || mouse==null)return;
 #if UNITY_EDITOR || DEBUG
             if (!titleScreen && (Application.isEditor || Debug.isDebugBuild) && ConsoleInput(key)) return;
 #endif
@@ -488,11 +535,12 @@ namespace RobAndRepeat
                 return;
             }
 #endif
-            if (!PointerCaptured)
+            if (!PointerCaptured && !Pad.Active)
             {
                 CapturePointer();
                 if (!key.escapeKey.wasPressedThisFrame && !key.tabKey.wasPressedThisFrame) return;
             }
+            TrackTime(key,mouse);
             HandleInput(key,mouse);
             if (!titleScreen && !district && !travel.Loading) TickTutorial(key);
         }
@@ -509,6 +557,7 @@ namespace RobAndRepeat
                 if (Health==0) return;
             }
 #endif
+            if(Pad.Pause && mode==ScreenMode.Playing){SetMode(ScreenMode.Pause);return;}
             if (Stunned && mode==ScreenMode.Playing)
             {
                 if (key.escapeKey.wasPressedThisFrame) { SetMode(ScreenMode.Pause); return; }
@@ -520,21 +569,20 @@ namespace RobAndRepeat
             if (activeLock!=null && mode==ScreenMode.Playing) { UpdateLock(key,mouse); return; }
             if (mode == ScreenMode.Brief)
             {
-                if (key.escapeKey.wasPressedThisFrame) ResumeGarage();
-                else if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame)
+                if (key.escapeKey.wasPressedThisFrame || Pad.Back) ResumeGarage();
+                else if (Enter(key))
                     RequestExit();
                 return;
             }
             if (mode == ScreenMode.ConfirmExit)
             {
-                if (key.escapeKey.wasPressedThisFrame) CancelExit();
-                else if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) ConfirmExit();
+                if (key.escapeKey.wasPressedThisFrame || Pad.Back) CancelExit();
+                else if (Enter(key)) ConfirmExit();
                 return;
             }
             if (mode == ScreenMode.Results)
             {
-                if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) LeaveResults(true);
-                else if (key.rKey.wasPressedThisFrame) LeaveResults(false);
+                if (Enter(key)) LeaveResults();
                 return;
             }
             if (mode is ScreenMode.Stash or ScreenMode.Backpack)
@@ -542,11 +590,11 @@ namespace RobAndRepeat
                 if (jewelGrid!=null) { UpdateJewelry(key,mouse); return; }
                 if (manual)
                 {
-                    if (key.f1Key.wasPressedThisFrame || key.tabKey.wasPressedThisFrame) manual=false;
+                    if ((key.f1Key.wasPressedThisFrame || Pad.L3) || key.tabKey.wasPressedThisFrame) manual=false;
                     else UpdateGuide(key,mouse);
                     return;
                 }
-                if (key.f1Key.wasPressedThisFrame && !mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame &&
+                if ((key.f1Key.wasPressedThisFrame || Pad.L3 && !Pad.InActions && !padGrid.Held && !stash.Confirming) && !mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame &&
                     pendingDiscard<0 && dragging<0 && weaponDrag==0)
                 {
                     OpenGuide(true);
@@ -554,22 +602,20 @@ namespace RobAndRepeat
                     return;
                 }
             }
+            if(Pad.Active && mode is (ScreenMode.Backpack or ScreenMode.Stash))
+            {
+                int before=garage?0:CarriedCash;
+                ControllerInventory(key,mouse);
+                if(!garage && facts!=null) facts.picked+=Mathf.Max(0,CarriedCash-before);
+                if(mode==ScreenMode.Stash && !stash.Open)FinishStash();
+                return;
+            }
             if (mode == ScreenMode.Stash)
             {
-                int before=garage?0:bag.Value;
+                int before=garage?0:CarriedCash;
                 stash.Tick(key, mouse, menuPointer);
-                if(!garage && facts!=null) facts.picked+=Mathf.Max(0,bag.Value-before);
-                if (!stash.Open)
-                {
-                    waitForInteractRelease=true;
-                    if(returnToRewards)
-                    {
-                        returnToRewards=false;
-                        SetMode(ScreenMode.Pause);
-                        OpenJournal(Journal.Rewards);
-                    }
-                    else SetMode(ScreenMode.Playing);
-                }
+                if(!garage && facts!=null) facts.picked+=Mathf.Max(0,CarriedCash-before);
+                if(!stash.Open)FinishStash();
                 return;
             }
             if (mode == ScreenMode.Robme)
@@ -583,7 +629,7 @@ namespace RobAndRepeat
                 return;
             }
             if (mode == ScreenMode.Map) { UpdateMap(key, mouse); return; }
-            if (district && mode == ScreenMode.Playing && key.mKey.wasPressedThisFrame)
+            if (district && mode == ScreenMode.Playing && (key.mKey.wasPressedThisFrame || Pad.Map))
             {
                 SetMode(ScreenMode.Map);
                 return;
@@ -592,20 +638,43 @@ namespace RobAndRepeat
             if (mode == ScreenMode.Backpack)
             {
                 var command=InventoryInput.Read(key,pendingDiscard>=0);
-                if (pendingDiscard<0 && dragging<0 && HandleWeaponDrag(mouse,command)) { medicine.Cancel(); return; }
-                if (pendingDiscard<0 && dragging<0 && medicine.Tick(bag,ActiveItem(),command,key,mouse,MedicineArea.Contains(BagPointer)))
+                if (pendingDiscard<0 && dragging<0 && weaponDrag==0)
                 {
-                    selectedItem=Mathf.Min(selectedItem,bag.Count-1);
+                    FocusInventory(GridUnder(BagPointer));
+                    if (key.shiftKey.isPressed && mouse.leftButton.wasPressedThisFrame && StackAt(BagPointer)>=0)
+                    {
+                        QuickPocket(StackAt(BagPointer));
+                        return;
+                    }
+                }
+                if (pendingDiscard<0 && dragging<0 && HandleWeaponDrag(mouse,command)) { medicine.Cancel(); return; }
+                if(pendingDiscard<0 && dragging<0 && weaponDrag==0 && command==InventoryCommand.None && sortTap.Read(SelectedGrid,key))
+                {
+                    medicine.Cancel();
+                    withdrawal.Cancel();
+                    inventoryActions.Sort(SelectedGrid);
+                    return;
+                }
+                if (pendingDiscard<0 && dragging<0 && medicine.Tick(SelectedGrid,ActiveItem(),command,key,mouse,MedicineArea.Contains(BagPointer)))
+                {
+                    selectedItem=Mathf.Min(selectedItem,SelectedGrid.Count-1);
                     return;
                 }
                 int activeBag=ActiveItem();
-                bool inspect=pendingDiscard<0 && dragging<0 && activeBag>=0 && bag.ItemAt(activeBag).IsJewelBag;
-                if (inspect && command==InventoryCommand.Transfer) { InspectJewelry(bag,activeBag); return; }
-                if (!inspect && pendingDiscard<0 && dragging<0 && withdrawal.Tick(bag,activeBag,ref command,
+                if (pendingDiscard<0 && dragging<0 && weaponDrag==0 && activeBag>=0 &&
+                    key.wKey.wasPressedThisFrame && SelectedGrid.ItemAt(activeBag).CanWithdrawAll)
+                {
+                    withdrawal.Cancel();
+                    inventoryActions.WithdrawAll(SelectedGrid,activeBag,InventoryNotice);
+                    return;
+                }
+                bool inspect=pendingDiscard<0 && dragging<0 && activeBag>=0 && SelectedGrid.ItemAt(activeBag).IsJewelBag;
+                if (inspect && command==InventoryCommand.Transfer) { InspectJewelry(SelectedGrid,activeBag); return; }
+                if (!inspect && pendingDiscard<0 && dragging<0 && withdrawal.Tick(SelectedGrid,activeBag,ref command,
                     key,mouse,SeparateArea.Contains(BagPointer),inventoryActions,InventoryNotice)) return;
                 if (pendingDiscard>=0)
                 {
-                    if (command==InventoryCommand.Confirm) inventoryActions.Discard(bag,pendingDiscard);
+                    if (command==InventoryCommand.Confirm) inventoryActions.Discard(SelectedGrid,pendingDiscard);
                     if (command is InventoryCommand.Confirm or InventoryCommand.Cancel) pendingDiscard=-1;
                     if (command==InventoryCommand.Close) SetMode(ScreenMode.Playing);
                     return;
@@ -635,7 +704,7 @@ namespace RobAndRepeat
                 SetMode(mode == ScreenMode.Playing ? ScreenMode.Pause : ScreenMode.Playing);
                 return;
             }
-            if (key.tabKey.wasPressedThisFrame && mode != ScreenMode.Pause)
+            if ((key.tabKey.wasPressedThisFrame || Pad.Pack) && mode != ScreenMode.Pause)
             {
                 SetMode(ScreenMode.Backpack);
                 return;
@@ -648,9 +717,10 @@ namespace RobAndRepeat
             if (!dragBody && !weapons.Bashing)
             {
                 weapons.ReadSelection(key);
+                if(Pad.Active)ControllerWeapon();
                 if (key.rKey.wasPressedThisFrame) weapons.Reload();
             }
-            var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : mouse.delta.ReadValue() * CameraSpeed(cameraLevel);
+            var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : Pad.Active ? StickLook() : mouse.delta.ReadValue() * CameraSpeed(cameraLevel);
             yaw += delta.x;
             pitch = Mathf.Clamp(pitch - delta.y, -82, 82);
             player.transform.rotation = Quaternion.Euler(0,yaw,0);
@@ -662,10 +732,14 @@ namespace RobAndRepeat
 #if UNITY_EDITOR || DEBUG
             if (debug.Fly) { Fly(key,move); return; }
 #endif
+            if(Pad.Active)move=new Vector3(Pad.Move.x,0,Pad.Move.y);
             bool toggleSprint = !stamina.Exhausted &&
-                (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame);
+                (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame ||
+                 (Pad.HoldSprint ? Pad.SprintHeld && !sprinting : Pad.L3));
+            if(Pad.Active && Pad.HoldSprint && !Pad.SprintHeld)sprinting=false;
             if (toggleSprint && move.z > 0) SetCrouch(false);
-            else if (key.cKey.wasPressedThisFrame) SetCrouch(!crouched);
+            else if(Pad.Active && Pad.HoldCrouch)SetCrouch(Pad.CrouchHeld);
+            else if (key.cKey.wasPressedThisFrame || Pad.Crouch) SetCrouch(!crouched);
             if (move.z <= 0 || crouched || dragBody) sprinting = false;
             else if (toggleSprint) sprinting = !sprinting;
             float speed = GroundSpeed(dragBody,crouched,sprinting);
@@ -673,7 +747,7 @@ namespace RobAndRepeat
             speed*=debug.Speed;
 #endif
             motion.Move(player, player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
-                !dragBody && key.spaceKey.wasPressedThisFrame, Time.deltaTime, this, crouched, sprinting);
+                !dragBody && (key.spaceKey.wasPressedThisFrame || Pad.Jump), Time.deltaTime, this, crouched, sprinting);
 
             if (crouched) RefreshCover();
             var velocity=player.velocity;
@@ -683,18 +757,18 @@ namespace RobAndRepeat
             if (waitForMouseRelease || dragBody || weapons.Bashing)
                 waitForMouseRelease = mouse.leftButton.isPressed || mouse.rightButton.isPressed;
             else
-                UpdateAttack(mouse.rightButton.wasPressedThisFrame, mouse.leftButton.wasPressedThisFrame,
-                    mouse.leftButton.isPressed);
+                UpdateAttack(mouse.rightButton.wasPressedThisFrame || Pad.Stab, mouse.leftButton.wasPressedThisFrame || Pad.Fire,
+                    mouse.leftButton.isPressed || Pad.FireHeld);
             if (garage)
             {
-                TickGarage(key.eKey.wasPressedThisFrame);
+                TickGarage(key.eKey.wasPressedThisFrame || Pad.Interact);
             }
             else
             {
-                waitForInteractRelease &= key.eKey.isPressed;
-                TickActions(Time.deltaTime,key.eKey.wasPressedThisFrame && !waitForInteractRelease,
-                    key.eKey.isPressed && !waitForInteractRelease,key.fKey.wasPressedThisFrame,
-                    key.gKey.wasPressedThisFrame,key.gKey.isPressed);
+                waitForInteractRelease &= key.eKey.isPressed || Pad.InteractHeld && !Pad.Interact;
+                TickActions(Time.deltaTime,(key.eKey.wasPressedThisFrame || Pad.Interact) && !waitForInteractRelease,
+                    (key.eKey.isPressed || Pad.InteractHeld) && !waitForInteractRelease,key.fKey.wasPressedThisFrame || Pad.Hostile,
+                    key.gKey.wasPressedThisFrame || Pad.Left,key.gKey.isPressed || Pad.LeftHeld);
             }
         }
 
@@ -703,7 +777,20 @@ namespace RobAndRepeat
             bool attacked = secondary ? weapons.Attack(true)
                 : primary ? weapons.Attack(false)
                 : held && weapons.TryFire();
+            if(attacked)Pad.Pulse();
             if (attacked && store && !weapons.HasGunEquipped) store.ReactToAttack(false, WeaponPosition);
+        }
+
+        void FinishStash()
+        {
+            waitForInteractRelease=true;
+            if(returnToRewards)
+            {
+                returnToRewards=false;
+                SetMode(ScreenMode.Pause);
+                OpenJournal(Journal.Rewards);
+            }
+            else SetMode(ScreenMode.Playing);
         }
 
         void RefreshDistrict()
@@ -760,6 +847,12 @@ namespace RobAndRepeat
                 return;
             }
             bool hitPerson = store.Strike(aim, strike, out bool hitSurface);
+            if(Tracking?.current is {} raid)
+            {
+                raid.attacks++;
+                if(hitPerson) raid.hits++;
+                Tracking.Record("attack."+strike,hitPerson?1:0);
+            }
             if (!hitPerson && !hitSurface && (strike == StrikeKind.Swing || strike == StrikeKind.Stab))
                 weapons.PlayKnifeMiss(strike);
             if (hitPerson) canCompliment = canThreaten = false;
@@ -852,7 +945,8 @@ namespace RobAndRepeat
             weapons.InterruptAttack();
             facts?.Finish(result,bag);
             if(facts?.summary!=null) PlayItem(Cue.MissionComplete);
-            career.CompleteJob(result,bag,ammo.Equipped);
+            career.Health=result==JobOutcome.Died ? 1 : Health;
+            career.CompleteJob(result,bag,ammo.Equipped,pockets);
             career.progress.AppraiseCareer(career);
             if (result!=JobOutcome.Escaped)
             {
@@ -871,17 +965,17 @@ namespace RobAndRepeat
             {
                 store.StopTaser();
                 StopHealthAudio();
-                LeaveResults(true);
+                LeaveResults();
                 return;
             }
             StartCoroutine(PlayExitMusic());
             SetMode(ScreenMode.Results);
         }
 
-        void LeaveResults(bool toGarage)
+        void LeaveResults()
         {
             if (bustedPolice) bustedPolice.Stop();
-            travel.Begin(toGarage);
+            travel.Begin(true);
         }
 
         bool Drop(ItemInstance item)
@@ -895,6 +989,11 @@ namespace RobAndRepeat
         {
             warning -= Time.deltaTime;
             garageFocus=garage.Focus(transform,garageFocus,out pickup);
+            if (!pickup && garageFocus==Garage.Interaction.None)
+            {
+                if(Pad.Square && !weapons.Bashing)weapons.Reload();
+                return;
+            }
             if (!interact) return;
             if (pickup)
             {
@@ -1020,6 +1119,7 @@ namespace RobAndRepeat
             if (Physics.Raycast(ray,out var hit,2.35f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))
                 hit.collider.TryGetComponent(out pickup);
             aimedStock=null;
+            var previousBank=bankFocus;
             bankFocus=null;
             // Ragdolls ignore the physics ray. Resolve a closer body before
             // dispatching the same button to a pane or door behind it.
@@ -1044,15 +1144,27 @@ namespace RobAndRepeat
             }
             if(district && !pickup && fallen==null && !Stunned)
                 bankFocus=district.AimBank(ray,hit.collider ? Mathf.Min(2.35f,hit.distance+.035f) : 2.35f);
+            if(previousBank!=bankFocus)elapsed=0;
             if(bankFocus!=null)
             {
                 ResetTie();
                 pocketTarget=null;
                 canCompliment=canThreaten=focused=targetingPile=blocked=false;
                 office=Store.OfficeTarget.None;
-                elapsed=0;
-                if(dangerPressed && bankView==null && activeLock==null) DoBankTask(bankFocus);
-                else if(pressed && bankView==null && activeLock==null) UseBank(bankFocus);
+                if(dangerPressed || bankView!=null || activeLock!=null)
+                {
+                    elapsed=0;
+                    if(dangerPressed && bankView==null && activeLock==null) DoBankTask(bankFocus);
+                }
+                else if(BankCash(bankFocus))
+                {
+                    if(CashReady(ref elapsed,LootDuration,dt,pressed,held)) UseBank(bankFocus);
+                }
+                else
+                {
+                    elapsed=0;
+                    if(pressed)UseBank(bankFocus);
+                }
                 return;
             }
             var previousOffice = office;
@@ -1066,8 +1178,9 @@ namespace RobAndRepeat
                 BeginPick(store.Puzzle(office));
             }
             bool guard=false;
-            var target = office == Store.OfficeTarget.None ? store.AimAtActor(ray,out guard) : null;
-            canCompliment = guard || target!=null && target.Actor==store.Cashier && store.Cashier.CanCompliment;
+            IComplimentTarget friendly=null;
+            var target = office == Store.OfficeTarget.None ? store.AimAtActor(ray,out guard,out friendly) : null;
+            canCompliment = friendly?.CanCompliment==true;
             canThreaten = guard ? store.CanThreatenAt(store.Security.Pivot.position,weapons.ThreatWeapon) : target!=null && !target.Down && store.CanIntimidate(target,weapons.ThreatWeapon);
             if (CheckPockets(ray,hit,target,fallen,dangerPressed)) return;
             if (fallen!=null) target=null;
@@ -1083,6 +1196,7 @@ namespace RobAndRepeat
                     {
                         if (target.Restrain(bag))
                         {
+                            Tracking.Record("restraint");
                             canThreaten=false;
                             SpatialSound.PlayAt(ItemSounds.Resolve(ItemDefinition.ZipTie, ItemAction.Use), target.Body.bounds.center);
                         }
@@ -1093,8 +1207,10 @@ namespace RobAndRepeat
             }
             else ResetTie();
             opened |= store.DrawerOpened;
+            bool usedRegister=false;
             if (dangerPressed && canThreaten)
             {
+                Tracking.Record("threat");
                 if (guard) store.ThreatenSecurity();
                 else store.Threaten(target,taken,weapons.ThreatWeapon);
                 canThreaten = canCompliment = false;
@@ -1102,13 +1218,13 @@ namespace RobAndRepeat
             }
             else if (pressed && canCompliment)
             {
-                if (guard) store.ComplimentSecurity();
-                else store.Cashier.Talk();
+                friendly.Compliment();
                 canCompliment = false;
             }
             else if (pocketTarget==null && target==null && !opened && pressed && store.CanInteract(ray, false, out _))
             {
                 opened = true;
+                usedRegister=true;
                 store.RegisterOpened();
             }
             store.UpdateDrawer(opened, taken, dt);
@@ -1142,7 +1258,10 @@ namespace RobAndRepeat
             if (targetingPile != previousPile) { elapsed = 0; blocked = false; }
             if (!held || !focused || !targetingPile) store.ReleasePile();
             if (!held || !focused) { elapsed = 0; blocked = false; }
-            if ((!opened && !targetingSafe) || !focused || !(held||pressed) || LootEmpty || blocked) return;
+            // Early returns above handled an actor, pickup, puzzle or other interaction.
+            bool canReload=!usedRegister && !focused && office==Store.OfficeTarget.None && !dragBody && !weapons.Bashing;
+            if(Pad.Square && canReload)weapons.Reload();
+            if ((!opened && !targetingSafe) || !focused || !held || LootEmpty || blocked) return;
             int amount=store.CashAmount(targetingSafe,targetingPile,taken);
             if (!bag.CanPackAmount(amount))
             {
@@ -1151,9 +1270,7 @@ namespace RobAndRepeat
                 elapsed = 0;
                 return;
             }
-            elapsed = pressed ? LootDuration : elapsed+dt;
-            if (elapsed < LootDuration) return;
-            elapsed -= LootDuration;
+            if (!CashReady(ref elapsed,LootDuration,dt,pressed,held)) return;
             var loot=ItemInstance.Loot(ItemDefinition.Cash,amount);
             var source=targetingSafe?RaidFacts.Source.Safe:targetingPile?RaidFacts.Source.Counter:RaidFacts.Source.Register;
             if (!(facts?.ReceiveCash(bag,loot,store,source)??bag.Receive(loot))) return;

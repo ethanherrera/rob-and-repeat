@@ -134,7 +134,7 @@ namespace RobAndRepeat
 
             bool ExitSafe()
             {
-                if (retryExit>0 || Mind.Watched || pressure>.66f) return false;
+                if (CarriesCredential || retryExit>0 || Mind.Watched || pressure>.66f) return false;
                 if (!Mind.Remembers) return true;
                 var start=Pivot.position;
                 var routeToExit=new Vector3(0,0,-4.95f)-start;

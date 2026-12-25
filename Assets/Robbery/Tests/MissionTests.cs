@@ -186,6 +186,9 @@ namespace RobAndRepeat.Tests
             string dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
             try {
                 career.Award(Objective.Till);career.Award(Objective.TwoStores);
+                Assert.AreEqual(2,career.Waiting);
+                // A pre-barter career retains the pending bag and its original grant order.
+                career.grants.Insert(1,new MissionCareer.Grant{from=Objective.TwoStores,item="duffle_standard",count=1});
                 var inv=data.inventory;
                 inv.stash=Backpack.Stash();
                 for(int i=0;i<7;i++) inv.stash.Receive(ItemInstance.Create(ItemDefinition.Lockpick));

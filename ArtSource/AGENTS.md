@@ -91,7 +91,8 @@ Build mockups in Blender with existing project models, materials, fonts and
 construction helpers. Append the actual room and prop assets at authored scale.
 A render used as a style reference alone does not count as asset reuse. Model
 missing fixtures in the same style. Preserve the originals and keep previews
-separate from Unity exports until implementation is requested. Deliver an
+separate from Unity exports. Follow the [mockup approval rule](../AGENTS.md#mockups-and-ui-copy)
+and its task-specific exceptions before production or export. Deliver an
 editable .blend and inspected renders, including a cutaway and a player-height
 view for interiors. Identify reused assets, new geometry and untested gameplay.
 Only use a generated illustration or canvas substitute on explicit request.

@@ -41,7 +41,8 @@ namespace RobAndRepeat
         internal bool IsWeapon => definitionId is ItemDefinition.Knife or ItemDefinition.Pistol;
         internal WeaponLoadout.Item WeaponInfo => WeaponLoadout.Describe(definitionId);
         internal bool MissionItem => definitionId is "red_ledger" or "royale_crown";
-        internal bool IsAccess => MissionItem || definitionId is ItemDefinition.StaffKey or ItemDefinition.StaffCard;
+        internal bool UnlocksLocation => definitionId is ItemDefinition.StaffKey or ItemDefinition.StaffCard;
+        internal bool IsAccess => MissionItem || UnlocksLocation;
         internal string AccessModel => MissionItem ? definitionId : definitionId==ItemDefinition.StaffKey ? "StaffKey" : "StaffKeycard";
         internal string AccessName => MissionItem ? (definitionId=="red_ledger"?"Red ledger":"Royale crown") : definitionId==ItemDefinition.StaffKey ? "Staff key" : "Staff keycard";
         public bool IsMagazine => definitionId == ItemDefinition.Magazine;
@@ -75,9 +76,10 @@ namespace RobAndRepeat
             _ => null
         };
         public bool CanRotate => IsCash && !IsChange || IsBag && Bag.width!=Bag.height;
+        internal bool CanWithdrawAll => (IsBag || IsMagazine) && CanSeparate;
         public bool CanSeparate => IsCash ? Cash>1 : IsMagazine ? Rounds>0 : IsBag ? Worth>0 : Quantity>1;
         public string UnitName => Goods!=null ? Goods.name : IsCutters ? "Reserve cutters" : IsMedicine ? (IsShot ? "shot" : "pill") : IsJewelry ? Jewelry.Name(definitionId) : IsBullet ? "bullet" : IsLockpick ? "lockpick" : "zip tie";
-        public string SeparateLabel => IsCash ? "Split $"+(Cash/2) : IsMagazine ? "Withdraw 1 bullet" : IsJewelBag ? "Take out a piece" : IsBag ? "Withdraw $"+Withdrawal : "Separate 1 "+UnitName;
+        public string SeparateLabel => IsCash ? "Split $"+(Cash/2) : IsMagazine ? "Withdraw 1 bullet" : IsJewelBag ? "Take out a piece" : IsBag ? "Withdraw $"+Withdrawal : Goods!=null ? "Separate 1" : "Separate 1 "+UnitName;
         public string AmmoLabel => IsMagazine ? $"Pistol magazine ({Rounds}/15)" : $"Pistol bullets × {Quantity}";
 
         internal static ItemInstance BulletStack()

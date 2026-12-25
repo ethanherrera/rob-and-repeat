@@ -14,7 +14,7 @@
       "key": "TwoStores",
       "name": "Double Dip",
       "goal": "Escape with loot from two stores in one raid.",
-      "reward": "Standard duffle and 3 lockpicks",
+      "reward": "3 lockpicks",
       "requires": "Till",
       "threshold": 2,
       "art": "EightTwelve"
@@ -95,7 +95,7 @@
       "key": "Shopping",
       "name": "Shopping List",
       "goal": "Hand in 3 energy drinks, 2 cigarettes and a lighter from your stash.",
-      "reward": "Standard duffle and $500",
+      "reward": "$500",
       "requires": "Till",
       "threshold": 1,
       "art": "Goods/energy"

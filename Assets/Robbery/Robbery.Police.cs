@@ -113,11 +113,11 @@ namespace RobAndRepeat
             GUI.matrix=matrix;
         }
 
-        void DrawArrest(float y)
+        void DrawArrest(float y,bool compact=false)
         {
             float progress=store.Arrest.Progress;
             if (progress<=0) return;
-            Panel(-202,y,404,105,Chip,11);
+            Panel(-202,y,404,compact?80:105,Chip,11);
             Text(-59,y+7,190,57,"ARRESTING",39,Paper,Left,headline);
             var matrix=GUI.matrix;
             GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(-100,y+36,0),Quaternion.Euler(0,0,-28),Vector3.one);
@@ -131,8 +131,9 @@ namespace RobAndRepeat
                 Panel(sign*7.5f-1.5f,-2.5f,3,5,Chip,1.5f);
             }
             GUI.matrix=matrix;
-            Panel(-176,y+71,352,12,Slate,4);
-            Panel(-176,y+71,352*progress,12,PoliceBlue,4);
+            float bar=y+(compact?62:71);
+            Panel(-176,bar,352,12,Slate,4);
+            Panel(-176,bar,352*progress,12,PoliceBlue,4);
         }
     }
 }

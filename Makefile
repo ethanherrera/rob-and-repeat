@@ -73,3 +73,16 @@ release-dmg: mac-signing-check
 
 notarize-dmg:
 	@sh runbooks/mac-alpha.sh notarize-dmg
+
+.PHONY: lab lab-test lab-models lab-baseline
+LAB_PORT ?= 8742
+BLENDER ?= /Applications/Blender.app/Contents/MacOS/Blender
+lab:
+	@python3 BalanceLab/server.py --port $(LAB_PORT)
+lab-test:
+	@python3 -m unittest discover -s BalanceLab
+lab-models:
+	@"$(BLENDER)" -b -t 3 --factory-startup --python-exit-code 1 -P BalanceLab/render.py
+lab-baseline:
+	@python3 BalanceLab/model.py > BalanceLab/.baseline.tmp && mv BalanceLab/.baseline.tmp BalanceLab/baseline.json
+	@python3 BalanceLab/compare.py > BalanceLab/.sweep.tmp && mv BalanceLab/.sweep.tmp BalanceLab/comparison.csv

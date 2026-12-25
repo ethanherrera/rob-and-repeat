@@ -41,12 +41,14 @@ namespace RobAndRepeat
             actor.CrossFadeInFixedTime("Base Layer." + state, fade, 0, 0f);
         }
 
-        public bool CanCompliment => !jewelryWorker && !IsPanicked && !actor.IsInTransition(0) &&
-            actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Idle");
+        public bool CanCompliment => !IsPanicked && !Recovering && actor.enabled && !actor.IsInTransition(0) &&
+            (actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Idle") ||
+             shoppingWalk && actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Walk"));
 
         public void Talk()
         {
             if (!CanCompliment) return;
+            shoppingWalk=false;
             actor.CrossFadeInFixedTime("Base Layer.Happy", .12f, 0, 0f);
         }
 

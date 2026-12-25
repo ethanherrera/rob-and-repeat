@@ -11,6 +11,8 @@ namespace RobAndRepeat
         readonly BankActivity bankActivity=new();
         string bankError;
         BankVault Vault=>district.Vault;
+        static bool BankCash(Station s)=>s.left>0 && (s.kind==Fixture.Cart ||
+            s.opened && s.kind is Fixture.Drawer or Fixture.Safe);
         string BankHint(Station s)=>s.kind switch
         {
             Fixture.Kit=>"Search toolbox",
@@ -20,7 +22,7 @@ namespace RobAndRepeat
             Fixture.Drawer when !s.opened=>"Open teller drawer",
             Fixture.Safe when !s.opened=>bag.PickCount==0?"Needs lockpick":"Pick safe",
             Fixture.Bullion=>"Take gold bar",
-            _=>"Take $"+ItemInstance.CashLimit
+            _=>"Hold to take $"+ItemInstance.CashLimit
         };
 
         string BankTask(Station s)
@@ -44,6 +46,7 @@ namespace RobAndRepeat
             else if(bag.UseTool(bag.SmallestStack("tracker")))
             {
                 facts.marked.Add(s.kind);
+                Tracking?.Record("bank.tracker");
                 SpatialSound.PlayAt(Cue.TrackerPlacement,s.Origin);
                 SpatialSound.PlayAt(Cue.TrackerActivation,s.Origin);
                 Notify("Tracker placed   "+facts.marked.Count+" / 3");
@@ -60,6 +63,7 @@ namespace RobAndRepeat
                     return;
                 case Fixture.Kit: case Fixture.Relay: case Fixture.Seal: case Fixture.Door:
                     bankView=s;
+                    Tracking?.Record("bank.inspect."+s.kind);
                     bankError=null;
                     menuPointer=new Vector2(0,270);
                     pressedButton=null;
@@ -68,6 +72,7 @@ namespace RobAndRepeat
                     return;
                 case Fixture.Drawer when !s.opened:
                     s.opened=true;
+                    Tracking?.Record("bank.drawer");
                     SpatialSound.PlayAt(Cue.RegisterOpen,s.Origin);
                     district.TripBank(s);
                     return;
@@ -104,6 +109,7 @@ namespace RobAndRepeat
         }
         void CloseBank()
         {
+            Pad.Barrier();
             bankView=null;
             waitForInteractRelease=waitForMouseRelease=true;
             ignoreLookUntil=Time.frameCount+1;
@@ -116,31 +122,36 @@ namespace RobAndRepeat
             {
                 case Fixture.Kit:
                     Vault.Tools=true;
+                    Tracking?.Record("bank.tools");
                     s.target.enabled=false;
                     PlayItem(Cue.ItemPickup,s.Origin);
                     break;
                 case Fixture.Seal: break;
                 case Fixture.Relay:
                     if(!Vault.CommitKit(bag)) { CloseBank(); return; }
+                    Pad.Pulse();
                     if(!district.CutLead())
                     {
                         bankError="Wrong wire";
+                        Tracking?.Record("bank.wrongWire");
                         district.TripBank(s);
                         LockClick(.55f);
                         return;
                     }
                     PlayDigit(Vault.Isolated);
                     if(!Vault.Isolated) return;
+                    Tracking?.Record("bank.isolated");
                     SpatialSound.PlayAt(Cue.SecurityBypass,bankView.Origin);
                     break;
                 case Fixture.Door:
                     if(Vault.Ring<3)
                     {
-                        if(!Vault.SetRing()) { bankError="Wrong combination"; LockClick(.55f); }
+                        if(!Vault.SetRing()) { Tracking?.Record("bank.wrongDial"); bankError="Wrong combination"; LockClick(.55f); }
                         else PlayDigit(Vault.Ring==3);
                         return;
                     }
                     Vault.Open=true;
+                    Tracking?.Record("bank.vault");
                     SpatialSound.PlayAt(Cue.SafeDoorOpen,s.Origin);
                     break;
             }
@@ -155,7 +166,7 @@ namespace RobAndRepeat
             motion.Move(player,Vector3.zero,false,Time.deltaTime,this,crouched,false);
             Tick(Time.deltaTime,false,false);
             UpdateMenuPointer(mouse);
-            if(bankView==null || bankFocus!=bankView || key.escapeKey.wasPressedThisFrame || MenuClick(BankBack,mouse))
+            if(bankView==null || bankFocus!=bankView || (key.escapeKey.wasPressedThisFrame || Pad.Back) || MenuClick(BankBack,mouse))
             { CloseBank(); return; }
             if(bankView.kind==Fixture.Door)
                 for(int j=0;j<3;j++)
@@ -165,11 +176,12 @@ namespace RobAndRepeat
             {
                 int dir=key.dKey.wasPressedThisFrame||MenuClick(Arrow(1),mouse)?1:
                     key.aKey.wasPressedThisFrame||MenuClick(Arrow(-1),mouse)?-1:0;
+                if(Pad.Active)dir=wire?Pad.Y:Pad.X;
                 if(dir!=0) { Vault.Move(dir); bankError=null; LockClick(1.2f); }
                 if(wire) for(int i=0;i<4;i++)
                     if(!Vault.Used(i)&&MenuClick(Lead(i),mouse)) { Vault.Wire=i; bankError=null; }
             }
-            if((wire?key.fKey:key.eKey).wasPressedThisFrame || (bankView.kind!=Fixture.Seal && MenuClick(BankConfirm,mouse)))
+            if(Pad.Confirm && bankView.kind!=Fixture.Seal || (wire?key.fKey:key.eKey).wasPressedThisFrame || (bankView.kind!=Fixture.Seal && MenuClick(BankConfirm,mouse)))
             { bankError=null; ConfirmBank(); }
         }
 
@@ -261,11 +273,11 @@ namespace RobAndRepeat
                 }
                 if(wire||dial)
                 {
-                    g.ActionButton(Arrow(-1),"A",wire?"↑":"‹",Dark);
-                    g.ActionButton(Arrow(1),"D",wire?"↓":"›",Dark);
+                    g.ActionButton(Arrow(-1),Pad.Active?(wire?"↑":"←"):"A",wire?"↑":"‹",Dark);
+                    g.ActionButton(Arrow(1),Pad.Active?(wire?"↓":"→"):"D",wire?"↓":"›",Dark);
                 }
                 g.ActionButton(BankBack,"ESC","Back",Dark);
-                if(kind!=Fixture.Seal) g.ActionButton(BankConfirm,wire?"F":"E",kind switch {
+                if(kind!=Fixture.Seal) g.ActionButton(BankConfirm,Pad.Active?"OK":wire?"F":"E",kind switch {
                     Fixture.Kit=>"Take relay order",Fixture.Relay=>"Cut wire "+"ABCD"[v.Wire],
                     _=>dial?(v.Ring==2?"Try combination":"Set ring"):"Turn wheel"},Yellow,true);
                 g.DrawMenuPointer();

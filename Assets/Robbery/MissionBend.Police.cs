@@ -183,7 +183,7 @@ namespace RobAndRepeat
                 if (cop.Ready && cop.Withdrawing && count<target)
                 {
                     cop.Withdrawing=false;
-                    cop.EquipPistol(Dispatch.Heat>=Crime.Killing);
+                    cop.EquipPistol(PoliceDispatch.UsesFirearms(Dispatch.Heat));
                     count++;
                 }
                 if (!cop.Ready && slot<0) slot=i;

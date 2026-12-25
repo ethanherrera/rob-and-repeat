@@ -2,11 +2,17 @@ using UnityEngine;
 
 namespace RobAndRepeat
 {
+    internal interface IComplimentTarget
+    {
+        bool CanCompliment { get; }
+        void Compliment();
+    }
+
     public sealed partial class Store
     {
         internal enum WitnessActivity { None, Scripted, HandlingCash, Surrendered, Restrained, Sheltering, Fleeing, Gone }
 
-        internal sealed partial class Witness
+        internal sealed partial class Witness : IComplimentTarget
         {
             internal Store home;
             internal readonly CashierReactions Actor;
@@ -384,9 +390,25 @@ namespace RobAndRepeat
             }
 
             // Each route stays in a separate clear aisle. Stops store x, facing yaw, z.
+            public bool CanCompliment => Activity==WitnessActivity.None && !Health.Incapacitated &&
+                !Fighting && !Call.Panicked && !InConversation && Vision.Suspicion==0 && Actor.CanCompliment;
+            bool resumeWalk;
+            public void Compliment()
+            {
+                if(!CanCompliment)return;
+                resumeWalk=route!=null && wait<=0;
+                Actor.Talk();
+            }
+
             internal void Browse(Store shop,float dt,Vector3 player)
             {
                 if (route==null || Call.Panicked || this==shop.visitor || this==shop.host) return;
+                if (resumeWalk)
+                {
+                    if (!Actor.CanCompliment && Vision.Suspicion==0) return;
+                    resumeWalk=false;
+                    if(Vision.Suspicion==0) Actor.ShopWalk(true);
+                }
                 if (watching!=(Vision.Suspicion>0))
                 {
                     watching=!watching;
@@ -402,6 +424,10 @@ namespace RobAndRepeat
                     stop=(stop+1)%route.Length;
                     Actor.ShopWalk(true);
                 }
+                // Skip inaccessible stops without changing the authored patrol after a theft.
+                for(int i=0;i<route.Length && !AllowedInRoom(shop,route[stop]);i++)
+                    stop=(stop+1)%route.Length;
+                if(!AllowedInRoom(shop,route[stop]))return;
                 var target=route[stop];
                 if (!Bank && (Returning || Actor.JewelryWorker))
                 {
@@ -431,6 +457,7 @@ namespace RobAndRepeat
                     if (gap.sqrMagnitude>.75f*.75f || Vector3.Dot(gap,move)<=0)
                     {
                         blocked=0;
+                        if(!AllowedInRoom(shop,position+move))return;
                         Pivot.position+=move;
                         steps.Advance(Pivot,move,.6f);
                         return;
@@ -512,13 +539,17 @@ namespace RobAndRepeat
 
         internal Witness Target(Ray ray) => AimAtActor(ray,out _);
 
-        internal Witness AimAtActor(Ray ray,out bool guard)
+        internal Witness AimAtActor(Ray ray,out bool guard) => AimAtActor(ray,out guard,out _);
+        internal Witness AimAtActor(Ray ray,out bool guard,out IComplimentTarget friendly)
         {
+            friendly=null;
             guard=false;
             if (!Physics.Raycast(ray,out var hit,InteractionRange,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))
                 return null;
             guard=Security!=null && Security.Ready && !GuardHostile && hit.collider==Security.Body;
             var target=BodyOwner(hit.collider);
+            if (target!=null) friendly=target;
+            else if (guard || Dispatch.Heat==Crime.None) friendly=OfficerAt(hit.collider);
             return target!=null && !target.Health.Incapacitated ? target : null;
         }
 

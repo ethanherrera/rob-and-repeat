@@ -37,31 +37,50 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void LeavingRangeRemovesOnlyThatCopsProgress()
+        public void GuardAndOfficersShareTheSameTwoSeconds()
+        {
+            var contacts=new bool[Store.SecuritySlot+1];
+            var meter=new ArrestMeter(contacts.Length);
+            contacts[Store.SecuritySlot]=true;
+            meter.Advance(contacts,.5f);
+            Assert.False(meter.PoliceContact);
+            contacts[0]=contacts[1]=true;
+            meter.Advance(contacts,1);
+            Assert.True(meter.PoliceContact);
+            Assert.AreEqual(.75f,meter.Progress);
+            meter.Interrupt(Store.SecuritySlot);
+            meter.Advance(contacts,.5f);
+            Assert.True(meter.Busted);
+        }
+
+        [Test]
+        public void ContinuousCoveragePreservesOneClockAcrossHandoffs()
         {
             var meter=new ArrestMeter();
             meter.Advance(new[]{true,true},.5f);
-            Assert.AreEqual(.375f,meter.Progress);
+            Assert.AreEqual(.25f,meter.Progress);
             meter.Advance(new[]{true,false},.5f);
-            Assert.AreEqual(.4375f,meter.Progress);
+            Assert.AreEqual(.5f,meter.Progress);
+            meter.Advance(new[]{false,true},.25f);
+            Assert.AreEqual(.625f,meter.Progress);
             meter.Advance(new[]{false,false},0);
-            Assert.AreEqual(.4375f,meter.Progress);
+            Assert.AreEqual(.625f,meter.Progress);
             meter.Advance(new[]{false,false},.01f);
             Assert.Zero(meter.Progress);
         }
 
         [Test]
-        public void InterruptPreservesUnequalContributionsAndAllowsImmediateRebuild()
+        public void InterruptOnlyClearsTheClockWhenNobodyRemains()
         {
             var meter=new ArrestMeter();
             meter.Advance(new[]{true,false},.2f);
             meter.Advance(new[]{true,true},.8f);
-            Assert.AreEqual(.7f,meter.Progress,.0001f);
+            Assert.AreEqual(.5f,meter.Progress,.0001f);
             meter.Interrupt(0);
-            Assert.AreEqual(.3f,meter.Progress,.0001f);
+            Assert.AreEqual(.5f,meter.Progress,.0001f);
             meter.Advance(new[]{true,true},.4f);
             meter.Interrupt(1);
-            Assert.AreEqual(.15f,meter.Progress,.0001f);
+            Assert.AreEqual(.7f,meter.Progress,.0001f);
         }
 
         [Test]
@@ -75,7 +94,7 @@ namespace RobAndRepeat.Tests
         }
 
         [TestCase(1,2f)]
-        [TestCase(2,4f/3)]
+        [TestCase(2,2f)]
         public void ArrestFinishesOnceAndStaysFinal(int officers,float seconds)
         {
             var meter=new ArrestMeter();

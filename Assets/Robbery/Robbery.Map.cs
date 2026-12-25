@@ -26,16 +26,44 @@ namespace RobAndRepeat
         static Rect LandmarkRow(int i) => new(-540,-148+i*39,220,39);
         static Vector2 UV(Vector2 point) => new((point.x+60)/340,(205-point.y)/260);
         Vector2? waypoint;
+        int mapFocus=-1;
+        Vector2 mapCursor;
+        void ControlMap()
+        {
+            if(mapFocus==-1 || Pad.R3)
+            {
+                mapCursor=MapOrigin+Plan(district.CityPoint(player.transform.position))*MapScale;
+                mapFocus=-2;
+            }
+            if(Pad.Y!=0 && Pad.UsingDpad)
+            {
+                mapFocus=mapFocus<0?(Pad.Y>0?0:Landmarks.Length-1):(mapFocus+Pad.Y+Landmarks.Length)%Landmarks.Length;
+                mapCursor=MapOrigin+Landmarks[mapFocus].point*MapScale;
+            }
+            else if(Pad.Move!=Vector2.zero)
+            {
+                mapCursor+=new Vector2(Pad.Move.x,-Pad.Move.y)*Time.unscaledDeltaTime*435*Sensitivity(Pad.MapSpeed);
+                mapFocus=-2;
+            }
+            mapCursor=Vector2.Max(MapArea.min,Vector2.Min(MapArea.max-Vector2.one,mapCursor));
+            menuPointer=mapCursor;
+            foreach(var place in Landmarks)
+            {
+                var p=MapOrigin+place.point*MapScale;
+                if(Vector2.Distance(mapCursor,p)<14){menuPointer=p;break;}
+            }
+        }
         Texture2D mapArt,mapSymbols;
 
         void UpdateMap(Keyboard key,Mouse mouse)
         {
-            if (key.mKey.wasPressedThisFrame || key.escapeKey.wasPressedThisFrame || MenuClick(CloseMapArea,mouse))
+            if (Pad.Map || key.mKey.wasPressedThisFrame || (key.escapeKey.wasPressedThisFrame || Pad.Back) || MenuClick(CloseMapArea,mouse))
             {
                 SetMode(ScreenMode.Playing);
                 return;
             }
-            if (mouse.rightButton.wasPressedThisFrame)
+            if(Pad.Active)ControlMap();
+            if (Pad.Triangle || mouse.rightButton.wasPressedThisFrame)
             {
                 pressedButton=null;
                 waypoint=null;
@@ -47,7 +75,7 @@ namespace RobAndRepeat
                     waypoint=Landmarks[i].point;
                     return;
                 }
-            if (!MenuClick(MapArea,mouse)) return;
+            if (!Pad.Confirm && !MenuClick(MapArea,mouse)) return;
             waypoint=(menuPointer-MapOrigin)/MapScale;
             foreach (var place in Landmarks)
                 if (Vector2.Distance(place.point,waypoint.Value)*MapScale<=16)
@@ -159,7 +187,7 @@ namespace RobAndRepeat
                 bool selected=waypoint==place.point;
                 LandmarkIcon(i,MapOrigin+place.point*MapScale,35);
                 LandmarkIcon(i,new Vector2(-519,row.center.y),29);
-                Text(-495,row.y,158,row.height,place.name,17,selected||row.Contains(menuPointer)?Yellow:Paper,Left,selected?heavy:body);
+                Text(-495,row.y,158,row.height,place.name,17,selected||Pad.Active && mapFocus==i||row.Contains(menuPointer)?Yellow:Paper,Left,selected?heavy:body);
                 if (!selected) continue;
                 custom=false;
                 Text(-385,row.y,53,row.height,distance,15,Yellow,Right);
@@ -177,12 +205,22 @@ namespace RobAndRepeat
             Text(487,-245,30,30,"N",14,Paper,TextAnchor.MiddleCenter,heavy);
             void HintRow(float y,string binding,string action,Color color)
             {
-                Text(-532,y,44,32,binding,14,Paper,Left,heavy);
+                if(Pad.Active)controls.Keycap(new Rect(-532,y+3,34,25),binding,Paper,Dark,15);
+                else Text(-532,y,44,32,binding,14,Paper,Left,heavy);
                 Text(-486,y,150,32,action,15,color,Left);
             }
+            if(Pad.Active)
+            {
+                var matrix=GUI.matrix;
+                GUI.matrix=matrix*Matrix4x4.Translate(menuPointer);
+                InteractionUI.Crosshair();
+                GUI.matrix=matrix;
+                Hint(-225,314,"D-pad","Landmarks",false,18);
+                Hint(55,314,"R3","Center on player",false,18);
+            }
             HintRow(163,"LMB","Set waypoint",Muted);
-            HintRow(195,"RMB","Clear waypoint",Muted);
-            HintRow(227,"M","Close",CloseMapArea.Contains(menuPointer)?Yellow:Muted);
+            HintRow(195,Pad.Active?"NORTH":"RMB","Clear waypoint",Muted);
+            HintRow(227,Pad.Active?"ESC":"M","Close",CloseMapArea.Contains(menuPointer)?Yellow:Muted);
         }
     }
 }

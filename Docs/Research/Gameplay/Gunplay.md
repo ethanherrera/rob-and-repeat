@@ -81,3 +81,29 @@ factor is 0.65 and never stacks. If aimed shots trivialize escape, revisit the
 slowdown with playtest data. Graphics settings affect subsequent impacts only.
 All nine baseline combat rows matched after the injury changes. This checks
 ordinary shooting, not the difficulty of escaping wounded pursuers.
+
+## Controller aim and feedback
+
+The player needs to settle the crosshair on a moving threat without fighting
+the camera when a civilian crosses the sightline. Bungie describes the
+difference between [reticle friction and projectile magnetism](https://www.bungie.net/7/en-us/News/article/51319).
+We use only friction. Keep shot direction, collision, damage and mouse look
+unchanged. A resting stick never steers the camera. Test an unalerted guard,
+the same guard attacking, and an intervening wall before tuning the strength.
+
+The following numbers are our initial tuning. At full stick the defaults are
+230 degrees per second horizontally and about 157 vertically. The pistol
+slows deliberate stick motion by up to 28% near a visible active threat within
+32 metres. The player can disable this or adjust either look axis separately.
+Compare small corrections and full turns on physical pads at 30, 60 and 120
+frames per second. Reduce friction if crossing targets catch the camera.
+
+Use [Unity Gamepad controls](https://docs.unity3d.com/Packages/com.unity.inputsystem@1.19/manual/Gamepad.html)
+for physical positions and device changes. Follow [Xbox input guidance](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107)
+for independent adjustments and toggles. Fixed bindings and Unity's stick
+processing are the current scope. The standalone player draws original glyphs
+for both families. An icon override handles pads reported as generic devices.
+[Steam Input glyphs](https://partner.steamgames.com/doc/api/isteaminput)
+would require a Steam client integration. No platform SDK or third-party art
+is bundled. Keep the existing sound and career statistics paths shared across
+devices. Do not record inputs or controller identities.

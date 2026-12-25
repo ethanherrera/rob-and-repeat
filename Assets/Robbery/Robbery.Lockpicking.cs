@@ -83,6 +83,7 @@ namespace RobAndRepeat
 
         void EndLock()
         {
+            Pad.Barrier();
             SetPickTurning(false);
             activeLock=null;
             waitForMouseRelease=true;
@@ -99,7 +100,7 @@ namespace RobAndRepeat
             if (puzzle==null) return;
             float previousAngle=puzzle.Angle;
             bool bankSafe=bankFocus?.puzzle==puzzle;
-            if (key.escapeKey.wasPressedThisFrame || !bankSafe && (office is not (Store.OfficeTarget.PickDoor or Store.OfficeTarget.PickSafe)
+            if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || !bankSafe && (office is not (Store.OfficeTarget.PickDoor or Store.OfficeTarget.PickSafe)
                 || store.Puzzle(office)!=puzzle))
             {
                 EndLock();
@@ -110,15 +111,19 @@ namespace RobAndRepeat
             bool left=memory ? key.aKey.wasPressedThisFrame : key.aKey.isPressed;
             bool right=memory ? key.dKey.wasPressedThisFrame : key.dKey.isPressed;
             int direction=(right?1:0)-(left?1:0);
+            if(Pad.Active)direction=memory?Pad.X:Pad.HorizontalDirection;
             if (memory) puzzle.Move(direction,dt);
             // Judge the marker the player saw before advancing the dial.
-            if (key.spaceKey.wasPressedThisFrame || (!waitForMouseRelease && mouse.leftButton.wasPressedThisFrame))
+            if (Pad.Confirm || key.spaceKey.wasPressedThisFrame || (!waitForMouseRelease && mouse.leftButton.wasPressedThisFrame))
             {
                 int picksBefore=bag.PickCount;
                 bool enteringDigit=puzzle.Kind==LockPuzzle.Game.Memory && puzzle.Ready && picksBefore>0;
                 var result=puzzle.Press(bag);
                 if (result==LockPuzzle.Result.Miss || (result==LockPuzzle.Result.Empty && picksBefore>0))
+                {
+                    Tracking.Record("brokenPick");
                     PlayBrokenPick();
+                }
                 if (enteringDigit) PlayDigit(result==LockPuzzle.Result.Unlocked);
                 bool pinSet=puzzle.Kind!=LockPuzzle.Game.Memory &&
                     result is LockPuzzle.Result.Set or LockPuzzle.Result.Unlocked;
@@ -163,7 +168,7 @@ namespace RobAndRepeat
             if (!memory) puzzle.Move(direction,dt);
             puzzle.Advance(dt);
             SetPickTurning(puzzle.Kind==LockPuzzle.Game.SweetSpot && puzzle.Angle!=previousAngle &&
-                key.aKey.isPressed!=key.dKey.isPressed);
+                direction!=0);
             coreRotation=Mathf.MoveTowards(coreRotation,90f*puzzle.Step/puzzle.Length,dt*140);
             if (puzzle.Kind==LockPuzzle.Game.SweetSpot && Time.time>=nextTick)
             {
@@ -204,22 +209,23 @@ namespace RobAndRepeat
             Text(70,-207,330,36,kind==0?"01    TIMING":sweet?"02    SWEET SPOT":"03    MEMORY",19,Yellow,Left,heavy);
             Text(410,-207,145,36,puzzle.Step+" / "+puzzle.Length,22,Mint,Right,heavy);
             Text(70,-166,490,74,LockTitles[kind],sweet?48:56,Paper,Left,headline);
-            Text(70,-89,490,76,LockHelp[kind],23,Paper,Left);
+            Text(70,-89,490,76,Pad.Active && kind!=0?(sweet?"Hold left or right to turn. Set each pin\nwhen the dial turns green.":"Watch the code. Move left or right\nto select each digit."):LockHelp[kind],23,Paper,Left);
             float segment=493f/puzzle.Length;
             for (int i=0;i<puzzle.Length;i++)
                 Panel(70+i*segment,10,segment-8,11,i<puzzle.Step?Mint:i==puzzle.Step?Yellow:Slate,3);
             bool missed=Time.time<missUntil;
             string feedback=missed ? (puzzle.Watching?"Pick broke. Watch again.":"Pick broke. Try again.") :
                 puzzle.Watching?"Watch the pattern.":memory?"Your turn. Match the order.":
-                sweet && puzzle.Close?"Set now!":puzzle.Step>0?"Click! Pin "+puzzle.Step+" set.":"Time your first click.";
+                sweet && puzzle.Close?"Set now!":puzzle.Step>0?"Click! Pin "+puzzle.Step+" set.":Pad.Active?"Time your first press.":"Time your first click.";
             Text(70,30,490,55,feedback,23,missed?Coral:puzzle.Step>0?Mint:Yellow,Left,heavy);
             Panel(70,103,485,82,puzzle.Watching?Slate:Yellow,7);
             if (puzzle.Watching) Text(70,103,485,82,"WATCH THE LIGHTS",32,Paper,TextAnchor.MiddleCenter,headline);
             else
             {
-                controls.Key(100,144,"SPACE",true);
+                if(Pad.Active)controls.Key(249,144,"OK",true);
+                else { controls.Key(100,144,"SPACE",true);
                 Text(204,120,26,48,"/",23,Dark);
-                controls.Key(240,144,"LMB",true);
+                controls.Key(240,144,"LMB",true); }
                 Text(325,103,210,82,memory?"ENTER DIGIT":"SET PIN",30,Dark,TextAnchor.MiddleCenter,headline);
             }
             Panel(-halfW,halfH-88,halfW*2,88,Dark);
@@ -277,7 +283,7 @@ namespace RobAndRepeat
             GUI.matrix=center*Matrix4x4.Rotate(Quaternion.Euler(0,0,coreRotation));
             GUI.DrawTexture(faceRect,lockCore);
             GUI.matrix=center;
-            string caption=memory?(puzzle.Watching?"WATCH":"A  <   "+(puzzle.Light+1)+"   >  D"):sweet?(puzzle.Close?"SET NOW":puzzle.Heat>.65f?"WARM":"COLD"):"PIN 0"+(puzzle.Step+1);
+            string caption=memory?(puzzle.Watching?"WATCH":Pad.Active?"<   "+(puzzle.Light+1)+"   >":"A  <   "+(puzzle.Light+1)+"   >  D"):sweet?(puzzle.Close?"SET NOW":puzzle.Heat>.65f?"WARM":"COLD"):"PIN 0"+(puzzle.Step+1);
             Panel(-103,206,206,49,Dark,8);
             Text(-103,206,206,49,caption,23,sweet && puzzle.Close?Mint:Paper,TextAnchor.MiddleCenter,heavy);
             GUI.matrix=prior;

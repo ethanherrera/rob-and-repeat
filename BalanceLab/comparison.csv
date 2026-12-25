@@ -1,0 +1,7 @@
+inputs,policy,bank_escape_pct,median_minutes,median_net,escape_pct,first_vault_median_minutes,vault_reach_pct
+a5c26a4f73be,Vault,45,232,40879,58.3,88,85.2
+a5c26a4f73be,Circuit,45,200,24774,65.8,80,54.9
+a5c26a4f73be,Market,45,160,19434,74.2,,0.0
+a5c26a4f73be,Royale,45,220,51072,59.8,,0.0
+a5c26a4f73be,Vault,30,232,37266,54.3,96,71.9
+a5c26a4f73be,Vault,65,232,45496,63.7,74,95.7

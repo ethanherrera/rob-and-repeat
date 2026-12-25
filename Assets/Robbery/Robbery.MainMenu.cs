@@ -8,6 +8,7 @@ namespace RobAndRepeat
         [SerializeField] bool titleScreen;
         Texture2D titleArt, titleShade;
         bool choosingSave, confirmingLeave, changingScene;
+        string leaveSaveReminder;
         int menuIndex, optionIndex;
         enum MenuChoice { NewGame, LoadGame, Settings, Graphics, Controls, Quit, Resume, Missions, Options, Back, Abandon, MainMenu }
         MenuChoice[] titleChoices;
@@ -99,12 +100,12 @@ namespace RobAndRepeat
             pressedButton = null;
         }
 
-        static bool Enter(Keyboard key) => key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame;
+        static bool Enter(Keyboard key) => Pad.Confirm || key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame;
         static int StepMenu(Keyboard key,int index,int count)
         {
-            if (key.upArrowKey.wasPressedThisFrame || key.tabKey.wasPressedThisFrame && key.shiftKey.isPressed)
+            if ((key.upArrowKey.wasPressedThisFrame || Pad.Y<0) || key.tabKey.wasPressedThisFrame && key.shiftKey.isPressed)
                 return (index+count-1)%count;
-            if (key.downArrowKey.wasPressedThisFrame || key.tabKey.wasPressedThisFrame) return (index+1)%count;
+            if ((key.downArrowKey.wasPressedThisFrame || Pad.Y>0) || key.tabKey.wasPressedThisFrame) return (index+1)%count;
             return index;
         }
 
@@ -123,7 +124,7 @@ namespace RobAndRepeat
         {
             if (choosingTips) { ChooseTips(key,mouse); return; }
             if (!choosingSave) { UpdatePauseMenu(key,mouse); return; }
-            if (key.escapeKey.wasPressedThisFrame || MenuClick(LoadBack,mouse))
+            if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || MenuClick(LoadBack,mouse))
             {
                 choosingSave=false;
                 return;
@@ -138,7 +139,7 @@ namespace RobAndRepeat
             {
                 if (slots[i].Data==null) continue;
                 var rect=SlotArea(i);
-                if (rect.Contains(menuPointer) && mouse.delta.ReadValue()!=Vector2.zero) slotIndex=i;
+                if (!Pad.Active && rect.Contains(menuPointer) && mouse.delta.ReadValue()!=Vector2.zero) slotIndex=i;
                 if (MenuClick(rect,mouse) || (i==slotIndex && Enter(key)))
                 {
                     if (GameSession.Saves.TryLoad(slots[i],out var loaded)) StartCareer(loaded);
@@ -161,10 +162,11 @@ namespace RobAndRepeat
 
         void UpdatePauseMenu(Keyboard key,Mouse mouse)
         {
+            if(Pad.Pause && !titleScreen && !confirmingLeave && !settingsOpen && !journal && !controlsOpen){SetMode(ScreenMode.Playing);return;}
             if(journal) { UpdateJournal(key,mouse); return; }
             if (confirmingLeave)
             {
-                if (key.escapeKey.wasPressedThisFrame || MenuClick(CancelLeave,mouse)) confirmingLeave=false;
+                if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || MenuClick(CancelLeave,mouse)) confirmingLeave=false;
                 else if (Enter(key) || MenuClick(AcceptLeave,mouse))
                 {
                     if (AbandonSelected) EndJob(JobOutcome.Abandoned);
@@ -181,29 +183,30 @@ namespace RobAndRepeat
                 return;
             }
             if (controlsOpen && manual) { UpdateGuide(key,mouse); return; }
-            if (controlsOpen && (key.f1Key.wasPressedThisFrame || MenuClick(OpenManual,mouse)))
+            if (controlsOpen && ((key.f1Key.wasPressedThisFrame || Pad.L3) || MenuClick(OpenManual,mouse)))
             {
                 OpenGuide(true);
                 return;
             }
             if (controlsOpen || settingsOpen)
             {
+                if (settingsOpen && UpdatePadSettings(key,mouse))return;
                 if (settingsOpen) UpdateSettingsSliders(mouse);
-                if (key.escapeKey.wasPressedThisFrame || MenuClick(OptionsBack,mouse) || Enter(key))
+                if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || MenuClick(OptionsBack,mouse) || Enter(key))
                 {
                     if (settingsOpen) CloseSettings();
                     controlsOpen=false;
                 }
                 return;
             }
-            if (!titleScreen && !settingsMenu && !district && (key.f1Key.wasPressedThisFrame || MenuClick(TipsToggle,mouse)))
+            if (!titleScreen && !settingsMenu && !district && ((key.f1Key.wasPressedThisFrame || Pad.L3) || MenuClick(TipsToggle,mouse)))
             {
                 career.tutorialEnabled=!career.tutorialEnabled;
                 if (!career.tutorialEnabled) currentTip=Lesson.None;
                 pressedButton=null;
                 return;
             }
-            if (!titleScreen && key.escapeKey.wasPressedThisFrame)
+            if (!titleScreen && (key.escapeKey.wasPressedThisFrame || Pad.Back))
             {
                 if(settingsMenu) SetSettingsMenu(false);
                 else SetMode(ScreenMode.Playing);
@@ -214,7 +217,7 @@ namespace RobAndRepeat
             for (int i=0;i<choices.Length;i++)
             {
                 var rect = ChoiceArea(i);
-                if (rect.Contains(menuPointer) && mouse.delta.ReadValue()!=Vector2.zero) menuIndex=i;
+                if (!Pad.Active && rect.Contains(menuPointer) && mouse.delta.ReadValue()!=Vector2.zero) menuIndex=i;
                 if (!MenuClick(rect,mouse) && !(i==menuIndex && Enter(key))) continue;
                 menuIndex=i;
                 pressedButton=null;
@@ -236,12 +239,17 @@ namespace RobAndRepeat
                     case MenuChoice.Graphics:
                         graphicsOpen=choices[i]==MenuChoice.Graphics;
                         settingsOpen=true;
+                        padSettings=!graphicsOpen && Pad.Active;
                         optionIndex=0;
                         break;
                     case MenuChoice.Controls: controlsOpen=true; break;
                     case MenuChoice.Abandon:
                     case MenuChoice.Quit:
-                    case MenuChoice.MainMenu: confirmingLeave=true; break;
+                    case MenuChoice.MainMenu:
+                        if (choices[i]==MenuChoice.MainMenu)
+                            leaveSaveReminder=SaveReminder(career,GameSession.Saves,System.DateTime.UtcNow);
+                        confirmingLeave=true;
+                        break;
                 }
                 return;
             }
@@ -279,7 +287,7 @@ namespace RobAndRepeat
             Key(-606,351,"↑"); Key(-567,351,"↓");
             Text(-523,332,100,38,"Navigate",18,Paper,Left);
             Key(-420,351,"ENTER");
-            Text(-337,332,110,38,"Select",18,Paper,Left);
+            Text(Pad.Active?-376:-337,332,110,38,"Select",18,Paper,Left);
             if (choosingTips || choosingSave || settingsOpen || controlsOpen || confirmingLeave)
                 Panel(-w,-h,2*w,2*h,new Color(.02f,.06f,.07f,.83f));
             if (choosingTips) DrawTipsChoice();
@@ -333,7 +341,12 @@ namespace RobAndRepeat
                 Text(-262,-23,524,30,"You’ll lose your backpack contents and loaded magazine.",19,Paper,Left);
                 Text(-262,5,524,30,"Return to the garage with your weapons and stash intact.",19,Mint,Left);
             }
-            else Text(-262,-15,524,40,titleScreen?"Are you sure you want to quit?":"You’ll lose any progress since your last save.",22,Paper,Left);
+            else if (titleScreen) Text(-262,-15,524,40,"Are you sure you want to quit?",22,Paper,Left);
+            else
+            {
+                Text(-262,-23,524,30,leaveSaveReminder,21,Yellow,Left,heavy);
+                Text(-262,5,524,30,"You’ll lose all unsaved progress.",20,Paper,Left);
+            }
             controls.Button(CancelLeave,"ESC","Cancel",Slate,CancelLeave.Contains(menuPointer),center:true);
             controls.Button(AcceptLeave,"ENTER",AbandonSelected?"Abandon":titleScreen?"Quit Game":"Main Menu",Coral,
                 AcceptLeave.Contains(menuPointer),light:true,center:true);

@@ -7,9 +7,9 @@ namespace RobAndRepeat
     // Presentation only. All positions use the shop frame, including during district rebases.
     internal sealed class BloodEffects : MonoBehaviour
     {
-        struct Drop { internal Vector3 point,velocity; internal float life,radius; }
+        struct Drop { internal Vector3 point,velocity; internal float life,radius,stainRadius; }
         struct Stain { internal Vector3 point,normal; internal float radius,born; }
-        struct Source { internal CashierRagdoll body; internal Vector3 previous; internal float start,next; internal bool pooled; }
+        struct Source { internal CashierRagdoll body; internal Vector3 previous; internal float start,next; internal bool pooled,full; }
         readonly Drop[] drops=new Drop[96];
         readonly Stain[] stains=new Stain[256];
         readonly Source[] sources=new Source[16];
@@ -45,7 +45,9 @@ namespace RobAndRepeat
             bool burst=body && body.BurstOrigin.HasValue;
             var origin=transform.InverseTransformPoint(burst ? body.BurstOrigin.Value : point);
             var forward=transform.InverseTransformDirection(direction);
-            int count=burst ? 30 : body ? 26 : 15;
+            // Snapshot the setting so changing it mid-flight cannot resize an earlier hit.
+            bool full=DisplaySettings.Gore==2;
+            int count=full ? (burst ? 44 : body ? 36 : 24) : (burst ? 30 : body ? 26 : 15);
             for (int i=0;i<count;i++)
             {
                 float a=cursor*2.39996f;
@@ -53,20 +55,21 @@ namespace RobAndRepeat
                 float r=Mathf.Sqrt(1-y*y);
                 var radial=new Vector3(Mathf.Cos(a)*r,y,Mathf.Sin(a)*r);
                 drops[cursor]=new Drop { point=origin,life=1.3f,
-                    radius=burst ? .012f+.004f*(i%5) : .019f,
+                    radius=(burst ? .012f+.004f*(i%5) : .019f)*(full ? 1.6f : 1f),
+                    stainRadius=(.024f+.012f*(cursor%4))*(full ? 1.55f : 1f),
                     velocity=burst ? radial*(2.2f+i%7*.54f)+forward*2.6f+Vector3.up*1.2f :
                         forward*(.25f+(i%9)*.37f)+new Vector3(Mathf.Cos(a),.55f+.9f*Mathf.Sin(3*a),Mathf.Sin(a))*1.15f };
                 cursor=(cursor+1)%drops.Length;
             }
             if (body)
             {
-                sources[source]=new Source {body=body,start=Time.time,next=Time.time+.7f};
+                sources[source]=new Source {body=body,start=Time.time,next=Time.time+.7f,full=full};
                 source=(source+1)%sources.Length;
             }
             enabled=true;
         }
 
-        bool Surface(Vector3 from,Vector3 delta,float radius)
+        bool Surface(Vector3 from,Vector3 delta,float radius,bool pooling=false)
         {
             float range=delta.magnitude;
             int count=Physics.RaycastNonAlloc(transform.TransformPoint(from),transform.TransformDirection(delta),
@@ -82,7 +85,7 @@ namespace RobAndRepeat
             }
             if (best<0) return false;
             var hit=hits[best];
-            if (hit.normal.y<.8f) radius=Mathf.Min(radius,.06f);
+            if (pooling && hit.normal.y<.8f) radius=.06f;
             // Floor colliders are below the visible tiles and rugs.
             float lift=hit.normal.y>.95f && hit.point.y<.1f ? (shop.Royale ? .047f : .012f) : .004f;
             stains[mark]=new Stain {point=transform.InverseTransformPoint(hit.point+hit.normal*lift),
@@ -104,7 +107,7 @@ namespace RobAndRepeat
                 d.life-=Time.deltaTime;
                 d.velocity+=Vector3.down*(9.81f*Time.deltaTime);
                 var step=d.velocity*Time.deltaTime;
-                if (Surface(d.point,step,.024f+.012f*(i%4))) { d.life=0; continue; }
+                if (Surface(d.point,step,d.stainRadius)) { d.life=0; continue; }
                 d.point+=step;
                 moving=true;
                 Disc(d.point,-transform.InverseTransformDirection(shop.transform.forward),d.radius,i,0);
@@ -120,7 +123,8 @@ namespace RobAndRepeat
                 bool first=!s.pooled;
                 s.next=Time.time+.25f;
                 if (!first && (s.previous-p).sqrMagnitude<.04f) continue;
-                if (Surface(p+Vector3.up*.08f,Vector3.down*1.1f,first ? .38f : .085f))
+                float radius=first ? (s.full ? .49f : .38f) : (s.full ? .1f : .085f);
+                if (Surface(p+Vector3.up*.08f,Vector3.down*1.1f,radius,pooling:true))
                 {
                     s.pooled=true;
                     s.previous=p;

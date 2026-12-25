@@ -1,0 +1,10 @@
+{
+  "seed": 4724, "careers": 1000, "raids": 20, "garage": 2,
+  "strategy": "Vault", "carry": 55, "ring": 80, "vault": 70,
+  "routes": {
+    "Corner": {"minutes": 4, "escape": 85, "payout": 100, "cost": 50},
+    "Market": {"minutes": 6, "escape": 75, "payout": 100, "cost": 100},
+    "Royale": {"minutes": 9, "escape": 60, "payout": 100, "cost": 150},
+    "Bank": {"minutes": 13, "escape": 45, "payout": 100, "cost": 250}
+  }
+}

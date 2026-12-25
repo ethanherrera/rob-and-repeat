@@ -17,8 +17,15 @@ namespace RobAndRepeat.Tests
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Isolated Play Mode only");
             previous=GameSession.Selected;
             GameSession.Selected=GameSession.Job.Royale;
-            yield return SceneManager.LoadSceneAsync("Prototype");
-            yield return null;
+            // Repeat the same browsing delays for the timed backroom route.
+            var random=Random.state;
+            try
+            {
+                Random.InitState(176);
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+            }
+            finally { Random.state=random; }
             shop=Object.FindAnyObjectByType<Store>();
             player=shop.GetComponentInParent<CharacterController>();
             Physics.SyncTransforms();
@@ -32,8 +39,45 @@ namespace RobAndRepeat.Tests
             shop.ObserveWeapon(weapon,shop.transform.position,dt);
         }
         [Test]
+        public void EveryCarrierStaysOnThePublicFloorUntilTheLastCredentialLeaves()
+        {
+            int credentials=0;
+            foreach(var w in shop.Witnesses)
+            {
+                for(int i=0;i<w.Inventory.Grid.Count;i++)if(w.Inventory.Grid.ItemAt(i).UnlocksLocation)credentials++;
+                if(!w.CarriesCredential)continue;
+                Assert.True(w.AllowedInRoom(shop,w.Pivot.position));
+                Assert.False(w.AllowedInRoom(shop,new Vector3(6,0,8.65f)));
+                Assert.False(w.AllowedInRoom(shop,new Vector3(0,0,-6)));
+            }
+            Assert.AreEqual(2,credentials);
+            for(int i=0;i<1000;i++)
+            {
+                Step();
+                foreach(var w in shop.Witnesses)
+                    if(w.CarriesCredential)Assert.True(!w.Gone && w.AllowedInRoom(shop,w.Pivot.position));
+            }
+            var holder=System.Array.Find(shop.Witnesses,w=>w.CarriesCredential);
+            var grid=holder.Inventory.Grid;
+            if(grid.UnitsOf(ItemDefinition.StaffKey)==0)holder.Inventory.Give(ItemDefinition.StaffKey);
+            if(grid.UnitsOf(ItemDefinition.StaffCard)==0)holder.Inventory.Give(ItemDefinition.StaffCard);
+            var destination=new Backpack();
+            foreach(var id in new[]{ItemDefinition.StaffKey,ItemDefinition.StaffCard})
+            {
+                for(int i=grid.Count-1;i>=0;i--)
+                    if(grid.ItemAt(i).definitionId==id)Assert.True(grid.QuickTransfer(i,destination));
+                Assert.AreEqual(id==ItemDefinition.StaffKey,holder.CarriesCredential);
+            }
+            Assert.True(holder.AllowedInRoom(shop,new Vector3(6,0,8.65f)));
+        }
+
+        [Test]
         public void BackroomRoundsReturnToSalesAndConversationsAlternate()
         {
+            // Free both staff to exercise their complete patrol after the keys are taken.
+            foreach(var w in shop.Witnesses)
+                for(int i=w.Inventory.Grid.Count-1;i>=0;i--)
+                    if(w.Inventory.Grid.ItemAt(i).UnlocksLocation)w.Inventory.Grid.Discard(i);
             var guard=shop.Security;
             bool office=false,returned=false,service=false,shoppers=false,reply=false;
             int staff=0,back=0;

@@ -16,6 +16,15 @@ namespace RobAndRepeat
         {
             public string site,fixture;
             public int count;
+            public bool restricted,monitored;
+            internal ContainerAccess Access => restricted ? ContainerAccess.Restricted :
+                monitored ? ContainerAccess.MonitoredStock : ContainerAccess.PublicStock;
+            public string guaranteed;
+            public int minimum, chance;
+            internal bool Stock(System.Random random,int index) =>
+                index<minimum || chance==0 || random.Next(100)<chance;
+            internal string Roll(System.Random random,int index) =>
+                index<minimum ? guaranteed : pool[random.Next(pool.Length)];
             public string[] pool;
         }
         [Serializable] internal sealed class Catalog
@@ -36,13 +45,14 @@ namespace RobAndRepeat
     public sealed partial class Store
     {
         internal readonly Dictionary<Collider,Pockets> stock=new();
+        internal bool looseCounter;
         void StockGoods(GameSession.Job job)
         {
             var random=new System.Random(Guid.NewGuid().GetHashCode());
             var colliders=root.GetComponentsInChildren<BoxCollider>();
             if(Royale)
                 foreach(var c in colliders)
-                    if(c.name=="Appraisal bench")stock.Add(c,new Pockets("ROYALE","DROP-OFF"));
+                    if(c.name=="Appraisal bench")stock.Add(c,new Pockets("ROYALE","DROP-OFF",ContainerAccess.Delivery));
             foreach(var source in Merchandise.All.sources)
             {
                 if(source.site!=job.ToString())continue;
@@ -52,14 +62,19 @@ namespace RobAndRepeat
                     if(c.name!=source.fixture)continue;
                     string title=c.name switch {
                         "Coolers"=>"FRIDGE","Counter"=>"CHECKOUT","Shelves"=>"SHELF",_=>"STORAGE"};
-                    var rack=new Pockets(job==GameSession.Job.Market?"8/12 MARKET":Royale?"ROYALE":"CORNER STORE",title);
+                    var rack=new Pockets(job==GameSession.Job.Market?"8/12 MARKET":Royale?"ROYALE":"CORNER STORE",
+                        title,source.Access);
                     stock.Add(c,rack);
                     racks.Add(rack);
                 }
                 if(racks.Count==0)throw new InvalidOperationException("Missing stock fixture "+source.fixture);
                 int first=random.Next(racks.Count);
                 for(int i=0;i<source.count;i++)
-                    racks[(first+i)%racks.Count].Give(source.pool[random.Next(source.pool.Length)]);
+                {
+                    if(!source.Stock(random,i))continue;
+                    if(source.fixture=="Counter" && i==0)looseCounter=true;
+                    racks[(first+i)%racks.Count].Give(source.Roll(random,i));
+                }
             }
         }
     }
@@ -71,7 +86,7 @@ namespace RobAndRepeat
             foreach(var shop in shops)
             foreach(var row in shop.stock)
             {
-                if(row.Key.name!="Counter" || row.Key is not BoxCollider c)continue;
+                if(!shop.looseCounter || row.Key.name!="Counter" || row.Key is not BoxCollider c)continue;
                 var grid=row.Value.Grid;
                 // Use one unit of the existing roll, keeping the shelf budget unchanged.
                 if(grid.Count==0)continue;
@@ -95,11 +110,13 @@ namespace RobAndRepeat
 
     public sealed partial class Robbery
     {
-        Pockets aimedStock;
+        ISearchContainer aimedStock;
+        void NoticeStockTheft()=>store.NoticeTheft(player.transform.position);
         bool SearchStock(RaycastHit hit,bool pressed)
         {
-            if(!hit.collider || hit.distance>2 || !store.stock.TryGetValue(hit.collider,out aimedStock))return false;
-            if(aimedStock.Title=="DROP-OFF")
+            if(!hit.collider || hit.distance>2 || !store.stock.TryGetValue(hit.collider,out var stock))return false;
+            aimedStock=stock;
+            if(aimedStock.Access==ContainerAccess.Delivery)
             {
                 if(facts==null || !facts.Open(Objective.Delivery) || facts.delivered){ aimedStock=null;return false; }
                 aimedStock.Grid.Delivery=facts;
@@ -116,10 +133,10 @@ namespace RobAndRepeat
             store.ReleasePile();
             if(pressed)
             {
-                store.NoticeTheft(player.transform.position);
+                if(aimedStock.IllegalSearch) NoticeStockTheft();
                 facts?.TagPockets(aimedStock.Grid,store);
                 PlayItem(Cue.OpenContainer);
-                stash.ShowPockets(bag,aimedStock);
+                stash.ShowPockets(bag,aimedStock,NoticeStockTheft);
                 SetMode(ScreenMode.Stash);
             }
             return true;

@@ -234,3 +234,9 @@ A per-body cooldown would repeatedly restart Heat in the same room.
 Revisit the radius if separate robberies frequently overlap. Previously
 reported bodies can still startle a new observer. Reuse the gasp, footsteps,
 awareness and dial effects. No search containers or waking unconscious NPCs.
+
+## Access during staff routines
+
+ROB-10 applies the routine constraints discussed above to required credentials. A route that starts on the sales floor can trap the only key behind its own door. Checking the spawn alone misses later patrols, conversations and panic. Keep the employee on the accessible sales floor while their actual inventory contains any location credential. Filter destinations and movement, including evacuation. Removing one of two credentials keeps the restriction. Removing the last lets normal routines resume.
+
+This is a local level rule. It trades some patrol variety for reachable credentials without a free duplicate or an unlocked door. Exercise both randomized assignments, an extended patrol and transfers. A future layout with multiple public rooms will need its own designated accessible room bounds.

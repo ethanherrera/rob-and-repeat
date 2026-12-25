@@ -71,7 +71,7 @@ namespace RobAndRepeat.Tests
             Assert.IsTrue(stash.Receive(ItemInstance.Create("jewel_pouch")));
             Assert.IsTrue(stash.Receive(ItemInstance.Loot("Pearls",500)));
             Assert.IsTrue(stash.Receive(ItemInstance.Loot(ItemDefinition.Cash,1000)));
-            while(stash.Used<48) Assert.IsTrue(stash.Receive(ItemInstance.Create(ItemDefinition.Magazine)));
+            while(stash.Used<stash.Width*stash.Height) Assert.IsTrue(stash.Receive(ItemInstance.Create(ItemDefinition.Magazine)));
             string before=JsonUtility.ToJson(data);
             var offer=new FenceMarket(data);
             Assert.IsFalse(offer.Available);

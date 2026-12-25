@@ -5,6 +5,79 @@ namespace RobAndRepeat.Tests
 {
     public class GoodsTests
     {
+        [Test]
+        public void AislesSupplyThePouchAndFridgesNeverStockCigarettes()
+        {
+            for(int seed=0;seed<500;seed++)
+            {
+                var random=new System.Random(seed);
+                int corner=0,market=0;
+                foreach(var source in Merchandise.All.sources)
+                for(int i=0;i<source.count;i++)
+                {
+                    if(!source.Stock(random,i) || source.Roll(random,i)!="cigarettes")continue;
+                    Assert.AreNotEqual("Coolers",source.fixture);
+                    if(source.fixture!="Shelves")continue;
+                    if(source.site=="Corner")corner++;
+                    if(source.site=="Market")market++;
+                }
+                Assert.GreaterOrEqual(corner,1);
+                Assert.GreaterOrEqual(market,2);
+            }
+        }
+
+        [Test]
+        public void CompareStoreBudgetsOnMatchingSeeds()
+        {
+            const int trials=5000;
+            int trades=0;
+            var loose=new int[3];
+            var stored=new int[3];
+            var baseline=new int[3];
+            for(int seed=0;seed<trials;seed++)
+            {
+                var random=new System.Random(seed);
+                int alcohol=0,batteries=0;
+                foreach(var source in Merchandise.All.sources)
+                {
+                    int site=source.site=="Corner"?0:source.site=="Market"?1:2;
+                    for(int i=0;i<source.count;i++)
+                    {
+                        bool counter=source.fixture=="Counter" && i==0;
+                        if(!counter)baseline[site]++;
+                        if(!source.Stock(random,i))continue;
+                        if(counter)loose[site]++;else stored[site]++;
+                        var id=source.Roll(random,i);
+                        if(site==2)continue;
+                        if(id=="batteries")batteries++;
+                        if(id=="alcohol")alcohol++;
+                    }
+                }
+                if(alcohol>=2 && batteries>=2)trades++;
+            }
+            for(int i=0;i<3;i++)
+            {
+                TestContext.WriteLine($"Store {i} containers {baseline[i]/trials} to {(float)stored[i]/trials}, loose {(float)loose[i]/trials}");
+                Assert.That((float)stored[i]/baseline[i],Is.InRange(.5f,.85f));
+                if(i<2)Assert.That((float)loose[i]/trials,Is.InRange(.55f,.75f));
+            }
+            TestContext.WriteLine($"Pouch barter available in {trades} of {trials} runs");
+            Assert.Greater(trades,trials/4);
+        }
+
+        [Test]
+        public void StashCountsUnitsRatherThanCellsOrStackCount()
+        {
+            var inventory=GameSaveData.NewCareer().inventory;
+            Assert.AreEqual(1,inventory.stash.UnitsOf(ItemDefinition.Duffle));
+            Assert.Zero(inventory.stash.UnitsOf(ItemDefinition.Ibuprofen));
+            for(int i=0;i<13;i++)inventory.stash.Receive(ItemInstance.Create(ItemDefinition.Ibuprofen));
+            Assert.AreEqual(13,inventory.stash.UnitsOf(ItemDefinition.Ibuprofen));
+            Assert.True(inventory.stash.Receive(ItemInstance.LoadedMagazine()));
+            Assert.AreEqual(1,inventory.stash.UnitsOf(ItemDefinition.Magazine));
+            Assert.Zero(inventory.stash.UnitsOf(ItemDefinition.Bullet));
+        }
+
         [Test] public void EveryGoodHasArtAndPersistentStacksRoundTrip()
         {
             foreach(var g in Merchandise.All.items)
@@ -25,9 +98,13 @@ namespace RobAndRepeat.Tests
             var stash=d.inventory.stash;
             stash.Receive(ItemInstance.Create("Royale"));
             stash.Receive(ItemInstance.Create("Royale"));
+            for(int i=0;i<3;i++) stash.Receive(ItemInstance.Create(Barter.Ring));
+            d.progress.Award(Objective.Till);
+            d.progress.Award(Objective.TwoStores);
+            d.progress.Award(Objective.Office);
             while(stash.Receive(ItemInstance.Create("module"))) {}
             var original=JsonUtility.ToJson(stash);
-            Assert.NotNull(SupplyRequest.Repeatable[3].Exchange(d));
+            Assert.AreEqual("Make room in your stash",SupplyRequest.Repeatable[3].Exchange(d));
             Assert.AreEqual(original,JsonUtility.ToJson(d.inventory.stash));
         }
 
@@ -63,6 +140,7 @@ namespace RobAndRepeat.Tests
             d.inventory.stash.Receive(ItemInstance.Create("lighter"));
             Assert.IsNull(r.Exchange(d));
             Assert.AreEqual(500,d.inventory.stash.Value);
+            Assert.AreEqual(-1,d.inventory.stash.SmallestStack("duffle_standard"));
             Assert.NotNull(r.Exchange(d));
             Assert.True(SaveValidator.Valid(JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(d))));
         }

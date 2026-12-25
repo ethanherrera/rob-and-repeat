@@ -72,6 +72,7 @@ namespace RobAndRepeat
             public StrikeKind weapon;
             public bool head;
         }
+        public CareerStatistics statistics=new();
         public int raids,escapes,deaths,arrests,abandons,kills,heads,safes,locks,bestHaul,bestStores,peak;
         public long jewelrySales;
         public long pickedUp,extracted,jewels,sales,spent;
@@ -93,8 +94,8 @@ namespace RobAndRepeat
         {
             if (!Open(id)) return;
             completed.Add(id);
+            statistics.Award(this,id);
             if (Trophy(id)) displayed.Add(id);
-            if (id==Objective.TwoStores) grants.Add(new Grant{from=id,item="duffle_standard",count=1});
             if (id is Objective.Till or Objective.TwoStores)
                 grants.Add(new Grant{from=id,item=ItemDefinition.Lockpick,count=3});
         }
@@ -108,12 +109,13 @@ namespace RobAndRepeat
                 if (!next.Receive(ItemInstance.Create(line.item))) return false;
             inventory.stash=next;
             line.claimed=true;
+            statistics.Record("claim."+line.item,line.count);
             return true;
         }
 
         internal bool Valid()
         {
-            if (jewelrySales<0 || jewelrySales>sales || completed==null||displayed==null||grants==null||recent==null||recent.Count>64||recent.Count>kills||
+            if (statistics?.Valid()!=true || jewelrySales<0 || jewelrySales>sales || completed==null||displayed==null||grants==null||recent==null||recent.Count>64||recent.Count>kills||
                 raids<0||escapes<0||deaths<0||arrests<0||abandons<0||raids!=(long)escapes+deaths+arrests+abandons||
                 kills<0||heads<0||heads>kills||safes<0||locks<0||bestHaul<0||bestStores<0||peak<0||
                 pickedUp<0||extracted<0||jewels<0||sales<0||spent<0) return false;
@@ -134,21 +136,24 @@ namespace RobAndRepeat
                 if(k==null||k.raid<1||k.raid>raids||k.seconds<0||k.location is not ("Corner Shop" or "8/12 Market" or "Royale" or "Royale Bank")||
                     k.actor is not ("Civilian" or "Guard" or "Officer")||
                     (uint)k.weapon>(uint)StrikeKind.Bash) return false;
-            return grants.Count==(Done(Objective.Till)?1:0)+(Done(Objective.TwoStores)?2:0);
+            // Older format-4 careers can still claim their original Double Dip bag.
+            return (!Done(Objective.Till)||keys.Contains((Objective.Till,ItemDefinition.Lockpick))) &&
+                (!Done(Objective.TwoStores)||keys.Contains((Objective.TwoStores,ItemDefinition.Lockpick)));
         }
 
         internal static int Appraise(ItemInstance i)
         {
             if(i==null) return 0;
-            int gear=i.Bag?.price ?? (i.IsMedicine ? GarageInventory.MedicinePrice(i.IsShot)*i.Quantity :
-                i.Goods!=null ? i.Goods.price*i.Quantity : i.IsCutters ? Jewelry.Price(Barter.Ring) : i.IsTool ? GarageInventory.ToolPrice*i.Quantity : i.IsMagazine ? GarageInventory.MagazinePrice : 0);
+            int gear=Barter.For(i.definitionId) is SupplyRequest trade ? trade.UnitValue*i.Quantity : i.Bag?.price ?? (i.IsMedicine ? GarageInventory.MedicinePrice(i.IsShot)*i.Quantity :
+                i.Goods!=null ? i.Goods.price*i.Quantity : 0);
             return i.Worth+gear+i.Rounds*GarageInventory.BulletPrice/ItemInstance.StackLimit;
         }
         internal static int Worth(GameSaveData data)
         {
             int value=Appraise(data.slot1)+Appraise(data.slot2)+Appraise(data.equippedMagazine);
             void Add(Backpack grid) { for(int i=0;i<grid.Count;i++) value+=Appraise(grid.ItemAt(i)); }
-            Add(data.inventory.pack); Add(data.inventory.stash);
+            Add(data.inventory.pack); Add(data.inventory.Pockets); Add(data.inventory.stash);
+            foreach(var item in data.recoveredGear)value+=Appraise(item);
             foreach(var drop in data.garageDrops) value+=Appraise(drop.item);
             return value;
         }

@@ -2,14 +2,30 @@ using UnityEngine;
 
 namespace RobAndRepeat
 {
-    // Pockets are a job-owned grid. Opening one never rolls new items.
-    internal sealed class Pockets
+    internal enum ContainerAccess { PublicStock, Restricted, Delivery, MonitoredStock }
+
+    internal interface ISearchContainer
     {
-        internal readonly Backpack Grid=Backpack.Pockets();
-        internal readonly string Owner;
+        Backpack Grid { get; }
+        string Owner { get; }
+        string Title { get; }
+        ContainerAccess Access { get; }
+        bool IllegalSearch { get; }
+        bool IllegalTake { get; }
+    }
+
+    // Pockets are a job-owned grid. Opening one never rolls new items.
+    internal sealed class Pockets : ISearchContainer
+    {
+        public Backpack Grid { get; }=Backpack.Pockets();
+        public string Owner { get; }
         internal CashierRagdoll Body;
-        internal readonly string Title;
-        internal Pockets(string owner,string title="POCKETS") { Owner=owner;Title=title; }
+        public string Title { get; }
+        public ContainerAccess Access { get; }
+        public bool IllegalSearch => Access==ContainerAccess.Restricted;
+        public bool IllegalTake => Access is ContainerAccess.Restricted or ContainerAccess.MonitoredStock;
+        internal Pockets(string owner,string title="POCKETS",ContainerAccess access=ContainerAccess.Restricted)
+        { Owner=owner;Title=title;Access=access; }
         internal void Give(string definition) => Grid.Receive(ItemInstance.Create(definition));
     }
 
@@ -18,6 +34,28 @@ namespace RobAndRepeat
         internal sealed partial class Witness
         {
             internal Pockets Inventory;
+            internal bool CarriesCredential
+            {
+                get
+                {
+                    var grid=Inventory?.Grid;
+                    if(grid!=null)
+                        for(int i=0;i<grid.Count;i++)if(grid.ItemAt(i).UnlocksLocation)return true;
+                    return false;
+                }
+            }
+
+            // Authored public room bounds move with the store when it becomes active.
+            internal bool AllowedInRoom(Store shop,Vector3 point)
+            {
+                if(!CarriesCredential)return true;
+                if(Bank)return MissionBend.InBank(point) && !shop.Restricted(point);
+                var local=point-shop.salesOrigin;
+                const float margin=.28f;
+                return Mathf.Abs(local.x)<=shop.sales.width*.5f-margin &&
+                    local.z>=shop.sales.front+margin && local.z<=shop.sales.front+shop.sales.depth-margin &&
+                    !shop.Restricted(point);
+            }
             internal bool Down => Activity is WitnessActivity.Surrendered or WitnessActivity.Sheltering or WitnessActivity.Restrained;
         }
         internal sealed partial class Officer

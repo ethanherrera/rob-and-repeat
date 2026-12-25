@@ -107,23 +107,23 @@ namespace RobAndRepeat
                 if (button.wasPressedThisFrame) pressedButton = rect;
                 return button.wasReleasedThisFrame && pressedButton == rect;
             }
-            bool enter = key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame;
+            bool enter=Enter(key);
             if (pendingSlotAction != SlotAction.None)
             {
-                if (key.escapeKey.wasPressedThisFrame || Click(SlotCancel)) pendingSlotAction = SlotAction.None;
+                if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || Click(SlotCancel)) pendingSlotAction = SlotAction.None;
                 else if (enter || Click(SlotConfirm)) CommitSlot();
                 return;
             }
-            if (key.escapeKey.wasPressedThisFrame || Click(SlotBack)) { ResumeGarage(); return; }
-            if (key.tabKey.wasPressedThisFrame || Click(SlotToggle))
+            if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || Click(SlotBack)) { ResumeGarage(); return; }
+            if (key.tabKey.wasPressedThisFrame || Pad.Tab!=0 || Click(SlotToggle))
             {
                 loadingSlots = !loadingSlots;
                 saveNoticeUntil = 0;
                 RefreshSlots();
                 return;
             }
-            if (key.upArrowKey.wasPressedThisFrame) slotIndex = (slotIndex+slots.Length-1)%slots.Length;
-            if (key.downArrowKey.wasPressedThisFrame) slotIndex = (slotIndex+1)%slots.Length;
+            if ((key.upArrowKey.wasPressedThisFrame || Pad.Y<0)) slotIndex = (slotIndex+slots.Length-1)%slots.Length;
+            if ((key.downArrowKey.wasPressedThisFrame || Pad.Y>0)) slotIndex = (slotIndex+1)%slots.Length;
             for (int i=0;i<slots.Length;i++)
             {
                 var area = SlotArea(i);
@@ -133,14 +133,40 @@ namespace RobAndRepeat
                 if (CanDelete(i) && Click(TrashArea(i))) { ActivateSlot(i,true); return; }
             }
             if (enter) ActivateSlot(slotIndex,false);
-            else if (key.deleteKey.wasPressedThisFrame && CanDelete(slotIndex)) ActivateSlot(slotIndex,true);
+            else if ((key.deleteKey.wasPressedThisFrame || Pad.TriangleHold) && CanDelete(slotIndex)) ActivateSlot(slotIndex,true);
+        }
+
+        static DateTime LocalSaveTime(GameSaveData data) =>
+            DateTime.ParseExact(data.savedUtc,"O",CultureInfo.InvariantCulture,DateTimeStyles.RoundtripKind).ToLocalTime();
+
+        // Resolve once when the dialog opens. An older slot can be the active
+        // branch even if the same career has a newer save elsewhere.
+        internal static string SaveReminder(GameSaveData career,SaveManager saves,DateTime utcNow)
+        {
+            if (string.IsNullOrEmpty(career.savedUtc)) return "You haven’t saved this game yet.";
+            for (int i=1;i<=SaveManager.SlotCount;i++)
+            {
+                var slot=saves.Inspect(i).Data;
+                if (slot?.careerId!=career.careerId || slot.savedUtc!=career.savedUtc) continue;
+                var local=LocalSaveTime(slot);
+                int minutes=(int)(utcNow-local.ToUniversalTime()).TotalMinutes;
+                string when=minutes switch
+                {
+                    0 => "just now",
+                    1 => "1 minute ago",
+                    >1 and <60 => minutes+" minutes ago",
+                    _ => null
+                };
+                string stamp=local.ToString("MMM d, yyyy 'at' h:mm tt",CultureInfo.InvariantCulture);
+                return when==null ? "Last saved "+stamp : $"Last saved {when} ({local.ToString("h:mm tt",CultureInfo.InvariantCulture)})";
+            }
+            return "Your last save is no longer available.";
         }
 
         void SlotSummary(SaveManager.Slot slot,float x,float y)
         {
             var data = slot.Data;
-            var date = DateTime.ParseExact(data.savedUtc,"O",CultureInfo.InvariantCulture,DateTimeStyles.RoundtripKind);
-            string stamp = date.ToLocalTime().ToString("MMM d, yyyy  ·  h:mm tt",CultureInfo.InvariantCulture);
+            string stamp = LocalSaveTime(data).ToString("MMM d, yyyy  ·  h:mm tt",CultureInfo.InvariantCulture);
             Text(x,y,371,36,stamp,23,Paper,Left,heavy);
             Text(x,y+36,170,30,"On person  "+Money(data.inventory.pack.Value),18,Mint,Left);
             Text(x+175,y+36,175,30,"Stash  "+Money(data.inventory.stash.Value),18,Mint,Left);
@@ -197,7 +223,8 @@ namespace RobAndRepeat
             for (int i=0;i<slots.Length;i++) DrawSlotRow(i);
             Panel(-334,213,668,1,Slate);
             controls.Button(SlotBack,"ESC","Cancel",Slate,SlotBack.Contains(menuPointer),center:true);
-            controls.Button(SlotToggle,"TAB",loadingSlots ? "Save game" : "Load game",Slate,SlotToggle.Contains(menuPointer),center:true);
+            controls.Button(SlotToggle,Pad.Active?"LB/RB":"TAB",loadingSlots ? "Save game" : "Load game",Slate,SlotToggle.Contains(menuPointer),center:true);
+            if(Pad.Active && CanDelete(slotIndex) && Time.unscaledTime>=saveNoticeUntil)Hint(-119,265,"NORTH","Hold to delete",false,17);
             if (Time.unscaledTime < saveNoticeUntil)
                 Text(-152,235,282,58,slotNotice,19,slotError ? Coral : Mint,TextAnchor.MiddleCenter,heavy);
             if (pendingSlotAction != SlotAction.None) DrawSlotConfirmation();

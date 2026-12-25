@@ -113,3 +113,17 @@ $1,000 or $900 and ruby earrings. These are initial local prices. The first
 attempt consumes the kit even on a wrong cut. Check whether repeated trips
 feel worthwhile, whether ring supply exceeds demand, and whether players
 notice the trade before selling. Keep the teller route open with starter gear.
+
+## Starting another job after a loss
+
+ROB-7 and ROB-9 use two complementary rules. Players choose which small items to
+protect in four pocket cells. After an escape, death or arrest, the garage
+replaces only missing essentials. Abandoning keeps pocket contents and skips
+the refill. A player who already owns a larger cash bag or a loaded magazine
+gets credit for it. The compact bag in the shop always costs $500.
+
+The quantities are our tuning choices. Compare a broke career after two losses
+with a partial haul and a stocked stash. Check whether players can start again,
+notice the receipt, find overflow in Rewards and still value paid upgrades.
+The refill is a supply grant. It earns no raid loot, mission credit or purchase
+statistics.

@@ -78,13 +78,16 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(0,ammo.Total);
         }
 
-        [TestCase(1)]
-        [TestCase(2)]
-        [TestCase(4)]
-        public void IntentionalSplitsStaySeparateAndAutomaticStackingUsesLargestFirst(int index)
+        [TestCase(ItemDefinition.Lockpick)]
+        [TestCase(ItemDefinition.ZipTie)]
+        [TestCase(ItemDefinition.Bullet)]
+        public void IntentionalSplitsStaySeparateAndAutomaticStackingUsesLargestFirst(string id)
         {
             var data=GameSaveData.NewCareer();
             var pack=data.inventory.pack;
+            if (id!=ItemDefinition.Bullet)
+                for (int i=0;i<5;i++) Assert.True(pack.Receive(ItemInstance.Create(id)));
+            int index=pack.SmallestStack(id);
             var first=pack.ItemAt(index);
             int before=first.Quantity;
             Assert.IsTrue(pack.Separate(index));
@@ -136,7 +139,7 @@ namespace RobAndRepeat.Tests
         {
             var data=GameSaveData.NewCareer();
             var pack=data.inventory.pack;
-            while (pack.Used<12) Assert.IsTrue(pack.Receive(ItemInstance.LoadedMagazine()));
+            while (pack.Used<pack.Width*pack.Height) Assert.IsTrue(pack.Receive(ItemInstance.LoadedMagazine()));
             var before=JsonUtility.ToJson(pack);
             Assert.IsFalse(pack.Separate(3));
             Assert.IsFalse(pack.Separate(4));
@@ -144,7 +147,7 @@ namespace RobAndRepeat.Tests
             var ammo=new PistolAmmo(pack,data.equippedMagazine);
             ammo.Fire();
             Assert.IsTrue(ammo.Reload());
-            Assert.AreEqual(12,pack.Used);
+            Assert.AreEqual(pack.Width*pack.Height,pack.Used);
         }
 
         [Test]

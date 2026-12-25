@@ -188,7 +188,7 @@ namespace RobAndRepeat
             }
         }
 
-        void Select(WeaponType next)
+        internal void Select(WeaponType next)
         {
             if (selected == next) return;
             if (firing) EndFire();

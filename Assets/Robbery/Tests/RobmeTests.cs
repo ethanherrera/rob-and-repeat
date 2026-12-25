@@ -12,13 +12,13 @@ namespace RobAndRepeat.Tests
             var data=GameSaveData.NewCareer();
             var inv=data.inventory;
             inv.pack.Receive(ItemInstance.Create(Barter.Ring));
-            Assert.False(Barter.Cutters.Buy(inv));
+            Assert.NotNull(Barter.Cutters.Exchange(data));
             inv.stash.Receive(ItemInstance.Create("jewel_pouch"));
             inv.stash.Receive(ItemInstance.Create(Barter.Ring));
             inv.stash.Receive(ItemInstance.Create("Ruby"));
             string ruby=inv.stash.ItemAt(1).cashIds[1];
-            Assert.True(Barter.Cutters.Buy(inv));
-            Assert.False(Barter.Cutters.Buy(inv));
+            Assert.Null(Barter.Cutters.Exchange(data));
+            Assert.NotNull(Barter.Cutters.Exchange(data));
             Assert.AreEqual(ruby,inv.stash.ItemAt(1).cashIds[0]);
             var kit=inv.stash.ItemAt(2);
             Assert.True(kit.IsCutters);
@@ -49,23 +49,75 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void MixedRollPaymentIsAtomicEvenWhenStashIsFull()
+        public void FullStashCannotConsumeBaggedPaymentWithoutRoomForDelivery()
         {
-            var inv=GameSaveData.NewCareer().inventory;
-            inv.stash.Receive(ItemInstance.Create("Ruby"));
-            for(int i=0;i<8;i++) inv.stash.Pack();
-            Assert.False(Barter.Roll.Buy(inv));
-            inv.stash.Pack();
+            var data=GameSaveData.NewCareer();
+            var inv=data.inventory;
+            Assert.True(inv.stash.Receive(ItemInstance.Create("jewel_pouch")));
+            foreach(string id in new[]{"Ruby","Ruby","Ruby","Emerald","Emerald"})
+                Assert.True(inv.stash.Receive(ItemInstance.Create(id)));
             while(inv.stash.Receive(ItemInstance.Create(ItemDefinition.Cutters))) {}
             string before=JsonUtility.ToJson(inv.stash);
-            Assert.False(Barter.Roll.Buy(inv));
+            Assert.AreEqual("Make room in your stash",Barter.For("jewel_roll").Exchange(data));
             Assert.AreEqual(before,JsonUtility.ToJson(inv.stash));
             for(int i=inv.stash.Count-1;i>=0;i--)
                 if(inv.stash.ItemAt(i).IsCutters) inv.stash.Discard(i);
-            Assert.True(Barter.Roll.Buy(inv));
-            Assert.AreEqual(0,inv.stash.Value);
-            Assert.AreEqual(0,FenceMarket.Collect(inv.stash,"Ruby").Count);
-            Assert.AreEqual("jewel_roll",inv.stash.ItemAt(1).definitionId);
+            Assert.Null(Barter.For("jewel_roll").Exchange(data));
+            Assert.AreEqual(0,inv.stash.ItemAt(1).Occupied);
+            Assert.AreEqual("jewel_roll",inv.stash.ItemAt(2).definitionId);
+        }
+
+        [Test]
+        public void EveryBarterRequiresItsIngredientsAndPreservesCashAndUnrelatedItems()
+        {
+            Assert.AreEqual(9,Barter.Gear.Length);
+            foreach(var trade in Barter.Gear)
+            {
+                var data=GameSaveData.NewCareer();
+                var inv=data.inventory;
+                var keep=inv.stash.ItemAt(0).uuid;
+                for(int i=0;i<5;i++) Assert.True(inv.stash.AddDuffle(1000));
+                var before=JsonUtility.ToJson(inv);
+                Assert.NotNull(trade.Exchange(data));
+                Assert.AreEqual(before,JsonUtility.ToJson(inv));
+                foreach(var cost in trade.costs)
+                    for(int i=0;i<cost.count;i++) Assert.True(inv.stash.Receive(ItemInstance.Create(cost.id)),cost.id);
+                if(trade==Barter.Pro)
+                {
+                    Assert.NotNull(trade.Exchange(data));
+                    data.progress.Award(Objective.Till);
+                    data.progress.Award(Objective.TwoStores);
+                    data.progress.Award(Objective.Office);
+                }
+                Assert.Null(trade.Exchange(data),trade.title);
+                Assert.AreEqual(5000,inv.stash.Value);
+                Assert.AreEqual(keep,inv.stash.ItemAt(0).uuid);
+                Assert.AreEqual(trade.product==ItemDefinition.Lockpick?5:trade.product==ItemDefinition.ZipTie?2:1,
+                    inv.stash.ItemAt(inv.stash.SmallestStack(trade.product)).Quantity);
+                foreach(var cost in trade.costs) Assert.Zero(FenceMarket.Collect(inv.stash,cost.id).Count);
+                Assert.NotNull(trade.Exchange(data));
+                Assert.True(SaveValidator.Valid(data),trade.title);
+            }
+        }
+
+        [Test]
+        public void PartialToolDeliveryRollsBackAndRepeatableRecipesMatchShop()
+        {
+            Assert.AreSame(Barter.Picks,SupplyRequest.Repeatable[0]);
+            Assert.AreSame(Barter.Pro,SupplyRequest.Repeatable[3]);
+            var data=GameSaveData.NewCareer();
+            var grid=data.inventory.stash;
+            for(int i=0;i<9;i++) Assert.True(grid.Receive(ItemInstance.Create(ItemDefinition.ZipTie)));
+            foreach(var id in new[]{"jewel_pouch","Bangle","Bangle","Ruby"})
+                Assert.True(grid.Receive(ItemInstance.Create(id)));
+            while(grid.Receive(ItemInstance.Create("module"))) {}
+            var before=JsonUtility.ToJson(grid);
+            Assert.AreEqual("Make room in your stash",Barter.For(ItemDefinition.ZipTie).Exchange(data));
+            Assert.AreEqual(before,JsonUtility.ToJson(data.inventory.stash));
+            grid.Discard(grid.Count-1);
+            Assert.Null(Barter.For(ItemDefinition.ZipTie).Exchange(data));
+            Assert.AreEqual(10,data.inventory.stash.ItemAt(1).Quantity);
+            Assert.AreEqual(1,data.inventory.stash.ItemAt(data.inventory.stash.ZipTieIndex).Quantity);
         }
 
         [Test]
@@ -87,12 +139,13 @@ namespace RobAndRepeat.Tests
         {
             var data=GameSaveData.NewCareer();
             var inv=data.inventory;
-            Assert.IsFalse(inv.BuyAmmo(false));
+            Assert.IsFalse(inv.BuyBullets());
             inv.stash.Pack();
-            inv.stash.Pack();
-            Assert.IsTrue(inv.BuyAmmo(true));
+            inv.stash.Receive(ItemInstance.Create("batteries"));
+            inv.stash.Receive(ItemInstance.Create("energy"));
+            Assert.Null(Barter.For(ItemDefinition.Magazine).Exchange(data));
             Assert.AreEqual(0,inv.stash.ItemAt(1).Rounds);
-            Assert.IsTrue(inv.BuyAmmo(false));
+            Assert.IsTrue(inv.BuyBullets());
             Assert.AreEqual(0,inv.stash.ItemAt(1).Rounds);
             Assert.AreEqual(10,inv.stash.ItemAt(2).Quantity);
             Assert.IsTrue(inv.stash.LoadBullets(2));
@@ -102,32 +155,33 @@ namespace RobAndRepeat.Tests
             Assert.IsTrue(SaveValidator.Valid(data));
         }
 
-        [TestCase(true)]
-        [TestCase(false)]
-        public void AmmoCheckoutNeedsRoomUnlessPaymentCreatesIt(bool magazine)
+        [Test]
+        public void AmmoCheckoutNeedsRoomUnlessPaymentCreatesIt()
         {
             var inv=new GarageInventory();
-            for (int i=0;i<12;i++) inv.stash.AddDuffle(100);
+            for (int i=0;i<24;i++) inv.stash.AddDuffle(100);
             var before=JsonUtility.ToJson(inv);
-            Assert.AreEqual(GarageInventory.PurchaseStatus.NoSpace,inv.QuoteAmmo(magazine));
-            Assert.IsFalse(inv.BuyAmmo(magazine));
+            Assert.AreEqual(GarageInventory.PurchaseStatus.NoSpace,inv.QuoteBullets());
+            Assert.IsFalse(inv.BuyBullets());
             Assert.AreEqual(before,JsonUtility.ToJson(inv));
             inv=new GarageInventory();
-            for (int i=0;i<48;i++) inv.stash.Pack();
-            Assert.IsTrue(inv.BuyAmmo(magazine));
-            Assert.AreEqual(magazine?4700:4750,inv.stash.Value);
-            Assert.AreEqual(magazine?0:10,inv.stash.ItemAt(inv.stash.Count-1).Rounds);
+            for (int i=0;i<96;i++) inv.stash.Pack();
+            Assert.IsTrue(inv.BuyBullets());
+            Assert.AreEqual(9550,inv.stash.Value);
+            Assert.AreEqual(10,inv.stash.ItemAt(inv.stash.Count-1).Rounds);
         }
 
         [Test]
-        public void FreeReplacementChecksBothGridsAndStopsAfterDelivery()
+        public void EvenTheFirstCompactBagCostsStashCash()
         {
             var inventory = new GarageInventory();
             inventory.pack.AddDuffle(700);
             Assert.IsFalse(inventory.BuyDuffle());
             Assert.AreEqual(700,inventory.pack.Value);
             inventory.pack.Discard(0);
-            Assert.AreEqual(0,inventory.DufflePrice);
+            Assert.AreEqual(500,inventory.DufflePrice);
+            Assert.False(inventory.BuyDuffle());
+            for(int i=0;i<5;i++)Assert.True(inventory.stash.Pack());
             Assert.IsTrue(inventory.BuyDuffle());
             Assert.IsTrue(inventory.stash.IsDuffle(0));
             Assert.AreEqual(500,inventory.DufflePrice);
@@ -193,11 +247,16 @@ namespace RobAndRepeat.Tests
 
         [TestCase(true)]
         [TestCase(false)]
-        public void NoSpaceCannotConsumeCashOrGrantAnItem(bool paid)
+        public void NoSpaceCannotConsumeCashOrGrantAnItem(bool bagged)
         {
             var inv = new GarageInventory();
-            if (paid) for (int i=0;i<12;i++) inv.stash.AddDuffle(100);
-            else for (int i=0;i<48;i++) inv.stash.Pack();
+            if (bagged) for (int i=0;i<24;i++) inv.stash.AddDuffle(100);
+            else
+            {
+                // Paying frees part of one row but cannot clear a 2x2 footprint.
+                for (int i=0;i<5;i++) inv.stash.Pack();
+                while (inv.stash.Receive(ItemInstance.Create(ItemDefinition.Knife))) {}
+            }
             var before = JsonUtility.ToJson(inv);
             Assert.AreEqual(GarageInventory.PurchaseStatus.NoSpace,inv.QuoteDuffle(out _));
             Assert.IsFalse(inv.BuyDuffle());
@@ -208,11 +267,10 @@ namespace RobAndRepeat.Tests
         public void PayingWithLooseCashCreatesDeliverySpace()
         {
             var inv = new GarageInventory();
-            inv.pack.AddDuffle(0);
-            for (int i=0;i<48;i++) inv.stash.Pack();
+            for (int i=0;i<96;i++) inv.stash.Pack();
             Assert.IsTrue(inv.BuyDuffle());
-            Assert.AreEqual(4300,inv.stash.Value);
-            Assert.AreEqual(23,inv.stash.Count);
+            Assert.AreEqual(9100,inv.stash.Value);
+            Assert.AreEqual(47,inv.stash.Count);
             Assert.IsTrue(inv.stash.HasDuffle);
         }
     }

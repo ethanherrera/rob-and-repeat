@@ -46,6 +46,12 @@ namespace RobAndRepeat
 
             void BeginFlight(bool evacuating=false)
             {
+                if (CarriesCredential)
+                {
+                    escaping=false;
+                    if (Restrained) StandUp();
+                    return;
+                }
                 if (BankGuard)
                 {
                     if (Restrained) Activity=WitnessActivity.None;

@@ -29,7 +29,16 @@ namespace RobAndRepeat
             if (heartbeat) heartbeat.Stop();
         }
 
-        public int Health { get; private set; } = MaxHealth;
+        int health=MaxHealth;
+        public int Health
+        {
+            get => health;
+            private set
+            {
+                health=value;
+                if (garage && career!=null) career.Health=value;
+            }
+        }
         float lastHit = float.NegativeInfinity;
         float previousFill = 1, previousTrail = 1;
         Vector3 hitSource;
@@ -50,6 +59,11 @@ namespace RobAndRepeat
             hitSource=source;
             int before=Health;
             Health=Mathf.Max(0,Health-amount);
+            if(Tracking?.current is {} raid)
+            {
+                raid.damage+=before-Health;
+                Tracking.Record("damage",before-Health);
+            }
             if (Health==0) { EndJob(JobOutcome.Died); return; }
 
             if (!playerImpact) playerImpact=SpatialSound.Attach(gameObject,Cue.PlayerImpact);
@@ -60,8 +74,6 @@ namespace RobAndRepeat
                 if (!playerPain) playerPain=SpatialSound.Attach(gameObject,Cue.PlayerPain);
                 playerPain.Play();
             }
-            recoveryDelay=Mathf.Max(5,stamina.BoostLeft);
-            recovered=0;
             SyncHeartbeat();
         }
 
