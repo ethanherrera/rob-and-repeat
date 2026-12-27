@@ -23,15 +23,25 @@ Only the temporary project created by this target moves the five FBXs, layouts, 
 
 Open the [route sheets beside the floor plans](../ArtSource/FloorPlans/AlphaRoutes.md) to compare the same landmarks and stock. Each row can be followed without switching modes.
 
-Click a map or select it with arrows and press Enter. Look for the compass, timer and pack. M opens the map. Use Q and E or the shoulder buttons to change floors. Walk up behind a staff member, press F to search and move the key or card to the pack. Check the source label when comparing credentials. A specialist pass must not open an ordinary staff door. Tab opens the backpack. Press E to open storage, then hold E to take a piece. Tap E to close. Try losing focus during the hold and opening a full pack. Use E at either exit and verify the receipt. Return to the picker after escaping, dying or abandoning. The next visit must start clean.
+Click a map or select it with arrows and press Enter. Look for the compass, timer and pack. M opens the map. Use Q and E or the shoulder buttons to change floors. Walk up behind a staff member, press F to search and move the key or card to the pack. Use Tab to check the holder under Staff key or Staff keycard. Try two cards from different people at the same lock. The extra card should only grant the intended access.
+
+Press E once on a trunk, drawer or case. Check the container inventory against a store shelf. Browse, exit with Esc, then reopen and drag or Shift-click an item into the pack. Check controller transfer too. A full pack or closing without taking must leave the original item. Reopening after a transfer should show an empty grid. Use E at either exit and verify the result. Return to the picker after escaping, dying or abandoning. The next visit must start clean.
 
 All the opportunities on a map share one visit. Confirm each reward remains available after taking another, and that missed handoffs repeat. Check a witnessed theft and then an unseen one. A linked alarm can summon local guards. Bypassing it does not silence eyewitnesses. The district dispatcher and Heat bar must stay absent. Check the ordinary starter route with no special keys.
 
-- At Sundog, match the tally clerk’s records with the cargo guard’s key at D9. Catch the bow crew’s call before cutting H2. Present the gangway guard’s pass at the bridge with empty hands.
+- At Sundog, use the tally clerk’s staff keycard and the bonded watch’s staff key at D9. Catch the bow crew’s call before cutting H2. Show the gangway watch’s staff keycard at the bridge with empty hands.
 - At Maravelle, walk from the crosswalk to the lobby. Facing the entrance, E should open the doors. Turn toward the street at the curb and use E to extract. Repeat at the service entrance. Only gear you dropped should trigger a warning. Use the porter’s card on the penthouse lift, take reception’s key to 101 and follow the suite attendant to the safe.
 - At Vesper, take the ticket clerk’s card and the conservator’s key to Collections, time the sealed crate with the porter and try the café key at the shop till.
 - At Kitefin Cay, try the lounge, Sunfish and the archive. The two exits are on the curb and the pier.
 - At Copperlark, use the porter’s key for Blue 7, the conductor’s card for payroll and the Bellwick steps for an early return.
+
+Compare a regular job and Alpha under the same Gore setting. Check calm
+patrol poses, hit reactions, body search and hold G to drag. Recover a
+required key or card before moving its carrier. Check Off, Blood only and
+Full on a fresh visit each time. Verify the effect resets on leaving, the
+preference survives, and guard alerts stay local. Use the isolated runner
+for automated checks. Keep any manual settings changes out of the player's
+profile.
 
 ## Check the empty walkthrough
 

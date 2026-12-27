@@ -65,6 +65,24 @@ Avoid parallel name lists and duplicated rules. When changing shared behavior,
 check every consumer and add a regression test that exercises the shared rule
 across representative types.
 
+### Consistency across maps and jobs
+
+Ethan expects every map, including an Alpha, to feel like the same game.
+Before editing, identify the closest working regular job and trace actual
+input through the shared state change, feedback, cancellation and cleanup.
+Read [the gameplay checklist](Assets/AGENTS.md#consistency-across-jobs).
+Reuse the working controls, HUD, inventory, item identities, NPC animation,
+combat, Gore settings, audio and body interactions. Use existing catalog
+items and names unless Ethan explicitly approves new ones.
+
+- Keep the shared implementation responsible for rules. Give each map data
+  and small hooks for what differs. State any intentional exception.
+- Review for drift before handoff. Check other consumers, remove redundant
+  paths and stale state, and cover the shared behavior in a regular job and
+  the affected maps. Include failed actions, retry and visiting again.
+- Name the code reused and the evidence from the playable game. Call out
+  untested paths. A matching screenshot alone cannot prove behavior.
+
 ## Developer console
 
 For gameplay changes, consider how to reproduce and inspect the behavior in the

@@ -19,6 +19,22 @@ Review the full route in first person. Keep display fonts and map annotations
 in their own interface. Check moving surfaces for flicker, openings for
 collision from both directions and ceilings with the actual jumping player.
 
+## Consistency across jobs
+
+Start every new map with the same interaction in a regular job. Follow the
+input through the prompt, game state, audio, inventory and result. Share the
+code path, including failure, cancellation and controller input. Geometry,
+patrols and access rules belong to the map. Keep any gameplay exceptions
+explicit, such as Alpha visits using local guards and no career settlement.
+
+Use OpenSearch and StashScreen for containers, including drawers, nightstands
+and display cases. Keep the catalog name, icon and UUID when an item moves.
+Identify the original holder separately from a key or card's name. Use only
+existing game items in Alpha until Ethan approves additions. Use the same
+actor hit handler, Gore preference, ragdolls, HUD and map controls as normal
+jobs. Check the player-visible result on a regular job and the affected maps
+in isolated Play Mode, including after reopening a container or leaving a job.
+
 ## Accessible keyholders
 
 Assign every location credential to an NPC in a room reachable before using
