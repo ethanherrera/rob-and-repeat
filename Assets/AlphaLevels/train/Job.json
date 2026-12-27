@@ -18,7 +18,7 @@
   ],
   "caches": [
     {"action": 13, "requires": "", "alarm": false, "pool": ["Bangle", "cash_50", "lighter"], "rest": {"x": -11.05, "y": 0.61, "z": 1.154}},
-    {"action": 14, "requires": "", "alarm": false, "pool": ["board", "module", "batteries"], "rest": {"x": 10.475, "y": 0.61, "z": 0.321}},
+    {"action": 14, "requires": "", "alarm": false, "pool": ["board", "batteries"], "rest": {"x": 10.475, "y": 0.61, "z": 0.321}},
     {"action": 15, "requires": "", "alarm": false, "pool": ["Bangle", "Pearls", "cash_100"], "rest": {"x": 17.445, "y": 0.61, "z": 0.321}},
     {"action": 16, "requires": "staff_key", "alarm": false, "pool": ["Bangle", "Ruby", "Pearls"], "rest": {"x": 21.425, "y": 0.61, "z": 0.321}},
     {"action": 17, "requires": "staff_key", "alarm": true, "pool": ["Royale", "Solitaire"], "rest": {"x": 34.677, "y": 0.623, "z": 1.135}},
@@ -34,15 +34,15 @@
     {"action": 27, "requires": "", "alarm": false, "pool": ["Bangle", "cash_100"], "rest": {"x": 29.902, "y": 0.288, "z": 1.2057}},
     {"action": 28, "requires": "staff_key", "alarm": false, "pool": ["cash_100", "board"], "rest": {"x": 45.954, "y": 0.288, "z": -1.2227}},
     {"action": 29, "requires": "reserve_cutters", "alarm": true, "pool": ["Emerald", "Solitaire"], "rest": {"x": 46.702, "y": 0.288, "z": -1.2227}},
-    {"action": 30, "requires": "", "alarm": false, "pool": ["module", "batteries"], "rest": {"x": 43.554, "y": 0.782, "z": -1.0291}},
+    {"action": 30, "requires": "", "alarm": false, "pool": ["batteries"], "rest": {"x": 43.554, "y": 0.782, "z": -1.0291}},
     {"action": 31, "requires": "", "alarm": false, "pool": ["cash_50", "cash_100"], "rest": {"x": 43.554, "y": 0.782, "z": 1.0291}},
-    {"action": 32, "requires": "staff_key", "alarm": false, "pool": ["module", "board", "cash_100"], "rest": {"x": 49.48, "y": 0.782, "z": -1.0291}},
+    {"action": 32, "requires": "staff_key", "alarm": false, "pool": ["board", "cash_100"], "rest": {"x": 49.48, "y": 0.782, "z": -1.0291}},
     {"action": 33, "requires": "", "alarm": false, "pool": ["Bangle", "cash_100"], "rest": {"x": 49.48, "y": 0.782, "z": 1.0291}},
     {"action": 34, "requires": "staff_keycard", "alarm": true, "pool": ["Ruby", "Pearls", "Emerald"], "rest": {"x": 52.512, "y": 0.782, "z": 1.0291}},
     {"action": 35, "requires": "", "alarm": false, "pool": ["cash_50"], "rest": {"x": -9.396, "y": 1.141, "z": -5.5647}},
     {"action": 36, "requires": "", "alarm": false, "pool": ["batteries", "chocolate", "lighter"], "rest": {"x": -8.994, "y": 1.141, "z": -5.5647}},
     {"action": 37, "requires": "", "alarm": false, "pool": ["board", "batteries"], "rest": {"x": 6.604, "y": 1.141, "z": -5.5647}},
-    {"action": 38, "requires": "", "alarm": false, "pool": ["module", "cash_50"], "rest": {"x": 7.006, "y": 1.141, "z": -5.5647}}
+    {"action": 38, "requires": "", "alarm": false, "pool": ["cash_50"], "rest": {"x": 7.006, "y": 1.141, "z": -5.5647}}
   ],
   "gates": [
     {"action": 7, "requires": "staff_keycard", "alarm": true},
@@ -50,11 +50,11 @@
     {"action": 10, "requires": "staff_key", "alarm": false}
   ],
   "cameras": [
-    {"name": "Dining vestibule", "at": {"x": -4.55, "y": 1.99, "z": 1.535}, "aim": {"x": -5.73, "y": 1.13, "z": -0.4}, "range": 6, "angle": 74},
-    {"name": "Sleeper corridor", "at": {"x": 21.8, "y": 1.99, "z": -1.535}, "aim": {"x": 16, "y": 1.13, "z": -1.04}, "range": 9, "angle": 65},
-    {"name": "Parlor luggage", "at": {"x": 36.1, "y": 1.99, "z": 1.535}, "aim": {"x": 34.68, "y": 1.13, "z": 0.1}, "range": 6, "angle": 74},
-    {"name": "Payroll watch", "at": {"x": 54.3, "y": 1.99, "z": -1.535}, "aim": {"x": 52.68, "y": 1.13, "z": -0.23}, "range": 6, "angle": 74},
-    {"name": "Mail cart", "at": {"x": 45.35, "y": 1.99, "z": -1.535}, "aim": {"x": 46.3, "y": 1.13, "z": 0.04}, "range": 6, "angle": 74}
+    {"name": "Dining vestibule", "at": {"x": -4.55, "y": 1.99, "z": 1.535}, "aim": {"x": -5.73, "y": 1.13, "z": -0.4}},
+    {"name": "Sleeper corridor", "at": {"x": 21.8, "y": 1.99, "z": -1.535}, "aim": {"x": 16, "y": 1.13, "z": -1.04}},
+    {"name": "Parlor luggage", "at": {"x": 36.1, "y": 1.99, "z": 1.535}, "aim": {"x": 34.68, "y": 1.13, "z": 0.1}},
+    {"name": "Payroll watch", "at": {"x": 54.3, "y": 1.99, "z": -1.535}, "aim": {"x": 52.68, "y": 1.13, "z": -0.23}},
+    {"name": "Mail cart", "at": {"x": 45.35, "y": 1.99, "z": -1.535}, "aim": {"x": 46.3, "y": 1.13, "z": 0.04}}
   ],
   "panels": [
     {"name": "Sleeper relay", "at": {"x": 22.7, "y": 1.29, "z": -1.535}},
@@ -68,8 +68,8 @@
     {"name": "Piano lounge", "at": {"x": -17.16, "y": 0.04, "z": 0}},
     {"name": "Dining pantry", "at": {"x": 4.82, "y": 0.04, "z": 0}},
     {"name": "Sleeper corridor", "at": {"x": 16, "y": 0.04, "z": -1.04}},
-    {"name": "Blue 7", "at": {"x": 34.677, "y": 0.04, "z": 0}},
-    {"name": "Payroll strongbox", "at": {"x": 52.68, "y": 0.04, "z": 0}},
+    {"name": "Sleeper car", "at": {"x": 34.677, "y": 0.04, "z": 0}},
+    {"name": "Mail car", "at": {"x": 52.68, "y": 0.04, "z": 0}},
     {"name": "Engine cab", "at": {"x": 68.276, "y": 0.04, "z": 0}}
   ]
 }

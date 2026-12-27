@@ -41,11 +41,6 @@ namespace RobAndRepeat.Tests
                     name+" obstructed at "+p);
             }
             var job=game.LiveJob;
-            // The attendant unlatches the dressing door before crossing it.
-            // Check the actual parked leaf, with the rest of the building closed.
-            var dressing=System.Array.Find(game.Visiting.actions,a=>a.label=="Dressing door");
-            dressing.Reset(true);
-            Physics.SyncTransforms();
             foreach (var person in job.people)
             {
                 var route=person.route;
@@ -64,8 +59,6 @@ namespace RobAndRepeat.Tests
                 Stand(route[end]+(route[end]-route[end-1]).normalized*1.1f,person.name);
             }
             foreach (var exit in job.exits) Stand(exit.at,exit.name);
-            foreach (var camera in job.cameras)
-                Assert.IsTrue(Robbery.AlphaCameraSees(camera,camera.aim),camera.name);
         }
 
         [Test]
@@ -90,7 +83,7 @@ namespace RobAndRepeat.Tests
                 Assert.IsFalse(entrance.Open,label);
             }
             var safe=System.Array.Find(level.actions,a=>a.label=="Penthouse safe");
-            var marker=System.Array.Find(job.landmarks,p=>p.name=="Suite safe");
+            var marker=System.Array.Find(job.landmarks,p=>p.name=="Penthouse");
             var aim=Quaternion.LookRotation(safe.at-marker.at-Vector3.up*1.62f).eulerAngles;
             game.PlaceVisitor(marker.at,aim.y,aim.x);
             Physics.SyncTransforms();
@@ -98,16 +91,10 @@ namespace RobAndRepeat.Tests
             var contents=game.AlphaContents(safe);
             Assert.AreEqual("Royale",contents.Item.definitionId);
             Assert.IsTrue(contents.Gate.alarm);
-            void Transfer(string id)
-            {
-                var staff=game.alphaPeople.Find(person=>person.Spec.credential==id);
-                var grid=staff.Inventory.Grid;
-                Assert.IsTrue(grid.QuickTransfer(grid.SmallestStack(id),game.AlphaBag));
-            }
-            Transfer(ItemDefinition.StaffCard);
+            TakeCredential(game,ItemDefinition.StaffCard);
             game.TickAlphaLoot(safe,true);
             Assert.IsFalse(safe.Open,"A card alone cannot open the suite safe");
-            Transfer(ItemDefinition.StaffKey);
+            TakeCredential(game,ItemDefinition.StaffKey);
             game.TickAlphaLoot(safe,true);
             Assert.IsTrue(safe.Open);
             Assert.IsTrue(game.AlphaAlerted,"The safe should trip active security");
@@ -118,7 +105,7 @@ namespace RobAndRepeat.Tests
             Assert.AreSame(watch,contents.Item);
             game.TickAlphaLoot(safe,true);
             Assert.True(TransferAlphaStorage(game,safe));
-            Assert.True(game.HoldingAlphaToken(watch));
+            Assert.True(InPack(game,watch));
             Assert.IsNull(contents.Item);
         }
     }

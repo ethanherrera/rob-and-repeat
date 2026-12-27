@@ -84,8 +84,7 @@ namespace RobAndRepeat
             }
             Card(-199,-127,840,474);
             if (alphaPreview) GUI.DrawTexture(new Rect(-199,-127,840,366),alphaPreview,ScaleMode.ScaleAndCrop);
-            Text(-171,243,760,57,selected.title,43,Paper,Left,headline);
-            Text(-171,293,796,41,selected.route,22,Muted,Left);
+            Text(-171,264,760,57,selected.title,43,Paper,Left,headline);
         }
 
         internal void EnterAlphaLevel(int index)

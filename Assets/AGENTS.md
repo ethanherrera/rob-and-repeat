@@ -29,8 +29,13 @@ explicit, such as Alpha visits using local guards and no career settlement.
 
 Use OpenSearch and StashScreen for containers, including drawers, nightstands
 and display cases. Keep the catalog name, icon and UUID when an item moves.
-Identify the original holder separately from a key or card's name. Use only
-existing game items in Alpha until Ethan approves additions. Use the same
+Alpha is level design with existing mechanics. Avoid invented quest steps,
+item aliases, special credential owners and NPC approvals. A lock can state
+what it requires. Keep the holder, loot and route a discovery. No owner
+subtitles, solution hints, persistent shortcut strips or automatic exit pins.
+Use the normal camera prop, guards and wired alarms. Use only existing
+catalog items and avoid mission materials without an Alpha use. New gameplay
+or HUD ideas need Ethan's explicit approval before implementation. Use the same
 actor hit handler, Gore preference, ragdolls, HUD and map controls as normal
 jobs. Check the player-visible result on a regular job and the affected maps
 in isolated Play Mode, including after reopening a container or leaving a job.

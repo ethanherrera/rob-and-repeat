@@ -159,7 +159,7 @@ namespace RobAndRepeat.Tests
                 Assert.True(guard.Sees(game.transform.position),level+" guard approach "+approach);
                 Assert.True(game.AlphaWitnessed(approach),level+" sight");
                 int full=game.Health;
-                game.AlphaReport(approach,"Theft");
+                game.AlphaReport(approach);
                 Assert.True(guard.Alert,level);
                 Advance(18);
                 Assert.AreEqual(full,game.Health,level+" needs a draw and aim window");

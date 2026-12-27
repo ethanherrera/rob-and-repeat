@@ -66,7 +66,6 @@ namespace RobAndRepeat
             StartAlphaPockets();
             StartAlphaSecurity();
             StartAlphaMap();
-            StartAlphaRoutes();
             SetMode(ScreenMode.Playing);
             Physics.SyncTransforms();
         }
@@ -74,8 +73,6 @@ namespace RobAndRepeat
         void StopAlphaJob()
         {
             stash?.Close();
-            alphaRoutes?.Stop();
-            alphaRoutes=null;
             StopAlphaMap();
             StopAlphaSecurity();
             StopAlphaPockets();
@@ -155,10 +152,8 @@ namespace RobAndRepeat
             alpha.Advance(dt,player);
             if(player.transform.position.y<resetBelow) PlaceVisitor(alpha.spawn,alpha.yaw);
             var ray=new Ray(transform.position,transform.forward);
-            alphaRoutes?.Tick(dt);
             if (alphaOpening!=null) { TickAlphaLoot(null,false); return; }
-            bool occupied=!dragBody && alphaRoutes!=null && !weapons.Bashing && alphaRoutes.Interact(ray,pressed);
-            if(!occupied) occupied=TickAlphaPockets(ray,hostile,grab,grabbing);
+            bool occupied=TickAlphaPockets(ray,hostile,grab,grabbing);
             if(!occupied) occupied=AlphaPanel(ray,pressed);
             if(!occupied && Physics.Raycast(ray,out var hit,2.2f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
                 && hit.collider.TryGetComponent(out pickup))

@@ -237,18 +237,18 @@ namespace RobAndRepeat
         {
             if (store) DrawTaserEffects(halfW,halfH,scale);
             if (store) DrawJobObjective(halfW,halfH,scale);
+            var compass=new Vector2(112-halfW,110-halfH);
             if (district)
             {
                 DrawTimer(36-halfH);
-                DrawCompass(new Vector2(112-halfW,110-halfH));
+                DrawCompass(compass);
             }
 #if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive)
             {
                 DrawTimer(36-halfH);
-                DrawAlphaCompass(halfW,halfH);
+                DrawAlphaCompass(compass);
                 DrawAlphaPeople(halfW,halfH);
-                DrawAlphaSecurity(halfW,halfH);
             }
 #endif
             DrawBagHud(halfW-40,36-halfH);
@@ -432,6 +432,10 @@ namespace RobAndRepeat
             Hint(22,y,"F",other,true,22);
         }
 
+        static string AccessPrompt(string id,bool has) => id==ItemDefinition.StaffKey
+            ? (has ? "Use staff key" : "Staff key required")
+            : (has ? "Use staff keycard" : "Staff keycard required");
+
         void DrawPrompt(float y)
         {
             if (dragBody)
@@ -534,8 +538,7 @@ namespace RobAndRepeat
                 if (access!=null)
                 {
                     bool has=bag.SmallestStack(access)>=0;
-                    string title=access==ItemDefinition.StaffKey ?
-                        (has?"Use staff key":"Staff key required") : (has?"Use staff keycard":"Staff keycard required");
+                    string title=AccessPrompt(access,has);
                     controls.Prompt(y,title,true,"E",has);
                     return;
                 }

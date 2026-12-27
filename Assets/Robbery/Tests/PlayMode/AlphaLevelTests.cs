@@ -22,6 +22,30 @@ namespace RobAndRepeat.Tests
         static readonly MethodInfo Move=typeof(StashScreen).GetMethod("Quick",Private);
         static readonly MethodInfo Finish=typeof(Robbery).GetMethod("FinishStash",Private);
 
+        internal static ItemInstance TakeCredential(Robbery game,string id)
+        {
+            var holder=game.alphaPeople.Find(person=>person.Spec.credential==id);
+            var grid=holder.Inventory.Grid;
+            var slot=grid.SmallestStack(id);
+            Assert.GreaterOrEqual(slot,0,id);
+            var item=grid.ItemAt(slot);
+            Assert.True(grid.QuickTransfer(slot,game.AlphaBag));
+            Assert.AreSame(item,game.AlphaBag.ItemAt(game.AlphaBag.SmallestStack(id)));
+            Assert.Less(grid.SmallestStack(id),0);
+            return item;
+        }
+
+        internal static bool InPack(Robbery game,ItemInstance item)
+        {
+            for (int i=0;i<game.AlphaBag.Count;i++)
+            {
+                var other=game.AlphaBag.ItemAt(i);
+                if (other.uuid==item.uuid || other.extraIds.Contains(item.uuid) || other.cashIds.Contains(item.uuid))
+                    return true;
+            }
+            return false;
+        }
+
         // Begin with an accepted E press. Exercise the same search, quick move
         // and close handlers as a player, without waiting for visual frames.
         internal static void OpenAlphaStorage(Robbery game,AlphaLevel.Mechanism action)

@@ -18,12 +18,7 @@ namespace RobAndRepeat
                 var spec=actor.Spec;
                 var inventory=new Pockets(spec.name);
                 // AlphaJob validates that two distinct public staff carry these.
-                if(!string.IsNullOrEmpty(spec.credential))
-                {
-                    var access=ItemInstance.Create(spec.credential);
-                    access.AlphaOwner=spec.name;
-                    if(!inventory.Grid.Receive(access)) throw new System.InvalidOperationException(spec.name);
-                }
+                if (!string.IsNullOrEmpty(spec.credential)) inventory.Give(spec.credential);
                 inventory.Give(random.Next(2)==0 ? ItemDefinition.Change : ItemDefinition.Cash);
                 if(!spec.guard && random.Next(4)==0) inventory.Give(ItemDefinition.Lockpick);
                 actor.Inventory=inventory;
@@ -105,7 +100,7 @@ namespace RobAndRepeat
                 if(hostile)
                 {
                     if(actor.Inventory.IllegalSearch)
-                        AlphaReport(player.transform.position,rear ? "Pickpocket" : "Body search");
+                        AlphaReport(player.transform.position);
                     OpenSearch(actor.Inventory);
                 }
                 return true;

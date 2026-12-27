@@ -15,7 +15,6 @@ namespace RobAndRepeat
             internal Transform Pivot => Rig.Pivot;
             internal Collider Body => Rig.Body;
             internal Vector3 Facing => -Pivot.forward;
-            internal bool OnDuty => !Down && !Alert && Fear<=0 && !Rig.Actor.Recovering;
             internal bool Down => Rig.Health.Incapacitated || Sheltering;
             internal bool Alert => Rig.Vision.Confirmed || Searching>0;
             internal Pockets Inventory

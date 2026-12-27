@@ -490,11 +490,6 @@ namespace RobAndRepeat
             if (item.IsAccess)
             {
                 Text(118,-109,318,56,item.AccessName.ToUpperInvariant(),32,Paper,Left,headline);
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-                if(item.AlphaOwner!=null)
-                    Text(118,-60,318,44,item.AlphaOwner,21,Mint,Left,heavy);
-                else
-#endif
                 Text(118,-60,318,44,item.MissionItem?"Escape with this item":item.definitionId==ItemDefinition.StaffKey ? "Unlocks staff doors" : "Opens keycard safes",21,Mint,Left,heavy);
                 Text(118,-12,318,44,"This job only",19,Muted,Left);
                 ItemActions(index);

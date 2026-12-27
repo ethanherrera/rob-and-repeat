@@ -67,6 +67,16 @@ across representative types.
 
 ### Consistency across maps and jobs
 
+A map request authorizes level design with existing mechanics. Do not invent
+new verbs, quests, hints, permanent HUD labels, auto-selected destinations
+or access steps. A request for a keycard means the normal lock checks the
+card. It does not authorize presenting it to an NPC. Keep new mechanics and
+UI as proposals in chat until Ethan explicitly approves those changes.
+Leave discovery to the player. Do not reveal who has an item, point out
+loot, mark the solution, or guide a player to an exit they did not pin.
+Existing camera props stay passive. Check that each item has a purpose
+in the current mode before placing it.
+
 Ethan expects every map, including an Alpha, to feel like the same game.
 Before editing, identify the closest working regular job and trace actual
 input through the shared state change, feedback, cancellation and cleanup.

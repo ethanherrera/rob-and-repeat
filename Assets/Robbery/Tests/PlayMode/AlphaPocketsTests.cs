@@ -75,21 +75,9 @@ namespace RobAndRepeat.Tests
                         var item=grid.ItemAt(j);
                         Assert.True(identifiers.Add(item.uuid),level);
                         if (!item.UnlocksLocation) continue;
-                        Assert.AreEqual(person.Spec.name,item.AlphaOwner,level);
                         Assert.AreEqual(item.definitionId==ItemDefinition.StaffKey ? "Staff key" : "Staff keycard",
                             item.AccessName,person.Spec.name);
-                        if (!item.AlphaRestricted) Assert.AreEqual(person.Spec.credential,item.definitionId);
-                        else
-                        {
-                            bool hadOrdinary=game.AlphaHas(item.definitionId);
-                            Assert.True(actions.Quick(grid,j,game.AlphaBag));
-                            Assert.True(game.HoldingAlphaToken(item),item.AccessName);
-                            Assert.AreEqual(hadOrdinary,game.AlphaHas(item.definitionId),item.AccessName);
-                            int slot=0;
-                            while(game.AlphaBag.ItemAt(slot)!=item) slot++;
-                            Assert.True(game.AlphaBag.QuickTransfer(slot,new Backpack()));
-                            Assert.False(game.HoldingAlphaToken(item));
-                        }
+                        Assert.AreEqual(person.Spec.credential,item.definitionId);
                     }
                     var id=person.Spec.credential;
                     if(string.IsNullOrEmpty(id)) continue;
@@ -318,18 +306,18 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void CameraReportsAnIllegalSearchOnlyWhenTheGridOpens()
+        public void AnUnwitnessedSearchUnderACameraIsNotReported()
         {
             Clerk();
             var server=game.alphaPeople.Find(a=>a.Spec.credential==ItemDefinition.StaffKey);
             Aim(server,1.15f);
             game.TickAlphaSecurity(.2f);
-            Assert.True(game.AlphaInView);
+            Assert.False(game.AlphaWitnessed(game.transform.position));
             Assert.True(Tick());
             Assert.False(game.AlphaAlerted,"Looking at someone is not a theft");
             Assert.True(Tick(hostile:true));
             Assert.True(stash.Open);
-            Assert.True(game.AlphaAlerted);
+            Assert.False(game.AlphaAlerted);
             Assert.AreSame(server.Inventory.Grid,Read<Backpack>(stash,"source"));
         }
 

@@ -54,7 +54,7 @@ namespace RobAndRepeat
 #if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive)
             {
-                AlphaReport(player.transform.position,"Dragging");
+                AlphaReport(player.transform.position);
                 return;
             }
 #endif

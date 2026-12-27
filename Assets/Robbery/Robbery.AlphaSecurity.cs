@@ -5,19 +5,16 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery
     {
-        // One circuit per visit. A camera observes an act, never an innocent visitor.
+        // Cameras are scenery, as in regular shops. The alarm panel controls wired contacts.
         const float AlphaPanelReach=2f;
         internal const float AlphaSightRadius=.012f;
         GameObject alphaDevices;
         AudioSource alphaSiren;
         Material[] alphaDevicePaints;
         BoxCollider[] alphaPanels;
-        Renderer[] alphaCameraLights;
-        float alphaReportDelay,alphaWarningTime,alphaScanDelay;
+        float alphaReportDelay,alphaWarningTime;
         Vector3 alphaLastReport;
-        string alphaWarning;
         internal bool AlphaBypassed { get; private set; }
-        internal bool AlphaInView { get; private set; }
         internal bool AlphaAlerted => alphaWarningTime>0;
         internal Vector3 AlphaLastReport => alphaLastReport;
 
@@ -53,7 +50,6 @@ namespace RobAndRepeat
             alphaDevices.transform.SetParent(alphaWorld.transform,false);
             alphaSiren=SpatialSound.Attach(alphaDevices,Cue.BuildingAlarm);
             var cameraModel=Resources.Load<GameObject>("SecurityCamera");
-            alphaCameraLights=new Renderer[alphaJob.cameras.Length];
             for (int i=0;i<alphaJob.cameras.Length;i++)
             {
                 var camera=alphaJob.cameras[i];
@@ -68,7 +64,6 @@ namespace RobAndRepeat
                 pan.Rotate(Vector3.up,Vector3.SignedAngle(normal,forward,Vector3.up),Space.World);
                 var right=Vector3.Cross(Vector3.up,forward);
                 head.Rotate(right,Vector3.SignedAngle(forward,look,right)-13f,Space.World);
-                alphaCameraLights[i]=head.Find("StatusLight").GetComponent<Renderer>();
             }
             var panelModel=Resources.Load<GameObject>("SentinelPanel");
             alphaPanels=new BoxCollider[alphaJob.panels.Length];
@@ -100,11 +95,9 @@ namespace RobAndRepeat
             alphaDevicePaints=null;
             alphaDevices=null;
             alphaSiren=null;
-            alphaCameraLights=null;
             alphaPanels=null;
-            AlphaInView=AlphaBypassed=false;
-            alphaReportDelay=alphaWarningTime=alphaScanDelay=0;
-            alphaWarning=null;
+            AlphaBypassed=false;
+            alphaReportDelay=alphaWarningTime=0;
             alphaLastReport=default;
         }
 
@@ -120,55 +113,26 @@ namespace RobAndRepeat
                 hit.collider==body;
         }
 
-        internal static bool AlphaCameraSees(AlphaJob.Camera camera,Vector3 subject,Collider body=null)
-        {
-            var delta=camera.at-subject;
-            float distance=delta.magnitude;
-            if (distance<.001f || distance>camera.range) return false;
-            var axis=(camera.at-camera.aim).normalized;
-            if (Vector3.Dot(axis,delta)<distance*Mathf.Cos(camera.angle*.5f*Mathf.Deg2Rad)) return false;
-            return AlphaUnobstructed(subject,camera.at,body);
-        }
-
-        bool AlphaObserved()
-        {
-            if (AlphaBypassed || !player || !alphaDevices) return false;
-            var chest=AlphaChest;
-            foreach(var camera in alphaJob.cameras)
-                if (AlphaCameraSees(camera,chest,player)) return true;
-            return false;
-        }
-
         internal void TickAlphaSecurity(float dt)
         {
             if (!alphaDevices || dt<=0) return;
             alphaReportDelay=Mathf.Max(0,alphaReportDelay-dt);
             alphaWarningTime=Mathf.Max(0,alphaWarningTime-dt);
-            // Throttle the advisory badge only. Crime reports always resample sight.
-            alphaScanDelay-=dt;
-            if (alphaScanDelay>0) return;
-            alphaScanDelay=.12f;
-            AlphaInView=AlphaObserved();
         }
 
-        internal void AlphaReport(Vector3 at,string reason,bool confirmed=false)
+        internal void AlphaReport(Vector3 at,bool confirmed=false,bool alarm=false)
         {
-            if (!AlphaLive || !alphaDevices) return;
-            bool camera=!confirmed && AlphaObserved();
-            if (!confirmed && !camera && !AlphaWitnessed(at)) return;
+            if (!AlphaLive || !alphaDevices || !(alarm || confirmed || AlphaWitnessed(at))) return;
             // A search and its first transfer may describe the same incident.
             if (alphaReportDelay>0 && (at-alphaLastReport).sqrMagnitude<1f) return;
             alphaReportDelay=.8f;
             alphaLastReport=at;
-            bool alarm=reason=="Alarm" || camera;
             if (!AlphaAlerted)
             {
                 if (alarm && alphaSiren.clip) alphaSiren.Play();
                 else SpatialSound.PlayAlert();
             }
             alphaWarningTime=4f;
-            alphaWarning=camera ? "Camera alerted security" :
-                reason=="Alarm" ? "Local alarm triggered" : "Security alerted";
             AlphaDispatch(at);
         }
 
@@ -181,36 +145,25 @@ namespace RobAndRepeat
                 if (hit.collider!=panel) continue;
                 if (AlphaBypassed)
                 {
-                    AlphaHint("Cameras and alarms offline",enabled:false);
+                    AlphaHint("Alarm disabled",enabled:false);
                     return true;
                 }
                 bool ready=AlphaHas(ItemDefinition.Cutters);
-                AlphaHint(ready ? "Cut camera and alarm power" : "Needs reserve cutters",enabled:ready);
+                AlphaHint(ready ? "Disable alarm" : "Needs reserve cutters",enabled:ready);
                 if (!pressed || !ready || !SpendAlphaCutters()) return true;
                 AlphaBypassed=true;
-                AlphaInView=false;
                 foreach(var face in alphaPanels)
                 {
                     face.transform.Find("Armed").GetComponent<Renderer>().enabled=false;
                     face.transform.Find("Disarmed").GetComponent<Renderer>().enabled=true;
                 }
-                foreach(var light in alphaCameraLights) light.enabled=false;
                 SpatialSound.PlayAt(Cue.SecurityBypass,hit.point);
-                InventoryNotice("Cameras and alarms offline");
+                InventoryNotice("Alarm disabled");
                 // Cutting the circuit neither clears an old report nor blinds staff.
-                AlphaReport(player.transform.position,"Tampering");
+                AlphaReport(player.transform.position);
                 return true;
             }
             return false;
-        }
-
-        void DrawAlphaSecurity(float w,float h)
-        {
-            if (!AlphaAlerted && !AlphaInView) return;
-            float y=118-h; // Eight points below the shared timer.
-            Panel(-163,y,326,40,Chip,7);
-            Text(-161,y,322,40,AlphaAlerted ? alphaWarning : "In camera view",
-                21,AlphaAlerted ? Coral : Yellow,TextAnchor.MiddleCenter,heavy);
         }
     }
 }

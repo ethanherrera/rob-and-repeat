@@ -126,8 +126,12 @@ namespace RobAndRepeat.Tests
                     foreach (var walk in game.Visiting.walks)
                         foreach (var at in walk.points) VerifyPoint(at);
                     foreach (var point in chart.places) VerifyPoint(point.at);
+                    Assert.AreEqual(Vector2.zero,game.CompassBearing(Plan(game.Visiting.spawn)),id);
                     foreach (var exit in game.LiveJob.exits)
-                        Assert.AreSame(exit,chart.places[chart.NearestExit(Plan(exit.at))],exit.name);
+                    {
+                        CollectionAssert.Contains(chart.places,exit);
+                        Assert.AreEqual(Vector2.zero,game.CompassBearing(Plan(exit.at)+Vector2.one),exit.name);
+                    }
                     foreach (var link in game.Visiting.links)
                     {
                         VerifyPoint(link.at);
@@ -201,6 +205,8 @@ namespace RobAndRepeat.Tests
                 Pointer(safeRow);
                 var safe=game.LiveJob.landmarks[4].at;
                 Assert.AreEqual(Plan(safe),Read("waypoint"));
+                var start=Plan(game.Visiting.spawn);
+                Assert.AreEqual((Plan(safe)-start).normalized,game.CompassBearing(start));
                 Assert.AreEqual(2,Read("alphaMapFloor"));
                 Assert.AreEqual(2,Read("alphaWaypointFloor"));
                 Press(Key.E);
@@ -209,6 +215,7 @@ namespace RobAndRepeat.Tests
                 Pointer(Vector2.zero,new MouseState().WithButton(MouseButton.Right));
                 Tick();
                 Assert.IsNull(Read("waypoint"));
+                Assert.AreEqual(Vector2.zero,game.CompassBearing(start),"Clearing a pin must clear the bearing");
                 var custom=new Vector2(-6,-10);
                 var pixel=chart.Screen(custom);
                 Pointer(pixel,left);

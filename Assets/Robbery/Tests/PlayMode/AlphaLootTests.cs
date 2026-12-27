@@ -61,6 +61,27 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
+        public void EveryMapUsesStandardLocksWithoutRevealingWhoCarriesTheItem()
+        {
+            var hint=typeof(Robbery).GetField("alphaHintText",BindingFlags.NonPublic|BindingFlags.Instance);
+            for (int map=0;map<AlphaLevel.Maps.Length;map++)
+            {
+                Enter(map);
+                foreach (var cache in game.LiveJob.caches)
+                    CollectionAssert.DoesNotContain(cache.pool,"module",game.LiveJob.id);
+                foreach (var gate in game.LiveJob.gates)
+                {
+                    if (gate.requires!=ItemDefinition.StaffKey && gate.requires!=ItemDefinition.StaffCard) continue;
+                    var action=game.Visiting.actions[gate.action];
+                    game.TickAlphaLoot(action,false);
+                    Assert.AreEqual(gate.requires==ItemDefinition.StaffKey ? "Staff key required" : "Staff keycard required",
+                        hint.GetValue(game),game.LiveJob.id+" "+action.label);
+                }
+                game.LeaveAlphaLevel();
+            }
+        }
+
+        [Test]
         public void RejectsAmbiguousStaffAndEveryUnknownLootCandidateBeforeRolling()
         {
             Enter(0);
@@ -108,9 +129,6 @@ namespace RobAndRepeat.Tests
                     Assert.True(item.IsCash || item.IsTool || item.IsJewelry,where);
                     value+=item.Worth;
                     Assert.IsNull(stock.Model,where);
-                    // This checks stock geometry even when the job uses a timed
-                    // opening. The matching route tests earn those releases.
-                    stock.Released=true;
                     Press(action);
                     Assert.True(action.Open,where);
                     FinishMotion(action);
@@ -227,46 +245,38 @@ namespace RobAndRepeat.Tests
         {
             Enter(Ship);
             var pack=game.AlphaBag;
-            var key=AlphaShipTests.Transfer(game,3,ItemDefinition.StaffKey);
+            var card=TakeCredential(game,ItemDefinition.StaffCard);
             var bonded=Fixture("D9Left");
             game.PlaceVisitor(new Vector3(12.1f,.03f,3.25f),90);
             Press(bonded);
             Assert.False(bonded.Open);
             Assert.False(game.AlphaAlerted);
             Assert.False(game.AlphaContents(bonded).Released);
-            var card=AlphaShipTests.Transfer(game,3,ItemDefinition.StaffCard);
-            Press(bonded);
-            Assert.False(bonded.Open,"An ordinary staff key does not match the clerk card");
-            var numbered=AlphaShipTests.Transfer(game,1,ItemDefinition.StaffKey);
+            var key=TakeCredential(game,ItemDefinition.StaffKey);
             Press(bonded);
             Assert.True(bonded.Open);
             Assert.True(game.AlphaAlerted);
             Assert.AreEqual(bonded.at,game.AlphaLastReport);
             FinishMotion(bonded);
-            Assert.True(game.HoldingAlphaToken(numbered));
-            for (int i=pack.Count-1;i>=0;i--)
-                if (pack.ItemAt(i)==numbered || pack.ItemAt(i)==card) pack.Discard(i);
-            Assert.False(game.HoldingAlphaToken(numbered));
+            Assert.True(InPack(game,key));
+            pack.Discard(pack.SmallestStack(ItemDefinition.StaffKey));
+            Assert.False(InPack(game,key));
             game.PlaceVisitor(new Vector3(14.68f,.185f,3.25f),-90);
             Press(bonded);
             FinishMotion(bonded);
             Assert.False(bonded.Open);
             Press(bonded);
             Assert.True(bonded.Open,"Losing the matched key must not strand the player");
-            var cold=Fixture("H2Left");
-            game.PlaceVisitor(new Vector3(-7.36f,-3.17f,5.31f),90);
-            Press(cold);
-            Assert.False(cold.Open,"An ordinary key cannot cut a reefer seal");
             var transit=Fixture("U3Left");
             game.PlaceVisitor(new Vector3(1,5.27f,-2.25f),90);
             Press(transit);
-            Assert.True(transit.Open);
-            Assert.AreSame(key,pack.ItemAt(pack.SmallestStack(ItemDefinition.StaffKey)));
+            Assert.False(transit.Open,"An unopened door must check the key again");
+            Assert.True(InPack(game,card));
             yield break;
         }
 
         [UnityTest]
-        public IEnumerator DeckPanelSharesOneKitWithTheBondedPrizeButCannotReplaceTheCardOrKey()
+        public IEnumerator DeckPanelSharesOneKitWithTheBondedPrizeButCannotReplaceTheKey()
         {
             Enter(Ship);
             var pack=game.AlphaBag;
@@ -284,11 +294,8 @@ namespace RobAndRepeat.Tests
             Physics.SyncTransforms();
             Assert.AreSame(door,game.Visiting.Focus(body.transform.position,game.transform));
             Press(door);
-            Assert.False(door.Open,"Cutting power does not replace the clerk card");
-            AlphaShipTests.Transfer(game,3,ItemDefinition.StaffCard);
-            Press(door);
-            Assert.False(door.Open,"The watch guard’s key is still required");
-            AlphaShipTests.Transfer(game,1,ItemDefinition.StaffKey);
+            Assert.False(door.Open,"Cutting power does not unlock a door");
+            TakeCredential(game,ItemDefinition.StaffKey);
             Press(door);
             FinishMotion(door);
             Assert.True(door.Open);

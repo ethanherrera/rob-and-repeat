@@ -43,9 +43,7 @@ namespace RobAndRepeat
 
         internal bool AlphaHas(string id) => string.IsNullOrEmpty(id) ||
             id==ItemDefinition.Cutters && alphaKitSpent ||
-            (id is ItemDefinition.StaffKey or ItemDefinition.StaffCard
-                ? HasStaffAccess(bag,id) || HasStaffAccess(pockets,id)
-                : bag.SmallestStack(id)>=0 || pockets.SmallestStack(id)>=0);
+            bag.SmallestStack(id)>=0 || pockets.SmallestStack(id)>=0;
 
         internal bool SpendAlphaCutters()
         {
@@ -89,13 +87,6 @@ namespace RobAndRepeat
             alphaOpening=alphaBrowsing=null;
         }
 
-        static string AlphaRequirement(string id) => id switch
-        {
-            ItemDefinition.StaffKey => "Needs staff key",
-            ItemDefinition.StaffCard => "Needs staff keycard",
-            _ => "Needs reserve cutters"
-        };
-
         internal void TickAlphaLoot(AlphaLevel.Mechanism action,bool pressed)
         {
             CheckAlphaClosures();
@@ -116,18 +107,13 @@ namespace RobAndRepeat
             }
 
             string need=stock!=null && !stock.Released ? stock.Gate.requires : null;
-            alphaHintText=null;
-            if (!action.Open && stock!=null && !stock.Released && alphaRoutes!=null &&
-                !alphaRoutes.Allow(action,stock,pressed,ref need)) return;
-            if (!AlphaHas(need))
-            {
-                AlphaHint(AlphaRequirement(need),enabled:false);
-                return;
-            }
             bool alarm=!action.Open && stock!=null && stock.Gate.alarm && !AlphaBypassed;
-            if (action.NeedsSpace || alphaHintText==null)
-                AlphaHint(action.NeedsSpace ? "Step back" : action.Prompt,danger:alarm);
-            else alphaDanger|=alarm;
+            bool ready=AlphaHas(need);
+            string prompt=need is ItemDefinition.StaffKey or ItemDefinition.StaffCard
+                ? AccessPrompt(need,ready)
+                : ready ? action.Prompt : "Needs reserve cutters";
+            AlphaHint(action.NeedsSpace ? "Step back" : prompt,danger:alarm,enabled:ready);
+            if (!ready) return;
             // Sweep the physical leaves before consuming anything or triggering a sensor.
             if (!pressed || !action.Toggle(player) || !action.Open || stock==null) return;
             if (!string.IsNullOrEmpty(need))
@@ -137,9 +123,8 @@ namespace RobAndRepeat
                     ItemSounds.Resolve(need,ItemAction.Use),action.at);
             }
             stock.Released=true;
-            alphaRoutes?.Opened(action,stock);
             if (stock.Item!=null) ShowAlphaItem(action,stock);
-            if (alarm) AlphaReport(action.at,"Alarm",true);
+            if (alarm) AlphaReport(action.at,alarm:true);
             if (stock.Container!=null) alphaOpening=action;
         }
 
@@ -159,16 +144,13 @@ namespace RobAndRepeat
         void BrowseAlphaStorage(AlphaLevel.Mechanism action,AlphaStock stock)
         {
             alphaBrowsing=action;
-            var item=stock.Item;
             OpenSearch(stock.Container,()=>
             {
                 // The same grid and UUID survive browsing, failed moves and re-entry.
                 // StashScreen calls this once on close only when stock left the grid.
                 warning=0;
                 RemoveAlphaItem(stock);
-                bool legal=alphaRoutes?.Legal?.Invoke(action)==true;
-                alphaRoutes?.Took(action,item);
-                if (!legal) AlphaReport(player.transform.position,"Theft");
+                AlphaReport(player.transform.position);
             });
         }
 

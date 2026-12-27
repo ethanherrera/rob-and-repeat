@@ -29,7 +29,6 @@ namespace RobAndRepeat
         {
             public string name;
             public Vector3 at,aim;
-            public float range,angle;
         }
         [Serializable] internal sealed class Point
         {

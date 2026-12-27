@@ -65,7 +65,7 @@ namespace RobAndRepeat
         {
             if (actor.Down) return;
             IdentifyPlayer(actor,player.transform.position);
-            AlphaReport(player.transform.position,"Threat",true);
+            AlphaReport(player.transform.position,confirmed:true);
         }
 
         void TickFear(AlphaActor actor,float dt)
@@ -126,7 +126,7 @@ namespace RobAndRepeat
                 {
                     actor.Incident=feet;
                     IdentifyPlayer(actor,feet);
-                    if (!onCall) AlphaReport(feet,"Weapon seen",true);
+                    if (!onCall) AlphaReport(feet,confirmed:true);
                     if (actor.Fear>0) continue;
                 }
 
@@ -166,8 +166,8 @@ namespace RobAndRepeat
         {
             float top=h+point.y, left=w+point.x, right=w-point.x, bottom=h-point.y;
             if (Mathf.Min(left,right)<33 || Mathf.Min(top,bottom)<33) return false;
-            if (left<240 && top<286) return false; // compass and destination
-            if (Mathf.Abs(point.x)<200 && top<181) return false; // timer and security
+            if (left<240 && top<222) return false; // compass
+            if (Mathf.Abs(point.x)<200 && top<149) return false; // timer
             if (right<440 && top<(toast ? 242 : 136)) return false; // pack and notice
             if (left<464 && bottom<206) return false; // weapon, stamina and health
             return Mathf.Abs(point.x)>380 || bottom>164;

@@ -10,10 +10,10 @@ namespace RobAndRepeat
     {
         internal readonly struct Map
         {
-            internal readonly string id, label, title, route;
-            internal Map(string id, string label, string title, string route)
+            internal readonly string id, label, title;
+            internal Map(string id, string label, string title)
             {
-                this.id=id; this.label=label; this.title=title; this.route=route;
+                this.id=id; this.label=label; this.title=title;
             }
 
             internal T Asset<T>(string file) where T : UnityEngine.Object
@@ -28,11 +28,11 @@ namespace RobAndRepeat
 
         internal static readonly Map[] Maps =
         {
-            new("airport","Airport","KITEFIN CAY","Walk the apron and board both private jets."),
-            new("hotel","Hotel","MARAVELLE","Take the lift or stairs from the lobby to the rooftop pool."),
-            new("train","Train","COPPERLARK","Walk through six cars or cross the five carriage roofs."),
-            new("ship","Container ship","SUNDOG","Cross the gangway at Pier 07 and climb the cargo stacks."),
-            new("museum","Museum","VESPER ON THE QUAY","Follow the clock into the galleries and explore the back rooms.")
+            new("airport","Airport","KITEFIN CAY"),
+            new("hotel","Hotel","MARAVELLE"),
+            new("train","Train","COPPERLARK"),
+            new("ship","Container ship","SUNDOG"),
+            new("museum","Museum","VESPER ON THE QUAY")
         };
 
         // Serialized by the Blender scripts in ArtSource/AlphaLevels.

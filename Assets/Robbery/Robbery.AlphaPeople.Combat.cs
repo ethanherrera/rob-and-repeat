@@ -105,7 +105,7 @@ namespace RobAndRepeat
         {
             if (!AlphaRear(actor,transform.position)) return;
             HitAlphaActor(actor,StrikeKind.Bash,HitZone.Torso,actor.Rig.Head.position,transform.forward,true);
-            AlphaReport(player.transform.position,"Knockout");
+            AlphaReport(player.transform.position);
         }
 
         internal bool AlphaStrike(Ray aim,StrikeKind strike)
@@ -146,7 +146,7 @@ namespace RobAndRepeat
                 HitAlphaActor(victim,strike,Store.Region(part,rig.Head,rig.Limbs),aim.GetPoint(range),aim.direction,rear);
                 observed|=!rig.Health.Incapacitated;
             }
-            AlphaReport(source,shot ? "Gunshot" : "Attack",observed);
+            AlphaReport(source,confirmed:observed);
             return victim!=null;
         }
 

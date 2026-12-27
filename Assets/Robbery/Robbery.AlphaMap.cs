@@ -90,15 +90,6 @@ namespace RobAndRepeat
 
             public Vector2 Screen(Vector2 plan) => origin+plan*scale;
             public Vector2 Metres(Vector2 screen) => (screen-origin)/scale;
-            public int NearestExit(Vector2 here)
-            {
-                int pick=exitStart;
-                for (int i=pick+1;i<places.Length;i++)
-                    if ((AlphaPlan(places[i].at)-here).sqrMagnitude<(AlphaPlan(places[pick].at)-here).sqrMagnitude)
-                        pick=i;
-                return pick;
-            }
-
             public RenderTexture Radar(int floor,Vector2 playerPoint,float span)
             {
                 if (!radar) radar=new RenderTexture(256,256,0) {name="Alpha compass"};
@@ -363,13 +354,12 @@ namespace RobAndRepeat
             Text(-533,-250,220,46,alphaChart.title,alphaChart.title.Length>14?26:34,Paper,Left,headline);
             Text(-532,-206,200,26,alphaChart.Name(alphaMapFloor),17,Yellow,Left,heavy);
             if (waypoint.HasValue)
-                Text(-532,-206,200,26,AlphaDistance(waypoint.Value-here),15,Yellow,Right,heavy);
+                Text(-532,-206,200,26,WaypointDistance(here),15,Yellow,Right,heavy);
             Panel(-532,-163,200,1,Slate);
             Panel(-532,119,200,1,Slate);
             Panel(MapArea.x,MapArea.y,MapArea.width,MapArea.height,new Color32(7,16,19,255));
             GUI.DrawTexture(alphaChart.area,alphaChart.Map(alphaMapFloor));
             DrawAlphaLadders();
-            int nearest=waypoint.HasValue?-1:alphaChart.NearestExit(here);
             for (int i=0;i<alphaChart.places.Length;i++)
             {
                 var place=alphaChart.places[i];
@@ -377,8 +367,8 @@ namespace RobAndRepeat
                 bool visible=alphaChart.Floor(place.at)==alphaMapFloor;
                 bool highlight=alphaChosen==i || (Pad.Active ? mapFocus==i : row.Contains(menuPointer));
                 AlphaPlaceIcon(i,new Vector2(-519,row.center.y),29);
-                var color=highlight?Yellow:i==nearest?Mint:visible?Paper:Muted;
-                Text(-495,row.y,174,row.height,place.name,17,color,Left,alphaChosen==i||i==nearest?heavy:body);
+                var color=highlight?Yellow:visible?Paper:Muted;
+                Text(-495,row.y,174,row.height,place.name,17,color,Left,alphaChosen==i?heavy:body);
                 if (visible) AlphaPlaceIcon(i,alphaChart.Screen(AlphaPlan(place.at)),32);
             }
             if (alphaChart.Floor(feet)==alphaMapFloor) MapIcon(6,alphaChart.Screen(here),40,yaw);
@@ -402,32 +392,12 @@ namespace RobAndRepeat
             DrawMapControls();
         }
 
-        int alphaMetres=-1;
-        string alphaDistance;
-
-        string AlphaDistance(Vector2 delta)
-        {
-            int metres=Mathf.RoundToInt(delta.magnitude);
-            if (alphaMetres!=metres)
-            {
-                alphaDistance=metres+" m";
-                alphaMetres=metres;
-            }
-            return alphaDistance;
-        }
-
-        void DrawAlphaCompass(float w,float h)
+        void DrawAlphaCompass(Vector2 center)
         {
             if (Event.current.type!=EventType.Repaint) return;
-            var center=new Vector2(112-w,110-h);
             var feet=player.transform.position;
             int floor=alphaChart.Floor(feet);
             var here=AlphaPlan(feet);
-            bool pinned=waypoint.HasValue;
-            int target=pinned?alphaChosen:alphaChart.NearestExit(here);
-            var destination=waypoint ?? AlphaPlan(alphaChart.places[target].at);
-            int to=pinned?alphaWaypointFloor:alphaChart.Floor(alphaChart.places[target].at);
-            var delta=destination-here;
             var turn=Quaternion.Euler(0,0,-yaw);
             Vector2 Rotate(Vector2 v) => turn*v;
             const float zoom=5;
@@ -439,15 +409,7 @@ namespace RobAndRepeat
                 if (alphaChart.Floor(at)==floor && offset.sqrMagnitude<58*58)
                     AlphaPlaceIcon(i,center+Rotate(offset),21);
             }
-            if (pinned && to==floor && delta.magnitude*zoom<55)
-                MapIcon(7,center+Rotate(delta*zoom)+Vector2.down*7,24);
-            DrawCompassHeading(center,turn,delta.sqrMagnitude>1 ? delta.normalized : Vector2.zero);
-            Panel(center.x-92,197-h,184,55,Chip,8);
-            Text(center.x-90,199-h,180,24,target<0?"Waypoint":alphaChart.places[target].name,16,
-                pinned?Yellow:Mint,TextAnchor.MiddleCenter,heavy);
-            controls.Keycap(new Rect(center.x-82,224-h,Pad.Active&&Pad.Sony?34:23,19),"M",Paper,Dark,13);
-            Text(center.x-(Pad.Active&&Pad.Sony?44:53),221-h,44,24,"Map",14,Muted,Left);
-            Text(center.x-17,221-h,98,24,to==floor ? AlphaDistance(delta) : alphaChart.Name(to),14,Paper,Right);
+            DrawCompassHeading(center,turn,here);
         }
     }
 }

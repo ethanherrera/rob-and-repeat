@@ -13,21 +13,21 @@
   ],
   "caches": [
     {"action": 1, "pool": ["Ruby", "Pearls"], "requires": "", "alarm": false, "rest": {"x": -0.2611, "y": -2.972, "z": 5.31}},
-    {"action": 2, "pool": ["batteries", "module"], "requires": "", "alarm": false, "rest": {"x": -2.14, "y": -1.729, "z": 5.9771}},
+    {"action": 2, "pool": ["batteries"], "requires": "", "alarm": false, "rest": {"x": -2.14, "y": -1.729, "z": 5.9771}},
     {"action": 3, "pool": ["parcel"], "requires": "", "alarm": false, "rest": {"x": -4.1, "y": -2.2035, "z": 4.5}},
     {"action": 5, "pool": ["Bangle", "cash_50"], "requires": "", "alarm": false, "rest": {"x": -4.9611, "y": 0.228, "z": -2.25}},
     {"action": 6, "pool": ["batteries", "board"], "requires": "", "alarm": false, "rest": {"x": -12.84, "y": 1.471, "z": -2.9171}},
     {"action": 7, "pool": ["cash_100"], "requires": "", "alarm": false, "rest": {"x": -14.8, "y": 1.471, "z": -1.5829}},
-    {"action": 9, "pool": ["Ruby", "module"], "requires": "", "alarm": false, "rest": {"x": 19.3389, "y": 0.228, "z": -5.35}},
+    {"action": 9, "pool": ["Ruby"], "requires": "", "alarm": false, "rest": {"x": 19.3389, "y": 0.228, "z": -5.35}},
     {"action": 10, "pool": ["cash_50", "batteries"], "requires": "", "alarm": false, "rest": {"x": 17.46, "y": 1.471, "z": -4.6829}},
-    {"action": 11, "pool": ["board", "module"], "requires": "", "alarm": false, "rest": {"x": 15.5, "y": 1.471, "z": -6.0171}},
+    {"action": 11, "pool": ["board"], "requires": "", "alarm": false, "rest": {"x": 15.5, "y": 1.471, "z": -6.0171}},
     {"action": 13, "pool": ["GoldBar"], "requires": "reserve_cutters", "alarm": true, "rest": {"x": 19.3389, "y": 0.228, "z": 3.25}},
     {"action": 14, "pool": ["Pearls", "Bangle"], "requires": "", "alarm": false, "rest": {"x": 17.46, "y": 1.471, "z": 3.9171}},
     {"action": 15, "pool": ["Emerald", "Solitaire"], "requires": "", "alarm": false, "rest": {"x": 15.5, "y": 1.471, "z": 2.5829}},
     {"action": 17, "pool": ["Emerald", "Solitaire"], "requires": "", "alarm": false, "rest": {"x": 8.0189, "y": 5.428, "z": -2.25}},
-    {"action": 18, "pool": ["board", "module"], "requires": "", "alarm": false, "rest": {"x": 6.14, "y": 6.671, "z": -1.5829}},
+    {"action": 18, "pool": ["board"], "requires": "", "alarm": false, "rest": {"x": 6.14, "y": 6.671, "z": -1.5829}},
     {"action": 19, "pool": ["batteries", "board"], "requires": "", "alarm": false, "rest": {"x": 4.18, "y": 6.671, "z": -2.9171}},
-    {"action": 20, "pool": ["cash_100", "module"], "requires": "", "alarm": false, "rest": {"x": -30.1118, "y": 5.494, "z": 2.77}},
+    {"action": 20, "pool": ["cash_100"], "requires": "", "alarm": false, "rest": {"x": -30.1118, "y": 5.494, "z": 2.77}},
     {"action": 21, "pool": ["Bangle", "Pearls"], "requires": "", "alarm": false, "rest": {"x": -30.7165, "y": 6.192, "z": -1.21}},
     {"action": 22, "pool": ["cash_50"], "requires": "", "alarm": false, "rest": {"x": -26.2679, "y": 5.559, "z": -2.87}},
     {"action": 23, "pool": ["batteries", "lighter"], "requires": "", "alarm": false, "rest": {"x": -26.2679, "y": 5.819, "z": -2.87}},
@@ -40,11 +40,11 @@
     {"action": 25, "requires": "staff_keycard", "alarm": false}
   ],
   "cameras": [
-    {"name": "Boarding camera", "at": {"x": -23.8, "y": 2.52, "z": -4.92}, "aim": {"x": -19.5, "y": 1.22, "z": -8.7}, "range": 8.5, "angle": 60},
-    {"name": "Crane camera", "at": {"x": 11.25, "y": 2.65, "z": 5.38}, "aim": {"x": 12.55, "y": 1.22, "z": 3.14}, "range": 6.5, "angle": 64},
-    {"name": "Cold-store camera", "at": {"x": -7.89, "y": -1.0, "z": 4.82}, "aim": {"x": -6.85, "y": -1.98, "z": 3.55}, "range": 4.8, "angle": 70},
-    {"name": "Transit camera", "at": {"x": 8.21, "y": 7.24, "z": -2.25}, "aim": {"x": 4.4, "y": 6.57, "z": -2.25}, "range": 6.0, "angle": 75},
-    {"name": "Landing camera", "at": {"x": -24.585, "y": 7.3, "z": 0.7}, "aim": {"x": -22.68, "y": 6.64, "z": 3.68}, "range": 5.5, "angle": 74}
+    {"name": "Boarding camera", "at": {"x": -23.8, "y": 2.52, "z": -4.92}, "aim": {"x": -19.5, "y": 1.22, "z": -8.7}},
+    {"name": "Crane camera", "at": {"x": 11.25, "y": 2.65, "z": 5.38}, "aim": {"x": 12.55, "y": 1.22, "z": 3.14}},
+    {"name": "Cold-store camera", "at": {"x": -7.89, "y": -1.0, "z": 4.82}, "aim": {"x": -6.85, "y": -1.98, "z": 3.55}},
+    {"name": "Transit camera", "at": {"x": 8.21, "y": 7.24, "z": -2.25}, "aim": {"x": 4.4, "y": 6.57, "z": -2.25}},
+    {"name": "Landing camera", "at": {"x": -24.585, "y": 7.3, "z": 0.7}, "aim": {"x": -22.68, "y": 6.64, "z": 3.68}}
   ],
   "panels": [
     {"name": "Deck panel", "at": {"x": -25.2, "y": 1.25, "z": -5.75}}
@@ -54,11 +54,11 @@
     {"name": "Tender pickup", "at": {"x": 28.5, "y": 0.03, "z": 4.25}}
   ],
   "landmarks": [
-    {"name": "A1 freight", "at": {"x": -17.74, "y": 0.03, "z": -2.25}},
-    {"name": "C7 cable reels", "at": {"x": 12.24, "y": 0.03, "z": -5.35}},
-    {"name": "D9 bonded cargo", "at": {"x": 12.1, "y": 0.03, "z": 3.25}},
-    {"name": "H2 cold store", "at": {"x": -7.36, "y": -3.17, "z": 5.31}},
-    {"name": "U3 transit cases", "at": {"x": 1, "y": 5.27, "z": -2.25}},
+    {"name": "Freight deck", "at": {"x": -17.74, "y": 0.03, "z": -2.25}},
+    {"name": "Forward deck", "at": {"x": 12.24, "y": 0.03, "z": -5.35}},
+    {"name": "Cargo deck", "at": {"x": 12.1, "y": 0.03, "z": 3.25}},
+    {"name": "Cold store", "at": {"x": -7.36, "y": -3.17, "z": 5.31}},
+    {"name": "Upper deck", "at": {"x": 1, "y": 5.27, "z": -2.25}},
     {"name": "Wheelhouse", "at": {"x": -22.28, "y": 5.45, "z": 3.2}}
   ]
 }

@@ -104,27 +104,19 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator CameraRespectsRealDoorConeAndRange()
+        public IEnumerator WitnessSightRespectsTheClosedEntranceSeam()
         {
             game.EnterAlphaJob(Museum,1234);
-            var camera=new AlphaJob.Camera
-            {
-                at=new Vector3(0,1.3f,-14.8f),aim=new Vector3(0,1.3f,-11.5f),angle=60,range=4
-            };
+            var eye=new Vector3(0,1.3f,-14.8f);
+            var target=new Vector3(0,1.3f,-11.5f);
             var door=game.Visiting.actions[0];
-            Physics.SyncTransforms();
-            Assert.False(Robbery.AlphaCameraSees(camera,camera.aim),"Closed entrance at paired seam");
-            var throughLeaf=camera.aim+Vector3.right*.9f;
-            Assert.False(Robbery.AlphaCameraSees(camera,throughLeaf),"Closed right leaf");
-            door.Reset(true);
-            Physics.SyncTransforms();
-            Assert.True(Robbery.AlphaCameraSees(camera,camera.aim),"Open entrance");
-            Assert.True(Robbery.AlphaCameraSees(camera,throughLeaf),"Retracted right leaf");
-            Assert.False(Robbery.AlphaCameraSees(camera,camera.at+Vector3.right));
-            Assert.False(Robbery.AlphaCameraSees(camera,camera.at-Vector3.forward));
-            camera.range=3;
-            Assert.False(Robbery.AlphaCameraSees(camera,camera.aim));
-            door.Reset(false);
+            foreach (bool open in new[]{false,true})
+            {
+                door.Reset(open);
+                Physics.SyncTransforms();
+                Assert.AreEqual(open,Robbery.AlphaUnobstructed(target,eye));
+                Assert.AreEqual(open,Robbery.AlphaUnobstructed(target+Vector3.right*.9f,eye));
+            }
             yield break;
         }
 
@@ -149,13 +141,14 @@ namespace RobAndRepeat.Tests
         {
             game.EnterAlphaJob(Museum,1234);
             StandAtCase();
-            Assert.True(game.AlphaInView);
-            Assert.False(game.AlphaAlerted,"Ordinary presence must not sound the alarm");
             var incident=System.Array.Find(game.Visiting.actions,a=>a.parts[0].node=="TravelDoor").at;
-            game.AlphaReport(incident,"Theft");
+            Assert.False(game.AlphaWitnessed(incident));
+            game.AlphaReport(incident);
+            Assert.False(game.AlphaAlerted,"A camera prop cannot witness a theft");
+            game.AlphaReport(incident,confirmed:true);
             Assert.True(game.AlphaAlerted);
             Assert.AreEqual(incident,game.AlphaLastReport);
-            game.AlphaReport(incident+Vector3.right*.1f,"Theft",true);
+            game.AlphaReport(incident+Vector3.right*.1f,confirmed:true);
             Assert.AreEqual(incident,game.AlphaLastReport,"Repeated event moved the investigation");
             Assert.True(game.AlphaPanel(WestPanel(),true));
             Assert.True(game.AlphaBypassed);
@@ -163,15 +156,14 @@ namespace RobAndRepeat.Tests
             game.TickAlphaSecurity(5);
             Assert.False(game.AlphaAlerted);
             StandAtCase();
-            Assert.False(game.AlphaInView);
-            game.AlphaReport(incident,"Theft");
+            game.AlphaReport(incident);
             Assert.False(game.AlphaAlerted,"Nobody can see through the closed Collections doors");
             var clerk=game.alphaPeople.Find(a=>a.Spec.credential==ItemDefinition.StaffCard);
             var visible=clerk.Pivot.position+clerk.Facing*.65f;
             game.PlaceVisitor(visible,180);
             Physics.SyncTransforms();
             Assert.True(game.AlphaWitnessed(visible),"Clerk must see an act right in front");
-            game.AlphaReport(visible,"Theft");
+            game.AlphaReport(visible);
             Assert.True(game.AlphaAlerted,"Local witnesses remain effective without electronics");
             game.LeaveAlphaLevel();
             Assert.False(game.AlphaBypassed);
@@ -180,7 +172,6 @@ namespace RobAndRepeat.Tests
             game.EnterAlphaJob(Museum,1234);
             Assert.False(game.AlphaBypassed);
             StandAtCase();
-            Assert.True(game.AlphaInView);
         }
 
         [UnityTest]
@@ -197,11 +188,7 @@ namespace RobAndRepeat.Tests
                 game.TickAlphaLoot(latch,true);
                 Assert.False(latch.Open,"Panel does not release the case lock");
                 Assert.False(game.AlphaAlerted,"A failed attempt is not an armed opening");
-                var ticket=game.alphaPeople.Find(a=>a.Spec.credential==ItemDefinition.StaffCard).Inventory.Grid;
-                Assert.True(ticket.QuickTransfer(ticket.SmallestStack(ItemDefinition.StaffCard),game.AlphaBag));
-                var holder=game.alphaPeople.Find(a=>a.Spec.name=="Conservator");
-                var source=holder.Inventory.Grid;
-                Assert.True(source.QuickTransfer(source.SmallestStack(ItemDefinition.StaffKey),game.AlphaBag));
+                TakeCredential(game,ItemDefinition.StaffKey);
                 game.TickAlphaLoot(latch,true);
                 Assert.True(latch.Open);
                 Assert.AreEqual(!offline,game.AlphaAlerted);
@@ -230,7 +217,6 @@ namespace RobAndRepeat.Tests
             var eye=game.transform.position;
             Assert.True(game.AlphaPanel(new Ray(eye,panel-eye),false));
             game.TickAlphaSecurity(.2f);
-            Assert.True(game.AlphaInView);
             AlphaLevelTests.Capture(camera,"live-museum-walk");
 
             int checkedCrates=0;
@@ -250,7 +236,6 @@ namespace RobAndRepeat.Tests
                 Assert.AreSame(crate,game.Visiting.Focus(body.transform.position,game.transform),part.node);
                 var closed=part.Solid.bounds;
                 // Route tests exercise the seal. Here all ten lids must clear the stock.
-                game.AlphaContents(crate).Released=true;
                 game.TickAlphaLoot(crate,true);
                 crate.Advance(.5f,body);
                 Assert.True(crate.Open && !crate.Moving,part.node);
@@ -365,10 +350,8 @@ namespace RobAndRepeat.Tests
                 Assert.AreSame(Cue.BuildingAlarm.Clip(),alarm.clip,job.id);
                 Assert.IsFalse(alarm.loop,job.id);
                 game.TickAlphaSecurity(.2f);
-                Assert.False(game.AlphaInView,job.id+" spawn is in camera view");
                 foreach(var camera in job.cameras)
                 {
-                    Assert.True(Robbery.AlphaCameraSees(camera,camera.aim),job.id+" "+camera.name);
                     var light=devices.Find(camera.name).Find("PanJoint/CameraBody/StatusLight");
                     Assert.True(light.GetComponent<Renderer>().enabled,camera.name);
                 }
@@ -394,7 +377,7 @@ namespace RobAndRepeat.Tests
                 foreach(var camera in job.cameras)
                 {
                     var light=devices.Find(camera.name).Find("PanJoint/CameraBody/StatusLight");
-                    Assert.False(light.GetComponent<Renderer>().enabled,camera.name);
+                    Assert.True(light.GetComponent<Renderer>().enabled,"Prop must stay unchanged "+camera.name);
                 }
                 game.LeaveAlphaLevel();
                 Assert.False(game.AlphaBypassed);

@@ -142,7 +142,7 @@ namespace RobAndRepeat
                 var offset=(Landmarks[i].point-here)*RadarScale;
                 if (offset.sqrMagnitude<58*58) LandmarkIcon(i,center+Rotate(offset),21);
             }
-            DrawCompassHeading(center,turn,waypoint.HasValue ? (waypoint.Value-here).normalized : Vector2.zero);
+            DrawCompassHeading(center,turn,here);
         }
 
         void DrawRadarFace(Vector2 center,float heading,Texture texture,Vector2? bankOrigin=null)
@@ -161,8 +161,16 @@ namespace RobAndRepeat
             GUI.matrix=matrix;
         }
 
-        void DrawCompassHeading(Vector2 center,Quaternion turn,Vector2 bearing)
+        // Both compasses follow the player's pin. An exit is just another map icon.
+        internal Vector2 CompassBearing(Vector2 here) =>
+            waypoint.HasValue ? (waypoint.Value-here).normalized : Vector2.zero;
+
+        string WaypointDistance(Vector2 here) =>
+            waypoint.HasValue ? $"{Mathf.RoundToInt(Vector2.Distance(here,waypoint.Value))} m" : "";
+
+        void DrawCompassHeading(Vector2 center,Quaternion turn,Vector2 here)
         {
+            var bearing=CompassBearing(here);
             MapIcon(6,center,27);
             var north=center+(Vector2)(turn*Vector2.down)*(bearing.y<-.96f ? 54 : 70);
             Panel(north.x-9,north.y-9,18,18,Chip,9);
@@ -187,7 +195,7 @@ namespace RobAndRepeat
             GUI.DrawTextureWithTexCoords(MapArea,mapArt,new Rect(uv.x,uv.y,220f/340,MapArea.height/MapScale/260));
             var here=Plan(district.CityPoint(player.transform.position));
             BankFootprint(MapOrigin,MapScale);
-            string distance=waypoint.HasValue ? $"{Mathf.RoundToInt(Vector2.Distance(here,waypoint.Value))} m" : "";
+            string distance=WaypointDistance(here);
             bool custom=waypoint.HasValue;
             for (int i=0;i<Landmarks.Length;i++)
             {
