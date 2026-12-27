@@ -303,7 +303,7 @@ namespace RobAndRepeat
             Text(176,-285,284,28,"C A R R I E D   V A L U E",15,Muted,Right,heavy);
             Text(124,-261,336,66,Money(CarriedValue),52,Mint,Right,headline);
             Text(-87,-263,177,70,"POCKETS",44,Paper,Left,headline);
-            Text(-84,-36,164,52,"Kept after death\nor arrest",18,Mint,Left);
+            if (stash==null || stash.ShowPocketRetention) Text(-84,-36,164,52,"Kept after death\nor arrest",18,Mint,Left);
             var grid=SelectedGrid;
             int hover=dragging<0 && weaponDrag==0 && GridUnder(BagPointer)==grid ? HoveredStack() : -1;
             if (hover>=0 && pendingDiscard<0) selectedItem=hover;

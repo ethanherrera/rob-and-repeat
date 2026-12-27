@@ -33,10 +33,10 @@ namespace RobAndRepeat
         internal bool GuardCalling => guards.Caller?.Available==true && guards.Pending>LocalReports;
         void CancelGuardReport() => guards.Cancel();
 
-        void QueueGuardReport(Vector3 point,Crime crime,Evidence source=null)
+        internal void QueueGuardReport(Vector3 point,Crime crime,Evidence source=null,ISecurityMember sender=null)
         {
             if (crime>LocalReports)
-                guards.Request(Security,crime,CityShop ? city.CityPoint(point) : point,source);
+                guards.Request(sender ?? Security,crime,CityShop ? city.CityPoint(point) : point,source);
         }
 
         void AdvanceGuardReport(float dt)

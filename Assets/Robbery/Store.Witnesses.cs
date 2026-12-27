@@ -61,6 +61,7 @@ namespace RobAndRepeat
                 actor.Voice.Listen(Vision);
                 BankGuard=bankGuard;
                 Call=bankGuard ? WitnessCall.SecurityRadio() : new WitnessCall(UnityEngine.Random.value,UnityEngine.Random.value);
+                Health.Damaged+=StopCallIfDown;
                 rightArm=new Arm(actor.transform,"R",pivot);
                 leftArm=new Arm(actor.transform,"L",pivot);
                 route=path;
@@ -211,9 +212,16 @@ namespace RobAndRepeat
 
             readonly Arm rightArm, leftArm;
             Transform handset;
-            internal void Pose()
+            void StopCallIfDown()
             {
-                if (Fighting) { FightPose(); return; }
+                if (!Health.Incapacitated) return;
+                Call.Interrupt();
+                if (handset) handset.gameObject.SetActive(false);
+                if (home) home.StopDialIfQuiet();
+            }
+
+            internal bool PosePhone()
+            {
                 bool phone=Dialing;
                 if (phone && !handset)
                 {
@@ -225,13 +233,23 @@ namespace RobAndRepeat
                     handset.localScale=new Vector3(.018f,.164f,.086f);
                     var tint=new MaterialPropertyBlock();
                     tint.SetColor("_BaseColor",new Color(.012f,.02f,.028f));
-                    prop.GetComponent<Renderer>().SetPropertyBlock(tint);
+                    // The primitive's built-in shader is unavailable in the URP
+                    // player. Reuse this rig's lit swatch and tint only the phone.
+                    var surface=prop.GetComponent<Renderer>();
+                    surface.sharedMaterial=face.sharedMaterial;
+                    surface.SetPropertyBlock(tint);
                 }
                 if (handset) handset.gameObject.SetActive(phone);
-                if (Health.Incapacitated || Time.deltaTime<=0) return;
-                if (!phone && Call.Panicked) ExpressFear();
-                if (phone) rightArm.Pose(Pivot,face,handset,Call.Reach,0);
-                else if (InConversation && !Call.Panicked)
+                if (phone && Time.deltaTime>0) rightArm.Pose(Pivot,face,handset,Call.Reach,0);
+                return phone;
+            }
+
+            internal void Pose()
+            {
+                if (Fighting) { FightPose(); return; }
+                if (PosePhone() || Health.Incapacitated || Time.deltaTime<=0) return;
+                if (Call.Panicked) ExpressFear();
+                if (InConversation && !Call.Panicked)
                 {
                     float gesture=Gesturing ? .46f+.19f*Mathf.Sin(Time.time*9) : 0;
                     rightArm.Pose(Pivot,face,null,0,0,gesture);
@@ -240,9 +258,14 @@ namespace RobAndRepeat
                 else if (route!=null && !Call.Panicked && (!counterDuty || wait<=0))
                 {
                     float swing=wait<=0 && !watching ? Mathf.Sin(Time.time*7.54f)*.083f : .012f*Mathf.Sin(Time.time*2+temperament*5);
-                    rightArm.Pose(Pivot,face,null,0,swing,inspect);
-                    leftArm.Pose(Pivot,face,null,0,-swing);
+                    PoseCalmArms(swing,inspect);
                 }
+            }
+
+            internal void PoseCalmArms(float swing,float inspection=0)
+            {
+                rightArm.Pose(Pivot,face,null,0,swing,inspection);
+                leftArm.Pose(Pivot,face,null,0,-swing);
             }
 
             internal bool Sees(Vector3 point,Collider subject=null)
@@ -359,7 +382,7 @@ namespace RobAndRepeat
 
             internal bool AdvanceCall(Store shop,float dt)
             {
-                if (BeingTied || Restrained || Fleeing || Gone) return false;
+                if (Health.Incapacitated || BeingTied || Restrained || Fleeing || Gone) return false;
                 if (source!=null && !source.Reportable) Call.Acknowledge(source.Severity);
                 if (hesitation>0 && Activity==WitnessActivity.None)
                 {
@@ -379,6 +402,12 @@ namespace RobAndRepeat
                     alarmAge=.5f;
                     StandUp();
                 }
+                RefreshBodyHeight();
+                return complete;
+            }
+
+            internal void RefreshBodyHeight()
+            {
                 if (Activity is not (WitnessActivity.Surrendered or WitnessActivity.Sheltering) && Body.size!=standingSize)
                 {
                     float height=Actor.Recovering ?
@@ -386,7 +415,6 @@ namespace RobAndRepeat
                     Body.size=new Vector3(standingSize.x,height,standingSize.z);
                     Body.center=Vector3.up*((height-standingSize.y)*.5f);
                 }
-                return complete;
             }
 
             // Each route stays in a separate clear aisle. Stops store x, facing yaw, z.
@@ -534,8 +562,11 @@ namespace RobAndRepeat
             CanThreatenAt(target.Pivot.position,weapon);
 
         internal bool CanThreatenAt(Vector3 position,WeaponType weapon) =>
+            ThreatInReach(weapon,position-transform.position);
+
+        internal static bool ThreatInReach(WeaponType weapon,Vector3 offset) =>
             weapon==WeaponType.Pistol || weapon==WeaponType.Knife &&
-                Floor(position-transform.position).sqrMagnitude<=KnifeThreatRange*KnifeThreatRange;
+                Floor(offset).sqrMagnitude<=KnifeThreatRange*KnifeThreatRange;
 
         internal Witness Target(Ray ray) => AimAtActor(ray,out _);
 
@@ -563,13 +594,29 @@ namespace RobAndRepeat
                 {
                     if (w.Sees(transform.position)) w.Identify();
                     if (evidence!=null) { w.Recognize(this,evidence,point); continue; }
-                    w.Call.NewOffense(crime,Dispatch.Heat);
-                    if (w.Call.Known>=crime) continue;
-                    w.Alarm(crime);
-                    w.NoticeDisturbance(point);
+                    WitnessOffense(w,crime,point);
                 }
             if (GuardSees(point,subject)) AlertSecurity(point,crime,evidence);
             ObserveCrime(point,crime,subject,evidence);
+        }
+
+        // Recognition starts a call. Only completion or a wired contact can
+        // notify dispatch in the absence of police at the scene.
+        internal void WitnessOffense(Witness w,Crime crime,Vector3 point)
+        {
+#if UNITY_EDITOR || DEBUG
+            if (DebugSettings.Current?.Silent==true) return;
+#endif
+            w.Call.NewOffense(crime,Dispatch.Heat);
+            if (w.Call.Known>=crime) return;
+            w.Alarm(crime);
+            if (Venue)
+            {
+                w.Call.Acknowledge(LocalReports);
+                w.reportPoint=city.CityPoint(point);
+                if (w.BankGuard && w.Call.Pending) QueueGuardReport(point,crime,sender:w);
+            }
+            else w.NoticeDisturbance(point);
         }
 
         public void ReactToAttack(bool gunshot, Vector3 weaponPosition)
@@ -696,8 +743,21 @@ namespace RobAndRepeat
                 anyCalling |= w.Dialing;
                 w.Pose();
             }
-            // One non-spatial effect for the entire shop. Changing callers never restarts it.
-            bool audible=anyCalling;
+            UpdateDial(anyCalling);
+        }
+
+        // An impact can happen between encounter ticks, just before the game pauses.
+        void StopDialIfQuiet()
+        {
+            if (!dial || !dial.isPlaying || GuardCalling) return;
+            foreach (var w in Reporters)
+                if (w.Dialing) return;
+            dial.Stop();
+        }
+
+        // One non-spatial effect for the entire site.
+        void UpdateDial(bool audible)
+        {
             if (audible && !dial.isPlaying) dial.Play();
             else if (!audible && dial.isPlaying) dial.Stop();
         }

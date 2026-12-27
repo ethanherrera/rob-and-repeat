@@ -31,6 +31,10 @@ combat-baseline: test-edit
 
 .PHONY: build-mac package-mac release release-dmg notarize-mac notarize-dmg
 .PHONY: mac-signing-check mac-notary-login dmg-mac dmg-existing publish-alpha
+.PHONY: alpha-levels
+alpha-levels:
+	@RR_ALPHA_LEVELS=1 $(MAKE) build-mac
+
 build-mac: setup
 	@sh runbooks/mac-alpha.sh build "$(UNITY_EDITOR_BIN)"
 

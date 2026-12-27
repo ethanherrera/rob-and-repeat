@@ -14,7 +14,7 @@ namespace RobAndRepeat
         AudioSource staffDoorSound, safeDoorSound;
         public bool SafeEmpty => safeRemaining == 0;
 
-        static void SetDoor(ref bool state, bool open, AudioSource sound)
+        internal static void SetDoor(ref bool state, bool open, AudioSource sound)
         {
             if (state == open) return;
             state = open;
@@ -160,7 +160,7 @@ namespace RobAndRepeat
                     SpatialSound.PlayAt(Cue.SecurityBypass,hit.point);
                     return OfficeTarget.None;
                 }
-                if (panes.Contains(hit.collider))
+                if (panes.ContainsKey(hit.collider))
                 {
                     if (dangerPressed) BreakGlass(hit,ray.direction);
                     return OfficeTarget.Glass;

@@ -1,0 +1,92 @@
+#if UNITY_EDITOR
+using NUnit.Framework;
+using UnityEngine;
+
+namespace RobAndRepeat.Tests
+{
+    public sealed partial class AlphaPeopleTests
+    {
+        [Test]
+        public void CopperlarkRoutesAndPublicCredentialsClearClosedAndOpenFittings()
+        {
+            game.EnterAlphaJob(Train,1234);
+            var level=game.Visiting;
+            var job=game.LiveJob;
+            // Ignore the player and active pocket targets when probing the terrain.
+            var body=game.GetComponentInParent<CharacterController>();
+            body.enabled=false;
+            try
+            {
+                foreach (bool opened in new[]{false,true})
+                {
+                    foreach (var action in level.actions) action.Reset(opened);
+                    Physics.SyncTransforms();
+                    foreach (var person in job.people)
+                    {
+                        var path=person.route;
+                        CheckPath(person,opened);
+                        foreach (var point in path)
+                            Assert.AreEqual(0,game.alphaChart.Floor(point),person.name+" must stay off the roof");
+                        if (string.IsNullOrEmpty(person.credential)) continue;
+                        Assert.True(person.staff && !person.guard);
+                        foreach (var point in path)
+                        {
+                            Assert.That(point.z,Is.InRange(-4.4f,-3.8f),person.name+" must stay on the public platform");
+                            Assert.AreEqual(.04f,point.y,.001f);
+                        }
+                        Clear(path[0]-Quaternion.Euler(0,person.yaw,0)*Vector3.forward*1.15f,person.name+" rear");
+                    }
+                    foreach (var point in job.landmarks) Clear(point.at,point.name);
+                    foreach (var exit in job.exits) Clear(exit.at,exit.name);
+                }
+            }
+            finally { body.enabled=true; }
+        }
+
+        [Test]
+        public void WestParcelHasAQuietWindowAndAWalkToBellwickWithoutBoarding()
+        {
+            game.EnterAlphaJob(Train,1234);
+            var body=game.GetComponentInParent<CharacterController>();
+            var motion=new PlayerMotion();
+            void WalkTo(Vector3 goal)
+            {
+                for (int tick=0;tick<340;tick++)
+                {
+                    var delta=goal-body.transform.position;
+                    if (delta.sqrMagnitude<.009f) return;
+                    delta.y=0;
+                    motion.Move(body,Vector3.ClampMagnitude(delta*60,PlayerMotion.WalkSpeed),
+                        false,1f/60,game,false,false);
+                }
+                Assert.Fail($"Stalled at {body.transform.position:F2} before {goal:F2}");
+            }
+            var level=game.Visiting;
+            var parcel=System.Array.Find(level.actions,a=>a.parts[0].node=="Parcel19Lid0");
+            WalkTo(new Vector3(parcel.at.x,.04f,-4.14f));
+            var stand=body.transform.position;
+            game.transform.LookAt(parcel.at);
+            Physics.SyncTransforms();
+            Assert.AreSame(parcel,level.Focus(stand,game.transform));
+            Assert.AreEqual(ItemDefinition.Change,game.AlphaContents(parcel).Item.definitionId);
+            // Let both the porter and the guard look away before the theft.
+            for (int i=0;i<600 && game.AlphaWitnessed(stand);i++) game.TickAlphaPeople(.05f);
+            Assert.False(game.AlphaWitnessed(stand),"No unwatched opening in 30 seconds");
+            int before=game.AlphaBag.Value;
+            game.TickAlphaLoot(parcel,true);
+            Assert.True(parcel.Open);
+            Assert.True(TransferAlphaStorage(game,parcel),parcel.label);
+            Assert.IsNull(game.AlphaContents(parcel).Item);
+            Assert.False(parcel.Open || parcel.Moving);
+            Assert.AreEqual(before+50,game.AlphaBag.Value);
+            Assert.False(game.AlphaAlerted);
+            var steps=System.Array.Find(level.walks,w=>w.name=="Dining station steps").points;
+            WalkTo(new Vector3(stand.x,.04f,-3));
+            for (int i=steps.Length-1;i>=0;i--) WalkTo(steps[i]);
+            var bellwick=System.Array.Find(game.LiveJob.exits,e=>e.name=="Bellwick steps");
+            Assert.Less(Vector3.Distance(bellwick.at,body.transform.position),.12f);
+            foreach (var action in level.actions) if (action.Door) Assert.False(action.Open);
+        }
+    }
+}
+#endif

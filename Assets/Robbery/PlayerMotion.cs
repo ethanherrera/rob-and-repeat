@@ -42,6 +42,13 @@ namespace RobAndRepeat
 
         internal void ClearJump() => jumpRemaining = 0;
 
+        internal void ResetTravel()
+        {
+            steps.ResetStride();
+            verticalSpeed=jumpRemaining=graceRemaining=0;
+            jumped=false;
+        }
+
         internal void Move(CharacterController player, Vector3 horizontal, bool jumpPressed, float dt, Robbery actor,
             bool crouched, bool sprinting)
         {
@@ -65,6 +72,11 @@ namespace RobAndRepeat
             verticalSpeed -= Gravity * dt;
             var before = player.transform.position;
             bool grounded = player.isGrounded;
+            // On alpha stair ramps the floor can descend faster than the normal 2 m/s
+            // ground bias. Keep the capsule on a walkable 45-degree slope instead of
+            // alternating between flight and impact. Leave jumps and free fall alone.
+            if (grounded && !jumped && rise<0 && actor && actor.Visiting!=null)
+                rise=Mathf.Min(rise,-Mathf.Min(player.stepOffset,horizontal.magnitude*dt));
             var hits = player.Move(horizontal * dt + Vector3.up * rise);
             if (jumped && player.isGrounded && verticalSpeed <= 0)
             {

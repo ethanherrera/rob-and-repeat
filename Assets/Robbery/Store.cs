@@ -18,6 +18,7 @@ namespace RobAndRepeat
         BoxCollider registerBase, registerBody, cashTray, drawerFront;
         MissionBend city;
         internal bool CityShop => city;
+        internal bool Venue => city && city.VenueRoot;
         internal float MovementScale => PlayerMotion.SpeedScale(CityShop);
         internal float TravelDistance(float speed,float dt,ActorHealth actor=null) => speed*MovementScale*dt*(actor?.Mobility ?? 1f);
         internal int CityTaken;
@@ -121,6 +122,16 @@ namespace RobAndRepeat
         void Awake()
         {
             city=GetComponent<MissionBend>();
+            if (Venue)
+            {
+                // The destination owns the building and residents. This component
+                // provides the same district dispatch, patrols, weapons and arrest.
+                root=new GameObject("Responders").transform;
+                root.SetParent(city.VenueRoot,false);
+                Witnesses=System.Array.Empty<Witness>();
+                PrepareResponders();
+                return;
+            }
             var job=city ? city.Building : GameSession.Selected;
             Budget=LootBudget.Load(job);
             if(CityShop)
@@ -165,15 +176,8 @@ namespace RobAndRepeat
             if(CityShop) StockGoods(job);
             if (!Royale) PlaceSecurityCameras();
             duffleModel = Instantiate(Resources.Load<GameObject>("CompactDuffle"),root,false).transform;
-            SetUpPolice();
-            if (Royale) SetUpSecurity();
-            materialsToRelease = ApplyPaints(root,Market ? shoppers : null,Security?.Pivot);
+            PrepareResponders();
             GlazeStorefront();
-            foreach (var officer in patrol)
-            {
-                officer.EquipPistol(false);
-                officer.Pivot.gameObject.SetActive(false);
-            }
             duffleModel.gameObject.SetActive(false);
             // The FBX parts share the shop origin. Turn the whole station around
             // the counter centre, keeping interaction surfaces in the same frame.
@@ -198,6 +202,21 @@ namespace RobAndRepeat
             if (Market && !CityShop) BuildMarket();
             SetUpCheckout();
             if (RegisterStacks<bundles.Length) UpdateDrawer(false,0,0);
+        }
+
+        void PrepareResponders()
+        {
+            SetUpPolice();
+            if (Royale) SetUpSecurity();
+            // ApplyPaints visits active meshes. Then park the entire reserve,
+            // including colliders and hit targets, until dispatch calls Spawn.
+            // The on-site security guard is separate and stays on duty.
+            materialsToRelease=ApplyPaints(root,Market ? shoppers : null,Security?.Pivot);
+            foreach (var officer in patrol)
+            {
+                officer.EquipPistol(false);
+                officer.Pivot.gameObject.SetActive(false);
+            }
         }
 
         void SetUpCheckout()
@@ -289,7 +308,7 @@ namespace RobAndRepeat
                 exitBadge.position = ExitPoint + Vector3.up * (1.48f + .08f * Mathf.Sin(Time.time * 2.6f));
             }
             UpdateFlash();
-            FollowHand();
+            if (!Venue) FollowHand();
         }
 
         void ApplySignMaterial()

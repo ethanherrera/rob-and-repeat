@@ -14,6 +14,52 @@ asset paired with its .meta file when adding, moving or deleting it. Check the
 Console, enter Play Mode and exercise the affected interaction. With Unity closed,
 run `make verify` before submitting.
 
+Before adding world lettering or numbers, read [In-world signs and lettering](../ArtSource/AGENTS.md#in-world-signs-and-lettering).
+Review the full route in first person. Keep display fonts and map annotations
+in their own interface. Check moving surfaces for flicker, openings for
+collision from both directions and ceilings with the actual jumping player.
+
+## Consistency across jobs
+
+Start every new map with the same interaction in a regular job. Follow the
+input through the prompt, game state, audio, inventory and result. Share the
+code path, including failure, cancellation and controller input. Geometry,
+patrols and access rules belong to the map. Keep any gameplay exceptions
+explicit. Every destination uses the garage loadout, police, Heat, outcome
+and typewriter. Only isolated Editor test fixtures may use a practice kit.
+
+Keep local recognition separate from police dispatch. Use WitnessCall and
+SecurityTeam for phone and radio progress, interruption, handoff, audio and
+the normal calling marker. Never raise Heat on suspicion, an investigation
+lead or a witness spotting a crime. Preserve actual wired contacts and direct
+police observations. Verify an interrupted call, a completed call and a cut
+alarm in a career job. A walk-through fixture alone cannot verify dispatch.
+
+Register solid low cover with CoverSurface. Test standing, crouching and the
+exposed flank against real geometry. Derive red world prompts and keyboard
+and controller actions from the same container access policy. Check both
+opening and reopening. Browsing monitored stock costs nothing. Only taking
+it can trigger a theft report. Keep public actions neutral.
+
+Use the same JobTravel endpoint assignment and range check as MissionBend.
+The map, compass, pointer, controller, action prompt and settlement must all
+use that visit's single extraction. Never offer the arrival point as an exit.
+Check both directions and reset on the next job. Set up first-person weapons
+through StartWeaponView so hands and sleeves use the normal camera settings.
+
+Use OpenSearch and StashScreen for containers, including drawers, nightstands
+and display cases. Keep the catalog name, icon and UUID when an item moves.
+Design levels with existing mechanics. Avoid invented quest steps,
+item aliases, special credential owners and NPC approvals. A lock can state
+what it requires. Keep the holder, loot and route a discovery. No owner
+subtitles, solution hints, persistent shortcut strips or automatic exit pins.
+Use the normal camera prop, guards and wired alarms. Use only existing
+catalog items and avoid mission materials without a use in that location. New gameplay
+or HUD ideas need Ethan's explicit approval before implementation. Use the same
+actor hit handler, Gore preference, ragdolls, HUD and map controls as normal
+jobs. Check the player-visible result on a regular job and the affected maps
+in isolated Play Mode, including after reopening a container or leaving a job.
+
 ## Accessible keyholders
 
 Assign every location credential to an NPC in a room reachable before using
@@ -24,6 +70,20 @@ randomized assignments and a carrier who never opens the locked door. Do not
 solve the access problem by unlocking the door or duplicating the key.
 
 ## UI and interaction consistency
+
+Use one clear question or action. “Do you want to see the tutorial?” takes
+Yes or No. “E Take cash” is enough for a tap. For a hold, show the binding
+and progress once. Teach unfamiliar rules at the point of need or after a
+miss, then stop on success. Skip repeated headings, subtitles and paragraphs
+on focus. Keep costs, risk, irreversible outcomes and access cues visible.
+
+For a larger change, study the same decision in shipped games and keep
+research in design notes. [The Last of Us Part II](https://www.playstation.com/en-us/games/the-last-of-us-part-ii/accessibility/)
+lets players adjust how often they see a dodge prompt and offers hints
+when lost. [God of War Ragnarök](https://sms.playstation.com/stories/god-of-war-ragnarok-accessibility-features)
+offers audio cues for interaction icons. Use these as examples of timing and
+optional assistance. Verify that the action remains understandable with
+hints off and that the chosen accessibility cues still work.
 
 Before adding or changing a screen, inspect the closest existing interaction in
 Play Mode. Compare garage prompts with the store doors and safe, and compare
@@ -137,6 +197,24 @@ Never test writes against a player's live career.
 Use “Discard” for permanent item removal in player-facing text. Reserve “Drop” for placing gear on the ground where it can still be picked up.
 
 ## Playable levels
+
+Trace each new fixture to the equivalent San Rosario interaction before wiring
+it. Reuse the actual input, effects, prompts and witness rules. Check the
+following in the real career scene as well as any isolated test fixture.
+
+- Enter from both ends with no tools. Reach public space without credentials.
+  Inspect every opening from both sides, including the outside facade.
+  At zero Heat, reserve officers must be invisible and untargetable.
+- Private storage is illegal to access, even empty. Mark the action red and
+  let witnesses react when access succeeds. Moving contents must not cause
+  a duplicate report. Keep public store stock and pocket rules separate.
+- Wire every glazed display to Royale's glass, damage and alarm path. Reserve
+  cutters are not a generic container key. Fire through each window type and
+  verify that shards, sound, witnesses and bullet continuation agree with
+  the storefront. Test the adjacent frame and a second shot through the hole.
+- Reuse the physical action's sound. Only an actual till rings. Test drawers
+  containing cash, a zip bag, rigid lids and doors independently. Watch real
+  opening and closing frames and listen to the cue before handing off.
 
 When adding or revising a level, preserve its annotated overhead floor plan as
 a project asset following ArtSource/AGENTS.md. Check the garage job selection,

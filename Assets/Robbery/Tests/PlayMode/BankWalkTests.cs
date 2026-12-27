@@ -36,6 +36,15 @@ namespace RobAndRepeat.Tests
                 var witness=System.Array.Find(city.Active.Witnesses,w=>w.Bank && !w.BankGuard);
                 var encounter=typeof(Robbery).GetMethod("AdvanceEncounter",BindingFlags.NonPublic|BindingFlags.Instance);
                 var close=typeof(Robbery).GetMethod("CloseBank",BindingFlags.NonPublic|BindingFlags.Instance);
+                // The six manual encounter steps run in one animation frame.
+                // Restore the base pose before each additive glance, as the animator does.
+                var headPose=witness.Head.localRotation;
+                void Face(Vector3 position,Quaternion facing)
+                {
+                    witness.Pivot.SetPositionAndRotation(position,facing);
+                    witness.Head.localRotation=headPose;
+                    Physics.SyncTransforms();
+                }
                 city.Vault.Tools=true;
                 foreach (var kind in new[]{MissionBend.Fixture.Seal,MissionBend.Fixture.Relay,MissionBend.Fixture.Door})
                 {
@@ -50,14 +59,12 @@ namespace RobAndRepeat.Tests
                     }
                     game.UseBank(city.Stations.Find(s=>s.kind==kind));
                     var position=city.WorldPoint(spot+Vector3.forward*2);
-                    witness.Pivot.SetPositionAndRotation(position,Quaternion.Euler(0,180,0));
-                    Physics.SyncTransforms();
+                    Face(position,Quaternion.Euler(0,180,0));
                     Assert.False(witness.Sees(game.transform.position));
                     encounter.Invoke(game,new object[]{.25f});
                     Assert.Zero(witness.Vision.Suspicion,kind.ToString());
 
-                    witness.Pivot.SetPositionAndRotation(position,Quaternion.identity);
-                    Physics.SyncTransforms();
+                    Face(position,Quaternion.identity);
                     Assert.True(witness.Sees(game.transform.position));
                     encounter.Invoke(game,new object[]{.25f});
                     if (kind==MissionBend.Fixture.Seal) Assert.Zero(witness.Vision.Suspicion);

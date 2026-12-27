@@ -17,6 +17,8 @@ namespace RobAndRepeat
         {
             public int number,kills,heads,locks,safes,cash,jewelry,goods,stores,damage,attacks,hits;
             public string outcome;
+            // Absent in older histories. Their visited bits describe San Rosario sites.
+            public string destination;
             public double seconds,heatSeconds,ended;
             public bool alerted;
             public int visited;
@@ -116,6 +118,14 @@ namespace RobAndRepeat
                 current.heatSeconds+=dt;
                 Counter("heat").seconds+=dt;
             }
+            if (!string.IsNullOrEmpty(current.destination))
+            {
+                // The district coordinate grid is specific to San Rosario.
+                var id=current.destination;
+                if (site!=location) { location=site; Record("enter."+id); }
+                Counter(id).seconds+=dt;
+                return;
+            }
             if(site!=location)
             {
                 location=site;
@@ -181,6 +191,8 @@ namespace RobAndRepeat
                     !TimeOK(r.heatSeconds)||r.heatSeconds>r.seconds||r.outcome is not ("Escaped" or "Died" or "Busted" or "Abandoned")||
                     r.kills<0||r.heads<0||r.heads>r.kills||r.locks<0||r.safes<0||r.cash<0||r.jewelry<0||
                     r.goods<0||r.stores<0||r.damage<0||r.attacks<0||r.hits<0||r.hits>r.attacks||r.visited is <0 or >15) return false;
+                if (!string.IsNullOrEmpty(r.destination) &&
+                    !Array.Exists(AlphaLevel.Maps,m=>m.id==r.destination)) return false;
                 last=r.number;
             }
             return true;

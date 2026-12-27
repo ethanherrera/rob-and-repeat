@@ -4,7 +4,18 @@ using UnityEngine.Rendering;
 
 namespace RobAndRepeat
 {
-    // Presentation only. All positions use the shop frame, including during district rebases.
+    // Impacts use the level's local space, including during district rebases.
+    // No dependence on a particular job, its witnesses or its dispatcher.
+    internal interface IImpactWorld
+    {
+        Transform EffectsRoot { get; }
+        Transform View { get; }
+        CharacterController Player { get; }
+        bool ActorCollider(Collider body);
+        float FloorLift(Vector3 point);
+    }
+
+    // Presentation only.
     internal sealed class BloodEffects : MonoBehaviour
     {
         struct Drop { internal Vector3 point,velocity; internal float life,radius,stainRadius; }
@@ -19,7 +30,7 @@ namespace RobAndRepeat
         readonly List<int> indices=new(14400);
         int cursor,mark,source;
         float animateUntil;
-        Store shop;
+        IImpactWorld world;
         Mesh mesh;
         Material material;
 
@@ -39,9 +50,9 @@ namespace RobAndRepeat
 
         void OnDestroy() { Destroy(mesh); Destroy(material); }
 
-        internal void Spill(Store owner,Vector3 point,Vector3 direction,CashierRagdoll body)
+        internal void Spill(IImpactWorld owner,Vector3 point,Vector3 direction,CashierRagdoll body)
         {
-            shop=owner;
+            world=owner;
             bool burst=body && body.BurstOrigin.HasValue;
             var origin=transform.InverseTransformPoint(burst ? body.BurstOrigin.Value : point);
             var forward=transform.InverseTransformDirection(direction);
@@ -79,7 +90,7 @@ namespace RobAndRepeat
             {
                 var h=hits[i];
                 if (h.distance>range || h.rigidbody || h.collider is CharacterController ||
-                    shop.ActorCollider(h.collider)) continue;
+                    world.ActorCollider(h.collider)) continue;
                 best=i;
                 range=h.distance;
             }
@@ -87,7 +98,7 @@ namespace RobAndRepeat
             var hit=hits[best];
             if (pooling && hit.normal.y<.8f) radius=.06f;
             // Floor colliders are below the visible tiles and rugs.
-            float lift=hit.normal.y>.95f && hit.point.y<.1f ? (shop.Royale ? .047f : .012f) : .004f;
+            float lift=hit.normal.y>.95f ? world.FloorLift(hit.point) : .004f;
             stains[mark]=new Stain {point=transform.InverseTransformPoint(hit.point+hit.normal*lift),
                 normal=transform.InverseTransformDirection(hit.normal),radius=radius,born=Time.time};
             mark=(mark+1)%stains.Length;
@@ -110,7 +121,7 @@ namespace RobAndRepeat
                 if (Surface(d.point,step,d.stainRadius)) { d.life=0; continue; }
                 d.point+=step;
                 moving=true;
-                Disc(d.point,-transform.InverseTransformDirection(shop.transform.forward),d.radius,i,0);
+                Disc(d.point,-transform.InverseTransformDirection(world.View.forward),d.radius,i,0);
             }
             for (int i=0;i<sources.Length;i++)
             {

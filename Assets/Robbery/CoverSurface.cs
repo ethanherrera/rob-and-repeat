@@ -14,6 +14,22 @@ namespace RobAndRepeat
         internal static IReadOnlyList<CoverSurface> Active => active;
         BoxCollider solid;
 
+        internal static void Register(BoxCollider collider,bool cover)
+        {
+            if (cover && !collider.TryGetComponent<CoverSurface>(out _))
+                collider.gameObject.AddComponent<CoverSurface>();
+        }
+
+        // Destination layouts export solid furniture and walls as boxes.
+        // Exclude trim, thin posts, floors and ramps. Height relative to the
+        // player's feet is still checked at runtime, including upper decks.
+        internal static void RegisterSolid(BoxCollider collider)
+        {
+            var size=collider.size;
+            Register(collider,size.y>=.55f && size.y<=1.65f && Mathf.Max(size.x,size.z)>=.55f &&
+                Vector3.Dot(collider.transform.up,Vector3.up)>.999f);
+        }
+
         // Project onto the nearest solid face, leaving room for the patrol body.
         internal bool TryApproach(Scene scene,Vector3 from,out Vector3 point)
         {

@@ -33,7 +33,7 @@ namespace RobAndRepeat
 
         void DrawDispatchNotice(float top)
         {
-            bool blocked=district && store.Dispatch.Heat!=Crime.None && district.AtExit(district.CityPoint(player.transform.position));
+            bool blocked=(district || AlphaLive) && store.Dispatch.Heat!=Crime.None && AtJobExit;
             if ((!blocked && store.NoticeRemaining<=0) || store.Arrest.Progress>0) return;
             bool cleared=store.Dispatch.Heat==Crime.None;
             var matrix=GUI.matrix;

@@ -35,6 +35,19 @@ namespace RobAndRepeat
         internal Vector3 WorldPoint(Vector3 city) => streets.TransformPoint(city);
         internal float Heading(float yaw) => yaw-streets.eulerAngles.y;
 
+        // Smaller destinations share the city response and its coordinates but
+        // don't instantiate San Rosario scenery, shops, bank or street portals.
+        internal Transform VenueRoot { get; private set; }
+        Vector3 venueApproach;
+        internal Store OpenVenue(Transform world,Vector3 approach)
+        {
+            VenueRoot=streets=world;
+            venueApproach=Flat(approach);
+            Physics.SyncTransforms();
+            Routes=new CityRoutes(world);
+            return shops[0]=gameObject.AddComponent<Store>();
+        }
+
         internal Store BuildShops()
         {
             void Add(int index,GameSession.Job job,Vector3 entrance,float heading)
@@ -94,24 +107,21 @@ namespace RobAndRepeat
         }
 
         internal Vector3 Spawn { get; private set; }
-        internal Vector3 Extraction => Spawn==Parking ? Garden : Parking;
+        internal Vector3 Extraction { get; private set; }
         internal string ExitName => Extraction==Parking ? "Parking exit" : "Garden path exit";
 
-        internal bool AtExit(Vector3 position)
-        {
-            position.y=0;
-            return (position-Extraction).sqrMagnitude <= 2.89f;
-        }
+        internal bool AtExit(Vector3 position) => JobTravel.AtExit(position,Extraction);
 
         void Awake()
         {
+            if (GameSession.MapIndex>=0) return;
             streets=new GameObject("San Rosario").transform;
             // Keep the lighting direction fixed relative to the streets as the shop frame changes.
             foreach (var light in FindObjectsByType<Light>())
                 if (light.type==LightType.Directional) light.transform.SetParent(streets,true);
             var site=Instantiate(Resources.Load<GameObject>("MissionBend"),streets,false);
             site.transform.position=Offset;
-            Spawn=Random.Range(0,2)==0 ? Parking : Garden;
+            (Spawn,Extraction)=JobTravel.AssignEnds(Parking,Garden,Random.Range(0,2));
             site.transform.Find(Spawn==Parking ? "Parking Exit" : "Garden Exit").gameObject.SetActive(false);
             paints=Store.ApplyPaints(site.transform);
             BuildBank(site.transform);
@@ -122,7 +132,7 @@ namespace RobAndRepeat
                 collider.transform.SetParent(site.transform,false);
                 collider.transform.SetPositionAndRotation(Offset+new Vector3(part.x,part.y,part.z),Quaternion.Euler(0,part.yaw,0));
                 collider.size=new Vector3(part.w,part.h,part.d);
-                if (part.cover) collider.gameObject.AddComponent<CoverSurface>();
+                CoverSurface.Register(collider,part.cover);
             }
             RenderSettings.ambientMode=AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.73f,.74f,.79f);

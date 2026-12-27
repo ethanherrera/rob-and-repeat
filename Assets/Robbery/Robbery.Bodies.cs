@@ -27,7 +27,7 @@ namespace RobAndRepeat
             if (dragBody)
             {
                 if (!held || !dragBody.isActiveAndEnabled) dragBody=null;
-                else store.ObserveDrag(ray.origin,dragBody.Center);
+                else ObserveBodyDrag(ray.origin);
                 return true;
             }
             if (weapons.Bashing) return true;
@@ -41,12 +41,22 @@ namespace RobAndRepeat
                 sprinting=false;
                 motion.ClearJump();
                 SpatialSound.PlayAt(Cue.ClothRustle,dragBody.Center);
-                store.ObserveDrag(ray.origin,dragBody.Center);
+                ObserveBodyDrag(ray.origin);
             }
             else if (canBash && weapons.BeginBash()) bashTarget=hit.collider;
             else return false;
             canDrag=canBash=false;
             return true;
+        }
+
+        void ObserveBodyDrag(Vector3 eyes)
+        {
+            if (AlphaLive)
+            {
+                AlphaReport(player.transform.position);
+                return;
+            }
+            store.ObserveDrag(eyes,dragBody.Center);
         }
 
         void FixedUpdate()
@@ -84,6 +94,11 @@ namespace RobAndRepeat
         {
             if (!SleepMarker(health,pockets,out var pixel)) return;
             float x=(pixel.x-Screen.width*.5f)/scale,y=(Screen.height*.5f-pixel.y)/scale-54;
+            DrawSleepMarker(x,y);
+        }
+
+        void DrawSleepMarker(float x,float y)
+        {
             Panel(x-25,y-22,50,44,Ink,18);
             Text(x-20,y-15,26,32,"Z",24,Paper,TextAnchor.MiddleCenter,heavy);
             Text(x+2,y-22,20,27,"z",18,Paper,TextAnchor.MiddleCenter,heavy);

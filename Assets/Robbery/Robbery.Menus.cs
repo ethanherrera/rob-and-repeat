@@ -234,19 +234,34 @@ namespace RobAndRepeat
             Text(-390,escaped?-260:-120,780,142,escaped?"ESCAPED":outcome==JobOutcome.Busted?"BUSTED":"KILLED",115,escaped?Mint:Coral,center,headline);
             if(escaped)
             {
-                Text(-300,-122,600,44,GameSession.JobName,24,Paper,center,heavy);
+                Text(-300,-122,600,44,JobTitle,24,Paper,center,heavy);
                 void Row(float y,string label,string value)
                 {
                     Text(-275,y,250,51,label,24,Paper,Left);
                     Text(-40,y,315,51,value,24,Mint,Right,heavy);
                 }
                 Panel(-275,-62,550,2,Slate);
-                Row(-47,"Cash secured",Money(facts?.cash??bag.Value));
-                Row(8,"Jewelry value",Money(facts?.jewelry??0));
-                if(facts?.goods>0) Row(59,"Goods secured",facts.goods.ToString());
-                if(facts?.summary!=null) Row(108,facts.chapterCompleted?"Chapter complete":"Completed",facts.summary);
+#if UNITY_EDITOR
+                if(PracticeJob)
+                {
+                    Row(-47,"Cash secured",Money(CarriedCash));
+                    Row(8,"Jewelry value",Money(CarriedValue-CarriedCash));
+                    if(alphaSecuredGoods>0) Row(59,"Goods secured",alphaSecuredGoods.ToString());
+                }
+                else
+#endif
+                {
+                    Row(-47,"Cash secured",Money(facts?.cash??bag.Value));
+                    Row(8,"Jewelry value",Money(facts?.jewelry??0));
+                    if(facts?.goods>0) Row(59,"Goods secured",facts.goods.ToString());
+                    if(facts?.summary!=null) Row(108,facts.chapterCompleted?"Chapter complete":"Completed",facts.summary);
+                }
             }
-            if(ActionButton(new Rect(-164,escaped?165:65,328,66),"ENTER","Return to garage",Yellow,true)) LeaveResults();
+            var destination="Return to garage";
+#if UNITY_EDITOR
+            if(PracticeJob) destination="Alpha Levels";
+#endif
+            if(ActionButton(new Rect(-164,escaped?165:65,328,66),"ENTER",destination,Yellow,true)) LeaveResults();
         }
     }
 }

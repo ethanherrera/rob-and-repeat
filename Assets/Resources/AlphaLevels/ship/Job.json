@@ -1,0 +1,67 @@
+{
+  "id": "ship",
+  "people": [
+    {"name": "Gangway watch", "guard": true, "staff": false, "credential": "", "yaw": 0.0, "route": [{"x": -20.5, "y": 0.03, "z": -8.7}, {"x": -20.5, "y": 0.03, "z": -6.85}, {"x": -22.28, "y": 0.03, "z": -6.4}, {"x": -22.28, "y": 0.03, "z": -5.8}]},
+    {"name": "Bonded watch", "guard": true, "staff": false, "credential": "", "yaw": -90.0, "route": [{"x": 11.27, "y": 0.03, "z": 3.25}, {"x": 9.31, "y": 0.03, "z": 3.25}, {"x": 9.31, "y": 0.03, "z": -4.1}, {"x": 9.48, "y": 0.03, "z": -5}, {"x": 11.5, "y": 0.03, "z": -5.35}, {"x": 11.85, "y": 0.03, "z": -5.35}]},
+    {"name": "Hold watch", "guard": true, "staff": false, "credential": "", "yaw": 90.0, "route": [{"x": -7.1, "y": -3.17, "z": 2.67}, {"x": -4.2, "y": -3.17, "z": 2.67}, {"x": -1.35, "y": -3.17, "z": 2.67}]},
+    {"name": "Tally clerk", "guard": false, "staff": true, "credential": "staff_key", "yaw": 90.0, "route": [{"x": -22.3, "y": -1.96, "z": -22.9}, {"x": -20.8, "y": -1.96, "z": -22.9}, {"x": -18.2, "y": -1.96, "z": -22.9}, {"x": -15.8, "y": -1.96, "z": -22.9}]},
+    {"name": "Bow deckhand", "guard": false, "staff": true, "credential": "staff_keycard", "yaw": 87.24, "route": [{"x": 20, "y": 0.03, "z": -7.43}, {"x": 28.5, "y": 0.03, "z": -7.02}, {"x": 28.5, "y": 0.03, "z": -4.25}, {"x": 28.5, "y": 0.03, "z": 0}, {"x": 28.5, "y": 0.03, "z": 2.75}]},
+    {"name": "Pump fitter", "guard": false, "staff": true, "credential": "", "yaw": 90.0, "route": [{"x": -10, "y": -3.17, "z": -4.1}, {"x": -5.5, "y": -3.17, "z": -4.1}, {"x": -1.35, "y": -3.17, "z": -4.1}]},
+    {"name": "Cold-store hand", "guard": false, "staff": true, "credential": "", "yaw": 90.0, "route": [{"x": -16.85, "y": -3.17, "z": 2.71}, {"x": -13.25, "y": -3.17, "z": 2.71}, {"x": -9.1, "y": -3.17, "z": 2.71}]},
+    {"name": "Lashing hand", "guard": false, "staff": true, "credential": "", "yaw": 90.0, "route": [{"x": -14.8, "y": 5.27, "z": -5}, {"x": -5, "y": 5.27, "z": -5}, {"x": -4, "y": 5.37, "z": -5}, {"x": -3, "y": 5.27, "z": -5}, {"x": 0.12, "y": 5.27, "z": -5}, {"x": 0.12, "y": 5.27, "z": -3.62}, {"x": 0.12, "y": 5.27, "z": -2.25}, {"x": 1, "y": 5.27, "z": -2.25}]},
+    {"name": "Watch officer", "guard": false, "staff": true, "credential": "", "yaw": -160.7, "route": [{"x": -28.38, "y": 5.45, "z": 2.77}, {"x": -29, "y": 5.45, "z": 1}, {"x": -29.45, "y": 5.45, "z": -0.73}, {"x": -28.42, "y": 5.45, "z": -2.87}, {"x": -27.45, "y": 5.45, "z": -2.87}]},
+    {"name": "Deck watch", "guard": true, "staff": false, "credential": "", "yaw": 90.0, "route": [{"x": -15.2, "y": 0.03, "z": 8.6}, {"x": -4, "y": 0.03, "z": 8.6}, {"x": 6.6, "y": 0.03, "z": 8.6}]},
+    {"name": "Cargo watch", "guard": true, "staff": false, "credential": "", "yaw": -90.0, "route": [{"x": 5.95, "y": 0.03, "z": -7.92}, {"x": -3.5, "y": 0.03, "z": -7.92}, {"x": -15.73, "y": 0.03, "z": -7.92}, {"x": -17.32, "y": 0.03, "z": -7.92}]}
+  ],
+  "caches": [
+    {"action": 1, "pool": ["Ruby", "Pearls"], "requires": "", "alarm": false, "rest": {"x": -0.2611, "y": -2.972, "z": 5.31}},
+    {"action": 2, "pool": ["batteries"], "requires": "", "alarm": false, "rest": {"x": -2.14, "y": -1.729, "z": 5.9771}},
+    {"action": 3, "pool": ["parcel"], "requires": "", "alarm": false, "rest": {"x": -4.1, "y": -2.2035, "z": 4.5}},
+    {"action": 5, "pool": ["Bangle", "cash_50"], "requires": "", "alarm": false, "rest": {"x": -4.9611, "y": 0.228, "z": -2.25}},
+    {"action": 6, "pool": ["batteries", "board"], "requires": "", "alarm": false, "rest": {"x": -12.84, "y": 1.471, "z": -2.9171}},
+    {"action": 7, "pool": ["cash_100"], "requires": "", "alarm": false, "rest": {"x": -14.8, "y": 1.471, "z": -1.5829}},
+    {"action": 9, "pool": ["Ruby"], "requires": "", "alarm": false, "rest": {"x": 19.3389, "y": 0.228, "z": -5.35}},
+    {"action": 10, "pool": ["cash_50", "batteries"], "requires": "", "alarm": false, "rest": {"x": 17.46, "y": 1.471, "z": -4.6829}},
+    {"action": 11, "pool": ["board"], "requires": "", "alarm": false, "rest": {"x": 15.5, "y": 1.471, "z": -6.0171}},
+    {"action": 13, "pool": ["GoldBar"], "requires": "", "alarm": true, "rest": {"x": 19.3389, "y": 0.228, "z": 3.25}},
+    {"action": 14, "pool": ["Pearls", "Bangle"], "requires": "", "alarm": false, "rest": {"x": 17.46, "y": 1.471, "z": 3.9171}},
+    {"action": 15, "pool": ["Emerald", "Solitaire"], "requires": "", "alarm": false, "rest": {"x": 15.5, "y": 1.471, "z": 2.5829}},
+    {"action": 17, "pool": ["Emerald", "Solitaire"], "requires": "", "alarm": false, "rest": {"x": 8.0189, "y": 5.428, "z": -2.25}},
+    {"action": 18, "pool": ["board"], "requires": "", "alarm": false, "rest": {"x": 6.14, "y": 6.671, "z": -1.5829}},
+    {"action": 19, "pool": ["batteries", "board"], "requires": "", "alarm": false, "rest": {"x": 4.18, "y": 6.671, "z": -2.9171}},
+    {"action": 20, "pool": ["cash_100"], "requires": "", "alarm": false, "rest": {"x": -30.1118, "y": 5.494, "z": 2.77}},
+    {"action": 21, "pool": ["Bangle", "Pearls"], "requires": "", "alarm": false, "rest": {"x": -30.7165, "y": 6.192, "z": -1.21}},
+    {"action": 22, "pool": ["cash_50"], "requires": "", "alarm": false, "rest": {"x": -26.2679, "y": 5.559, "z": -2.87}},
+    {"action": 23, "pool": ["batteries", "lighter"], "requires": "", "alarm": false, "rest": {"x": -26.2679, "y": 5.819, "z": -2.87}},
+    {"action": 24, "pool": ["Royale"], "requires": "", "alarm": false, "rest": {"x": -26.2679, "y": 6.079, "z": -2.87}},
+    {"action": 28, "pool": ["Bangle", "Pearls"], "requires": "", "alarm": false, "rest": {"x": -30.7165, "y": 6.192, "z": -0.25}}
+  ],
+  "gates": [
+    {"action": 0, "requires": "reserve_cutters", "alarm": false},
+    {"action": 12, "requires": "staff_key", "alarm": true},
+    {"action": 16, "requires": "staff_key", "alarm": false},
+    {"action": 25, "requires": "staff_keycard", "alarm": false}
+  ],
+  "cameras": [
+    {"name": "Boarding camera", "at": {"x": -23.8, "y": 2.52, "z": -4.92}, "aim": {"x": -19.5, "y": 1.22, "z": -8.7}},
+    {"name": "Crane camera", "at": {"x": 11.25, "y": 2.65, "z": 5.38}, "aim": {"x": 12.55, "y": 1.22, "z": 3.14}},
+    {"name": "Cold-store camera", "at": {"x": -7.89, "y": -1.0, "z": 4.82}, "aim": {"x": -6.85, "y": -1.98, "z": 3.55}},
+    {"name": "Transit camera", "at": {"x": 8.21, "y": 7.24, "z": -2.25}, "aim": {"x": 4.4, "y": 6.57, "z": -2.25}},
+    {"name": "Landing camera", "at": {"x": -24.585, "y": 7.3, "z": 0.7}, "aim": {"x": -22.68, "y": 6.64, "z": 3.68}}
+  ],
+  "panels": [
+    {"name": "Deck panel", "at": {"x": -25.2, "y": 1.25, "z": -5.75}}
+  ],
+  "exits": [
+    {"name": "Quay gate", "at": {"x": -23.3, "y": -1.96, "z": -23.85}},
+    {"name": "Tender pickup", "at": {"x": 28.5, "y": 0.03, "z": 4.25}, "arrivalYaw": -90}
+  ],
+  "landmarks": [
+    {"name": "Freight deck", "at": {"x": -17.74, "y": 0.03, "z": -2.25}},
+    {"name": "Forward deck", "at": {"x": 12.24, "y": 0.03, "z": -5.35}},
+    {"name": "Cargo deck", "at": {"x": 12.1, "y": 0.03, "z": 3.25}},
+    {"name": "Cold store", "at": {"x": -7.36, "y": -3.17, "z": 5.31}},
+    {"name": "Upper deck", "at": {"x": 1, "y": 5.27, "z": -2.25}},
+    {"name": "Wheelhouse", "at": {"x": -22.28, "y": 5.45, "z": 3.2}}
+  ]
+}

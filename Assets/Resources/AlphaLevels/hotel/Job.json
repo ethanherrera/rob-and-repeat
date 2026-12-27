@@ -1,0 +1,87 @@
+{
+  "id": "hotel",
+  "people": [
+    {"name":"Receptionist","guard":false,"staff":true,"credential":"staff_key","yaw":90,"route":[{"x":-9.76,"y":0.03,"z":8.91},{"x":-8.37,"y":0.03,"z":8.91}]},
+    {"name":"Porter","guard":false,"staff":true,"credential":"staff_keycard","yaw":90,"route":[{"x":1.06,"y":0.03,"z":11.2},{"x":2.84,"y":0.03,"z":11.2}]},
+    {"name":"Arriving guest","guard":false,"staff":false,"credential":"","yaw":0,"route":[{"x":-9.15,"y":0.03,"z":6.28}]},
+    {"name":"Lobby guard","guard":true,"staff":false,"credential":"","yaw":180,"route":[{"x":-5.36,"y":0.03,"z":10.86},{"x":-5.36,"y":0.03,"z":9.21},{"x":-7.38,"y":0.03,"z":9.21},{"x":-5.36,"y":0.03,"z":9.21},{"x":-5.36,"y":0.03,"z":6.3},{"x":0,"y":0.03,"z":6.3},{"x":0,"y":0.03,"z":2.92}]},
+    {"name":"Housekeeper","guard":false,"staff":true,"credential":"","yaw":180,"route":[{"x":10.31,"y":3.63,"z":6.26},{"x":10.31,"y":3.63,"z":3},{"x":8.81,"y":3.63,"z":2.5}]},
+    {"name":"Guest","guard":false,"staff":false,"credential":"","yaw":180,"route":[{"x":-9.46,"y":3.63,"z":13.6},{"x":-9.46,"y":3.63,"z":10.45},{"x":-6.9,"y":3.63,"z":10.45}]},
+    {"name":"Floor guard","guard":true,"staff":false,"credential":"","yaw":270,"route":[{"x":9.7,"y":3.63,"z":9.5},{"x":4.7,"y":3.63,"z":9.5},{"x":-2.6,"y":3.63,"z":9.5}]},
+    {"name":"Suite attendant","guard":false,"staff":true,"credential":"","yaw":270,"route":[{"x":4.48,"y":7.23,"z":4.27},{"x":2.18,"y":7.23,"z":3.55},{"x":1.76,"y":7.23,"z":2.38},{"x":2.18,"y":7.23,"z":3.55},{"x":3.01,"y":7.23,"z":5.65}]},
+    {"name":"Library guest","guard":false,"staff":false,"credential":"","yaw":0,"route":[{"x":-10.3,"y":7.23,"z":4.3},{"x":-10.3,"y":7.23,"z":5.9},{"x":-7.45,"y":7.23,"z":5.9},{"x":-7.45,"y":7.23,"z":4.95}]},
+    {"name":"Penthouse guard","guard":true,"staff":false,"credential":"","yaw":270,"route":[{"x":8.9,"y":7.23,"z":9.7},{"x":1.35,"y":7.23,"z":9.7},{"x":-7.55,"y":7.23,"z":9.7}]},
+    {"name":"Pool attendant","guard":false,"staff":true,"credential":"","yaw":180,"route":[{"x":-10.45,"y":10.83,"z":14},{"x":-9.2,"y":10.83,"z":14},{"x":-9.2,"y":10.83,"z":9.6},{"x":-4.5,"y":10.83,"z":9.5},{"x":3,"y":10.83,"z":9.5},{"x":9.9,"y":10.83,"z":9.7}]},
+    {"name":"Swimmer","guard":false,"staff":false,"credential":"","yaw":180,"route":[{"x":3.2,"y":10.83,"z":7.98},{"x":3.2,"y":10.83,"z":2},{"x":2.9,"y":10.83,"z":0.8},{"x":-10.4,"y":10.83,"z":0.8},{"x":-11,"y":10.83,"z":1.8},{"x":-11,"y":10.83,"z":7.98}]},
+    {"name":"Terrace guard","guard":true,"staff":false,"credential":"","yaw":-46.27,"route":[{"x":9.37,"y":10.83,"z":7.43},{"x":8.68,"y":10.83,"z":8.09},{"x":4.34,"y":10.83,"z":8.09}]},
+    {"name":"Service guard","guard":true,"staff":false,"credential":"","yaw":180.0,"route":[{"x":9.76,"y":0.03,"z":10.9},{"x":9.76,"y":0.03,"z":8.42},{"x":7.35,"y":0.03,"z":8.42},{"x":7.23,"y":0.03,"z":9.12}]}
+  ],
+  "caches": [
+    {"action":19,"pool":["Royale"],"requires":"staff_key","alarm":true,"rest":{"x":1.2907,"y":7.75,"z":1.2788}},
+    {"action":20,"pool":["cash_50","lockpick","cash_100"],"requires":"","alarm":false,"rest":{"x":-11.0593,"y":0.098,"z":12.209}},
+    {"action":21,"pool":["Bangle","cash_100","Ruby"],"requires":"staff_key","alarm":false,"rest":{"x":2.27,"y":0.098,"z":12.3533}},
+    {"action":22,"pool":["Solitaire"],"requires":"staff_key","alarm":false,"rest":{"x":-11.4293,"y":3.698,"z":3.443}},
+    {"action":23,"pool":["cash_100","Bangle","Ruby"],"requires":"","alarm":false,"rest":{"x":-2.649,"y":3.698,"z":3.8707}},
+    {"action":24,"pool":["Ruby","cash_50","Bangle"],"requires":"","alarm":false,"rest":{"x":5.9683,"y":3.698,"z":3.642}},
+    {"action":25,"pool":["Solitaire","Emerald","Pearls"],"requires":"staff_key","alarm":true,"rest":{"x":-5.046,"y":7.298,"z":6.9843}},
+    {"action":26,"pool":["cash_50","cash_100","Bangle"],"requires":"","alarm":false,"rest":{"x":2.99,"y":10.898,"z":12.2183}},
+    {"action":27,"pool":["cash_50","lighter"],"requires":"","alarm":false,"rest":{"x":-10.5395,"y":4.065,"z":1.298}},
+    {"action":28,"pool":["Bangle","cash_50","ibuprofen"],"requires":"","alarm":false,"rest":{"x":-7.6915,"y":4.065,"z":1.298}},
+    {"action":29,"pool":["Bangle"],"requires":"staff_keycard","alarm":false,"rest":{"x":-2.5595,"y":4.065,"z":1.303}},
+    {"action":30,"pool":["cash_50","Ruby"],"requires":"","alarm":false,"rest":{"x":1.7615,"y":4.065,"z":1.298}},
+    {"action":31,"pool":["cash_50","ibuprofen"],"requires":"","alarm":false,"rest":{"x":4.6095,"y":4.065,"z":1.298}},
+    {"action":32,"pool":["Solitaire","Pearls","Ruby"],"requires":"","alarm":false,"rest":{"x":-2.772,"y":7.665,"z":1.414}},
+    {"action":33,"pool":["Emerald","cash_100","Pearls"],"requires":"","alarm":false,"rest":{"x":0.364,"y":7.665,"z":1.414}},
+    {"action":34,"pool":["alcohol","chocolate","cash_50"],"requires":"","alarm":false,"rest":{"x":11.271,"y":7.7035,"z":6.8462}},
+    {"action":35,"pool":["cash_100","cash_50"],"requires":"","alarm":true,"rest":{"x":11.2463,"y":11.3035,"z":9.818}},
+    {"action":36,"pool":["Pearls"],"requires":"staff_keycard","alarm":true,"rest":{"x":3.013,"y":7.8725,"z":6.8114}},
+    {"action":37,"pool":["cash_100"],"requires":"","alarm":false,"rest":{"x":-4.0406,"y":0.822,"z":8.6187}},
+    {"action":38,"pool":["cash_100"],"requires":"","alarm":true,"rest":{"x":-9.152,"y":0.7385,"z":8.012}},
+    {"action":39,"pool":["cash_50","lighter","Bangle"],"requires":"","alarm":false,"rest":{"x":-4.686,"y":0.7215,"z":1.463}},
+    {"action":40,"pool":["cash_50","lighter"],"requires":"","alarm":false,"rest":{"x":7.661,"y":3.8245,"z":1.1808}},
+    {"action":41,"pool":["cash_50","Bangle"],"requires":"","alarm":false,"rest":{"x":8.801,"y":3.8245,"z":1.1808}},
+    {"action":42,"pool":["cash_50","Ruby"],"requires":"","alarm":false,"rest":{"x":9.941,"y":3.8245,"z":1.1808}},
+    {"action":43,"pool":["ibuprofen","Bangle"],"requires":"","alarm":false,"rest":{"x":-11.0815,"y":3.7605,"z":6.301}},
+    {"action":44,"pool":["ibuprofen","cash_50"],"requires":"","alarm":false,"rest":{"x":-2.957,"y":3.7605,"z":6.8715}},
+    {"action":45,"pool":["Ruby"],"requires":"staff_key","alarm":false,"rest":{"x":1.642,"y":3.7605,"z":6.8015}},
+    {"action":46,"pool":["Bangle","Emerald","ibuprofen"],"requires":"","alarm":false,"rest":{"x":11.1115,"y":7.3605,"z":1.88}},
+    {"action":47,"pool":["cash_50","lighter"],"requires":"","alarm":false,"rest":{"x":-10.5395,"y":3.88,"z":1.298}},
+    {"action":48,"pool":["Bangle","cash_50","ibuprofen"],"requires":"","alarm":false,"rest":{"x":-7.6915,"y":3.88,"z":1.298}},
+    {"action":49,"pool":["Bangle"],"requires":"staff_keycard","alarm":false,"rest":{"x":-2.5595,"y":3.88,"z":1.303}},
+    {"action":50,"pool":["cash_50","Ruby"],"requires":"","alarm":false,"rest":{"x":1.7615,"y":3.88,"z":1.298}},
+    {"action":51,"pool":["cash_50","ibuprofen"],"requires":"","alarm":false,"rest":{"x":4.6095,"y":3.88,"z":1.298}},
+    {"action":52,"pool":["Solitaire","Pearls","Ruby"],"requires":"","alarm":false,"rest":{"x":-2.772,"y":7.48,"z":1.414}},
+    {"action":53,"pool":["Emerald","cash_100","Pearls"],"requires":"","alarm":false,"rest":{"x":0.364,"y":7.48,"z":1.414}}
+  ],
+  "gates": [
+    {"action":2,"requires":"staff_key","alarm":false},
+    {"action":3,"requires":"staff_key","alarm":false},
+    {"action":6,"requires":"staff_key","alarm":false},
+    {"action":8,"requires":"staff_keycard","alarm":false},
+    {"action":10,"requires":"staff_keycard","alarm":false},
+    {"action":11,"requires":"staff_keycard","alarm":true}
+  ],
+  "cameras": [
+    {"name":"Lobby","at":{"x":5.77,"y":2.87,"z":7.72},"aim":{"x":-0.15,"y":1.23,"z":5}},
+    {"name":"Service hall","at":{"x":6.27,"y":2.87,"z":10.72},"aim":{"x":9.15,"y":1.23,"z":1.36}},
+    {"name":"Guest corridor","at":{"x":-11.68,"y":6.47,"z":9.4},"aim":{"x":-1.95,"y":4.83,"z":8.5}},
+    {"name":"Gallery","at":{"x":7.08,"y":10.07,"z":12.1},"aim":{"x":1.35,"y":8.43,"z":8.54}},
+    {"name":"Roof landing","at":{"x":10.72,"y":13.8,"z":11.04},"aim":{"x":8.12,"y":12.03,"z":8.8}}
+  ],
+  "panels": [
+    {"name":"Service panel","at":{"x":6.27,"y":1.28,"z":7.07}},
+    {"name":"Gallery panel","at":{"x":-4.56,"y":8.48,"z":7.9}}
+  ],
+  "exits": [
+    {"name":"Main curb","at":{"x":0,"y":0.03,"z":-2.137},"outward":{"x":0,"y":0,"z":-1}},
+    {"name":"Service lane","at":{"x":9.159,"y":0.03,"z":-2.137},"outward":{"x":0,"y":0,"z":-1}}
+  ],
+  "landmarks": [
+    {"name":"Reception","at":{"x":-8.28,"y":0.03,"z":6.28}},
+    {"name":"Glass lift","at":{"x":-4.5,"y":0.03,"z":11.65}},
+    {"name":"Room 102","at":{"x":-1.55,"y":3.63,"z":5.63}},
+    {"name":"Library","at":{"x":-10.15,"y":7.23,"z":4.65}},
+    {"name":"Penthouse","at":{"x":1.31,"y":7.23,"z":2.52}},
+    {"name":"Pool bar","at":{"x":9.98,"y":10.83,"z":10.18}}
+  ]
+}

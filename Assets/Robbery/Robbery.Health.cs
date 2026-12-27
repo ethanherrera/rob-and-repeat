@@ -52,7 +52,7 @@ namespace RobAndRepeat
 #if UNITY_EDITOR || DEBUG
             if(debug.God) return;
 #endif
-            if (!store || mode!=ScreenMode.Playing || travel.Loading || changingScene || amount<=0 || Health==0) return;
+            if (!InJob || mode!=ScreenMode.Playing || travel.Loading || changingScene || amount<=0 || Health==0) return;
             previousFill=HealthFill;
             previousTrail=HealthTrail;
             lastHit=Time.time;

@@ -27,7 +27,7 @@ namespace RobAndRepeat
             }
             else if (Royale) Arrest=new ArrestMeter(SecuritySlot+1);
             SetupTaser();
-            tactics=new CopTactics(layout);
+            if (!Venue) tactics=new CopTactics(layout);
             for(int i=0;i<patrol.Length;i++)
                 patrol[i]??=new Officer(root,RollFemale(),i,Arrest);
             heatSiren=SpatialSound.Attach(gameObject, Cue.HeatSiren);
@@ -336,7 +336,7 @@ namespace RobAndRepeat
             onSite=0;
             if (Taser.Owner!=SecuritySlot) StopTaser();
             if (!GuardHostile) Status.Advance(float.MaxValue);
-            tactics.Reset();
+            tactics?.Reset();
             fireControl.Reset();
             observedLastStep=false;
             sourcePriority=soundPause=0;

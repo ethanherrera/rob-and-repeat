@@ -14,7 +14,12 @@ namespace RobAndRepeat
             if (scenes.FirstOrDefault()!="Assets/Scenes/MainMenu.unity")
                 throw new BuildFailedException("The main menu must be the first scene.");
             UnityEditor.OSXStandalone.UserBuildSettings.architecture=OSArchitecture.x64ARM64;
-            var report=BuildPipeline.BuildPlayer(scenes,"Rob and Repeat.app",BuildTarget.StandaloneOSX,BuildOptions.None);
+            var options=new BuildPlayerOptions
+            {
+                scenes=scenes, locationPathName="Rob and Repeat.app",
+                target=BuildTarget.StandaloneOSX, options=BuildOptions.None
+            };
+            var report=BuildPipeline.BuildPlayer(options);
             if (report.summary.result!=BuildResult.Succeeded) throw new BuildFailedException(report.summary.result.ToString());
         }
     }

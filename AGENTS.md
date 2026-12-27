@@ -65,6 +65,40 @@ Avoid parallel name lists and duplicated rules. When changing shared behavior,
 check every consumer and add a regression test that exercises the shared rule
 across representative types.
 
+### Consistency across maps and jobs
+
+A map request authorizes level design with existing mechanics. Do not invent
+new verbs, quests, hints, permanent HUD labels, auto-selected destinations
+or access steps. A request for a keycard means the normal lock checks the
+card. It does not authorize presenting it to an NPC. Keep new mechanics and
+UI as proposals in chat until Ethan explicitly approves those changes.
+Leave discovery to the player. Do not reveal who has an item, point out
+loot, mark the solution, or guide a player to an exit they did not pin.
+Existing camera props stay passive. Check that each item has a purpose
+in the current mode before placing it.
+
+All six destinations are regular career jobs. The AlphaLevels folder and
+Alpha class names are internal identifiers. Reuse the same travel, Heat,
+police, settlement and save paths on each map.
+Before editing, identify the closest working regular job and trace actual
+input through the shared state change, feedback, cancellation and cleanup.
+Check outcomes as well as appearance. Trace each regular rule from the job
+setup to every surface that shows or acts on it. For example, each visit
+has one extraction opposite its arrival. Test both directions, including
+what the player cannot do at the arrival point.
+Read [the gameplay checklist](Assets/AGENTS.md#consistency-across-jobs).
+Reuse the working controls, HUD, inventory, item identities, NPC animation,
+combat, Gore settings, audio and body interactions. Use existing catalog
+items and names unless Ethan explicitly approves new ones.
+
+- Keep the shared implementation responsible for rules. Give each map data
+  and small hooks for what differs. State any intentional exception.
+- Review for drift before handoff. Check other consumers, remove redundant
+  paths and stale state, and cover the shared behavior in a regular job and
+  the affected maps. Include failed actions, retry and visiting again.
+- Name the code reused and the evidence from the playable game. Call out
+  untested paths. A matching screenshot alone cannot prove behavior.
+
 ## Developer console
 
 For gameplay changes, consider how to reproduce and inspect the behavior in the

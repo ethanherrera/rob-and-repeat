@@ -5,6 +5,26 @@ from the repository root. Keep sources here, export only the FBX to Resources,
 and preserve its Unity metadata. No external assets or credentials are needed.
 Check dimensions, drawer travel, collision and colors in the Prototype scene.
 
+## In-world signs and lettering
+
+Treat each sign as something a particular person would commission, install and read. Start with no text. Let architecture, lighting, props and sightlines identify the space. Keep map annotations, directions for a heist and reviewer captions in the plan or review tool.
+
+- Use references from the same kind of building. Identify who needs the information, where they would look and how far away they would read it. Place a direction sign on a real support at a decision point, a small room number by the latch or a rating plate on the equipment. Leave ordinary rooms unlabelled. A departure board, a cabin plaque and a shipping stencil have different typography, size and materials.
+- Avoid decorative word pairs such as “Tide / Pulse”, generic title and subtitle pairs, a name over every opening, giant numbers on beds or furniture, and floor headings like “FREIGHT” across a whole room. Floor paint needs an actual operational purpose. Keep genuine safety signs, addresses, bay IDs and functional controls where the real facility would need them.
+- Choose letterforms for the actual maker and fabrication method. Reserve the game display face for interface elements. Avoid a universal cartoon typeface, stretching a label to fill a wall and enlarging text to make an overhead screenshot readable. Check physical letter height, fixing, backing, lighting, contrast and clearance at eye level. Remove obsolete panels, shadows and mounts with the lettering.
+- Review every visible word and numeral from both approaches at walking speed. Check for floating type, reversed faces, repeated filler, impossible placement, z-fighting and the same slogan across unrelated sites. Prefer removing unnecessary copy over rewriting it. Verify the route is still legible without labels.
+- When Ethan flags a recurring art problem, add the concrete example, the real-world alternative and a check to this guide. Apply it to the current map and check nearby assets that use the same generator.
+
+## Working fixtures
+
+Follow the closest existing asset and its movement. Keep the two canvas edges
+and brass pull of a duffle available for the zip animation. Never hinge the
+entire top like a chest. Export glazing separately from opaque frames using
+the shared glass swatch. Verify individual panes can break without removing
+the frame, the door handle or the collision that protects the player.
+Check every entrance in both directions at standing height after decoration.
+Include lightboxes, signs and inset panels in the clearance pass along with art.
+
 ## Level floor plans
 
 For each new level, keep the approved annotated overhead PNG in

@@ -19,7 +19,7 @@ namespace RobAndRepeat
             var stats=Tracking;
             if(!garage && (stats.current==null||!store)) return;
             Vector3 p=garage ? default : district ? district.CityPoint(player.transform.position) : player.transform.position;
-            int site=garage ? -1 : district ? district.Interior(p) : !store.Inside(p) ? -1 : store.Royale ? 2 : store.Market ? 1 : 0;
+            int site=garage || AlphaLive ? -1 : district ? district.Interior(p) : !store.Inside(p) ? -1 : store.Royale ? 2 : store.Market ? 1 : 0;
             stats.Tick(dt,garage,site,p,!garage && store.Dispatch.Heat!=Crime.None);
             if(mode is ScreenMode.Backpack or ScreenMode.Stash) stats.inventorySeconds+=dt;
             if(mode==ScreenMode.Robme) stats.shoppingSeconds+=dt;

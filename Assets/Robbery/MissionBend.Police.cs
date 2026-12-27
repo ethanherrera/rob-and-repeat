@@ -10,7 +10,7 @@ namespace RobAndRepeat
         // All shops hear the same world-space shot, even across a site handoff.
         internal void BroadcastShot(Vector3 point,float radius)
         {
-            foreach(var shop in shops) shop.HearCityShot(point,radius);
+            foreach(var shop in shops) if (shop) shop.HearCityShot(point,radius);
         }
 
         void SendFootResponse()
@@ -29,7 +29,7 @@ namespace RobAndRepeat
         internal void StopAlarms() { if(bankAlarm) bankAlarm.Stop(); foreach(var shop in shops) shop.StopAlarm(); }
         internal void EndIncident(Crime peak)
         {
-            foreach(var shop in shops) shop.EndCityIncident(peak);
+            foreach(var shop in shops) if (shop) shop.EndCityIncident(peak);
             arrivalDelay=spawnDelay=0;
             tracking=false;
             search.Reset();
@@ -146,7 +146,7 @@ namespace RobAndRepeat
         bool Hidden(Vector3 p)
         {
             var offset=p-Flat(CityPoint(transform.position));
-            if (offset.sqrMagnitude<20*20) return false;
+            if (offset.sqrMagnitude<(VenueRoot ? 7*7 : 20*20)) return false;
             var direction=offset.normalized;
             bool inView=Vector3.Dot(direction,Flat(streets.InverseTransformDirection(transform.forward)).normalized)>.15f;
             foreach(var view in previousViews) inView|=Vector3.Dot(direction,view)>.15f;
@@ -154,7 +154,7 @@ namespace RobAndRepeat
             if (!inView && offset.sqrMagnitude>=30*30) return true;
             // A report can be across town in front of the camera. A solid building
             // must hide the entire arrival, not just the centre of the actor.
-            var target=WorldPoint(p);
+            var target=WorldPoint(Routes.Supported(p));
             var shoulder=Vector3.Cross(Vector3.up,(target-transform.position).normalized)*.48f;
             for(int side=-1;side<=1;side++)
                 for(int h=0;h<3;h++)
@@ -168,6 +168,7 @@ namespace RobAndRepeat
 
         bool Street(Vector3 p)
         {
+            if (VenueRoot) return true;
             if (InBank(p) || (p-Parking).sqrMagnitude<100 || (p-Garden).sqrMagnitude<100) return false;
             foreach(var site in sites)
             {
@@ -212,11 +213,20 @@ namespace RobAndRepeat
             Routes.Focus(StreetLead);
             Vector3 best=default;
             float score=float.NegativeInfinity;
+            // A 32 m arrival exclusion covers the entire hotel. Keep visibility
+            // and separation tests, sampling the connected entrance level instead.
+            float clearance=VenueRoot ? 7 : SpawnClearance;
             for(int i=0;i<80;i++)
             {
-                if (!Routes.Candidate(approaches,40,i<50 ? 55 : 75,out var p) || !Street(p) ||
-                    (p-StreetLead).sqrMagnitude<SpawnClearance*SpawnClearance ||
-                    (p-CityPoint(transform.position)).sqrMagnitude<SpawnClearance*SpawnClearance || !Hidden(p)) continue;
+                // An upstairs report may project into an isolated room. Keep
+                // the report in place and let backup approach from the street.
+                if (i==40 && VenueRoot && float.IsNegativeInfinity(score)) Routes.Focus(venueApproach);
+                // A long exposed platform may have no hidden approach in
+                // the first 36 walking metres. Expand the search as in town.
+                float far=VenueRoot ? (i<40 ? 36 : 75) : (i<50 ? 55 : 75);
+                if (!Routes.Candidate(approaches,VenueRoot ? 8 : 40,far,out var p) || !Street(p) ||
+                    (p-StreetLead).sqrMagnitude<clearance*clearance ||
+                    (p-CityPoint(transform.position)).sqrMagnitude<clearance*clearance || !Hidden(p)) continue;
                 bool occupied=false;
                 foreach(var cop in Roster)
                     if (cop.Ready && (CityPoint(cop.Pivot.position)-p).sqrMagnitude<16) occupied=true;
@@ -235,10 +245,10 @@ namespace RobAndRepeat
             }
             if (float.IsNegativeInfinity(score)) return;
             lastApproach=(best-Lead).normalized;
-            Active.SpawnCity(slot,WorldPoint(best),WorldPoint(Lead));
+            Active.SpawnCity(slot,WorldPoint(Routes.Supported(best)),WorldPoint(Lead));
             spawnDelay=count==0 ? .65f : count%2==1 ? 3.5f : 1.2f;
         }
 
-        internal bool CanRetire(Vector3 p)=>Hidden(p) && (p-CityPoint(transform.position)).sqrMagnitude>30*30;
+        internal bool CanRetire(Vector3 p)=>Hidden(p) && (p-CityPoint(transform.position)).sqrMagnitude>(VenueRoot ? 8*8 : 30*30);
     }
 }

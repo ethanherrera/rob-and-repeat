@@ -155,10 +155,10 @@ namespace RobAndRepeat
             GUI.matrix=old;
         }
 
-        internal void Hint(float x,float y,string key,string title,bool danger=false,int size=21)
+        internal void Hint(float x,float y,string key,string title,bool danger=false,int size=21,float labelWidth=250)
         {
             Key(x,y,key,false,danger);
-            GUI.Label(new Rect(x+KeyWidth(key)+12,y-19,250,38),title,
+            GUI.Label(new Rect(x+KeyWidth(key)+12,y-19,labelWidth,38),title,
                 Style(body,size,danger ? Coral : Paper,TextAnchor.MiddleLeft));
         }
 
@@ -183,7 +183,7 @@ namespace RobAndRepeat
             float width = ContentWidth(key,title,size);
             float panel = Mathf.Max(220,width+52);
             Panel(-panel/2,y-36,panel,72,Chip,9);
-            Hint(-width/2,y,key,title,danger,size);
+            Hint(-width/2,y,key,title,danger,size,width-KeyWidth(key)-10);
             if (!enabled) Disabled(-panel/2,y-36,panel,72);
         }
 
@@ -197,7 +197,7 @@ namespace RobAndRepeat
             float x = center ? r.center.x-ContentWidth(key,title,size)/2 : r.x+16;
             if (key!=null)
             {
-                Key(x,r.center.y,key,light);
+                Key(x,r.center.y,key,light,danger && enabled);
                 x+=KeyWidth(key)+12;
             }
             Color color = !enabled ? Muted : light ? Dark : danger ? Coral : Paper;

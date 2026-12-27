@@ -12,12 +12,6 @@ namespace RobAndRepeat
 
         readonly System.Collections.Generic.HashSet<Collider> browseSurfaces=new();
 
-        static void ConfigureCover(BoxCollider collider,bool cover)
-        {
-            if (cover && !collider.TryGetComponent<CoverSurface>(out _))
-                collider.gameObject.AddComponent<CoverSurface>();
-        }
-
         readonly System.Collections.Generic.List<Rect> restrictedRooms=new();
 
         internal bool InMarketOffice(Vector3 position)
@@ -49,14 +43,14 @@ namespace RobAndRepeat
             instance.position=origin;
             foreach (var part in room.collisionParts)
             {
-                ConfigureCover(instance.Find(part.path).gameObject.AddComponent<BoxCollider>(),part.cover);
+                CoverSurface.Register(instance.Find(part.path).gameObject.AddComponent<BoxCollider>(),part.cover);
             }
             foreach (var box in room.solids)
             {
                 var collider=Block(box.label,origin.x+box.x,box.bottom+box.height/2,origin.z+box.z,
                     box.width,box.height,box.depth);
                 collider.transform.SetParent(instance,true);
-                ConfigureCover(collider,box.cover);
+                CoverSurface.Register(collider,box.cover);
                 if (IsFrontWindow(room,box) || room==sales && !Market && box.label=="Wall" && box.x>4.8f)
                     windowWalls.Add(collider);
                 if (box.browse) browseSurfaces.Add(collider);

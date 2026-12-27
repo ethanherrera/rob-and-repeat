@@ -69,7 +69,7 @@ namespace RobAndRepeat
                 ("↑ / ↓","Choose a relay wire."),("OK","Confirm the pin, digit, wire cut or vault wheel."),("ESC","Leave the puzzle.")),
             Page(9,"Lose the cops before reaching your assigned exit.",
                 ("E","Open the garage door."),("OK","Confirm departure or return from results."),
-                ("MAP","Open San Rosario. Move with the left stick or cycle landmarks with the D-pad."),
+                ("MAP","Open the map. Move with the left stick or cycle landmarks with the D-pad."),
                 ("OK","Set a waypoint."),("NORTH","Clear the waypoint."),
                 ("PAUSE","Open the pause menu to abandon a robbery.")),
             Page(10,"Purchases use the stash. The fence only sells items you put in the offer.",

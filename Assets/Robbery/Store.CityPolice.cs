@@ -8,6 +8,44 @@ namespace RobAndRepeat
         Crime reportedHere;
         Crime LocalReports => CityShop && reportedHere<Dispatch.Heat ? reportedHere : Dispatch.Heat;
 
+        // Venue residents use authored paths rather than shop navigation. They
+        // still belong to this site's reporting team, including radio handoff.
+        Witness[] residents;
+        Witness[] Reporters => residents ?? Witnesses;
+
+        internal void BindResidents(Witness[] people)
+        {
+            residents=people;
+            dial=SpatialSound.Attach(gameObject,Cue.PhoneDial);
+            foreach(var person in residents)
+            {
+                person.home=this;
+                if(person.BankGuard) guards.Register(person);
+            }
+        }
+
+        internal void AdvanceVenue(float dt,WeaponType equipped=WeaponType.Fists)
+        {
+            recentShot=Mathf.Max(0,recentShot-dt);
+            foreach (var w in residents)
+            {
+                if (w.BankGuard || w.Health.Incapacitated) continue;
+                if (!w.Call.Panicked && !w.Actor.Recovering) continue;
+                w.ObserveDanger(transform,dt);
+                w.ObservePressure(this,CanIntimidate(w,equipped),dt);
+            }
+            AdvancePhoneCalls(dt);
+            AdvancePolice(dt); // advances the shared radio exactly once
+            bool calling=GuardCalling;
+            foreach (var w in residents)
+            {
+                if (w.BankGuard) continue;
+                calling|=w.Dialing;
+                w.PosePhone();
+            }
+            UpdateDial(calling);
+        }
+
         internal void CityColliders(HashSet<BoxCollider> actors,List<BoxCollider> moving)
         {
             foreach(var w in Witnesses) actors.Add(w.Body);
@@ -31,24 +69,33 @@ namespace RobAndRepeat
                 reportedHere=crime;
             if (Lethal && !lethal) city.Active.ArmPatrol();
             if (raised && !alarm) city.Active.Announce(first?"HEAT "+(int)crime:"HEAT INCREASED",city.Active.heatSiren);
-            foreach(var witness in Witnesses) witness.Call.Acknowledge(LocalReports);
+            foreach(var witness in Reporters) witness.Call.Acknowledge(LocalReports);
         }
 
         internal void AdvanceRemote(float dt)
         {
             AdvanceAlarm(dt);
             NoticeRemaining=Mathf.Max(0,NoticeRemaining-dt);
-            // Leaving the site's coordinate frame must not cancel a call in progress.
-            foreach(var w in Witnesses)
-                if (!w.BankGuard && !w.Health.Incapacitated && w.Call.Pending && w.AdvanceCall(this,dt))
-                    CompleteReport(w);
+            AdvancePhoneCalls(dt);
             AdvanceGuardReport(dt);
+        }
+
+        // Both off-screen shops and destination residents have independent
+        // movement. Calls belong to their witnesses, even after losing sight.
+        void AdvancePhoneCalls(float dt)
+        {
+            foreach(var w in Reporters)
+                if (!w.BankGuard && !w.Health.Incapacitated && (w.Call.Pending || w.Call.Compliance>0)
+                    && w.AdvanceCall(this,dt))
+                    CompleteReport(w);
         }
 
         internal void EndCityIncident(Crime peak)
         {
             reportedHere=Crime.None;
             foreach(var w in Witnesses) w.EndIncident(peak);
+            if (residents!=null)
+                foreach(var w in residents) w.Call.EndIncident();
             ResetTactics();
             NoticeRemaining=0;
         }
@@ -195,7 +242,7 @@ namespace RobAndRepeat
                 }
                 delta=AvoidPlayer(Pivot.position,delta,Floor(shop.transform.position));
                 if (city.Interior(city.CityPoint(Pivot.position+delta))>=0 || !grid.Clear(pos,city.CityPoint(Pivot.position+delta))) { repath=0; return 0; }
-                Pivot.position+=delta;
+                Pivot.position=city.WorldPoint(grid.Supported(city.CityPoint(Pivot.position+delta)));
                 steps.Advance(Pivot,delta,.97f,true);
                 return delta.sqrMagnitude>.00001f ? 1 : 0;
             }

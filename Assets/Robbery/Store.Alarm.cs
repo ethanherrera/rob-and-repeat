@@ -75,7 +75,7 @@ namespace RobAndRepeat
             SoundAlarm(alarmOrigin);
         }
 
-        void SoundAlarm(Vector3 origin)
+        internal void SoundAlarm(Vector3 origin)
         {
             if (!alarmSound) alarmSound = SpatialSound.Attach(gameObject, Cue.BuildingAlarm);
             if (alarmSound.clip) alarmSound.Play();
@@ -83,7 +83,7 @@ namespace RobAndRepeat
             // The alarm replaces the call banner and siren. Preserve any existing response.
             if (CityShop)
             {
-                CityReport(Crime.Robbery,city.Address(this),true);
+                CityReport(Crime.Robbery,Venue ? city.CityPoint(origin) : city.Address(this),true);
                 return;
             }
             if (!Dispatch.Report(Crime.Robbery,LocalPatrol)) return;

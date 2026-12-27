@@ -134,33 +134,50 @@ namespace RobAndRepeat
             float heading=district.Heading(yaw);
             Quaternion turn=Quaternion.Euler(0,0,-heading);
             Vector2 Rotate(Vector2 v) => turn*v;
+            var bankCenter=Plan(MissionBend.BankEntrance)+Vector2.up*13.85f;
+            DrawRadarFace(center,heading,district.Radar(mapArt,UV(here),140/RadarScale),
+                (bankCenter-here).sqrMagnitude<33*33 ? center-here*RadarScale : null);
+            for (int i=0;i<Landmarks.Length;i++)
+            {
+                var offset=(Landmarks[i].point-here)*RadarScale;
+                if (offset.sqrMagnitude<58*58) LandmarkIcon(i,center+Rotate(offset),21);
+            }
+            DrawCompassHeading(center,turn,here);
+        }
+
+        void DrawRadarFace(Vector2 center,float heading,Texture texture,Vector2? bankOrigin=null)
+        {
             Panel(center.x-74,center.y-74,148,148,Chip,74);
             var matrix=GUI.matrix;
             TurnMap(-heading,center);
-            GUI.DrawTexture(new Rect(center.x-70,center.y-70,140,140),district.Radar(mapArt,UV(here),140/RadarScale),
+            GUI.DrawTexture(new Rect(center.x-70,center.y-70,140,140),texture,
                 ScaleMode.StretchToFill,true,0,Color.white,0,70);
-            var bankCenter=Plan(MissionBend.BankEntrance)+Vector2.up*13.85f;
-            if ((bankCenter-here).sqrMagnitude<33*33)
-                BankFootprint(center-here*RadarScale,RadarScale);
+            if (bankOrigin.HasValue) BankFootprint(bankOrigin.Value,RadarScale);
             for (int i=0;i<3;i++)
             {
                 TurnMap(90,center);
                 Panel(center.x-1,center.y-71,2,6,Paper);
             }
             GUI.matrix=matrix;
-            for (int i=0;i<Landmarks.Length;i++)
-            {
-                var offset=(Landmarks[i].point-here)*RadarScale;
-                if (offset.sqrMagnitude<58*58) LandmarkIcon(i,center+Rotate(offset),21);
-            }
+        }
+
+        // Both compasses follow the player's pin. An exit is just another map icon.
+        internal Vector2 CompassBearing(Vector2 here) =>
+            waypoint.HasValue ? (waypoint.Value-here).normalized : Vector2.zero;
+
+        string WaypointDistance(Vector2 here) =>
+            waypoint.HasValue ? $"{Mathf.RoundToInt(Vector2.Distance(here,waypoint.Value))} m" : "";
+
+        void DrawCompassHeading(Vector2 center,Quaternion turn,Vector2 here)
+        {
+            var bearing=CompassBearing(here);
             MapIcon(6,center,27);
-            Vector2 bearing=waypoint.HasValue ? (waypoint.Value-here).normalized : Vector2.zero;
-            var north=center+Rotate(Vector2.down)*(bearing.y<-.96f ? 54 : 70);
+            var north=center+(Vector2)(turn*Vector2.down)*(bearing.y<-.96f ? 54 : 70);
             Panel(north.x-9,north.y-9,18,18,Chip,9);
             Text(north.x-9,north.y-9,18,18,"N",12,Paper,TextAnchor.MiddleCenter,heavy);
             if (bearing!=Vector2.zero)
             {
-                var direction=Rotate(bearing);
+                Vector2 direction=turn*bearing;
                 MapIcon(8,center+direction*69,40,Vector2.SignedAngle(Vector2.down,direction));
             }
         }
@@ -178,7 +195,7 @@ namespace RobAndRepeat
             GUI.DrawTextureWithTexCoords(MapArea,mapArt,new Rect(uv.x,uv.y,220f/340,MapArea.height/MapScale/260));
             var here=Plan(district.CityPoint(player.transform.position));
             BankFootprint(MapOrigin,MapScale);
-            string distance=waypoint.HasValue ? $"{Mathf.RoundToInt(Vector2.Distance(here,waypoint.Value))} m" : "";
+            string distance=WaypointDistance(here);
             bool custom=waypoint.HasValue;
             for (int i=0;i<Landmarks.Length;i++)
             {
@@ -201,6 +218,11 @@ namespace RobAndRepeat
                 MapIcon(7,p,40);
                 if (custom) Text(-532,132,200,26,"Waypoint   "+distance,16,Yellow,Left);
             }
+            DrawMapControls();
+        }
+
+        void DrawMapControls()
+        {
             Panel(487,-245,30,30,Chip,15);
             Text(487,-245,30,30,"N",14,Paper,TextAnchor.MiddleCenter,heavy);
             void HintRow(float y,string binding,string action,Color color)

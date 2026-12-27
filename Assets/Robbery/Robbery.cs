@@ -32,7 +32,7 @@ namespace RobAndRepeat
         }
 
         PlayerMotion motion;
-        readonly PlayerStamina stamina = new();
+        PlayerStamina stamina = new();
         bool sprinting, crouched;
         Backpack bag = new();
         Backpack pockets=Backpack.Protected();
@@ -49,7 +49,15 @@ namespace RobAndRepeat
         int JobHaul => CarriedValue - startingCash;
         AudioSource bustedPolice;
         JobOutcome outcome;
-        int PotentialLoot => district ? district.PotentialLoot : store.PotentialLoot;
+        int PotentialLoot =>
+            AlphaLive ? AlphaPotential :
+            district ? district.PotentialLoot : store.PotentialLoot;
+        string JobTitle =>
+            AlphaLive ? AlphaLevel.Maps[alphaSelection].title :
+            GameSession.JobName;
+        bool InJob => store
+            || AlphaLive
+            ;
         JobGrade ResultGrade => new(JobHaul,PotentialLoot,outcome);
         DroppedItem pickup;
         string inventoryNotice;
@@ -88,7 +96,7 @@ namespace RobAndRepeat
         {
             float speed=draggingBody ? 1.6f : crouching ? CrouchSpeed : sprint ? stamina.SprintSpeed :
                 weapons && weapons.Unarmed ? PlayerMotion.UnarmedSpeed : PlayerMotion.WalkSpeed;
-            return speed*PlayerMotion.SpeedScale(district);
+            return speed*PlayerMotion.SpeedScale(district || AlphaLive && !PracticeJob);
         }
         Garage garage;
         GameSaveData career;
@@ -183,7 +191,13 @@ namespace RobAndRepeat
             menuClick = SpatialSound.Attach(gameObject, Cue.MenuClick);
             if (titleScreen) return;
             pickupSound = SpatialSound.Attach(new GameObject("Pickup sound"));
-            if (garage)
+            int destination=garage ? -1 : GameSession.MapIndex;
+            if (destination>=0)
+            {
+                PrepareDestination(destination,UnityEngine.Random.Range(1,int.MaxValue));
+                store=gameObject.AddComponent<MissionBend>().OpenVenue(AlphaRoot,alphaJob.Arrival.at);
+            }
+            else if (garage)
             {
                 player = garage.GetComponent<CharacterController>();
                 yaw = player.transform.eulerAngles.y;
@@ -198,26 +212,12 @@ namespace RobAndRepeat
                     Landmarks[ExitRow]=(district.ExitName,Plan(district.Extraction));
                 }
                 store = district ? district.BuildShops() : gameObject.AddComponent<Store>();
-                var body = new GameObject("Player");
-                body.transform.SetPositionAndRotation(district ? district.WorldPoint(district.Spawn)+Vector3.up*.15f : new Vector3(-1.75f,.01f,-9.5f), Quaternion.Euler(0,yaw,0));
-                player = body.AddComponent<CharacterController>();
-                player.height = StandingHeight;
-                player.center = Vector3.up * (StandingHeight * .5f + .01f);
-                player.radius = .28f;
-                player.stepOffset = .18f;
+                CreateWalker(district ? district.WorldPoint(district.Spawn)+Vector3.up*.15f : new Vector3(-1.75f,.01f,-9.5f));
                 if(district)district.PlaceCounterStock(player);
-                transform.SetParent(player.transform);
-                transform.localPosition = Vector3.up * 1.62f;
-                transform.localRotation = Quaternion.Euler(pitch,0,0);
             }
             view = GetComponent<Camera>();
-            view.nearClipPlane = .03f;
-            view.fieldOfView = WalkFov;
-            var hand = new GameObject("Weapon View");
-            hand.transform.SetParent(transform, false);
-            weapons = hand.AddComponent<WeaponView>();
-            weapons.Ammo=ammo;
-            weapons.Impact += ResolveImpact;
+            StartWeaponView();
+            if (AlphaLive) StartMapSystems();
             if (garage)
             {
                 foreach (var drop in career.garageDrops) DroppedItem.Restore(player,drop);
@@ -227,8 +227,32 @@ namespace RobAndRepeat
             SetMode(ScreenMode.Playing);
         }
 
+        // The first-person model is quarter-scale. Keep its near plane the
+        // same for a scene start, an Alpha visit and an editor script reload.
+        const float WeaponNearPlane=.03f;
+
+        void StartWeaponView(GameSaveData loadout=null)
+        {
+            view.nearClipPlane=WeaponNearPlane;
+            view.fieldOfView=WalkFov;
+            var hand=new GameObject("Weapon View");
+            hand.SetActive(false);
+            hand.transform.SetParent(transform,false);
+            weapons=hand.AddComponent<WeaponView>();
+            if (loadout!=null) weapons.UseLoadout(loadout);
+            weapons.Ammo=ammo;
+            weapons.Impact+=ResolveImpact;
+            hand.SetActive(true);
+        }
+
         void SetMode(ScreenMode next)
         {
+            if (AlphaLive && next!=ScreenMode.Playing)
+            {
+                alphaOpening=null;
+                alphaHintText=alphaSecondary=null;
+                alphaExitRequested=false;
+            }
             Pad.Barrier();
             sortTap.Cancel();
             padGrid.Reset();
@@ -253,7 +277,7 @@ namespace RobAndRepeat
             if (mode != next && mode != ScreenMode.Results && next != ScreenMode.Results &&
                 (next!=ScreenMode.Stash || garage) && menuClick)
                 menuClick.Play();
-            if (store) store.ReleasePile();
+            if (store && !AlphaLive) store.ReleasePile();
             if (store && next!=ScreenMode.Playing) store.StopDial();
             SetPickTurning(false);
             activeLock=null;
@@ -289,6 +313,7 @@ namespace RobAndRepeat
         void OnApplicationFocus(bool active)
         {
             if (!active) { Pad.Barrier(); padGrid.Reset(); ResetBodyAction(); SetPickTurning(false); }
+            if (!active && AlphaLive) alphaOpening=null;
             hasFocus = active;
             SyncHeartbeat();
             if (!active) StopJewelry();
@@ -339,6 +364,7 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
+            LeaveAlphaLevel();
             ReleaseDevices();
             if(RaidFacts.Active==facts) RaidFacts.Active=null;
 #if UNITY_EDITOR || DEBUG
@@ -429,7 +455,7 @@ namespace RobAndRepeat
             weapons.Impact += ResolveImpact;
             hasFocus = Application.isFocused;
             view = GetComponent<Camera>();
-            view.nearClipPlane = .03f;
+            view.nearClipPlane=WeaponNearPlane;
             SetMode(mode);
         }
 
@@ -443,6 +469,9 @@ namespace RobAndRepeat
             if (store) store.EmitSound(sound,transform.parent.position);
         }
 
+        bool AtJobExit => AlphaLive ? NearAlphaExit(out _) :
+            district ? district.AtExit(district.CityPoint(player.transform.position)) : store.AtExit(player.transform.position);
+
         void AdvanceEncounter(float dt)
         {
             if (district) district.AdvanceBank(dt);
@@ -452,7 +481,8 @@ namespace RobAndRepeat
             if (district) district.TickOtherAlarms(dt);
             bool wasStunned=Stunned;
             bool tampering=activeLock!=null || bankView?.kind is MissionBend.Fixture.Relay or MissionBend.Fixture.Door;
-            store.ObserveWeapon(weapons.ThreatWeapon,WeaponPosition,dt,tampering);
+            if (AlphaLive) store.AdvanceVenue(dt,weapons.ThreatWeapon);
+            else store.ObserveWeapon(weapons.ThreatWeapon,WeaponPosition,dt,tampering);
             if (!wasStunned && Stunned) InterruptForStun();
         }
 
@@ -467,9 +497,8 @@ namespace RobAndRepeat
                 TickVitals(Time.deltaTime);
                 if (stamina.Exhausted) sprinting = false;
             }
-            float eye = Mathf.Max(player.height-.18f,player.height*.81f);
-            if (Stunned) eye=Mathf.Min(eye,.94f);
-            transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
+            UpdateEye();
+            if (AlphaLive && mode==ScreenMode.Playing && hasFocus) AdvanceAlphaJob(Time.deltaTime);
             if (store && mode == ScreenMode.Playing && hasFocus)
             {
                 AdvanceEncounter(Time.deltaTime);
@@ -480,14 +509,11 @@ namespace RobAndRepeat
                     return;
                 }
                 // Resolve extraction after this frame's detection and arrest checks.
-                bool atExit=district ? district.AtExit(district.CityPoint(player.transform.position)) : store.AtExit(player.transform.position);
+                bool atExit=AtJobExit;
                 if (!atExit) waitForExitReentry=false;
                 else if (!waitForExitReentry && !store.ExitBlocked) RequestExit();
             }
-            // Match the subtle zoom to the camera's vertical crouch transition.
-            float stance = Mathf.InverseLerp(CrouchHeight, StandingHeight, transform.localPosition.y + .18f);
-            float target = sprinting ? SprintFov : Mathf.Lerp(CrouchFov, WalkFov, stance);
-            view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, target, 45f * Time.unscaledDeltaTime);
+            UpdateFov();
         }
 
         void Update()
@@ -495,7 +521,7 @@ namespace RobAndRepeat
             if(facts!=null && store && !facts.settled)
             {
                 facts.heat|=store.Dispatch.Heat!=Crime.None;
-                facts.officeVisited|=store.InMarketOffice(player.transform.position);
+                if (!AlphaLive) facts.officeVisited|=store.InMarketOffice(player.transform.position);
             }
             districtMusic?.Advance(Time.unscaledDeltaTime, store && store.Dispatch.Heat != Crime.None);
             if (changingScene) return;
@@ -522,7 +548,7 @@ namespace RobAndRepeat
             }
             if(key==null || mouse==null)return;
 #if UNITY_EDITOR || DEBUG
-            if (!titleScreen && (Application.isEditor || Debug.isDebugBuild) && ConsoleInput(key)) return;
+            if (!titleScreen && (garage || store) && (Application.isEditor || Debug.isDebugBuild) && ConsoleInput(key)) return;
 #endif
 #if UNITY_EDITOR
             if (store && key.f3Key.wasPressedThisFrame) showTactics=!showTactics;
@@ -542,11 +568,12 @@ namespace RobAndRepeat
             }
             TrackTime(key,mouse);
             HandleInput(key,mouse);
-            if (!titleScreen && !district && !travel.Loading) TickTutorial(key);
+            if (!titleScreen && !district && !AlphaLive && !travel.Loading) TickTutorial(key);
         }
 
         void HandleInput(Keyboard key,Mouse mouse)
         {
+            if (titleScreen && alphaWorld) { WalkAlpha(key,mouse); return; }
             // Advance exactly once for every menu, including nested dialogs and the computer.
             if (titleScreen || mode != ScreenMode.Playing) UpdateMenuPointer(mouse);
             if (titleScreen) { UpdateTitle(key,mouse); return; }
@@ -569,6 +596,11 @@ namespace RobAndRepeat
             if (activeLock!=null && mode==ScreenMode.Playing) { UpdateLock(key,mouse); return; }
             if (mode == ScreenMode.Brief)
             {
+                int count=AlphaLevel.Maps.Length+1;
+                int row=StepMenu(key,GameSession.MapIndex+1,count);
+                for (int i=0;i<count;i++)
+                    if (key[(Key)((int)UnityEngine.InputSystem.Key.Digit1+i)].wasPressedThisFrame) row=i;
+                SelectJob(GameSession.Destination(row));
                 if (key.escapeKey.wasPressedThisFrame || Pad.Back) ResumeGarage();
                 else if (Enter(key))
                     RequestExit();
@@ -628,8 +660,11 @@ namespace RobAndRepeat
                 UpdateSaveGame(key,mouse);
                 return;
             }
+            if (AlphaLive && mode==ScreenMode.Map) { UpdateAlphaMap(key,mouse); return; }
             if (mode == ScreenMode.Map) { UpdateMap(key, mouse); return; }
-            if (district && mode == ScreenMode.Playing && (key.mKey.wasPressedThisFrame || Pad.Map))
+            if ((district
+                || AlphaLive
+                ) && mode == ScreenMode.Playing && (key.mKey.wasPressedThisFrame || Pad.Map))
             {
                 SetMode(ScreenMode.Map);
                 return;
@@ -720,35 +755,10 @@ namespace RobAndRepeat
                 if(Pad.Active)ControllerWeapon();
                 if (key.rKey.wasPressedThisFrame) weapons.Reload();
             }
-            var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : Pad.Active ? StickLook() : mouse.delta.ReadValue() * CameraSpeed(cameraLevel);
-            yaw += delta.x;
-            pitch = Mathf.Clamp(pitch - delta.y, -82, 82);
-            player.transform.rotation = Quaternion.Euler(0,yaw,0);
+            ReadLook(mouse);
             recoil=Mathf.SmoothDamp(recoil,0,ref recoilVelocity,.115f,Mathf.Infinity,Time.deltaTime);
             ApplyAim();
-            Vector3 move = new Vector3((key.dKey.isPressed?1:0)-(key.aKey.isPressed?1:0),0,
-                (key.wKey.isPressed?1:0)-(key.sKey.isPressed?1:0));
-
-#if UNITY_EDITOR || DEBUG
-            if (debug.Fly) { Fly(key,move); return; }
-#endif
-            if(Pad.Active)move=new Vector3(Pad.Move.x,0,Pad.Move.y);
-            bool toggleSprint = !stamina.Exhausted &&
-                (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame ||
-                 (Pad.HoldSprint ? Pad.SprintHeld && !sprinting : Pad.L3));
-            if(Pad.Active && Pad.HoldSprint && !Pad.SprintHeld)sprinting=false;
-            if (toggleSprint && move.z > 0) SetCrouch(false);
-            else if(Pad.Active && Pad.HoldCrouch)SetCrouch(Pad.CrouchHeld);
-            else if (key.cKey.wasPressedThisFrame || Pad.Crouch) SetCrouch(!crouched);
-            if (move.z <= 0 || crouched || dragBody) sprinting = false;
-            else if (toggleSprint) sprinting = !sprinting;
-            float speed = GroundSpeed(dragBody,crouched,sprinting);
-#if UNITY_EDITOR || DEBUG
-            speed*=debug.Speed;
-#endif
-            motion.Move(player, player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
-                !dragBody && (key.spaceKey.wasPressedThisFrame || Pad.Jump), Time.deltaTime, this, crouched, sprinting);
-
+            if (!Walk(key,dragBody)) return;
             if (crouched) RefreshCover();
             var velocity=player.velocity;
             weapons.GroundSpeed=player.isGrounded ? new Vector2(velocity.x,velocity.z).magnitude : 0;
@@ -766,9 +776,12 @@ namespace RobAndRepeat
             else
             {
                 waitForInteractRelease &= key.eKey.isPressed || Pad.InteractHeld && !Pad.Interact;
-                TickActions(Time.deltaTime,(key.eKey.wasPressedThisFrame || Pad.Interact) && !waitForInteractRelease,
-                    (key.eKey.isPressed || Pad.InteractHeld) && !waitForInteractRelease,key.fKey.wasPressedThisFrame || Pad.Hostile,
-                    key.gKey.wasPressedThisFrame || Pad.Left,key.gKey.isPressed || Pad.LeftHeld);
+                bool pressed=(key.eKey.wasPressedThisFrame || Pad.Interact) && !waitForInteractRelease;
+                bool held=(key.eKey.isPressed || Pad.InteractHeld) && !waitForInteractRelease;
+                bool hostile=key.fKey.wasPressedThisFrame || Pad.Hostile;
+                bool grab=key.gKey.wasPressedThisFrame || Pad.Left, grabbing=key.gKey.isPressed || Pad.LeftHeld;
+                if(AlphaLive) { TickAlphaJob(Time.deltaTime,pressed,hostile,grab,grabbing); return; }
+                TickActions(Time.deltaTime,pressed,held,hostile,grab,grabbing);
             }
         }
 
@@ -781,8 +794,17 @@ namespace RobAndRepeat
             if (attacked && store && !weapons.HasGunEquipped) store.ReactToAttack(false, WeaponPosition);
         }
 
+        // Pockets, shelf stock, display cases and Alpha fixtures all enter
+        // the same inventory, with the scene supplying its transfer consequences.
+        void OpenSearch(ISearchContainer container,System.Action onTake=null)
+        {
+            stash.ShowPockets(bag,container,onTake);
+            SetMode(ScreenMode.Stash);
+        }
+
         void FinishStash()
         {
+            if (AlphaLive) CloseAlphaStorage();
             waitForInteractRelease=true;
             if(returnToRewards)
             {
@@ -831,6 +853,11 @@ namespace RobAndRepeat
                 recoilVelocity=0;
                 ApplyAim();
             }
+            if (AlphaLive && AlphaStrike(aim,strike))
+            {
+                RecordAttack(strike,true);
+                return;
+            }
             if (!store)
             {
                 if (strike == StrikeKind.Bullet)
@@ -847,15 +874,84 @@ namespace RobAndRepeat
                 return;
             }
             bool hitPerson = store.Strike(aim, strike, out bool hitSurface);
+            RecordAttack(strike,hitPerson);
+            if (!hitPerson && !hitSurface && (strike == StrikeKind.Swing || strike == StrikeKind.Stab))
+                weapons.PlayKnifeMiss(strike);
+            if (hitPerson) canCompliment = canThreaten = false;
+        }
+
+        void RecordAttack(StrikeKind strike,bool hitPerson)
+        {
             if(Tracking?.current is {} raid)
             {
                 raid.attacks++;
                 if(hitPerson) raid.hits++;
                 Tracking.Record("attack."+strike,hitPerson?1:0);
             }
-            if (!hitPerson && !hitSurface && (strike == StrikeKind.Swing || strike == StrikeKind.Stab))
-                weapons.PlayKnifeMiss(strike);
-            if (hitPerson) canCompliment = canThreaten = false;
+        }
+
+        void CreateWalker(Vector3 feet)
+        {
+            var body = new GameObject("Player");
+            body.transform.SetPositionAndRotation(feet, Quaternion.Euler(0,yaw,0));
+            player = body.AddComponent<CharacterController>();
+            player.height = StandingHeight;
+            player.center = Vector3.up * (StandingHeight * .5f + .01f);
+            player.radius = .28f;
+            player.stepOffset = .18f;
+            transform.SetParent(player.transform);
+            transform.localPosition = Vector3.up * 1.62f;
+            transform.localRotation = Quaternion.Euler(pitch,0,0);
+        }
+
+        void ReadLook(Mouse mouse)
+        {
+            var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : Pad.Active ? StickLook() : mouse.delta.ReadValue() * CameraSpeed(cameraLevel);
+            yaw += delta.x;
+            pitch = Mathf.Clamp(pitch - delta.y, -82, 82);
+            player.transform.rotation = Quaternion.Euler(0,yaw,0);
+        }
+
+        bool Walk(Keyboard key, bool dragBody)
+        {
+            Vector3 move = new Vector3((key.dKey.isPressed?1:0)-(key.aKey.isPressed?1:0),0,
+                (key.wKey.isPressed?1:0)-(key.sKey.isPressed?1:0));
+
+#if UNITY_EDITOR || DEBUG
+            if (debug.Fly) { Fly(key,move); return false; }
+#endif
+            if(Pad.Active)move=new Vector3(Pad.Move.x,0,Pad.Move.y);
+            bool toggleSprint = !stamina.Exhausted &&
+                (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame ||
+                 (Pad.HoldSprint ? Pad.SprintHeld && !sprinting : Pad.L3));
+            if(Pad.Active && Pad.HoldSprint && !Pad.SprintHeld)sprinting=false;
+            if (toggleSprint && move.z > 0) SetCrouch(false);
+            else if(Pad.Active && Pad.HoldCrouch)SetCrouch(Pad.CrouchHeld);
+            else if (key.cKey.wasPressedThisFrame || Pad.Crouch) SetCrouch(!crouched);
+            if (move.z <= 0 || crouched || dragBody) sprinting = false;
+            else if (toggleSprint) sprinting = !sprinting;
+            float speed = GroundSpeed(dragBody,crouched,sprinting);
+#if UNITY_EDITOR || DEBUG
+            speed*=debug.Speed;
+#endif
+            motion.Move(player, player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
+                !dragBody && (key.spaceKey.wasPressedThisFrame || Pad.Jump), Time.deltaTime, this, crouched, sprinting);
+            return true;
+        }
+
+        void UpdateEye()
+        {
+            float eye = Mathf.Max(player.height-.18f,player.height*.81f);
+            if (Stunned) eye=Mathf.Min(eye,.94f);
+            transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
+        }
+
+        void UpdateFov()
+        {
+            // Match the subtle zoom to the camera's vertical crouch transition.
+            float stance = Mathf.InverseLerp(CrouchHeight, StandingHeight, transform.localPosition.y + .18f);
+            float target = sprinting ? SprintFov : Mathf.Lerp(CrouchFov, WalkFov, stance);
+            view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, target, 45f * Time.unscaledDeltaTime);
         }
 
         void SetCrouch(bool low)
@@ -939,8 +1035,9 @@ namespace RobAndRepeat
 
         internal void EndJob(JobOutcome result)
         {
+            if (PracticeJob) { FinishAlphaJob(result); return; }
             if (!store || mode==ScreenMode.Results || travel.Loading) return;
-            if (district && result==JobOutcome.Escaped && store.ExitBlocked) return;
+            if ((district || AlphaLive) && result==JobOutcome.Escaped && store.ExitBlocked) return;
             outcome=result;
             weapons.InterruptAttack();
             facts?.Finish(result,bag);
@@ -975,13 +1072,15 @@ namespace RobAndRepeat
         void LeaveResults()
         {
             if (bustedPolice) bustedPolice.Stop();
+            if (PracticeJob) { LeaveAlphaLevel(); return; }
             travel.Begin(true);
         }
 
         bool Drop(ItemInstance item)
         {
-            if (store) return store.Drop(player,item);
+            if (store && !AlphaLive) return store.Drop(player,item);
             var model = DroppedItem.GarageModel(item);
+            if (AlphaLive) return model && DroppedItem.TryDrop(player,item,model,AlphaRoot);
             return model && DroppedItem.TryDrop(player,item,model);
         }
 
@@ -1056,9 +1155,9 @@ namespace RobAndRepeat
             {
                 if(pressed && tray.Next!=null)
                 {
-                    stash.ShowPockets(bag,tray.Open(store,facts));
+                    var contents=tray.Open(store,facts);
                     PlayItem(Cue.OpenContainer);
-                    SetMode(ScreenMode.Stash);
+                    OpenSearch(contents);
                 }
                 return;
             }

@@ -137,7 +137,7 @@ namespace RobAndRepeat
         void OnGUI()
         {
             float scale=UiScale;
-            if (scale<=0 || (!titleScreen && !store && !garage && !district) || backdrop.Capturing) return;
+            if (scale<=0 || (!titleScreen && !InJob && !garage && !district) || backdrop.Capturing) return;
             if (label==null || controls==null) LoadStyle();
             var previous=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
@@ -153,8 +153,12 @@ namespace RobAndRepeat
 #endif
             if (titleScreen)
             {
-                DrawTitle(halfW,halfH);
-                DrawMenuPointer();
+                if (alphaWorld) DrawAlphaVisit(halfW,halfH);
+                else
+                {
+                    DrawTitle(halfW,halfH);
+                    DrawMenuPointer();
+                }
             }
             else if (travel.Loading) travel.DrawTravel(halfW,halfH);
             else if (FullscreenActivity is { } activity)
@@ -171,7 +175,7 @@ namespace RobAndRepeat
                     DrawVitals(halfW,halfH);
                     DrawTutorial(halfW,halfH);
                     if (CrosshairVisible) InteractionUI.Crosshair();
-                    if (!garage || garagePrompt == null && !pickup) travel.DrawArrival(garage != null,halfW,halfH);
+                    if (store || (garage && garagePrompt == null && !pickup)) travel.DrawArrival(garage != null,halfW,halfH);
                 }
             }
             else
@@ -188,6 +192,7 @@ namespace RobAndRepeat
                     DrawToast(-ToastWidth/2,-302);
                 }
                 else if (mode==ScreenMode.Backpack) DrawInventory();
+                else if (AlphaLive && mode==ScreenMode.Map) DrawAlphaMap();
                 else if (mode==ScreenMode.Map) DrawMap();
                 else if (mode==ScreenMode.Pause) DrawPause();
                 else if (mode==ScreenMode.SaveGame) DrawSaveGame();
@@ -228,10 +233,17 @@ namespace RobAndRepeat
         {
             if (store) DrawTaserEffects(halfW,halfH,scale);
             if (store) DrawJobObjective(halfW,halfH,scale);
+            var compass=new Vector2(112-halfW,110-halfH);
             if (district)
             {
                 DrawTimer(36-halfH);
-                DrawCompass(new Vector2(112-halfW,110-halfH));
+                DrawCompass(compass);
+            }
+            if (AlphaLive)
+            {
+                DrawTimer(36-halfH);
+                DrawAlphaCompass(compass);
+                DrawAlphaPeople(scale);
             }
             DrawBagHud(halfW-40,36-halfH);
             if (store)
@@ -320,12 +332,12 @@ namespace RobAndRepeat
         void DrawJobObjective(float halfW,float halfH,float scale)
         {
             markerCount=0;
-            DrawConversation(scale);
+            if (!AlphaLive) DrawConversation(scale);
             DrawKnockouts(scale);
             if (store.Security!=null) DrawOfficer(scale,store.Security,Store.SecuritySlot);
             for(int i=0;i<store.patrol.Length;i++) DrawOfficer(scale,store.patrol[i],i);
             for (int i=0;i<store.Witnesses.Length;i++) DrawAwareness(scale,store.Witnesses[i],i);
-            if (district) return;
+            if (district || AlphaLive) return;
             var pos=player.transform.position;
             bool outdoors=!store.Inside(pos);
             string objective=store.Warning ? "Leave the restricted area" : store.ExitBlocked ? "LOSE THE COPS" : !enteredShop ? (store.Royale ? "Enter Royale" : store.Market ? "Enter 8/12 Market" : "Enter the corner shop") :
@@ -405,6 +417,19 @@ namespace RobAndRepeat
             Text(gem+36,y,right-18-(gem+36),BalanceHeight,Money(jewels),BalanceFontSize,Yellow,Right,headline);
         }
 
+        void DrawBodyOptions(float y,string action,string other)
+        {
+            if (other==null) { controls.Prompt(y,action,true,"G"); return; }
+            Panel(-210,y-36,420,72,Chip,9);
+            Hint(-187,y,"G",action,true,22);
+            Panel(0,y-16,1,32,Slate);
+            Hint(22,y,"F",other,true,22);
+        }
+
+        static string AccessPrompt(string id,bool has) => id==ItemDefinition.StaffKey
+            ? (has ? "Use staff key" : "Staff key required")
+            : (has ? "Use staff keycard" : "Staff keycard required");
+
         void DrawPrompt(float y)
         {
             if (dragBody)
@@ -412,18 +437,12 @@ namespace RobAndRepeat
                 controls.Prompt(y,"Release to let go",true,"G");
                 return;
             }
+            if (AlphaLive && !pickup && warning<=0) { DrawAlphaAction(y); return; }
             if ((canBash && tieTarget==null) || canDrag)
             {
                 string action=canDrag ? "Hold to drag" : "Knock out";
                 string other=pocketTarget!=null ? (stealing ? "Pickpocket" : "Loot") : canThreaten ? "Threaten" : null;
-                if (other==null) controls.Prompt(y,action,true,"G");
-                else
-                {
-                    Panel(-210,y-36,420,72,Chip,9);
-                    Hint(-187,y,"G",action,true,22);
-                    Panel(0,y-16,1,32,Slate);
-                    Hint(22,y,"F",other,true,22);
-                }
+                DrawBodyOptions(y,action,other);
                 return;
             }
             if (warning>0)
@@ -433,7 +452,7 @@ namespace RobAndRepeat
                 Hint(40,y,"TAB","Backpack",false,19);
                 return;
             }
-            if(aimedStock!=null){controls.Prompt(y,aimedStock.Grid.Delivery!=null?"Deliver parcel":"Search "+aimedStock.Title.ToLowerInvariant(),aimedStock.IllegalSearch,"E");return;}
+            if(aimedStock!=null){controls.Prompt(y,aimedStock.Grid.Delivery!=null?"Deliver parcel":"Search "+aimedStock.Title.ToLowerInvariant(),aimedStock.WarnOnSearch,"E");return;}
             if(bankFocus!=null) { controls.Prompt(y,BankHint(bankFocus),true,"E");
                 if(BankCash(bankFocus))Panel(-105,y+30,210*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
                 if(BankTask(bankFocus) is string task)controls.Prompt(y-54,task,true,"F"); return; }
@@ -496,7 +515,7 @@ namespace RobAndRepeat
             }
             if (office==Store.OfficeTarget.Glass)
             {
-                controls.Prompt(y,"Smash glass",danger:true);
+                controls.Prompt(y,Store.SmashPrompt,danger:true);
                 return;
             }
             if (office==Store.OfficeTarget.Jewelry)
@@ -511,8 +530,7 @@ namespace RobAndRepeat
                 if (access!=null)
                 {
                     bool has=bag.SmallestStack(access)>=0;
-                    string title=access==ItemDefinition.StaffKey ?
-                        (has?"Use staff key":"Staff key required") : (has?"Use staff keycard":"Staff keycard required");
+                    string title=AccessPrompt(access,has);
                     controls.Prompt(y,title,true,"E",has);
                     return;
                 }

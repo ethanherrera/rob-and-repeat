@@ -49,11 +49,13 @@ namespace RobAndRepeat
             }
         }
 
+        internal const float GunshotRadius=26f;
+
         internal void EmitSound(SoundEvent sound,Vector3 point)
         {
             float radius=sound switch
             {
-                SoundEvent.Gunshot or SoundEvent.CopGunshot => !CityShop && Inside(point) ? float.PositiveInfinity : 26f,
+                SoundEvent.Gunshot or SoundEvent.CopGunshot => !CityShop && Inside(point) ? float.PositiveInfinity : GunshotRadius,
                 SoundEvent.Glass => 14,
                 SoundEvent.Impact => 8,
                 SoundEvent.Register => 3.5f,
@@ -85,7 +87,7 @@ namespace RobAndRepeat
             }
             SecuritySound(sound,point,radius);
             bool gun=sound is SoundEvent.Gunshot or SoundEvent.CopGunshot;
-            foreach(var w in Witnesses)
+            foreach(var w in sound==SoundEvent.Glass ? Reporters : Witnesses)
             {
                 if (w.Gone || w.Health.Incapacitated || w.BeingTied) continue;
                 if (gun)
@@ -104,7 +106,8 @@ namespace RobAndRepeat
                 {
                     if (sound==SoundEvent.Glass)
                     {
-                        w.Alarm();
+                        if (Venue) WitnessOffense(w,Crime.Robbery,point);
+                        else w.Alarm();
                         w.NoticeDisturbance(point);
                     }
                     else if (sound!=SoundEvent.Impact || !w.Call.Panicked) w.LookTowardSound(point);

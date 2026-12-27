@@ -137,14 +137,29 @@ namespace RobAndRepeat
     internal static class GameSession
     {
         static GameSaveData current;
-        internal enum Job { Corner, Market, Royale, MissionBend }
+        internal enum Job { Corner, Market, Royale, MissionBend, Airport, Hotel, Train, Ship, Museum }
         internal static Job Selected;
         internal static bool MarketSelected
         {
             get => Selected==Job.Market;
             set => Selected=value ? Job.Market : Job.Corner;
         }
-        internal static string JobName => Selected==Job.MissionBend ? "SAN ROSARIO" : Selected==Job.Royale ? "ROYALE" : MarketSelected ? "8/12 MARKET" : "CORNER SHOP";
+        // Keep old site IDs for existing test scenarios. Only districts appear at the garage.
+        internal static int MapIndex
+        {
+            get
+            {
+                for (int i=0;i<AlphaLevel.Maps.Length;i++)
+                    if (AlphaLevel.Maps[i].job==Selected) return i;
+                return -1;
+            }
+        }
+        internal static Job Destination(int row) => row==0 ? Job.MissionBend : AlphaLevel.Maps[row-1].job;
+        internal static string JobName => Selected switch
+        {
+            Job.MissionBend=>"SAN ROSARIO", Job.Royale=>"ROYALE", Job.Market=>"8/12 MARKET",
+            Job.Corner=>"CORNER SHOP", _=>AlphaLevel.Maps[MapIndex].title
+        };
         static SaveManager manager;
         internal static SaveManager Saves => manager ??= new SaveManager(Path.Combine(Application.persistentDataPath,"Saves"));
         internal static GameSaveData Current => current ??= Saves.Load(null);

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace RobAndRepeat
 {
-    internal enum ContainerAccess { PublicStock, Restricted, Delivery, MonitoredStock }
+    internal enum ContainerAccess { PublicStock, Restricted, Delivery, MonitoredStock, PrivateStorage }
 
     internal interface ISearchContainer
     {
@@ -12,6 +12,7 @@ namespace RobAndRepeat
         ContainerAccess Access { get; }
         bool IllegalSearch { get; }
         bool IllegalTake { get; }
+        bool WarnOnSearch { get; }
     }
 
     // Pockets are a job-owned grid. Opening one never rolls new items.
@@ -22,8 +23,10 @@ namespace RobAndRepeat
         internal CashierRagdoll Body;
         public string Title { get; }
         public ContainerAccess Access { get; }
-        public bool IllegalSearch => Access==ContainerAccess.Restricted;
+        public bool IllegalSearch => Access is ContainerAccess.Restricted or ContainerAccess.PrivateStorage;
         public bool IllegalTake => Access is ContainerAccess.Restricted or ContainerAccess.MonitoredStock;
+        // Warn before opening monitored stock. Only a transfer constitutes theft.
+        public bool WarnOnSearch => IllegalSearch || (IllegalTake && Grid.Count>0);
         internal Pockets(string owner,string title="POCKETS",ContainerAccess access=ContainerAccess.Restricted)
         { Owner=owner;Title=title;Access=access; }
         internal void Give(string definition) => Grid.Receive(ItemInstance.Create(definition));
@@ -149,8 +152,7 @@ namespace RobAndRepeat
                 for(int i=0;i<pocketTarget.Grid.Count;i++) facts.lifted.Add(pocketTarget.Grid.ItemAt(i).uuid);
             store.NoticeTheft(ray.origin);
             facts?.TagPockets(pocketTarget.Grid,store.AtBank ? district : store);
-            stash.ShowPockets(bag,pocketTarget);
-            SetMode(ScreenMode.Stash);
+            OpenSearch(pocketTarget);
             return true;
         }
     }

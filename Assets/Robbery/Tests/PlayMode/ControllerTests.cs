@@ -81,12 +81,31 @@ namespace RobAndRepeat.Tests
         void CheckContainerTransfers(StashScreen stash,Backpack pack,ControllerGrid grid)
         {
             int alerts=0;
+            var drawer=new Pockets("SHOP","DRAWER",ContainerAccess.MonitoredStock);
+            Assert.False(drawer.WarnOnSearch);
+            drawer.Give(ItemDefinition.Cash);
+            Assert.True(drawer.WarnOnSearch);
+            Assert.False(drawer.IllegalSearch);
+            Assert.True(InventoryActions.TransfersContents(drawer.Grid.ItemAt(0).Primary));
+            var emptyPack=new Backpack();
+            int thefts=0;
+            stash.ShowPockets(emptyPack,drawer,()=>thefts++);
+            Assert.True(drawer.Grid.Separate(0));
+            stash.Close();
+            Assert.Zero(thefts,"Splitting inside the drawer");
+            stash.ShowPockets(emptyPack,drawer,()=>thefts++);
+            Assert.True(drawer.Grid.QuickTransfer(0,emptyPack));
+            stash.Close();
+            Assert.AreEqual(1,thefts,"Removing half of a cash stack");
+            Assert.AreEqual(50,emptyPack.Value);
+            Assert.AreEqual(50,drawer.Grid.Value);
             var shelf=new Pockets("STORE","SHELF",ContainerAccess.PublicStock);
             shelf.Give("chocolate");
             shelf.Give("batteries");
             shelf.Give("lighter");
             Assert.False(shelf.IllegalSearch);
             Assert.False(shelf.IllegalTake);
+            Assert.False(shelf.WarnOnSearch);
             Assert.True(new Pockets("CUSTOMER").IllegalSearch);
             Assert.False(new Pockets("STORE","DROP-OFF",ContainerAccess.Delivery).IllegalTake);
             stash.ShowPockets(pack,shelf,()=>alerts++);
@@ -141,6 +160,7 @@ namespace RobAndRepeat.Tests
                 Assert.AreEqual(source.restricted,stock.IllegalSearch,source.fixture);
                 Assert.AreEqual(!publicAisle,stock.IllegalTake,source.fixture);
                 stock.Give(source.Roll(new System.Random(12),0));
+                Assert.AreEqual(!publicAisle,stock.WarnOnSearch,source.fixture);
                 int reports=0;
                 var empty=new Backpack();
                 stash.ShowPockets(empty,stock,()=>reports++);

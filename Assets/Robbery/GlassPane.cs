@@ -6,6 +6,8 @@ namespace RobAndRepeat
     // A storefront keeps its movement barrier. Only rays through the glazed area pass.
     internal sealed class GlassPane : MonoBehaviour
     {
+        internal const string WindowName="Window pane";
+
         internal readonly struct Panel
         {
             internal readonly Store Owner;
@@ -52,15 +54,24 @@ namespace RobAndRepeat
 
         internal static bool Passes(RaycastHit hit,out Panel pane)
         {
+            int index=0;
+            return Next(hit,ref index,out pane);
+        }
+
+        // A lift car and its shaft can share one collision wall. Sight only
+        // needs the first aperture, but a shot can cross both sheets of glass.
+        internal static bool Next(RaycastHit hit,ref int index,out Panel pane)
+        {
             if (hit.collider.TryGetComponent<GlassPane>(out var glass))
             {
                 var point=glass.transform.InverseTransformPoint(hit.point);
-                foreach (var panel in glass.panels)
-                    if (panel.Display || panel.Local.Contains(point))
-                    {
-                        pane=panel;
-                        return true;
-                    }
+                while (index<glass.panels.Count)
+                {
+                    var panel=glass.panels[index++];
+                    if (!panel.Display && !panel.Local.Contains(point)) continue;
+                    pane=panel;
+                    return true;
+                }
             }
             pane=default;
             return false;
