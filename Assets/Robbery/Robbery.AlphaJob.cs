@@ -37,7 +37,12 @@ namespace RobAndRepeat
 
         void StartMapSystems()
         {
-            if (store) store.GlazeDestination(AlphaRoot);
+            if (store)
+            {
+                store.GlazeDestination(AlphaRoot);
+                foreach (var action in alpha.actions)
+                    if (action.Door) action.Responders=store.patrol;
+            }
             StartAlphaLoot();
             StartAlphaPeople();
             StartAlphaPockets();

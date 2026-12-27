@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 
 namespace RobAndRepeat.Tests
 {
-    public sealed class DestinationTests : AlphaVisitTests
+    public sealed partial class DestinationTests : AlphaVisitTests
     {
         GameSession.Job before;
         GameSaveData prior;

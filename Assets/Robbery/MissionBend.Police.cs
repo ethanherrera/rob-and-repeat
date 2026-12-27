@@ -168,7 +168,7 @@ namespace RobAndRepeat
 
         bool Street(Vector3 p)
         {
-            if (VenueRoot) return true;
+            if (VenueRoot) return Routes.Exterior(p);
             if (InBank(p) || (p-Parking).sqrMagnitude<100 || (p-Garden).sqrMagnitude<100) return false;
             foreach(var site in sites)
             {
@@ -218,8 +218,8 @@ namespace RobAndRepeat
             float clearance=VenueRoot ? 7 : SpawnClearance;
             for(int i=0;i<80;i++)
             {
-                // An upstairs report may project into an isolated room. Keep
-                // the report in place and let backup approach from the street.
+                // An upstairs report or a closed entrance can isolate the lead.
+                // Stage outside and retry the walk as doors move.
                 if (i==40 && VenueRoot && float.IsNegativeInfinity(score)) Routes.Focus(venueApproach);
                 // A long exposed platform may have no hidden approach in
                 // the first 36 walking metres. Expand the search as in town.

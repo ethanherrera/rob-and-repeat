@@ -8,7 +8,8 @@ namespace RobAndRepeat
     internal sealed class CityRoutes
     {
         const int Width=881, Height=521, Count=Width*Height;
-        const float Cell=.25f;
+        const float Cell=.25f, Headroom=1.94f, MaxStep=.21f;
+        internal const float MinMoveSquared=.00001f;
         readonly Vector3 Origin=MissionBend.Offset+new Vector3(0,0,-140);
         readonly bool[] walls=new bool[Count], blocked=new bool[Count];
         readonly int[] queue=new int[Count], next=new int[Count], distance=new int[Count], stamp=new int[Count];
@@ -19,12 +20,13 @@ namespace RobAndRepeat
         internal int Version { get; private set; }
 
         readonly float[] pavement;
+        readonly bool[] exterior;
         readonly List<Vector3> slides=new();
 
         // Response is on the entry level, like the streets surrounding San Rosario
         // shops. Never project an officer across water or onto a ceiling. Only the
         // exported floor slabs support this grid. Doors remain live obstacles.
-        internal CityRoutes(Transform world)
+        internal CityRoutes(Transform world,Vector3 approach)
         {
             streets=world;
             Origin=new Vector3(-60,0,-50);
@@ -54,9 +56,21 @@ namespace RobAndRepeat
             }
             foreach (var box in boxes)
             {
-                if (!box.enabled || box.isTrigger || box.bounds.max.y<=.17f || box.bounds.min.y>=1.94f ||
+                if (!box.enabled || box.isTrigger ||
                     (Physics.DefaultRaycastLayers & (1<<box.gameObject.layer))==0) continue;
-                if (box.transform.parent==world) Paint(box,walls);
+                var bounds=box.bounds;
+                if (bounds.max.y<=.17f)
+                {
+                    // The top of a solid on a lower pier can be below deck level.
+                    // Leave body clearance beside it wherever it rises above a step.
+                    if (box.transform.parent==world && bounds.max.y>=-2.05f && box.size.y>MaxStep &&
+                        box.transform.up.y>.999f) Paint(box,walls,bounds.max.y);
+                }
+                else if (bounds.min.y>=Headroom)
+                {
+                    if (box.transform.parent==world) Paint(box,blocked);
+                }
+                else if (box.transform.parent==world) Paint(box,walls);
                 else
                 {
                     doors.Add(box);
@@ -64,8 +78,19 @@ namespace RobAndRepeat
                     slides.Add(default);
                 }
             }
+            // Trace the outdoor approach once, before anyone opens a door. Include
+            // roofs in this flood so an open loading bay or skylight can't turn an
+            // indoor floor into a spawn point. Walking still uses the live doors.
+            for(int i=0;i<Count;i++) blocked[i]|=walls[i];
+            foreach(var door in doors) Paint(door,blocked);
+            Focus(approach);
+            while(read<end) Expand();
+            exterior=new bool[Count];
+            for(int i=0;i<end;i++) exterior[queue[i]]=true;
             Refresh();
         }
+
+        internal bool Exterior(Vector3 point)=>exterior[Index(point)];
 
         internal Vector3 Supported(Vector3 point)
         {
@@ -121,20 +146,23 @@ namespace RobAndRepeat
             Version++;
         }
 
-        void Paint(BoxCollider box,bool[] mask)
+        void Paint(BoxCollider box,bool[] mask,float? top=null)
         {
             var t=box.transform;
             var center=streets.InverseTransformPoint(t.TransformPoint(box.center));
             var half=Vector3.Scale(t.lossyScale,box.size)*.5f;
-            float w=Mathf.Abs(half.x)+.30f,d=Mathf.Abs(half.z)+.30f;
             var across=streets.InverseTransformDirection(t.right);
             var along=streets.InverseTransformDirection(t.forward);
+            // Half the diagonal of the officer's .58 x .39 m body on venue routes.
+            float padding=pavement==null ? .30f : .35f;
+            float w=Mathf.Abs(half.x)+padding,d=Mathf.Abs(half.z)+padding;
             int radius=Mathf.CeilToInt((w+d)/Cell);
             int cx=X(center),cz=Z(center);
             for(int z=Mathf.Max(0,cz-radius);z<=Mathf.Min(Height-1,cz+radius);z++)
                 for(int x=Mathf.Max(0,cx-radius);x<=Mathf.Min(Width-1,cx+radius);x++)
                 {
                     int k=z*Width+x;
+                    if (top.HasValue && pavement[k]+MaxStep>=top.Value) continue;
                     var v=Point(k)-center;
                     if (Mathf.Abs(Vector3.Dot(v,across))<=w && Mathf.Abs(Vector3.Dot(v,along))<=d) mask[k]=true;
                 }
@@ -145,10 +173,51 @@ namespace RobAndRepeat
         Vector3 Point(int k)=>Origin+new Vector3(k%Width,0,k/Width)*Cell;
         int Index(Vector3 p)=>Mathf.Clamp(Z(p),0,Height-1)*Width+Mathf.Clamp(X(p),0,Width-1);
         internal bool Open(Vector3 p)=>!blocked[Index(p)];
+        bool CanStep(int from,int to)=>!blocked[to] &&
+            (pavement==null || Mathf.Abs(pavement[to]-pavement[from])<=MaxStep);
+
+        internal bool CanWalk(Vector3 a,Vector3 b)
+        {
+            if (!Clear(a,b)) return false;
+            if (pavement==null) return true;
+            // Movement between samples must clear the grid points on both
+            // sides. Keep the same centre tolerance as the mover so a final
+            // sub-step cannot strand an officer at a single-cell doorway.
+            float half=Cell*.5f-Mathf.Sqrt(MinMoveSquared);
+            var left=new Vector3(-half,0,half);
+            var right=new Vector3(half,0,half);
+            return Clear(a+left,b+left) && Clear(a-left,b-left) &&
+                   Clear(a+right,b+right) && Clear(a-right,b-right);
+        }
+
         internal bool Clear(Vector3 a,Vector3 b)
         {
-            int steps=Mathf.CeilToInt(Vector3.Distance(a,b)/(Cell*.45f));
-            for(int i=1;i<=steps;i++) if (!Open(Vector3.Lerp(a,b,(float)i/steps))) return false;
+            // Visit every crossed cell in order. Sampling can miss a clipped
+            // corner on a long waypoint, then reject the first short step forever.
+            int k=Index(a),last=Index(b);
+            if (blocked[k]) return false;
+            int x=k%Width,z=k/Width,tx=last%Width,tz=last/Width;
+            int sx=tx>x ? 1 : -1,sz=tz>z ? 1 : -1;
+            float dx=Mathf.Abs(b.x-a.x),dz=Mathf.Abs(b.z-a.z);
+            float edgeX=(Origin.x+(x+.5f*sx)*Cell-a.x)*sx;
+            float edgeZ=(Origin.z+(z+.5f*sz)*Cell-a.z)*sz;
+            while(k!=last)
+            {
+                int previous=k;
+                if (z==tz || x!=tx && edgeX*dz<edgeZ*dx)
+                {
+                    x+=sx;
+                    k+=sx;
+                    edgeX+=Cell;
+                }
+                else
+                {
+                    z+=sz;
+                    k+=sz*Width;
+                    edgeZ+=Cell;
+                }
+                if (!CanStep(previous,k)) return false;
+            }
             return true;
         }
 
@@ -171,7 +240,7 @@ namespace RobAndRepeat
         internal void Focus(Vector3 goal)
         {
             int k=Nearest(goal);
-            if (source==k) return;
+            if (source==k && k>=0) return;
             source=k;
             version++;
             read=end=0;
@@ -184,8 +253,7 @@ namespace RobAndRepeat
 
         void Visit(int k,int parent)
         {
-            if (blocked[k] || stamp[k]==version) return;
-            if (pavement!=null && Mathf.Abs(pavement[k]-pavement[parent])>.21f) return;
+            if (stamp[k]==version || !CanStep(parent,k)) return;
             stamp[k]=version;
             distance[k]=distance[parent]+1;
             next[k]=parent;
@@ -245,7 +313,7 @@ namespace RobAndRepeat
 
         internal Vector3 Next(Vector3 from,Vector3 goal)
         {
-            if (Clear(from,goal)) return goal;
+            if (CanWalk(from,goal)) return goal;
             Focus(goal);
             int k=Nearest(from);
             if (source<0 || k<0) return from;
@@ -255,7 +323,7 @@ namespace RobAndRepeat
             for(int i=0;i<36 && step!=source;i++)
             {
                 int further=next[step];
-                if (!Clear(from,Point(further))) break;
+                if (!CanWalk(from,Point(further))) break;
                 step=further;
             }
             return Point(step);
