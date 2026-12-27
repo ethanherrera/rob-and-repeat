@@ -196,6 +196,7 @@ namespace RobAndRepeat
                     district=gameObject.AddComponent<MissionBend>();
                     yaw=Quaternion.LookRotation(district.Extraction-district.Spawn).eulerAngles.y;
                     Landmarks[ExitRow]=(district.ExitName,Plan(district.Extraction));
+                    BeginFirstJob();
                 }
                 store = district ? district.BuildShops() : gameObject.AddComponent<Store>();
                 var body = new GameObject("Player");
@@ -376,7 +377,7 @@ namespace RobAndRepeat
         {
             Pad.Begin();
             if (titleScreen) { OpenTitle(); return; }
-            inventoryActions = new InventoryActions(cue => PlayItem(cue),action=>Tracking?.Record(action));
+            inventoryActions = new InventoryActions(cue => PlayItem(cue),action=>Tracking?.Record(action),GuideToExit);
             garage = GetComponentInParent<Garage>();
             duffleIcon = Resources.Load<Texture2D>("JobUI/Duffle");
             if (player == null)
@@ -542,7 +543,7 @@ namespace RobAndRepeat
             }
             TrackTime(key,mouse);
             HandleInput(key,mouse);
-            if (!titleScreen && !district && !travel.Loading) TickTutorial(key);
+            if (!titleScreen && !travel.Loading) TickTutorial(key);
         }
 
         void HandleInput(Keyboard key,Mouse mouse)
@@ -1028,7 +1029,12 @@ namespace RobAndRepeat
         {
             if (bag.Receive(pickup.Content))
             {
-                if(pickup.ShelfStock){store.NoticeTheft(player.transform.position);facts?.Register(pickup.Content,store,RaidFacts.Source.Pocket);}
+                if(pickup.ShelfStock)
+                {
+                    store.NoticeTheft(player.transform.position);
+                    facts?.Register(pickup.Content,store,RaidFacts.Source.Pocket);
+                    GuideToExit();
+                }
                 PlayItem(ItemSounds.Resolve(pickup.Content.definitionId, ItemAction.Collect), pickup.transform.position);
                 pickup.gameObject.SetActive(false);
                 Destroy(pickup.gameObject);
@@ -1085,6 +1091,7 @@ namespace RobAndRepeat
             else
             {
                 facts?.Register(piece.item,store,RaidFacts.Source.Case);
+                GuideToExit();
                 if (pressed) PlayItem(ItemSounds.Resolve(piece.item.definitionId,ItemAction.Collect),piece.model.position);
                 if (tray.Next==null) StopJewelry();
             }
@@ -1274,6 +1281,7 @@ namespace RobAndRepeat
             var loot=ItemInstance.Loot(ItemDefinition.Cash,amount);
             var source=targetingSafe?RaidFacts.Source.Safe:targetingPile?RaidFacts.Source.Counter:RaidFacts.Source.Register;
             if (!(facts?.ReceiveCash(bag,loot,store,source)??bag.Receive(loot))) return;
+            GuideToExit();
             PlayItem(ItemSounds.Resolve(ItemDefinition.Cash, ItemAction.Collect), store.CashPosition(targetingSafe, targetingPile, taken));
             if (targetingSafe)
             {

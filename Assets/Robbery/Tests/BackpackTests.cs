@@ -6,6 +6,32 @@ namespace RobAndRepeat.Tests
     public sealed class BackpackTests
     {
         [Test]
+        public void OnlyCompletedTransfersOutOfWorldContainersCountAsTakes()
+        {
+            var stock=Backpack.Pockets();
+            var pack=new Backpack();
+            int takes=0;
+            var actions=new InventoryActions(_=>{},collected:()=>takes++);
+            stock.Import(new RectInt(0,0,1,1),ItemInstance.Loot(ItemDefinition.Cash,200));
+            Assert.False(actions.Primary(stock,0,out _,pack),"No duffle");
+            Assert.False(actions.Place(stock,0,pack,new Vector2Int(-1,0),false));
+            Assert.True(pack.AddDuffle(900));
+            Assert.Zero(takes);
+            Assert.True(actions.Primary(stock,0,out _,pack));
+            Assert.AreEqual(100,stock.Value,"Only the portion that fits moves");
+            Assert.AreEqual(1,takes);
+            Assert.True(actions.Quick(stock,0,pack));
+            Assert.True(actions.Quick(pack,1,Backpack.Stash()));
+            Assert.AreEqual(2,takes);
+            Assert.True(stock.Receive(ItemInstance.Create(ItemDefinition.Lockpick)));
+            Assert.True(actions.Place(stock,0,pack,new Vector2Int(4,4),false));
+            Assert.AreEqual(3,takes);
+            Assert.True(stock.Receive(ItemInstance.Create(ItemDefinition.Cash)));
+            actions.Discard(stock,0);
+            Assert.AreEqual(3,takes,"Discarding from a container is not a take");
+        }
+
+        [Test]
         public void WithdrawAllPreservesBulletsAndPlaysOnce()
         {
             var pack=new Backpack();

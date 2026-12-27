@@ -430,20 +430,32 @@ namespace RobAndRepeat.Tests
                 var job=GameSession.Selected;
                 try
                 {
+                    data.tutorialEnabled=true;
                     GameSession.Selected=GameSession.Job.MissionBend;
                     yield return SceneManager.LoadSceneAsync("Prototype");
                     yield return null;
                     game=Object.FindAnyObjectByType<Robbery>();
                     ((JobTravel)Read("travel")).Release();
                     Input(default);
+                    var suggested=game.MapTarget;
+                    Assert.NotNull(suggested);
                     Press(GamepadButton.Select);
                     AssertMode("Map");
                     Press(GamepadButton.DpadDown);
                     Assert.AreEqual(0,Read("mapFocus"));
+                    if(game.GetComponent<MissionBend>().Spawn==MissionBend.Garden) Press(GamepadButton.DpadDown);
                     Press(GamepadButton.South);
-                    Assert.NotNull(Read("waypoint"));
+                    Assert.AreEqual(suggested,Read("waypoint"));
+                    Press(GamepadButton.East);
+                    var stock=Backpack.Pockets();
+                    Assert.True(stock.Receive(ItemInstance.Create(ItemDefinition.Cash)));
+                    Assert.True(((InventoryActions)Read("inventoryActions")).Quick(stock,0,(Backpack)Read("bag")));
+                    Assert.AreEqual(Lesson.Cash,Read("currentTip"));
+                    Assert.AreEqual(suggested,game.MapTarget,"A manual pin on the suggested shop still belongs to the player");
+                    Press(GamepadButton.Select);
                     Press(GamepadButton.North);
                     Assert.Null(Read("waypoint"));
+                    Assert.Null(game.MapTarget);
                     Press(GamepadButton.East);
                     AssertMode("Playing");
                 }

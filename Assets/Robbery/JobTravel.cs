@@ -8,6 +8,7 @@ namespace RobAndRepeat
     internal sealed class JobTravel
     {
         const float TravelSeconds = 1.65f;
+        const float ArrivalSeconds = 2.6f;
         static readonly Color Dark = new Color32(19,34,36,255);
         static readonly Color Paper = new Color32(255,245,222,255);
         static readonly Color Yellow = new Color32(255,202,72,255);
@@ -40,6 +41,7 @@ namespace RobAndRepeat
         }
 
         internal bool Loading => load != null || destinationCamera != null;
+        internal bool Arriving => Time.unscaledTime-arrived < ArrivalSeconds;
         float Progress => load == null ? .95f : Mathf.Clamp01((Time.unscaledTime-departed)/TravelSeconds);
 
         static bool CompilingShaders
@@ -141,9 +143,9 @@ namespace RobAndRepeat
         internal void DrawArrival(bool garage,float w,float h)
         {
             float t = Time.unscaledTime-arrived;
-            if (t >= 2.6f) return;
+            if (!Arriving) return;
             Color previous = GUI.color;
-            float alpha = Mathf.SmoothStep(0,1,t/.32f)*Mathf.SmoothStep(0,1,(2.6f-t)/.46f);
+            float alpha = Mathf.SmoothStep(0,1,t/.32f)*Mathf.SmoothStep(0,1,(ArrivalSeconds-t)/.46f);
             GUI.color = new Color(1,1,1,alpha);
             float x = 49-w-18*(1-alpha), y = h-282;
             GUI.DrawTexture(new Rect(-w,h-414,2*w,414),fade,ScaleMode.StretchToFill,true,0,

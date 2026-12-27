@@ -6,9 +6,9 @@ namespace RobAndRepeat
     {
         readonly MenuBackdrop backdrop = new();
 
-        static readonly string[] ControlKeys={"WASD","SHIFT","C","SPACE","E","F","G",null,"LMB / RMB","R","TAB","ESC"};
+        static readonly string[] ControlKeys={"WASD","SHIFT","C","SPACE","E","F","G",null,"LMB / RMB","R","TAB","M","ESC"};
         static readonly string[] ControlNames={"Move","Toggle sprint while moving forward","Toggle crouch","Jump",
-            "Interact / hold to collect","Threaten / steal / smash glass","Knock out from behind / hold to drag",null,"Fire or swing / knife stab","Reload","Backpack","Pause"};
+            "Interact / hold to collect","Threaten / steal / smash glass","Knock out from behind / hold to drag",null,"Fire or swing / knife stab","Reload","Backpack","District map","Pause"};
 
         static readonly (string key,string action)[] InventoryBindings={
             ("LMB","Select item"), ("DRAG LMB","Move, stack, deposit or swap weapons"), ("SHIFT + LMB","Quick transfer in stash"),
