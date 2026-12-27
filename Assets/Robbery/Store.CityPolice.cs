@@ -109,7 +109,6 @@ namespace RobAndRepeat
                 city.Observe(confirmed && visible,dt);
                 city.TickPerimeter(dt);
                 city.Pursuit.Select(city);
-                int searchRank=0;
                 for(int slot=0;slot<patrol.Length;slot++)
                 {
                     var cop=patrol[slot];
@@ -123,7 +122,7 @@ namespace RobAndRepeat
                     int rank=city.Pursuit.Rank(slot);
                     bool chasing=confirmed && visible;
                     bool support=chasing && rank<0;
-                    var dest=city.WorldPoint(support ? city.Lead : city.Goal(slot,chasing ? rank : searchRank++,city.CityPoint(pos)));
+                    var dest=city.WorldPoint(support ? city.Lead : city.Goal(slot,rank,city.CityPoint(pos)));
                     if (!confirmed && cop.SeesPlayer) cop.Order(Duty.Hold,pos);
                     else cop.Order(support ? Duty.Guard : chasing ? Duty.Chase : Duty.Search,dest);
                 }

@@ -118,6 +118,79 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(0,city.Pursuit.Rank(0));
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        public void StreetSearchSendsTheNearOfficerToTheReportRegardlessOfSlot(int near)
+        {
+            Move(MissionBend.Garden);
+            var report=city.Address(shops[0])+Vector3.back*10;
+            var target=city.WorldPoint(report);
+            city.Active.CityReport(Crime.Robbery,report);
+            Assert.AreEqual(-1,city.Perimeter);
+            city.Active.SpawnCity(near,city.WorldPoint(report+Vector3.right*6),target);
+            city.Active.SpawnCity(1-near,city.WorldPoint(report+Vector3.left*18),target);
+            Step(1);
+            var first=city.Roster[near];
+            var other=city.Roster[1-near];
+            var nearGoal=first.Destination;
+            var otherGoal=other.Destination;
+            int ticks=1;
+            while (ticks<100 && (first.Pivot.position-target).sqrMagnitude>=2 &&
+                   (other.Pivot.position-target).sqrMagnitude>=2)
+            {
+                Step(1);
+                ticks++;
+            }
+            Debug.Log($"Street report near slot {near}, first arrival {ticks*.05f:F2}s, initial goal offsets {Vector3.Distance(nearGoal,target):F1}m and {Vector3.Distance(otherGoal,target):F1}m");
+            Assert.Less(Vector3.Distance(nearGoal,target),.01f);
+            Assert.Greater(Vector3.Distance(otherGoal,target),2);
+            Assert.Less((first.Pivot.position-target).sqrMagnitude,2);
+            Assert.False(city.Dispatch.Pursued);
+            Assert.AreEqual(report,city.Lead);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void DistantReportKeepsTheClosestResponderOnFootAndDelaysRelief(int near)
+        {
+            Move(MissionBend.Garden);
+            var first=city.Address(shops[0])+Vector3.back*10;
+            var next=city.Address(shops[1])+Vector3.forward*10;
+            var closer=first+Vector3.right*6;
+            var farther=first+Vector3.left*18;
+            city.Active.CityReport(Crime.Robbery,first);
+            city.Active.SpawnCity(near,city.WorldPoint(closer),city.WorldPoint(first));
+            city.Active.SpawnCity(1-near,city.WorldPoint(farther),city.WorldPoint(first));
+            Assert.True(city.CanRetire(closer) && city.CanRetire(farther));
+            city.Active.CityReport(Crime.Robbery,next);
+            Assert.AreEqual(1,Count());
+            Assert.True(city.Roster[near].Ready);
+            Assert.Less(Vector3.Distance(city.Roster[near].Pivot.position,city.WorldPoint(closer)),.01f);
+            Step(59);
+            Assert.AreEqual(1,Count());
+            Assert.Greater(Vector3.Distance(city.Roster[near].Pivot.position,city.WorldPoint(closer)),1);
+            Step(21);
+            Assert.AreEqual(2,Count());
+            Assert.AreEqual(Crime.Robbery,city.Dispatch.Heat);
+            Assert.False(city.Dispatch.Pursued);
+        }
+
+        [Test]
+        public void RedirectDoesNotRemoveALoneOfficerOrReplacePoliceNearTheReport()
+        {
+            Move(MissionBend.Garden);
+            var first=city.Address(shops[0])+Vector3.back*10;
+            var next=city.Address(shops[1])+Vector3.forward*10;
+            city.Active.CityReport(Crime.Robbery,first);
+            city.Active.SpawnCity(0,city.WorldPoint(first),city.WorldPoint(next));
+            city.Active.CityReport(Crime.Robbery,next);
+            Assert.True(city.Roster[0].Ready);
+            city.Active.SpawnCity(1,city.WorldPoint(next),city.WorldPoint(first));
+            city.Active.CityReport(Crime.Robbery,first);
+            Assert.AreEqual(2,Count());
+            Assert.AreEqual(first,city.Lead);
+        }
+
         [Test]
         public void FreeRoamScalesPlayerAndEveryShopEqually()
         {
