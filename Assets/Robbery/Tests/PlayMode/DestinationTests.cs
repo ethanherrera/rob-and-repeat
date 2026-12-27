@@ -206,6 +206,39 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
+        public IEnumerator ADeadCallerCannotFinishOrPassAReportToAnUnawareGuard()
+        {
+            foreach (var map in AlphaLevel.Maps)
+            {
+                GameSession.Reattach(GameSaveData.NewCareer());
+                GameSession.Selected=map.job;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Arrive();
+                var host=game.GetComponent<Store>();
+                var guard=Observer(game,true);
+                game.AlphaReport(TestFloor);
+                host.AdvanceVenue(1);
+                Assert.True(guard.Rig.Dialing,map.id);
+                guard.Rig.Health.Apply(StrikeKind.Bullet,false,HitZone.Head);
+                host.AdvanceVenue(.05f);
+                Assert.False(host.GuardCalling,map.id+" another guard inherited an unseen offense");
+                Assert.False(guard.Rig.Call.Calling,map.id);
+
+                var civilian=Observer(game,false);
+                game.AlphaReport(TestFloor);
+                host.AdvanceVenue(civilian.Rig.Call.Duration-.05f);
+                Assert.True(civilian.Rig.Dialing,map.id);
+                civilian.Rig.Health.Apply(StrikeKind.Bullet,false,HitZone.Head);
+                Assert.False(civilian.Rig.Call.Calling,map.id);
+                Assert.False(civilian.Pivot.Find("Witness phone").gameObject.activeSelf,map.id);
+                for(int i=0;i<120;i++) host.AdvanceVenue(.05f);
+                Assert.AreEqual(Crime.None,host.Dispatch.Heat,map.id);
+                Assert.False(host.ExitBlocked,map.id);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GuardRadioHasARealCallerAndCanBeInterrupted()
         {
             GameSession.Reattach(GameSaveData.NewCareer());
@@ -215,14 +248,16 @@ namespace RobAndRepeat.Tests
             var game=Arrive();
             var host=game.GetComponent<Store>();
             var guard=Observer(game,true);
+            var peer=game.alphaPeople.Find(a=>a.Spec.guard && a!=guard);
             game.AlphaReport(TestFloor);
+            host.WitnessOffense(peer.Rig,Crime.Robbery,TestFloor);
             Assert.AreEqual(Crime.None,host.Dispatch.Heat);
             Assert.True(host.GuardCalling && guard.Rig.Dialing);
             host.AdvanceVenue(1);
             Assert.Greater(host.GuardCall.Progress,0);
             guard.Rig.Health.Hit(StrikeKind.Bash,true,false);
             host.AdvanceVenue(.05f);
-            Assert.True(host.GuardCalling);
+            Assert.True(host.GuardCalling && peer.Rig.Dialing);
             Assert.Less(host.GuardCall.RingProgress,.1f);
             foreach (var actor in game.alphaPeople)
                 if(actor.Spec.guard) actor.Rig.Health.Hit(StrikeKind.Bash,true,false);

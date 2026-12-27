@@ -61,6 +61,7 @@ namespace RobAndRepeat
                 actor.Voice.Listen(Vision);
                 BankGuard=bankGuard;
                 Call=bankGuard ? WitnessCall.SecurityRadio() : new WitnessCall(UnityEngine.Random.value,UnityEngine.Random.value);
+                Health.Damaged+=StopCallIfDown;
                 rightArm=new Arm(actor.transform,"R",pivot);
                 leftArm=new Arm(actor.transform,"L",pivot);
                 route=path;
@@ -211,6 +212,14 @@ namespace RobAndRepeat
 
             readonly Arm rightArm, leftArm;
             Transform handset;
+            void StopCallIfDown()
+            {
+                if (!Health.Incapacitated) return;
+                Call.Interrupt();
+                if (handset) handset.gameObject.SetActive(false);
+                if (home) home.StopDialIfQuiet();
+            }
+
             internal bool PosePhone()
             {
                 bool phone=Dialing;
@@ -373,7 +382,7 @@ namespace RobAndRepeat
 
             internal bool AdvanceCall(Store shop,float dt)
             {
-                if (BeingTied || Restrained || Fleeing || Gone) return false;
+                if (Health.Incapacitated || BeingTied || Restrained || Fleeing || Gone) return false;
                 if (source!=null && !source.Reportable) Call.Acknowledge(source.Severity);
                 if (hesitation>0 && Activity==WitnessActivity.None)
                 {
@@ -737,7 +746,16 @@ namespace RobAndRepeat
             UpdateDial(anyCalling);
         }
 
-        // One non-spatial effect for the entire site. Handoffs do not restart it.
+        // An impact can happen between encounter ticks, just before the game pauses.
+        void StopDialIfQuiet()
+        {
+            if (!dial || !dial.isPlaying || GuardCalling) return;
+            foreach (var w in Reporters)
+                if (w.Dialing) return;
+            dial.Stop();
+        }
+
+        // One non-spatial effect for the entire site.
         void UpdateDial(bool audible)
         {
             if (audible && !dial.isPlaying) dial.Play();
