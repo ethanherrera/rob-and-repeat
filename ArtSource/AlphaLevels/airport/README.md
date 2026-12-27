@@ -55,10 +55,11 @@ including both sides of the pier, its tip and the two seawall returns.
   Quay and loading sliders and both cabin hatches stay manual.
   The three wide service bays stay open. `storage.py` builds empty cases,
   compartments and drawers for the original 66 inspection targets.
+  Each of the 32 lockers and six galley compartments opens separately.
   `fittings.py` groups the moving meshes with their hardware and converts
   hinge axes, travel distances and leaf boxes to Unity coordinates.
-- The shared player handles movement, interaction and sound. The airport has
-  no characters, loose loot, pickups, inventory, statistics or career state.
+- The shared player handles movement, interaction and sound. The empty tour has
+  no characters or pickups. Job.json adds patrols and inventory to jobs only.
 
 ## Rebuild from the alpha worktree root
 
@@ -100,7 +101,7 @@ airport_blender -P "$src/airport.py" -- check
 The first check tests supports and clearance along 20 walks, spawn and
 16 view poses. A 10 cm grid checks connectivity from spawn through all
 32 marked passages with 75 cm clear width. It checks the open centre of
-each door, both approaches, all 97 controls and the 66 inspection targets.
+each door, both approaches, all 125 controls and the 66 inspection targets.
 Door boxes rotate or slide into the open pose. Check both landing areas,
 panel symmetry, the length of each pocket and the backs of eight locker
 banks. Flood the three private rooms again with their doors closed to

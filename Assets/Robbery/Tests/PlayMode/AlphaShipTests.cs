@@ -156,17 +156,24 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void BlockedDoorsKeepCuttersForTheNextAttempt()
+        public void CloseRangeSwingDoesNotBlockOpeningOrRepeatCutterUse()
         {
             var cold=Fixture("H2Left");
-            game.PlaceVisitor(new Vector3(-6.28f,-3.17f,4.55f),90);
+            Aim(new Vector3(-6.28f,-3.17f,4.55f),cold.at);
+            var feet=body.transform.position;
             game.TickAlphaLoot(cold,true);
-            Assert.True(cold.NeedsSpace);
-            Assert.False(cold.Open);
-            Assert.AreEqual(1,game.AlphaBag.UnitsOf(ItemDefinition.Cutters));
-            Open("H2Left",new Vector3(-7.36f,-3.17f,5.31f));
+            Assert.True(cold.Open);
             Assert.True(game.AlphaContents(cold).Released);
-            Assert.AreEqual(0,game.AlphaBag.UnitsOf(ItemDefinition.Cutters));
+            Assert.Zero(game.AlphaBag.UnitsOf(ItemDefinition.Cutters));
+            for (int i=0;i<36;i++)
+            {
+                game.Visiting.Advance(1f/60,body);
+                body.Move(Vector3.down*.01f);
+            }
+            Assert.False(cold.Moving);
+            Assert.That(Vector3.Distance(Vector3.ProjectOnPlane(body.transform.position-feet,Vector3.up),
+                Vector3.zero),Is.LessThan(.01f));
+            Assert.Zero(game.AlphaBag.UnitsOf(ItemDefinition.Cutters));
         }
 
         [Test]

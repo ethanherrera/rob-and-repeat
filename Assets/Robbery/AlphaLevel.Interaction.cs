@@ -38,28 +38,43 @@ namespace RobAndRepeat
                 mount.SetPositionAndRotation(pivot+slide*fraction,Quaternion.Euler(turn*fraction));
             }
 
-            // Test the travel of each leaf before committing. Use the current capsule, including
-            // crouch, rather than the camera or an exclusion zone across the whole doorway.
-            internal bool Blocked(float from,float to,CharacterController body)
+            // Ignore only the visitor and this leaf. The actual moving solid
+            // stays available to sight, weapon, handle and world queries.
+            CharacterController passing;
+
+            internal void Pass(CharacterController body)
             {
-                var center=body.transform.TransformPoint(body.center);
-                float r=body.radius-body.skinWidth;
-                var half=Vector3.up*(body.height*.5f-body.radius);
-                var local=Quaternion.Euler(box.pitch,box.yaw,box.roll);
-                var expanded=new Bounds(Vector3.zero,box.size+Vector3.one*(2*r));
-                int samples=1+Mathf.CeilToInt(Mathf.Abs(to-from)*(slide.magnitude*12+turn.magnitude/5));
-                for (int i=0;i<=samples;i++)
-                {
-                    float t=Mathf.Lerp(from,to,(float)i/samples);
-                    var rotation=Quaternion.Euler(turn*t);
-                    var at=pivot+slide*t+rotation*(box.center-pivot);
-                    var inv=Quaternion.Inverse(rotation*local);
-                    var foot=inv*(center-half-at);
-                    if (expanded.Contains(foot) ||
-                        expanded.IntersectRay(new Ray(foot,inv*Vector3.up),out float hit) && hit<=half.y*2)
-                        return true;
-                }
-                return false;
+                if (!body.enabled || passing) return;
+                Physics.IgnoreCollision(Solid,body,true);
+                passing=body;
+            }
+
+            internal void Restore()
+            {
+                if (passing && passing.enabled) Physics.IgnoreCollision(Solid,passing,false);
+                passing=null;
+            }
+
+            internal bool RestoreWhenClear()
+            {
+                if (!passing) return true;
+                if (Overlaps(passing,Solid.transform.position,Solid.transform.rotation,passing.radius+.01f))
+                    return false;
+                Restore();
+                return true;
+            }
+
+            internal bool OccupiesDoorway(CharacterController body) =>
+                Overlaps(body,box.center,Quaternion.Euler(box.pitch,box.yaw,box.roll),body.radius-body.skinWidth);
+
+            bool Overlaps(CharacterController body,Vector3 center,Quaternion rotation,float radius)
+            {
+                var inv=Quaternion.Inverse(rotation);
+                var extent=body.height*.5f-body.radius;
+                var foot=inv*(body.transform.TransformPoint(body.center)-Vector3.up*extent-center);
+                var bounds=new Bounds(Vector3.zero,box.size+Vector3.one*(2*radius));
+                return bounds.Contains(foot) ||
+                    bounds.IntersectRay(new Ray(foot,inv*Vector3.up),out float hit) && hit<=2*extent;
             }
         }
 
@@ -73,11 +88,10 @@ namespace RobAndRepeat
             internal bool Open => open;
             internal bool Moving => progress!=(open ? 1f : 0f);
             internal string Prompt => open ? closePrompt : openPrompt;
-            internal bool NeedsSpace => Time.unscaledTime<blockedUntil;
             internal AudioSource Sound => sound;
             const float CloseDelay=2f;
-            bool open,timedClose;
-            float progress,blockedUntil,clearSeconds;
+            bool open,timedClose,passing;
+            float progress,clearSeconds;
             Bounds threshold;
             AudioSource sound;
             Transform root;
@@ -104,9 +118,13 @@ namespace RobAndRepeat
                 if (sound) sound.Stop();
                 open=opened;
                 progress=open ? 1 : 0;
-                blockedUntil=clearSeconds=0;
-                timedClose=false;
-                foreach (var part in parts) part.Pose(progress);
+                clearSeconds=0;
+                timedClose=passing=false;
+                foreach (var part in parts)
+                {
+                    part.Restore();
+                    part.Pose(progress);
+                }
             }
 
             internal bool Owns(Collider collider)
@@ -115,17 +133,21 @@ namespace RobAndRepeat
                 return false;
             }
 
+            bool InDoorway(CharacterController body)
+            {
+                if (!Door) return false;
+                foreach (var part in parts)
+                    if (part.OccupiesDoorway(body)) return true;
+                return false;
+            }
+
             internal bool Toggle(CharacterController body)
             {
-                if (Moving) return false;
-                foreach (var part in parts)
-                    if (part.Blocked(progress,open ? 0 : 1,body))
-                    {
-                        blockedUntil=Time.unscaledTime+1;
-                        return false;
-                    }
-                blockedUntil=clearSeconds=0;
+                if (Moving || open && InDoorway(body)) return false;
+                clearSeconds=0;
                 timedClose=false;
+                foreach (var part in parts) part.Pass(body);
+                passing=true;
                 if (!sound)
                 {
                     var source=new GameObject(label);
@@ -144,8 +166,7 @@ namespace RobAndRepeat
                 if (threshold.Contains(body.transform.TransformPoint(body.center)))
                 {
                     clearSeconds=0;
-                    // Turn back before contact. An explicit manual close still uses
-                    // the ordinary panel sweep, so it works from arm's length.
+                    // Powered doors reverse as soon as the threshold is occupied.
                     if (timedClose)
                     {
                         timedClose=false;
@@ -163,24 +184,26 @@ namespace RobAndRepeat
             internal bool Advance(float seconds,CharacterController body)
             {
                 if (autoClose) CheckThreshold(seconds,body);
-                if (!Moving) return false;
-                float next=Mathf.MoveTowards(progress,open ? 1 : 0,seconds/(Door ? .46f : .32f));
-                float t=Mathf.SmoothStep(0,1,next);
-                foreach (var part in parts)
-                    if (part.Blocked(Mathf.SmoothStep(0,1,progress),t,body))
+                bool moved=Moving;
+                if (moved)
+                {
+                    // A closing door must never leave a visitor inside its final
+                    // solid. An opening leaf can always pass through the visitor.
+                    if (!open && InDoorway(body))
                     {
-                        // A visitor stepped into the sweep. Reopen on contact while
-                        // closing, or pause an opening panel until the way is clear.
-                        open=true;
                         timedClose=false;
-                        blockedUntil=Time.unscaledTime+1;
-                        if (sound) sound.Stop();
-                        return false;
+                        Store.SetDoor(ref open,true,sound);
                     }
-                progress=next;
-                if (!Moving) timedClose=false;
-                foreach (var part in parts) part.Pose(t);
-                return true;
+                    progress=Mathf.MoveTowards(progress,open ? 1 : 0,seconds/(Door ? .46f : .32f));
+                    float t=Mathf.SmoothStep(0,1,progress);
+                    foreach (var part in parts) part.Pose(t);
+                }
+                if (!Moving && passing)
+                {
+                    timedClose=passing=false;
+                    foreach (var part in parts) passing |= !part.RestoreWhenClear();
+                }
+                return moved;
             }
         }
 

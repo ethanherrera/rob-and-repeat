@@ -126,6 +126,59 @@ namespace RobAndRepeat.Tests
             }
         }
 
+        static bool Fits(Vector3 p)
+        {
+            const int mask=Physics.DefaultRaycastLayers;
+            const QueryTriggerInteraction solid=QueryTriggerInteraction.Ignore;
+            return Physics.Raycast(p+Vector3.up*.15f,Vector3.down,.24f,mask,solid) &&
+                !Physics.CheckCapsule(p+Vector3.up*.385f,p+Vector3.up*1.425f,.375f,mask,solid);
+        }
+
+        static void Clear(Vector3 point,string name)
+        {
+            if (!Fits(point)) Assert.Fail($"{name} lacks a supported 0.75 m passage at {point:F3}");
+        }
+
+        static void CheckPath(AlphaJob.Person person,bool opened)
+        {
+            var points=person.route;
+            Clear(points[0],person.name+" open="+opened);
+            for (int i=1;i<points.Length;i++)
+            {
+                int steps=Mathf.CeilToInt(Vector3.Distance(points[i-1],points[i])/.1f);
+                for (int k=1;k<=steps;k++)
+                    Clear(Vector3.Lerp(points[i-1],points[i],(float)k/steps),person.name);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator GuardPatrolsHaveSupportedClearanceWithFixturesOpenAndShut()
+        {
+            for (int map=0;map<AlphaLevel.Maps.Length;map++)
+            {
+                game.EnterAlphaJob(map,1234);
+                var body=game.GetComponentInParent<CharacterController>();
+                body.enabled=false;
+                try
+                {
+                    foreach (bool opened in new[]{false,true})
+                    {
+                        foreach (var action in game.Visiting.actions) action.Reset(opened);
+                        Physics.SyncTransforms();
+                        foreach (var actor in game.alphaPeople)
+                        {
+                            if (!actor.Spec.guard) continue;
+                            Assert.Greater(actor.Spec.route.Length,1,actor.Spec.name);
+                            CheckPath(actor.Spec,opened);
+                        }
+                    }
+                }
+                finally { body.enabled=true; }
+                game.LeaveAlphaLevel();
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator EachLevelPatrolsAndAClearGuardCanDamageThePlayer()
         {

@@ -23,7 +23,15 @@ namespace RobAndRepeat
             EnterAlphaLevel(index);
             if (!alphaWorld) return;
             var map=AlphaLevel.Maps[index];
-            alphaJob=AlphaJob.Read(map,alpha);
+            alphaJob=AlphaJob.Read(map,alpha,seed);
+            // The exported approach leads to the first endpoint. On reverse
+            // visits use the other landing, including for fall recovery.
+            if (alphaJob.Arrival!=alphaJob.exits[0])
+            {
+                alpha.spawn=alphaJob.Arrival.at;
+                alpha.yaw=alphaJob.Arrival.arrivalYaw;
+                PlaceVisitor(alpha.spawn,alpha.yaw);
+            }
             alphaSeed=seed;
             alphaPicker=titleScreen=false;
             career=GameSaveData.NewCareer();
@@ -45,14 +53,7 @@ namespace RobAndRepeat
                 { Inspect=InspectJewelry, PlayerPockets=pockets, ShowPocketRetention=false };
             // This camera is already active. Do not initiate scene travel on entry or return.
             travel=new JobTravel(null,false);
-            var hand=new GameObject("Weapon View");
-            hand.SetActive(false);
-            hand.transform.SetParent(transform,false);
-            weapons=hand.AddComponent<WeaponView>();
-            weapons.UseLoadout(career);
-            weapons.Ammo=ammo;
-            weapons.Impact+=ResolveImpact;
-            hand.SetActive(true);
+            StartWeaponView(career);
             health=MaxHealth;
             previousFill=previousTrail=1;
             lastHit=float.NegativeInfinity;
@@ -127,18 +128,11 @@ namespace RobAndRepeat
         bool NearAlphaExit(out AlphaJob.Point exit)
         {
             var feet=player.transform.position;
-            foreach(var goal in alphaJob.exits)
-            {
-                var delta=goal.at-feet;
-                if (Mathf.Abs(delta.y)>.85f || delta.sqrMagnitude>1.55f*1.55f) continue;
-                if (goal.outward!=Vector3.zero && Vector3.Dot(player.transform.forward,goal.outward)<=0) continue;
-                if (Physics.Linecast(feet+Vector3.up,goal.at+Vector3.up,Physics.DefaultRaycastLayers,
-                    QueryTriggerInteraction.Ignore)) continue;
-                exit=goal;
-                return true;
-            }
-            exit=null;
-            return false;
+            exit=alphaJob.Extraction;
+            if (!JobTravel.AtExit(feet,exit.at) || Mathf.Abs(exit.at.y-feet.y)>.85f) return false;
+            if (exit.outward!=Vector3.zero && Vector3.Dot(player.transform.forward,exit.outward)<=0) return false;
+            return !Physics.Linecast(feet+Vector3.up,exit.at+Vector3.up,Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
         }
 
         internal void TickAlphaJob(float dt,bool pressed,bool hostile,bool grab,bool grabbing)

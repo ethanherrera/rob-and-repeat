@@ -27,6 +27,12 @@ code path, including failure, cancellation and controller input. Geometry,
 patrols and access rules belong to the map. Keep any gameplay exceptions
 explicit, such as Alpha visits using local guards and no career settlement.
 
+Use the same JobTravel endpoint assignment and range check as MissionBend.
+The map, compass, pointer, controller, action prompt and settlement must all
+use that visit's single extraction. Never offer the arrival point as an exit.
+Check both directions and reset on the next job. Set up first-person weapons
+through StartWeaponView so hands and sleeves use the normal camera settings.
+
 Use OpenSearch and StashScreen for containers, including drawers, nightstands
 and display cases. Keep the catalog name, icon and UUID when an item moves.
 Alpha is level design with existing mechanics. Avoid invented quest steps,

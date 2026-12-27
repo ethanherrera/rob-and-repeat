@@ -36,6 +36,7 @@ namespace RobAndRepeat
             public Vector3 at;
             // Street-facing exits share an approach with an entrance. Zero allows any heading.
             public Vector3 outward;
+            public float arrivalYaw;
         }
         public string id;
         public Person[] people;
@@ -45,13 +46,17 @@ namespace RobAndRepeat
         public Point[] panels,exits,landmarks;
 #pragma warning restore CS0649
 
-        internal static AlphaJob Read(AlphaLevel.Map map,AlphaLevel layout)
+        internal Point Arrival { get; private set; }
+        internal Point Extraction { get; private set; }
+
+        internal static AlphaJob Read(AlphaLevel.Map map,AlphaLevel layout,int seed)
         {
             var asset=map.Asset<TextAsset>("Job.json");
             if (!asset) throw new InvalidOperationException("Missing alpha job "+map.id);
             var job=JsonUtility.FromJson<AlphaJob>(asset.text);
             if (job?.id!=map.id) throw new InvalidOperationException("Wrong alpha job "+map.id);
             job.Validate(layout);
+            (job.Arrival,job.Extraction)=JobTravel.AssignEnds(job.exits[0],job.exits[1],seed);
             return job;
         }
 
@@ -61,7 +66,7 @@ namespace RobAndRepeat
             {
                 if (!ok) throw new InvalidOperationException(id+" job — "+why);
             }
-            Require(exits?.Length>=2 && landmarks?.Length>0 && cameras?.Length>0 &&
+            Require(exits?.Length==2 && (exits[0].at-exits[1].at).sqrMagnitude>4 && landmarks?.Length>0 && cameras?.Length>0 &&
                 panels?.Length>0 && people?.Length>0 && gates!=null && caches!=null,"incomplete data");
             var roles=new HashSet<string>();
             int cards=0, keys=0, guards=0;

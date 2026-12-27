@@ -91,12 +91,7 @@ namespace RobAndRepeat
         {
             CheckAlphaClosures();
             if (alphaBrowsing!=null || AdvanceAlphaStorage()) return;
-            if (action==null) return;
-            if (action.Moving)
-            {
-                if (action.NeedsSpace) AlphaHint("Step back",enabled:false);
-                return;
-            }
+            if (action==null || action.Moving) return;
 
             var stock=AlphaContents(action);
             if (action.Open && stock?.Container!=null)
@@ -112,9 +107,9 @@ namespace RobAndRepeat
             string prompt=need is ItemDefinition.StaffKey or ItemDefinition.StaffCard
                 ? AccessPrompt(need,ready)
                 : ready ? action.Prompt : "Needs reserve cutters";
-            AlphaHint(action.NeedsSpace ? "Step back" : prompt,danger:alarm,enabled:ready);
+            AlphaHint(prompt,danger:alarm,enabled:ready);
             if (!ready) return;
-            // Sweep the physical leaves before consuming anything or triggering a sensor.
+            // Only an accepted opening spends a tool or triggers a contact.
             if (!pressed || !action.Toggle(player) || !action.Open || stock==null) return;
             if (!string.IsNullOrEmpty(need))
             {
@@ -158,7 +153,6 @@ namespace RobAndRepeat
         {
             var action=alphaBrowsing;
             alphaBrowsing=null;
-            // Staff can temporarily open an unreleased safe. They own its close.
             if (action!=null && action.Open && alphaStock[action].Released && action.Toggle(player))
                 alphaClosing.Add(action);
         }

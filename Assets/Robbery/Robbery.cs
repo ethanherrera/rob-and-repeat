@@ -216,13 +216,7 @@ namespace RobAndRepeat
                 if(district)district.PlaceCounterStock(player);
             }
             view = GetComponent<Camera>();
-            view.nearClipPlane = .03f;
-            view.fieldOfView = WalkFov;
-            var hand = new GameObject("Weapon View");
-            hand.transform.SetParent(transform, false);
-            weapons = hand.AddComponent<WeaponView>();
-            weapons.Ammo=ammo;
-            weapons.Impact += ResolveImpact;
+            StartWeaponView();
             if (garage)
             {
                 foreach (var drop in career.garageDrops) DroppedItem.Restore(player,drop);
@@ -230,6 +224,24 @@ namespace RobAndRepeat
             }
             hasFocus = Application.isFocused;
             SetMode(ScreenMode.Playing);
+        }
+
+        // The first-person model is quarter-scale. Keep its near plane the
+        // same for a scene start, an Alpha visit and an editor script reload.
+        const float WeaponNearPlane=.03f;
+
+        void StartWeaponView(GameSaveData loadout=null)
+        {
+            view.nearClipPlane=WeaponNearPlane;
+            view.fieldOfView=WalkFov;
+            var hand=new GameObject("Weapon View");
+            hand.SetActive(false);
+            hand.transform.SetParent(transform,false);
+            weapons=hand.AddComponent<WeaponView>();
+            if (loadout!=null) weapons.UseLoadout(loadout);
+            weapons.Ammo=ammo;
+            weapons.Impact+=ResolveImpact;
+            hand.SetActive(true);
         }
 
         void SetMode(ScreenMode next)
@@ -448,7 +460,7 @@ namespace RobAndRepeat
             weapons.Impact += ResolveImpact;
             hasFocus = Application.isFocused;
             view = GetComponent<Camera>();
-            view.nearClipPlane = .03f;
+            view.nearClipPlane=WeaponNearPlane;
             SetMode(mode);
         }
 

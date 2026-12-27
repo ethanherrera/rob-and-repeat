@@ -212,8 +212,7 @@ namespace RobAndRepeat
             if (reading!=null) DrawInspection(h);
             else if (alphaFocus is AlphaLevel.Mechanism action)
             {
-                if (action.NeedsSpace) Text(-330,h-110,660,54,"Step clear and try again",24,Paper,TextAnchor.MiddleCenter);
-                else if (!action.Moving) controls.Prompt(h-83,action.Prompt);
+                if (!action.Moving) controls.Prompt(h-83,action.Prompt);
             }
             else if (alphaFocus!=null)
                 controls.Prompt(h-83,alphaFocus.Travel ? alphaFocus.label : "Inspect "+alphaFocus.label);

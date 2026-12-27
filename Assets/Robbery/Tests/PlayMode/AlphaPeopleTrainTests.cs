@@ -15,14 +15,6 @@ namespace RobAndRepeat.Tests
             // Ignore the player and active pocket targets when probing the terrain.
             var body=game.GetComponentInParent<CharacterController>();
             body.enabled=false;
-            void Clear(Vector3 feet,string name)
-            {
-                const int layers=Physics.DefaultRaycastLayers;
-                const QueryTriggerInteraction solid=QueryTriggerInteraction.Ignore;
-                if (!Physics.Raycast(feet+Vector3.up*.15f,Vector3.down,.24f,layers,solid) ||
-                    Physics.CheckCapsule(feet+Vector3.up*.385f,feet+Vector3.up*1.425f,.375f,layers,solid))
-                    Assert.Fail($"{name} lacks a supported 0.75 m passage at {feet:F3}");
-            }
             try
             {
                 foreach (bool opened in new[]{false,true})
@@ -32,13 +24,7 @@ namespace RobAndRepeat.Tests
                     foreach (var person in job.people)
                     {
                         var path=person.route;
-                        Clear(path[0],person.name);
-                        for (int i=1;i<path.Length;i++)
-                        {
-                            int steps=Mathf.CeilToInt(Vector3.Distance(path[i-1],path[i])/.1f);
-                            for (int n=1;n<=steps;n++)
-                                Clear(Vector3.Lerp(path[i-1],path[i],(float)n/steps),person.name);
-                        }
+                        CheckPath(person,opened);
                         if (string.IsNullOrEmpty(person.credential)) continue;
                         Assert.True(person.staff && !person.guard);
                         foreach (var point in path)

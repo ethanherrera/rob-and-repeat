@@ -163,6 +163,9 @@ def fit(scene, layout):
     overhead(kit)
     thresholds(kit)
     install(kit)
+    from compartments import separate_compartments
+    from storage import cabinet_handles
+    separate_compartments(kit.actions, cabinet_handles)
     bpy.context.view_layer.update()
     print(len(kit.actions), 'actions,', len(kit.moving), 'moving parts', flush=True)
     return kit.moving

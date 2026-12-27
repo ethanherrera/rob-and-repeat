@@ -12,7 +12,10 @@
     {"name":"Collections guard","guard":true,"staff":false,"credential":"","yaw":90.0,"route":[{"x":-7.5,"y":0.03,"z":11.5},{"x":-1,"y":0.03,"z":11.5},{"x":8.6,"y":0.03,"z":11.5}]},
     {"name":"Quay guard","guard":true,"staff":false,"credential":"","yaw":270.0,"route":[{"x":-11.4,"y":0.03,"z":-16.8},{"x":-23,"y":0.03,"z":-16.8},{"x":-30.5,"y":0.03,"z":-13.5},{"x":-30.5,"y":0.03,"z":13.5},{"x":-25.2,"y":0.03,"z":13.5},{"x":-25.2,"y":0.03,"z":18.6},{"x":-30,"y":0.03,"z":18.6}]},
     {"name":"Shop guard","guard":true,"staff":false,"credential":"","yaw":45,"route":[{"x":9.8,"y":0.03,"z":-7.9},{"x":8.1,"y":0.03,"z":-7.9},{"x":8.1,"y":0.03,"z":-4.88},{"x":9.5,"y":0.03,"z":-4.88}]},
-    {"name":"Clockmaker","guard":false,"staff":true,"credential":"","yaw":-43,"route":[{"x":8.86,"y":0.03,"z":1.15},{"x":9.74,"y":0.03,"z":1.02},{"x":9.74,"y":0.03,"z":3.52},{"x":8.15,"y":0.03,"z":3.52}]}
+    {"name":"Clockmaker","guard":false,"staff":true,"credential":"","yaw":-43,"route":[{"x":8.86,"y":0.03,"z":1.15},{"x":9.74,"y":0.03,"z":1.02},{"x":9.74,"y":0.03,"z":3.52},{"x":8.15,"y":0.03,"z":3.52}]},
+    {"name":"Soundings guard","guard":true,"staff":false,"credential":"","yaw":180.0,"route":[{"x":-8.75,"y":0.03,"z":3.7},{"x":-8.75,"y":0.03,"z":-1.59},{"x":-20.25,"y":0.03,"z":-1.59},{"x":-21.56,"y":0.03,"z":-0.14}]},
+    {"name":"Glasshouse guard","guard":true,"staff":false,"credential":"","yaw":0.0,"route":[{"x":13.28,"y":0.03,"z":-1.64},{"x":13.28,"y":0.03,"z":3.53},{"x":15.45,"y":0.03,"z":3.53}]},
+    {"name":"Prints guard","guard":true,"staff":false,"credential":"","yaw":180.0,"route":[{"x":12.76,"y":0.03,"z":15.62},{"x":12.76,"y":0.03,"z":11.42},{"x":14.93,"y":0.03,"z":11.42},{"x":14.93,"y":0.03,"z":15.45}]}
   ],
   "caches": [
     {"action":40,"requires":"reserve_cutters","alarm":true,"pool":["Pearls","Emerald"],"rest":{"x":-3.63,"y":1.075,"z":0.7}},
@@ -39,7 +42,7 @@
     {"action":61,"requires":"","alarm":false,"pool":["cash_50","batteries"],"rest":{"x":4.97,"y":0.2941,"z":-6.1623}},
     {"action":62,"requires":"","alarm":false,"pool":["cash_50","batteries"],"rest":{"x":2.69,"y":0.6171,"z":-6.1623}},
     {"action":63,"requires":"","alarm":false,"pool":["cash_50","batteries"],"rest":{"x":2.69,"y":0.2941,"z":-6.1623}},
-    {"action":64,"requires":"","alarm":false,"pool":["cash_100"],"rest":{"x":3.217,"y":1.105,"z":-5.9658}},
+    {"action":64,"requires":"","alarm":false,"pool":["cash_100"],"rest":{"x":3.055,"y":1.105,"z":-5.887}},
     {"action":65,"requires":"staff_key","alarm":false,"pool":["cash_100"],"rest":{"x":12.0877,"y":0.6171,"z":-6.14}},
     {"action":66,"requires":"","alarm":false,"pool":["chocolate","batteries","cash_50"],"rest":{"x":11.9677,"y":0.2941,"z":-6.14}},
     {"action":67,"requires":"","alarm":false,"pool":["chocolate","batteries","cash_50"],"rest":{"x":11.9677,"y":0.6171,"z":-7.0667}},
@@ -197,7 +200,7 @@
   ],
   "exits": [
     {"name":"South ferry","at":{"x":1.65,"y":0.03,"z":-18.05}},
-    {"name":"West launch","at":{"x":-30.9,"y":0.03,"z":18.6}}
+    {"name":"West launch","at":{"x":-30.9,"y":0.03,"z":18.6}, "arrivalYaw": 130}
   ],
   "landmarks": [
     {"name":"Ticket hall","at":{"x":0,"y":0.03,"z":-7.8}},

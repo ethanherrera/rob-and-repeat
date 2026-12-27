@@ -47,9 +47,9 @@ namespace RobAndRepeat
                 exitStart=job.landmarks.Length;
                 numbers=new string[exitStart];
                 for (int i=0;i<exitStart;i++) numbers[i]=(i+1).ToString();
-                places=new AlphaJob.Point[exitStart+job.exits.Length];
+                places=new AlphaJob.Point[exitStart+1];
                 job.landmarks.CopyTo(places,0);
-                job.exits.CopyTo(places,exitStart);
+                places[exitStart]=job.Extraction;
 
                 var lo=AlphaPlan(level.spawn);
                 var hi=lo;

@@ -94,14 +94,10 @@ namespace RobAndRepeat
         }
 
         internal Vector3 Spawn { get; private set; }
-        internal Vector3 Extraction => Spawn==Parking ? Garden : Parking;
+        internal Vector3 Extraction { get; private set; }
         internal string ExitName => Extraction==Parking ? "Parking exit" : "Garden path exit";
 
-        internal bool AtExit(Vector3 position)
-        {
-            position.y=0;
-            return (position-Extraction).sqrMagnitude <= 2.89f;
-        }
+        internal bool AtExit(Vector3 position) => JobTravel.AtExit(position,Extraction);
 
         void Awake()
         {
@@ -111,7 +107,7 @@ namespace RobAndRepeat
                 if (light.type==LightType.Directional) light.transform.SetParent(streets,true);
             var site=Instantiate(Resources.Load<GameObject>("MissionBend"),streets,false);
             site.transform.position=Offset;
-            Spawn=Random.Range(0,2)==0 ? Parking : Garden;
+            (Spawn,Extraction)=JobTravel.AssignEnds(Parking,Garden,Random.Range(0,2));
             site.transform.Find(Spawn==Parking ? "Parking Exit" : "Garden Exit").gameObject.SetActive(false);
             paints=Store.ApplyPaints(site.transform);
             BuildBank(site.transform);

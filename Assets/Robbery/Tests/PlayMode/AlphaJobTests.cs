@@ -66,6 +66,32 @@ namespace RobAndRepeat.Tests
 
         void Press(Key key) { Tick(key); Tick(); }
 
+        [Test]
+        public void EquippedWeaponsUseTheRegularCameraOnEveryMap()
+        {
+            var camera=game.GetComponent<Camera>();
+            float titleClip=camera.nearClipPlane;
+            var clips=new float[AlphaLevel.Maps.Length];
+            for (int i=0;i<clips.Length;i++)
+            {
+                game.EnterAlphaJob(i,1234);
+                var weapon=game.GetComponentInChildren<WeaponView>();
+                Assert.True(weapon);
+                foreach (var slot in new[]{WeaponType.Pistol,WeaponType.Knife})
+                {
+                    Press(slot==WeaponType.Pistol ? Key.Digit2 : Key.Digit1);
+                    for (int frame=0;frame<36;frame++) weapon.AdvancePose(1f/60);
+                    Assert.AreEqual(slot,weapon.ThreatWeapon,game.LiveJob.id);
+                    Assert.True(weapon.transform.Find("Wrist pivot").gameObject.activeInHierarchy);
+                    AlphaLevelTests.Capture(camera,game.LiveJob.id+"-"+slot,warm:true);
+                }
+                clips[i]=camera.nearClipPlane;
+                game.LeaveAlphaLevel();
+                Assert.AreEqual(titleClip,camera.nearClipPlane);
+            }
+            Assert.That(clips,Is.All.EqualTo(.03f));
+        }
+
         void AimAt(AlphaLevel.Mechanism action)
         {
             var body=game.GetComponentInParent<CharacterController>();
@@ -79,6 +105,42 @@ namespace RobAndRepeat.Tests
                 Physics.SyncTransforms();
             }
             finally { Object.Destroy(eye.gameObject); }
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyTheOppositeEndIsShownAndAcceptsExitInBothDirections()
+        {
+            for (int i=0;i<AlphaLevel.Maps.Length;i++)
+            for (int side=0;side<2;side++)
+            {
+                game.EnterAlphaJob(i,1234+side);
+                var job=game.LiveJob;
+                var entry=job.exits[side];
+                var exit=job.exits[1-side];
+                var chart=game.alphaChart;
+                Assert.AreEqual(job.landmarks.Length+1,chart.places.Length,job.id);
+                Assert.AreSame(exit,chart.places[chart.exitStart]);
+                CollectionAssert.DoesNotContain(chart.places,entry);
+                var feet=game.GetComponentInParent<CharacterController>().transform.position;
+                Assert.Less(Vector3.Distance(feet,entry.at),Vector3.Distance(feet,exit.at),job.id);
+                Assert.True(Physics.Raycast(feet+Vector3.up*.12f,Vector3.down,.25f,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore),entry.name);
+                Tick();
+                foreach (var p in new[]{entry,exit})
+                {
+                    game.PlaceVisitor(p.at,p.outward==Vector3.zero ? 0 : Quaternion.LookRotation(p.outward).eulerAngles.y);
+                    Physics.SyncTransforms();
+                    Tick();
+                    Assert.AreEqual(p==exit,(string)Read("alphaHintText")=="Extract at "+p.name,p.name);
+                    Tick(Key.E);
+                    typeof(Robbery).GetMethod("AdvanceAlphaJob",Hidden).Invoke(game,new object[]{.016f});
+                    Tick();
+                    Mode(p==entry ? "Playing" : "Results");
+                }
+                Assert.AreEqual(JobOutcome.Escaped,Read("outcome"));
+                game.LeaveAlphaLevel();
+                yield return null;
+            }
         }
 
         // Exercise the live input order. The empty walkthrough does not have exits.
@@ -125,6 +187,19 @@ namespace RobAndRepeat.Tests
             game.PlaceVisitor(body.transform.position,180);
             Walk(Key.W,()=>body.transform.position.z<=exit.at.z);
             Step();
+            if (end==0)
+            {
+                Assert.AreSame(game.LiveJob.Arrival,exit);
+                Step(Key.E);
+                Mode("Playing");
+                Step();
+                exit=game.LiveJob.Extraction;
+                // Walk past the canopy post and palms on the street side.
+                Walk(Key.W,()=>body.transform.position.z<=-4.4f);
+                Walk(Key.A,()=>body.transform.position.x>=exit.at.x-.2f);
+                Walk(Key.S,()=>body.transform.position.z>=exit.at.z-.2f);
+                Step();
+            }
             Assert.AreEqual("Extract at "+exit.name,Read("alphaHintText"));
             Step(Key.E);
             Mode("Results");
@@ -141,7 +216,7 @@ namespace RobAndRepeat.Tests
             Tick();
             Assert.True((bool)typeof(Robbery).GetMethod("Drop",Hidden).Invoke(game,new object[]{tool}));
             bag.Discard(index);
-            game.PlaceVisitor(game.LiveJob.exits[0].at,180);
+            game.PlaceVisitor(game.LiveJob.Extraction.at,180);
             Physics.SyncTransforms();
             Tick(Key.E);
             typeof(Robbery).GetMethod("AdvanceAlphaJob",Hidden).Invoke(game,new object[]{.016f});
@@ -154,7 +229,7 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator EachPickerRowCanLootUseTheMapAndLeaveAtEitherExit()
+        public IEnumerator EachPickerRowCanLootUseTheMapAndLeaveAtTheAssignedExit()
         {
             var current=typeof(GameSession).GetField("current",BindingFlags.NonPublic|BindingFlags.Static);
             var before=current.GetValue(null);
@@ -242,7 +317,7 @@ namespace RobAndRepeat.Tests
                         Assert.AreEqual(amount,game.AlphaBag.Value,map.id+" "+action.label+" "+Read("alphaHintText"));
                         Assert.Null(stock.Item);
                     }
-                    var exit=job.exits[end];
+                    var exit=job.Extraction;
                     game.PlaceVisitor(exit.at,exit.outward==Vector3.zero ? 0 : Quaternion.LookRotation(exit.outward).eulerAngles.y);
                     Physics.SyncTransforms();
                     Tick();

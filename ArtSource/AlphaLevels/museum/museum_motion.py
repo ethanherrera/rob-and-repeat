@@ -436,7 +436,7 @@ class Museum:
                 till.board(STEEL,x,-.052,1.147,.011,.383,.085)
             till.pull(-.85,-.285,1.16,.22)
             action = self.action('Cash drawer','drawer',frame.at(-.85,-.33,1.16),i)
-            self.part(action,'CashDrawer',[till.build('Till tray')], **frame.slide(0,-.326))
+            self.part(action,'CashDrawer',[till.build('Till tray')], **frame.slide(0,-.382))
 
     def travel_case(self, frame, i):
         # The wall-backed case has a fixed top and two short outward doors.

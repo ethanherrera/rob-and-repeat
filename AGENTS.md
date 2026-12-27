@@ -80,6 +80,10 @@ in the current mode before placing it.
 Ethan expects every map, including an Alpha, to feel like the same game.
 Before editing, identify the closest working regular job and trace actual
 input through the shared state change, feedback, cancellation and cleanup.
+Check outcomes as well as appearance. Trace each regular rule from the job
+setup to every surface that shows or acts on it. For example, each visit
+has one extraction opposite its arrival. Test both directions, including
+what the player cannot do at the arrival point.
 Read [the gameplay checklist](Assets/AGENTS.md#consistency-across-jobs).
 Reuse the working controls, HUD, inventory, item identities, NPC animation,
 combat, Gore settings, audio and body interactions. Use existing catalog

@@ -12,7 +12,9 @@
     {"name":"Library guest","guard":false,"staff":false,"credential":"","yaw":0,"route":[{"x":-10.3,"y":7.23,"z":4.3},{"x":-10.3,"y":7.23,"z":5.9},{"x":-7.45,"y":7.23,"z":5.9},{"x":-7.45,"y":7.23,"z":4.95}]},
     {"name":"Penthouse guard","guard":true,"staff":false,"credential":"","yaw":270,"route":[{"x":8.9,"y":7.23,"z":9.7},{"x":1.35,"y":7.23,"z":9.7},{"x":-7.55,"y":7.23,"z":9.7}]},
     {"name":"Pool attendant","guard":false,"staff":true,"credential":"","yaw":180,"route":[{"x":-10.45,"y":10.83,"z":14},{"x":-9.2,"y":10.83,"z":14},{"x":-9.2,"y":10.83,"z":9.6},{"x":-4.5,"y":10.83,"z":9.5},{"x":3,"y":10.83,"z":9.5},{"x":9.9,"y":10.83,"z":9.7}]},
-    {"name":"Swimmer","guard":false,"staff":false,"credential":"","yaw":180,"route":[{"x":3.2,"y":10.83,"z":7.98},{"x":3.2,"y":10.83,"z":2},{"x":2.9,"y":10.83,"z":0.8},{"x":-10.4,"y":10.83,"z":0.8},{"x":-11,"y":10.83,"z":1.8},{"x":-11,"y":10.83,"z":7.98}]}
+    {"name":"Swimmer","guard":false,"staff":false,"credential":"","yaw":180,"route":[{"x":3.2,"y":10.83,"z":7.98},{"x":3.2,"y":10.83,"z":2},{"x":2.9,"y":10.83,"z":0.8},{"x":-10.4,"y":10.83,"z":0.8},{"x":-11,"y":10.83,"z":1.8},{"x":-11,"y":10.83,"z":7.98}]},
+    {"name":"Terrace guard","guard":true,"staff":false,"credential":"","yaw":-46.27,"route":[{"x":9.37,"y":10.83,"z":7.43},{"x":8.68,"y":10.83,"z":8.09},{"x":4.34,"y":10.83,"z":8.09}]},
+    {"name":"Service guard","guard":true,"staff":false,"credential":"","yaw":180.0,"route":[{"x":9.76,"y":0.03,"z":10.9},{"x":9.76,"y":0.03,"z":8.42},{"x":7.35,"y":0.03,"z":8.42},{"x":7.23,"y":0.03,"z":9.12}]}
   ],
   "caches": [
     {"action":19,"pool":["Royale"],"requires":"staff_key","alarm":true,"rest":{"x":1.2907,"y":7.75,"z":1.2788}},
@@ -42,7 +44,14 @@
     {"action":43,"pool":["ibuprofen","Bangle"],"requires":"","alarm":false,"rest":{"x":-11.0815,"y":3.7605,"z":6.301}},
     {"action":44,"pool":["ibuprofen","cash_50"],"requires":"","alarm":false,"rest":{"x":-2.957,"y":3.7605,"z":6.8715}},
     {"action":45,"pool":["Ruby"],"requires":"staff_key","alarm":false,"rest":{"x":1.642,"y":3.7605,"z":6.8015}},
-    {"action":46,"pool":["Bangle","Emerald","ibuprofen"],"requires":"","alarm":false,"rest":{"x":11.1115,"y":7.3605,"z":1.88}}
+    {"action":46,"pool":["Bangle","Emerald","ibuprofen"],"requires":"","alarm":false,"rest":{"x":11.1115,"y":7.3605,"z":1.88}},
+    {"action":47,"pool":["cash_50","lighter"],"requires":"","alarm":false,"rest":{"x":-10.5395,"y":3.88,"z":1.298}},
+    {"action":48,"pool":["Bangle","cash_50","ibuprofen"],"requires":"","alarm":false,"rest":{"x":-7.6915,"y":3.88,"z":1.298}},
+    {"action":49,"pool":["Bangle"],"requires":"staff_keycard","alarm":false,"rest":{"x":-2.5595,"y":3.88,"z":1.303}},
+    {"action":50,"pool":["cash_50","Ruby"],"requires":"","alarm":false,"rest":{"x":1.7615,"y":3.88,"z":1.298}},
+    {"action":51,"pool":["cash_50","ibuprofen"],"requires":"","alarm":false,"rest":{"x":4.6095,"y":3.88,"z":1.298}},
+    {"action":52,"pool":["Solitaire","Pearls","Ruby"],"requires":"","alarm":false,"rest":{"x":-2.772,"y":7.48,"z":1.414}},
+    {"action":53,"pool":["Emerald","cash_100","Pearls"],"requires":"","alarm":false,"rest":{"x":0.364,"y":7.48,"z":1.414}}
   ],
   "gates": [
     {"action":2,"requires":"staff_key","alarm":false},

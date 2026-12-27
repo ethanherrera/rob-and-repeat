@@ -105,9 +105,23 @@ def seat_lockers(kit, ob, index):
     bpy.context.view_layer.update()
 
 
+def cabinet_handles(parts):
+    if not parts[0]['node'].startswith('Cabinet'):
+        return
+    galley = len(parts) == 3
+    a, b = (part['pivot'] for part in parts[:2])
+    # Local X follows the row of hinges. Pulls sit just outside each face.
+    dx, dz = (round((b[k]-a[k]) / (.557 if galley else .585)) for k in ('x','z'))
+    assert abs(dx) + abs(dz) == 1
+    side, front, height = (.2515, .047, .623) if galley else (.455, .067, .923)
+    return [dict(x=round(p['x']-side*dx+front*dz, 5), y=round(p['y']+height, 5),
+                 z=round(p['z']-side*dz-front*dx, 5))
+            for p in (part['pivot'] for part in parts)]
+
+
 def cupboards(kit):
     # The original bank of four vented doors has one inspection per bank.
-    # Rotate all four together. Each leaf retains its real pull and vents.
+    # Split the pulls after installing all banks to preserve job action indices.
     for idx in range(11, 21):
         galley = idx < 13
         if galley:
@@ -142,7 +156,7 @@ def cupboards(kit):
             body.box(s*(w/2-.038), .015, h/2, .076, d-.033, h-.094, skin)
         body.box(0, .024, h*(.47 if galley else .736), w-.1, d-.105, .032, CREAM if galley else BLUE)
         ob.data = body.mesh(name)
-        act = kit.action('Galley cabinet' if galley else 'Lockers', 'lid', t, handle, idx)
+        act = kit.action('Galley cabinet' if galley else 'Locker', 'lid', t, handle, idx)
         if not galley:
             kit.stops[idx-1]['at'] = act['at']
         for i, (x, leaf) in enumerate(zip(xs, panels)):

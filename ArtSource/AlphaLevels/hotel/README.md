@@ -22,7 +22,7 @@ The reverse path leads down. The stairs require no button press.
 | R | 10.8 m | Cabana, towels, sun deck and the path around all four sides of the pool |
 
 [ROB-116](https://linear.app/rob-and-repeat/issue/ROB-116/open-doors-and-containers-in-the-five-alpha-maps-and-simplify)
-adds 19 passage doors and 28 storage interactions. Press E to open or close a
+adds 19 passage doors and 35 storage interactions, including both drawers of each nightstand. Press E to open or close a
 door, lift a lid or pull out a drawer. Lift doors start open because a car
 waits at each landing. The linen cart, key cubbies and towel shelves remain
 open for inspection. The pool is a landmark with a walkable surround.

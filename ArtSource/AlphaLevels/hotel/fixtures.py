@@ -689,8 +689,11 @@ def prepare_actions(scene, floors, data):
 
     for o in kits['chest']:
         actions.trunk(o,nearest(o,(4,5,8,9,10,13,16)))
+    pulls = {}
     for o in kits['nightstand']:
         actions.nightstand(o,nearest(o,range(19,26)))
+        upper = data['actions'][-1]
+        pulls[upper['parts'][0]['node']] = [upper['at'], point(o,0,-.30,.337)]
     for o in kits['hutch']:
         actions.cupboard(o,nearest(o,(14,18)))
     actions.desk(kits['write'][0])
@@ -704,4 +707,6 @@ def prepare_actions(scene, floors, data):
                         ('Palm','Hibiscus','Blue','Spa')):
         actions.vanity(obj,key)
     bpy.context.view_layer.update()
+    from compartments import separate_compartments
+    separate_compartments(data['actions'], lambda parts: pulls.get(parts[0]['node']))
     return actions.moving

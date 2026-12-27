@@ -7,6 +7,17 @@ namespace RobAndRepeat
     // One instance per scene. Travel and arrival timing also work on the paused results screen.
     internal sealed class JobTravel
     {
+        // Draw once per visit. All map and interaction paths use the chosen end.
+        internal static (T arrival,T extraction) AssignEnds<T>(T first,T second,int roll) =>
+            (roll & 1)==0 ? (first,second) : (second,first);
+
+        internal static bool AtExit(Vector3 position,Vector3 extraction)
+        {
+            var delta=position-extraction;
+            delta.y=0;
+            return delta.sqrMagnitude<=2.89f;
+        }
+
         const float TravelSeconds = 1.65f;
         static readonly Color Dark = new Color32(19,34,36,255);
         static readonly Color Paper = new Color32(255,245,222,255);

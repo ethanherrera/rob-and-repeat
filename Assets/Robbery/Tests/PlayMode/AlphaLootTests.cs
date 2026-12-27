@@ -104,6 +104,49 @@ namespace RobAndRepeat.Tests
             job.Validate(game.Visiting);
         }
 
+        [Test]
+        public void LockerPullOpensOnlyTheAimedCompartmentAndKeepsItsNeighboursIntact()
+        {
+            Enter(System.Array.FindIndex(AlphaLevel.Maps,m=>m.id=="airport"));
+            Assert.True(game.AlphaBag.Receive(ItemInstance.Create(ItemDefinition.StaffKey)));
+            var row=System.Array.FindAll(game.Visiting.actions,a=>a.label=="Locker");
+            Assert.AreEqual(32,row.Length);
+            var taken=new HashSet<ItemInstance>();
+            foreach (var locker in row)
+            {
+                Assert.AreEqual(1,locker.parts.Length);
+                var center=locker.parts[0].Solid.bounds.center;
+                var normal=Vector3.ProjectOnPlane(locker.at-center,Vector3.up);
+                if (Mathf.Abs(normal.x)<Mathf.Abs(normal.z)) normal.z=0;
+                else normal.x=0;
+                var feet=center+normal.normalized*1.15f;
+                feet.y=locker.at.y-.9f;
+                game.PlaceVisitor(feet,0);
+                game.transform.LookAt(center);
+                Physics.SyncTransforms();
+                var aimed=game.Visiting.Focus(body.transform.position,game.transform);
+                string where=locker.parts[0].node;
+                Assert.AreSame(locker,aimed,where);
+                var item=game.AlphaContents(locker).Item;
+                Press(locker);
+                OpenAlphaStorage(game,locker);
+                foreach (var neighbour in row)
+                    Assert.AreEqual(locker==neighbour,neighbour.Open,where);
+                if (taken.Count==0)
+                {
+                    Assert.True(TransferAlphaStorage(game,locker),where);
+                    taken.Add(item);
+                }
+                else
+                {
+                    Assert.NotNull(item,where);
+                    Assert.False(taken.Contains(item),where);
+                    CloseAlphaStorage(game,locker);
+                    Assert.AreSame(item,game.AlphaContents(locker).Item,where);
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator EveryCacheRollsOneRealItemAndRevealsItOnItsOwnMechanism()
         {
@@ -321,7 +364,7 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator BlockedLidAndFullPackPreserveKitAndPrizeUntilSuccess()
+        public IEnumerator CloseLidSpendsKitOnceAndFullPackPreservesPrize()
         {
             Enter(Ship);
             var pack=game.AlphaBag;
@@ -334,11 +377,15 @@ namespace RobAndRepeat.Tests
             var part=box.parts[0];
             game.PlaceVisitor(part.box.center-Vector3.up*.8f,0);
             Press(box);
+            Assert.True(box.Open);
+            Assert.True(stock.Released);
+            Assert.True(Physics.GetIgnoreCollision(part.Solid,body));
+            FinishMotion(box);
+            CloseAlphaStorage(game,box);
             Assert.False(box.Open);
-            Assert.False(game.AlphaAlerted);
-            Assert.False(stock.Released);
-            Assert.GreaterOrEqual(pockets.SmallestStack(ItemDefinition.Cutters),0);
             game.PlaceVisitor(new Vector3(17.86061f,.185f,3.25f),90);
+            game.Visiting.Advance(.02f,body);
+            Assert.False(Physics.GetIgnoreCollision(part.Solid,body));
             Press(box);
             Assert.True(box.Open);
             FinishMotion(box);

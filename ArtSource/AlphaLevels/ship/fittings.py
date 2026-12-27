@@ -398,4 +398,7 @@ def refit(scene,data,containers):
     tour.sliders('Pump','Pump passage doors',.315,-4.1,-3.15,-.797,1.66)
     tour.fixed.mesh('Ship | surrounds and empty cabinets')
     bpy.context.view_layer.update()
+    from compartments import separate_compartments
+    pulls = {'LockerPort': [vec(-30.43,z,6.61) for z in (-1.16,-.30)]}
+    separate_compartments(tour.actions, lambda parts: pulls.get(parts[0]['node']))
     return tour.moving

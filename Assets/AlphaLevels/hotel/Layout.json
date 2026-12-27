@@ -9400,14 +9400,6 @@
             "y": 0,
             "z": 0.24
           }
-        },
-        {
-          "node": "Bedside19Lower",
-          "slide": {
-            "x": 0,
-            "y": 0,
-            "z": 0.365
-          }
         }
       ],
       "inspection": 19
@@ -9428,14 +9420,6 @@
             "x": 0,
             "y": 0,
             "z": 0.24
-          }
-        },
-        {
-          "node": "Bedside20Lower",
-          "slide": {
-            "x": 0,
-            "y": 0,
-            "z": 0.365
           }
         }
       ],
@@ -9458,14 +9442,6 @@
             "y": 0,
             "z": 0.24
           }
-        },
-        {
-          "node": "Bedside21Lower",
-          "slide": {
-            "x": 0,
-            "y": 0,
-            "z": 0.365
-          }
         }
       ],
       "inspection": 21
@@ -9486,14 +9462,6 @@
             "x": 0,
             "y": 0,
             "z": 0.24
-          }
-        },
-        {
-          "node": "Bedside22Lower",
-          "slide": {
-            "x": 0,
-            "y": 0,
-            "z": 0.365
           }
         }
       ],
@@ -9516,14 +9484,6 @@
             "y": 0,
             "z": 0.24
           }
-        },
-        {
-          "node": "Bedside23Lower",
-          "slide": {
-            "x": 0,
-            "y": 0,
-            "z": 0.365
-          }
         }
       ],
       "inspection": 23
@@ -9545,14 +9505,6 @@
             "y": 0,
             "z": 0.24
           }
-        },
-        {
-          "node": "Bedside24Lower",
-          "slide": {
-            "x": 0,
-            "y": 0,
-            "z": 0.365
-          }
         }
       ],
       "inspection": 24
@@ -9573,14 +9525,6 @@
             "x": 0,
             "y": 0,
             "z": 0.24
-          }
-        },
-        {
-          "node": "Bedside25Lower",
-          "slide": {
-            "x": 0,
-            "y": 0,
-            "z": 0.365
           }
         }
       ],
@@ -9977,6 +9921,146 @@
             "x": 0,
             "y": -90,
             "z": 0
+          }
+        }
+      ]
+    },
+    {
+      "label": "Palm 101 west nightstand",
+      "at": {
+        "x": -10.5395,
+        "y": 3.937,
+        "z": 1.49
+      },
+      "radius": 2.1,
+      "kind": "drawer",
+      "parts": [
+        {
+          "node": "Bedside19Lower",
+          "slide": {
+            "x": 0,
+            "y": 0,
+            "z": 0.365
+          }
+        }
+      ]
+    },
+    {
+      "label": "Palm 101 east nightstand",
+      "at": {
+        "x": -7.6915,
+        "y": 3.937,
+        "z": 1.49
+      },
+      "radius": 2.1,
+      "kind": "drawer",
+      "parts": [
+        {
+          "node": "Bedside20Lower",
+          "slide": {
+            "x": 0,
+            "y": 0,
+            "z": 0.365
+          }
+        }
+      ]
+    },
+    {
+      "label": "Hibiscus 102 nightstand",
+      "at": {
+        "x": -2.5595,
+        "y": 3.937,
+        "z": 1.495
+      },
+      "radius": 2.1,
+      "kind": "drawer",
+      "parts": [
+        {
+          "node": "Bedside21Lower",
+          "slide": {
+            "x": 0,
+            "y": 0,
+            "z": 0.365
+          }
+        }
+      ]
+    },
+    {
+      "label": "Blue 103 west nightstand",
+      "at": {
+        "x": 1.7615,
+        "y": 3.937,
+        "z": 1.49
+      },
+      "radius": 2.1,
+      "kind": "drawer",
+      "parts": [
+        {
+          "node": "Bedside22Lower",
+          "slide": {
+            "x": 0,
+            "y": 0,
+            "z": 0.365
+          }
+        }
+      ]
+    },
+    {
+      "label": "Blue 103 east nightstand",
+      "at": {
+        "x": 4.6095,
+        "y": 3.937,
+        "z": 1.49
+      },
+      "radius": 2.1,
+      "kind": "drawer",
+      "parts": [
+        {
+          "node": "Bedside23Lower",
+          "slide": {
+            "x": 0,
+            "y": 0,
+            "z": 0.365
+          }
+        }
+      ]
+    },
+    {
+      "label": "Penthouse west nightstand",
+      "at": {
+        "x": -2.772,
+        "y": 7.537,
+        "z": 1.606
+      },
+      "radius": 2.1,
+      "kind": "drawer",
+      "parts": [
+        {
+          "node": "Bedside24Lower",
+          "slide": {
+            "x": 0,
+            "y": 0,
+            "z": 0.365
+          }
+        }
+      ]
+    },
+    {
+      "label": "Penthouse east nightstand",
+      "at": {
+        "x": 0.364,
+        "y": 7.537,
+        "z": 1.606
+      },
+      "radius": 2.1,
+      "kind": "drawer",
+      "parts": [
+        {
+          "node": "Bedside25Lower",
+          "slide": {
+            "x": 0,
+            "y": 0,
+            "z": 0.365
           }
         }
       ]

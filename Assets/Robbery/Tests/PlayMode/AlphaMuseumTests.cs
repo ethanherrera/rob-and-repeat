@@ -190,6 +190,24 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
+        public void TicketTillShowsTheCashThatIsInTheGrid()
+        {
+            var tray=Fixture("CashDrawer");
+            Open("CashDrawer",Floor(2.98f,-6.81f));
+            var stock=game.AlphaContents(tray);
+            Assert.True(stock.Item.IsCash);
+            Assert.True(stock.Model.gameObject.activeInHierarchy);
+            Capture(64);
+            Aim(Floor(2.98f,-7.12f),tray.at);
+            Capture(65);
+            Tick();
+            Assert.True(Read<StashScreen>("stash").Open);
+            Assert.True(TransferAlphaStorage(game,tray));
+            Assert.IsNull(stock.Item);
+            Assert.False(stock.Model);
+        }
+
+        [Test]
         public void TwoStandardCredentialsAndTheCutterKitOpenAllThreeRoutes()
         {
             IsolatePanels();

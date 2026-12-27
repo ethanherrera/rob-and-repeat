@@ -147,8 +147,7 @@ namespace RobAndRepeat
             return origin-outward*.18f+Vector3.up*.04f;
         }
 
-        // A moving drawer can reverse if someone steps into it. Hide its
-        // contents only when it actually reaches the fully closed pose.
+        // Hide stock only once the drawer has reached its fully closed pose.
         void CheckAlphaClosures()
         {
             for (int i=alphaClosing.Count-1;i>=0;i--)

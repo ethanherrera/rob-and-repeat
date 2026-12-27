@@ -1,6 +1,6 @@
 # Alpha routes
 
-Development reference only. Each sheet shows three examples from a single map. The captures show real stock on a fixed test visit. Loot can vary. Holders and rewards are intentionally left for players to discover in the game.
+Development reference only. Each sheet shows three examples from a single map. The captures show real stock on a fixed test visit. Loot can vary. Both end points are marked for development. Only the one opposite your arrival is available during a job. Holders and rewards are intentionally left for players to discover in the game.
 
 Check the matching Job.json for patrols, locks and stock. All maps use the same staff key, staff keycard, reserve cutters and searchable container grid. The earlier timed handoffs and character-specific unlocks were retired.
 

@@ -127,11 +127,11 @@ namespace RobAndRepeat.Tests
                         foreach (var at in walk.points) VerifyPoint(at);
                     foreach (var point in chart.places) VerifyPoint(point.at);
                     Assert.AreEqual(Vector2.zero,game.CompassBearing(Plan(game.Visiting.spawn)),id);
-                    foreach (var exit in game.LiveJob.exits)
-                    {
-                        CollectionAssert.Contains(chart.places,exit);
-                        Assert.AreEqual(Vector2.zero,game.CompassBearing(Plan(exit.at)+Vector2.one),exit.name);
-                    }
+                    var job=game.LiveJob;
+                    Assert.AreEqual(job.landmarks.Length+1,chart.places.Length,id);
+                    CollectionAssert.DoesNotContain(chart.places,job.Arrival);
+                    CollectionAssert.Contains(chart.places,job.Extraction);
+                    Assert.AreEqual(Vector2.zero,game.CompassBearing(Plan(job.Extraction.at)+Vector2.one),id);
                     foreach (var link in game.Visiting.links)
                     {
                         VerifyPoint(link.at);
@@ -242,8 +242,7 @@ namespace RobAndRepeat.Tests
                 Assert.IsNull(Read("waypoint"));
                 Button(GamepadButton.DpadUp);
                 Button(GamepadButton.South);
-                var exits=game.LiveJob.exits;
-                Assert.AreEqual(Plan(exits[exits.Length-1].at),Read("waypoint"));
+                Assert.AreEqual(Plan(game.LiveJob.Extraction.at),Read("waypoint"));
                 Button(GamepadButton.East);
                 Assert.AreEqual("Playing",Read("mode").ToString());
                 Press(Key.M);

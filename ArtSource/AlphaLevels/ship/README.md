@@ -13,7 +13,7 @@ roofs in either direction. Each of the five working bays has a clear central
 aisle and a lockbox at the back.
 
 [ROB-116](https://linear.app/rob-and-repeat/issue/ROB-116) adds eight pairs
-of working doors and 20 storage actions. Use E to open or close the cargo
+of working doors and 21 storage actions, including separate bridge locker pulls. Use E to open or close the cargo
 doors, wheelhouse entrance and both passages through the hold. The freight
 drawers, produce bin, lockboxes, chart chest, locker and helm drawers open
 onto empty interiors. The taped A1 parcel stack remains inspectable.

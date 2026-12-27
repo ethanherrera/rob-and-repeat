@@ -29,6 +29,13 @@ Keep your own script, editable source and README with reconstruction instruction
 
 ## Doors and storage
 
+Give each separately accessible locker and drawer its own moving part,
+handle, stock and inventory. Doors that share one interior can move as a
+pair. Check each handle at player height with adjacent leaves open and
+closed. Check that cash is visible over the drawer lip before taking it.
+Keep existing action indices stable when adding compartments. Check patrol
+clearance with all storage shut and open, and check both arrival directions.
+
 Use the shared exporter with `export(slug, objects, layout, moving=groups)`. Author the parts in their closed pose. In `groups`, map a unique alphanumeric node name to the Blender objects that move together, including the handle, trim and fasteners. Keep the cavity empty. The exporter excludes these objects from the static mesh, groups the rest by physical centre and writes face colours to the palette UVs. Check colour, glass and emission in Unity.
 
 Each entry in `layout['actions']` uses a short noun in `label`, a physical handle position in `at`, a reach in metres in `radius`, a `kind` of `door`, `lid` or `drawer`, and a list of `parts`. Pass a one-based `inspection` when replacing a previous inspection. Keep the original inspection records in order. Mark `startOpen` only for doors intended to start open. Set `autoClose` only for powered doors. Sliding hardware alone does not make a door automatic. Check both sides while occupied and during re-entry. Leave manual doors and storage under player control.

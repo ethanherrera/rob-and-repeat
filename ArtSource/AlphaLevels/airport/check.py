@@ -185,7 +185,10 @@ def check(layout):
         door = a['kind'] == 'door'
         if not door:
             assert a['kind'] in ('drawer', 'lid')
-            replaced.append(a['inspection'])
+            if 'inspection' in a:
+                replaced.append(a['inspection'])
+            if a['label'] in ('Locker', 'Galley cabinet'):
+                assert len(a['parts']) == 1
         for part in a['parts']:
             node = part['node']
             assert node.isalnum() and node[0].isalpha() and node not in nodes
