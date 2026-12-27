@@ -198,6 +198,24 @@ Use “Discard” for permanent item removal in player-facing text. Reserve “D
 
 ## Playable levels
 
+Trace each new fixture to the equivalent San Rosario interaction before wiring
+it. Reuse the actual input, effects, prompts and witness rules. Check the
+following in the real career scene as well as any isolated test fixture.
+
+- Enter from both ends with no tools. Reach public space without credentials.
+  Inspect every opening from both sides, including the outside facade.
+  At zero Heat, reserve officers must be invisible and untargetable.
+- Private storage is illegal to access, even empty. Mark the action red and
+  let witnesses react when access succeeds. Moving contents must not cause
+  a duplicate report. Keep public store stock and pocket rules separate.
+- Wire every glazed display to Royale's glass, damage and alarm path. Reserve
+  cutters are not a generic container key. Fire through each window type and
+  verify that shards, sound, witnesses and bullet continuation agree with
+  the storefront. Test the adjacent frame and a second shot through the hole.
+- Reuse the physical action's sound. Only an actual till rings. Test drawers
+  containing cash, a zip bag, rigid lids and doors independently. Watch real
+  opening and closing frames and listen to the cue before handing off.
+
 When adding or revising a level, preserve its annotated overhead floor plan as
 a project asset following ArtSource/AGENTS.md. Check the garage job selection,
 retry, civilian routes, police navigation, loot and extraction for each layout.
