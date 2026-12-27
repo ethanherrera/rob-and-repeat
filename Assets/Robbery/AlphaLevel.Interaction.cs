@@ -12,29 +12,49 @@ namespace RobAndRepeat
             public string node;
             public Vector3 pivot, turn, slide;
             public Box box;
-            Transform mount;
+            Transform mount,pull;
+            Vector3 pullStart;
+            int foldSide;
             internal BoxCollider Solid { get; private set; }
 
-            internal void Bind(Transform world, bool passage)
+            internal void Bind(Transform world, bool passage,int fold=0)
             {
                 var mesh=world.Find(node);
                 if (!mesh) throw new InvalidOperationException("Missing moving part "+node);
                 mount=new GameObject(node+" hinge").transform;
                 mount.SetParent(world,false);
                 mount.position=pivot;
-                mesh.SetParent(mount,true);
                 if (box==null || box.size==Vector3.zero)
                 {
                     if (passage) throw new InvalidOperationException("Missing door collision "+node);
                     var bounds=mesh.GetComponent<Renderer>().bounds;
                     box=new Box {center=bounds.center,size=Vector3.Max(bounds.size,Vector3.one*.012f)};
                 }
+                foldSide=fold;
+                if (foldSide!=0)
+                {
+                    // Each flexible half gathers at its own outer seam.
+                    pivot=box.center+new Vector3(0,-box.size.y,foldSide*box.size.z)*.5f;
+                    mount.position=pivot;
+                    pull=mesh.Find("Zip pull");
+                    if (pull) pullStart=pull.localPosition;
+                }
+                mesh.SetParent(mount,true);
                 Solid=box.Build(mount);
             }
 
             internal void Pose(float fraction)
             {
-                mount.SetPositionAndRotation(pivot+slide*fraction,Quaternion.Euler(turn*fraction));
+                if (foldSide==0)
+                {
+                    mount.SetPositionAndRotation(pivot+slide*fraction,Quaternion.Euler(turn*fraction));
+                    return;
+                }
+                float unzip=Mathf.Clamp01(fraction/.65f);
+                float gather=Mathf.SmoothStep(0,1,(fraction-.24f)/.76f);
+                if (pull) pull.localPosition=pullStart+pull.parent.InverseTransformVector(Vector3.left*(.32f*unzip));
+                mount.localScale=new Vector3(1,1-.52f*gather,1-.78f*gather);
+                mount.localRotation=Quaternion.Euler(14*foldSide*gather,0,0);
             }
 
             // Ignore only the visitor and this leaf. The actual moving solid
@@ -99,7 +119,13 @@ namespace RobAndRepeat
             internal void Bind(Transform world)
             {
                 root=world;
-                foreach (var part in parts) part.Bind(world,Door);
+                if (parts.Length==1 && world.Find(parts[0].node+"/Zip pull"))
+                {
+                    parts=new[]{parts[0],new Part { node=parts[0].node+"Far" }};
+                    parts[0].Bind(world,false,-1);
+                    parts[1].Bind(world,false,1);
+                }
+                else foreach (var part in parts) part.Bind(world,Door);
                 if (autoClose)
                 {
                     // Cache the closed opening before startOpen moves the leaves.

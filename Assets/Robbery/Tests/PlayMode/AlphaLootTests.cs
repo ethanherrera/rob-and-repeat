@@ -148,6 +148,45 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
+        public IEnumerator CanvasBagsUnzipAndCloseAroundTheirOriginalStock()
+        {
+            foreach (var node in new[]{"DuffleFlap","CanvasFlap"})
+            {
+                bool club=node=="DuffleFlap";
+                Enter(System.Array.FindIndex(AlphaLevel.Maps,m=>m.id==(club ? "airport" : "train")));
+                var bag=Fixture(node);
+                var stock=game.AlphaContents(bag);
+                var item=stock.Item;
+                var camera=game.GetComponent<Camera>();
+                var center=bag.at;
+                game.PlaceVisitor(club ? new Vector3(11.2f,.03f,12.45f) : new Vector3(-5.73f,.04f,-.34f),0);
+                game.transform.LookAt(center);
+                Physics.SyncTransforms();
+                Assert.AreEqual(2,bag.parts.Length,node);
+                var pull=bag.parts[0].Solid.transform.parent.Find(node+"/Zip pull").GetComponent<Renderer>();
+                var start=pull.bounds.center;
+                AlphaLevelTests.Capture(camera,node+"-closed",warm:true);
+                Press(bag);
+                bag.Advance(.14f,body);
+                Physics.SyncTransforms();
+                Assert.Less(pull.bounds.center.x,start.x-.1f,node);
+                AlphaLevelTests.Capture(camera,node+"-moving");
+                FinishMotion(bag);
+                var left=bag.parts[0].Solid.bounds;
+                var right=bag.parts[1].Solid.bounds;
+                Assert.Greater(right.min.z-left.max.z,.15f,node);
+                Assert.Less(Mathf.Max(left.max.y,right.max.y),start.y+.08f,node);
+                AlphaLevelTests.Capture(camera,node+"-open");
+                OpenAlphaStorage(game,bag);
+                CloseAlphaStorage(game,bag);
+                Assert.Less(Vector3.Distance(pull.bounds.center,start),.001f,node);
+                Assert.AreSame(item,stock.Item);
+                game.LeaveAlphaLevel();
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EveryCacheRollsOneRealItemAndRevealsItOnItsOwnMechanism()
         {
             var ids=new HashSet<string>();
