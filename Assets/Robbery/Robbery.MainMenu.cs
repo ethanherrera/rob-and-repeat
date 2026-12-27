@@ -10,7 +10,7 @@ namespace RobAndRepeat
         bool choosingSave, confirmingLeave, changingScene;
         string leaveSaveReminder;
         int menuIndex, optionIndex;
-        enum MenuChoice { NewGame, LoadGame, Settings, Graphics, Controls, Quit, Resume, Missions, Options, Back, Abandon, MainMenu }
+        enum MenuChoice { AlphaLevels, NewGame, LoadGame, Settings, Graphics, Controls, Quit, Resume, Missions, Options, Back, Abandon, MainMenu }
         MenuChoice[] titleChoices;
         static readonly MenuChoice[] GarageChoices = {MenuChoice.Resume,MenuChoice.Missions,MenuChoice.Options,MenuChoice.Controls,MenuChoice.MainMenu};
         static readonly MenuChoice[] JobChoices = {MenuChoice.Resume,MenuChoice.Missions,MenuChoice.Options,MenuChoice.Controls,MenuChoice.Abandon};
@@ -27,6 +27,7 @@ namespace RobAndRepeat
         bool AbandonSelected => !titleScreen && !garage;
         static string MenuLabel(MenuChoice choice) => choice switch
         {
+            MenuChoice.AlphaLevels => "ALPHA LEVELS",
             MenuChoice.NewGame => "NEW GAME",
             MenuChoice.LoadGame => "LOAD GAME",
             MenuChoice.Quit => "QUIT GAME",
@@ -81,10 +82,31 @@ namespace RobAndRepeat
             changingScene = choosingSave = choosingTips = false;
             ResetPauseMenu();
             GameSession.Reattach(null);
+#if RR_ALPHA_LEVELS && !UNITY_EDITOR
+            // Enter the isolated walkthrough without even reading the slot summaries.
+            SelectAlphaLevels();
+#else
+            LoadTitleChoices();
+#endif
+            LoadTitleArt();
+        }
+
+        void LoadTitleChoices()
+        {
             RefreshSlots();
             titleChoices = System.Array.Exists(slots,s => s.Data != null)
                 ? new[]{MenuChoice.NewGame,MenuChoice.LoadGame,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Quit}
                 : new[]{MenuChoice.NewGame,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Quit};
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            int at = titleChoices.Length - 4;
+            System.Array.Resize(ref titleChoices,titleChoices.Length+1);
+            System.Array.Copy(titleChoices,at,titleChoices,at+1,titleChoices.Length-at-1);
+            titleChoices[at]=MenuChoice.AlphaLevels;
+#endif
+        }
+
+        void LoadTitleArt()
+        {
             titleArt = Resources.Load<Texture2D>("JobUI/MainMenu");
             titleShade = new Texture2D(128,1,TextureFormat.RGBA32,false) {wrapMode=TextureWrapMode.Clamp};
             for (int x=0;x<128;x++)
@@ -117,11 +139,14 @@ namespace RobAndRepeat
         }
 
         Rect ChoiceArea(int i) => titleScreen
-            ? new Rect(-623,-42+i*58+(i==titleChoices.Length-1 ? 8 : 0),365,54)
+            ? new Rect(-623,-42+i*(titleChoices.Length>6 ? 50 : 58)+(i==titleChoices.Length-1 ? 8 : 0),365,titleChoices.Length>6 ? 48 : 54)
             : new Rect(-262,PauseTop+167+i*66,524,56);
 
         void UpdateTitle(Keyboard key,Mouse mouse)
         {
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (alphaPicker) { UpdateAlphaPicker(key,mouse); return; }
+#endif
             if (choosingTips) { ChooseTips(key,mouse); return; }
             if (!choosingSave) { UpdatePauseMenu(key,mouse); return; }
             if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || MenuClick(LoadBack,mouse))
@@ -224,6 +249,9 @@ namespace RobAndRepeat
                 if (menuClick && choices[i]!=MenuChoice.Resume) menuClick.Play();
                 switch (choices[i])
                 {
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+                    case MenuChoice.AlphaLevels: SelectAlphaLevels(); break;
+#endif
                     case MenuChoice.NewGame: choosingTips=true; skipTips=false; break;
                     case MenuChoice.LoadGame:
                         RefreshSlots();
@@ -262,6 +290,9 @@ namespace RobAndRepeat
             GUI.DrawTexture(new Rect(-w,-h,2*w,2*h),titleArt,ScaleMode.ScaleAndCrop);
             GUI.color = tint;
             GUI.DrawTexture(new Rect(-w,-h,2*w,2*h),titleShade);
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (alphaPicker) { DrawAlphaPicker(w,h); return; }
+#endif
             var prior=GUI.matrix;
             GUI.matrix=prior*Matrix4x4.Translate(new Vector3(-612,-301,0))*Matrix4x4.Rotate(Quaternion.Euler(0,0,-4));
             Text(0,-32,247,165,"ROB",136,Paper,Left,headline);

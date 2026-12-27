@@ -198,17 +198,8 @@ namespace RobAndRepeat
                     Landmarks[ExitRow]=(district.ExitName,Plan(district.Extraction));
                 }
                 store = district ? district.BuildShops() : gameObject.AddComponent<Store>();
-                var body = new GameObject("Player");
-                body.transform.SetPositionAndRotation(district ? district.WorldPoint(district.Spawn)+Vector3.up*.15f : new Vector3(-1.75f,.01f,-9.5f), Quaternion.Euler(0,yaw,0));
-                player = body.AddComponent<CharacterController>();
-                player.height = StandingHeight;
-                player.center = Vector3.up * (StandingHeight * .5f + .01f);
-                player.radius = .28f;
-                player.stepOffset = .18f;
+                CreateWalker(district ? district.WorldPoint(district.Spawn)+Vector3.up*.15f : new Vector3(-1.75f,.01f,-9.5f));
                 if(district)district.PlaceCounterStock(player);
-                transform.SetParent(player.transform);
-                transform.localPosition = Vector3.up * 1.62f;
-                transform.localRotation = Quaternion.Euler(pitch,0,0);
             }
             view = GetComponent<Camera>();
             view.nearClipPlane = .03f;
@@ -339,6 +330,9 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            LeaveAlphaLevel();
+#endif
             ReleaseDevices();
             if(RaidFacts.Active==facts) RaidFacts.Active=null;
 #if UNITY_EDITOR || DEBUG
@@ -467,9 +461,7 @@ namespace RobAndRepeat
                 TickVitals(Time.deltaTime);
                 if (stamina.Exhausted) sprinting = false;
             }
-            float eye = Mathf.Max(player.height-.18f,player.height*.81f);
-            if (Stunned) eye=Mathf.Min(eye,.94f);
-            transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
+            UpdateEye();
             if (store && mode == ScreenMode.Playing && hasFocus)
             {
                 AdvanceEncounter(Time.deltaTime);
@@ -484,10 +476,7 @@ namespace RobAndRepeat
                 if (!atExit) waitForExitReentry=false;
                 else if (!waitForExitReentry && !store.ExitBlocked) RequestExit();
             }
-            // Match the subtle zoom to the camera's vertical crouch transition.
-            float stance = Mathf.InverseLerp(CrouchHeight, StandingHeight, transform.localPosition.y + .18f);
-            float target = sprinting ? SprintFov : Mathf.Lerp(CrouchFov, WalkFov, stance);
-            view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, target, 45f * Time.unscaledDeltaTime);
+            UpdateFov();
         }
 
         void Update()
@@ -547,6 +536,9 @@ namespace RobAndRepeat
 
         void HandleInput(Keyboard key,Mouse mouse)
         {
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (titleScreen && alphaWorld) { WalkAlpha(key,mouse); return; }
+#endif
             // Advance exactly once for every menu, including nested dialogs and the computer.
             if (titleScreen || mode != ScreenMode.Playing) UpdateMenuPointer(mouse);
             if (titleScreen) { UpdateTitle(key,mouse); return; }
@@ -720,35 +712,10 @@ namespace RobAndRepeat
                 if(Pad.Active)ControllerWeapon();
                 if (key.rKey.wasPressedThisFrame) weapons.Reload();
             }
-            var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : Pad.Active ? StickLook() : mouse.delta.ReadValue() * CameraSpeed(cameraLevel);
-            yaw += delta.x;
-            pitch = Mathf.Clamp(pitch - delta.y, -82, 82);
-            player.transform.rotation = Quaternion.Euler(0,yaw,0);
+            ReadLook(mouse);
             recoil=Mathf.SmoothDamp(recoil,0,ref recoilVelocity,.115f,Mathf.Infinity,Time.deltaTime);
             ApplyAim();
-            Vector3 move = new Vector3((key.dKey.isPressed?1:0)-(key.aKey.isPressed?1:0),0,
-                (key.wKey.isPressed?1:0)-(key.sKey.isPressed?1:0));
-
-#if UNITY_EDITOR || DEBUG
-            if (debug.Fly) { Fly(key,move); return; }
-#endif
-            if(Pad.Active)move=new Vector3(Pad.Move.x,0,Pad.Move.y);
-            bool toggleSprint = !stamina.Exhausted &&
-                (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame ||
-                 (Pad.HoldSprint ? Pad.SprintHeld && !sprinting : Pad.L3));
-            if(Pad.Active && Pad.HoldSprint && !Pad.SprintHeld)sprinting=false;
-            if (toggleSprint && move.z > 0) SetCrouch(false);
-            else if(Pad.Active && Pad.HoldCrouch)SetCrouch(Pad.CrouchHeld);
-            else if (key.cKey.wasPressedThisFrame || Pad.Crouch) SetCrouch(!crouched);
-            if (move.z <= 0 || crouched || dragBody) sprinting = false;
-            else if (toggleSprint) sprinting = !sprinting;
-            float speed = GroundSpeed(dragBody,crouched,sprinting);
-#if UNITY_EDITOR || DEBUG
-            speed*=debug.Speed;
-#endif
-            motion.Move(player, player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
-                !dragBody && (key.spaceKey.wasPressedThisFrame || Pad.Jump), Time.deltaTime, this, crouched, sprinting);
-
+            if (!Walk(key,dragBody)) return;
             if (crouched) RefreshCover();
             var velocity=player.velocity;
             weapons.GroundSpeed=player.isGrounded ? new Vector2(velocity.x,velocity.z).magnitude : 0;
@@ -856,6 +823,70 @@ namespace RobAndRepeat
             if (!hitPerson && !hitSurface && (strike == StrikeKind.Swing || strike == StrikeKind.Stab))
                 weapons.PlayKnifeMiss(strike);
             if (hitPerson) canCompliment = canThreaten = false;
+        }
+
+        void CreateWalker(Vector3 feet)
+        {
+            var body = new GameObject("Player");
+            body.transform.SetPositionAndRotation(feet, Quaternion.Euler(0,yaw,0));
+            player = body.AddComponent<CharacterController>();
+            player.height = StandingHeight;
+            player.center = Vector3.up * (StandingHeight * .5f + .01f);
+            player.radius = .28f;
+            player.stepOffset = .18f;
+            transform.SetParent(player.transform);
+            transform.localPosition = Vector3.up * 1.62f;
+            transform.localRotation = Quaternion.Euler(pitch,0,0);
+        }
+
+        void ReadLook(Mouse mouse)
+        {
+            var delta = Time.frameCount <= ignoreLookUntil ? Vector2.zero : Pad.Active ? StickLook() : mouse.delta.ReadValue() * CameraSpeed(cameraLevel);
+            yaw += delta.x;
+            pitch = Mathf.Clamp(pitch - delta.y, -82, 82);
+            player.transform.rotation = Quaternion.Euler(0,yaw,0);
+        }
+
+        bool Walk(Keyboard key, bool dragBody)
+        {
+            Vector3 move = new Vector3((key.dKey.isPressed?1:0)-(key.aKey.isPressed?1:0),0,
+                (key.wKey.isPressed?1:0)-(key.sKey.isPressed?1:0));
+
+#if UNITY_EDITOR || DEBUG
+            if (debug.Fly) { Fly(key,move); return false; }
+#endif
+            if(Pad.Active)move=new Vector3(Pad.Move.x,0,Pad.Move.y);
+            bool toggleSprint = !stamina.Exhausted &&
+                (key.leftShiftKey.wasPressedThisFrame || key.rightShiftKey.wasPressedThisFrame ||
+                 (Pad.HoldSprint ? Pad.SprintHeld && !sprinting : Pad.L3));
+            if(Pad.Active && Pad.HoldSprint && !Pad.SprintHeld)sprinting=false;
+            if (toggleSprint && move.z > 0) SetCrouch(false);
+            else if(Pad.Active && Pad.HoldCrouch)SetCrouch(Pad.CrouchHeld);
+            else if (key.cKey.wasPressedThisFrame || Pad.Crouch) SetCrouch(!crouched);
+            if (move.z <= 0 || crouched || dragBody) sprinting = false;
+            else if (toggleSprint) sprinting = !sprinting;
+            float speed = GroundSpeed(dragBody,crouched,sprinting);
+#if UNITY_EDITOR || DEBUG
+            speed*=debug.Speed;
+#endif
+            motion.Move(player, player.transform.rotation * Vector3.ClampMagnitude(move,1) * speed,
+                !dragBody && (key.spaceKey.wasPressedThisFrame || Pad.Jump), Time.deltaTime, this, crouched, sprinting);
+            return true;
+        }
+
+        void UpdateEye()
+        {
+            float eye = Mathf.Max(player.height-.18f,player.height*.81f);
+            if (Stunned) eye=Mathf.Min(eye,.94f);
+            transform.localPosition = Vector3.MoveTowards(transform.localPosition, Vector3.up * eye, 4f * Time.deltaTime);
+        }
+
+        void UpdateFov()
+        {
+            // Match the subtle zoom to the camera's vertical crouch transition.
+            float stance = Mathf.InverseLerp(CrouchHeight, StandingHeight, transform.localPosition.y + .18f);
+            float target = sprinting ? SprintFov : Mathf.Lerp(CrouchFov, WalkFov, stance);
+            view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, target, 45f * Time.unscaledDeltaTime);
         }
 
         void SetCrouch(bool low)

@@ -153,8 +153,14 @@ namespace RobAndRepeat
 #endif
             if (titleScreen)
             {
-                DrawTitle(halfW,halfH);
-                DrawMenuPointer();
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+                if (alphaWorld) DrawAlphaVisit(halfW,halfH);
+                else
+#endif
+                {
+                    DrawTitle(halfW,halfH);
+                    DrawMenuPointer();
+                }
             }
             else if (travel.Loading) travel.DrawTravel(halfW,halfH);
             else if (FullscreenActivity is { } activity)

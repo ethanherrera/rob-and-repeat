@@ -3,6 +3,7 @@ set -eu
 version=$(awk '/^  bundleVersion: / {print $2; exit}' ProjectSettings/ProjectSettings.asset)
 case "$version" in ''|*[!0-9A-Za-z.-]*) echo 'Invalid Unity bundleVersion' >&2; exit 1;; esac
 dir="$PWD/Builds/MacAlpha/$version"
+if [ "${RR_ALPHA_LEVELS:-0}" = 1 ]; then dir="$PWD/Builds/AlphaLevels"; fi
 app="$dir/Rob and Repeat.app"
 release="Rob-and-Repeat-$version-mac.dmg"
 mkdir -p "$dir" Logs
@@ -139,6 +140,12 @@ build)
     temp=$(mktemp -d "${TMPDIR:-/tmp}/rob-repeat-mac.XXXXXXXX")
     trap 'cleanup' EXIT
     cp -cR Assets Packages ProjectSettings "$temp/"
+    if [ "${RR_ALPHA_LEVELS:-0}" = 1 ]; then
+        # Only this isolated preview packages the otherwise unreferenced level assets.
+        mv "$temp/Assets/AlphaLevels" "$temp/Assets/Resources/AlphaLevels"
+        mv "$temp/Assets/AlphaLevels.meta" "$temp/Assets/Resources/AlphaLevels.meta"
+        sed -i '' 's/^    Standalone: com.ethanherrera.RobAndRepeat$/    Standalone: com.ethanherrera.RobAndRepeat.AlphaLevels/' "$temp/ProjectSettings/ProjectSettings.asset"
+    fi
     mkdir "$temp/Library"
     for cache in ArtifactDB SourceAssetDB DataStore Artifacts ShaderCache ShaderCache.db PackageCache PackageManager; do
         if test -e "Library/$cache"; then cp -cR "Library/$cache" "$temp/Library/"; fi

@@ -1,0 +1,95 @@
+# Kitefin Cay
+
+[ROB-110](https://linear.app/rob-and-repeat/issue/ROB-110/unity-alpha-airport-kitefin-cay)
+adapts the approved [ROB-98 study](https://linear.app/rob-and-repeat/issue/ROB-98)
+as an exploration-only airport. See the [annotated plan](../../FloorPlans/AlphaAirport.png).
+
+Start on the Palm Drive crossing facing the executive club. Take the west
+door for Salt, Citrus and the crew rooms. Go north for the carousel and
+through the loading bay to Skimmer. The east club door opens onto the apron
+and Sunfish. Manta Works is beyond the hangar. Cross the service lane to
+Pomelo Cargo and walk through the open Tide gate to the archive.
+
+The two jets have separate furnished cabins. Walk up and back down the south
+stairs. Both use continuous slopes under the original seven treads and a
+1.465 m deck. There are no teleports. The perimeter follows the Studio
+promenade. The offshore strip, boat and distant islands remain scenery.
+
+## Source and scope
+
+- `Kitefin-Cay.blend` contains the editable, static scene, packed Barlow fonts
+  and the original non-actor floor footprints in the text block
+  `Kitefin Cay footprints.json`. No linked Blender libraries are required.
+- `airport.py` prepares the scene and calls the common exporter. The source
+  uses the open archive and closed cabin roofs. Interior canopy faces and
+  cut-back trim keep the ceilings and boarding openings visible from inside.
+  The crew counter, two freight stacks, a tug, two tool chests and low signs
+  were repositioned to clear passages. The Studio study remains read-only.
+- `cay.py` converts the footprints to physical boxes, fits the aircraft,
+  defines the walk routes and places the read-only inspection points.
+  Coordinates in the study are east, north and up in metres. The JSON uses
+  Unity X, Y and Z for east, up and north respectively.
+- Only fixed luggage, cases, cabinets and cargo are inspectable. The scene
+  has no characters, standalone loot, pickups, inventories or career state.
+  Tour movement and inspection use the shared player. There are no map-specific
+  sounds, save fields or statistics.
+
+## Rebuild from the alpha worktree root
+
+Use Studio's Blender 5.2 LTS wrapper. It starts background Blender with two
+threads and manages shared slots. Run the wrapper in the airport study via a
+subshell. All file outputs stay in this worktree.
+
+```sh
+studio="$HOME/projects/Rob and Repeat Studio"
+study="$studio/studies/airport"
+src="$PWD/ArtSource/AlphaLevels/airport"
+airport_blender() (
+    cd "$study" || exit 1
+    "$studio/tools/blender" --factory-startup --disable-autoexec --python-exit-code 1 "$@"
+)
+airport_blender -P "$src/airport.py"
+```
+
+The shared `../alpha_export.py` writes `World.fbx` and `Layout.json` under
+`Assets/AlphaLevels/airport/`. The lead owns the Unity metadata and in-game
+menu preview. The ordinary export preserves the editable scene.
+
+To reconstruct the local blend **from scratch**, use the command below in
+place of the ordinary export. This overwrites local edits to the blend. It reads
+`Kitefin-Cay.blend` and `game/field.js` in the approved Studio study and never
+executes its builder or browser code.
+
+```sh
+airport_blender -P "$src/airport.py" -- prepare
+```
+
+## Verify
+
+```sh
+python3 -B "$src/check.py"
+airport_blender -P "$src/airport.py" -- check
+```
+
+The first check tests supports and clearance along 14 walks, spawn and
+10 view poses. A 10 cm grid checks connectivity from spawn through all
+32 marked passages with 75 cm clear width. All 66 inspection targets need
+reachable positions within chest range and clear sight at eye height.
+The Blender check also verifies that the saved layout matches the source
+and probes visible body and head clearance along routes and through doors.
+The lead verifies real controller movement, focus selection and map switching
+in isolated Unity Play Mode.
+
+## Regenerate the plan
+
+The overhead render uses an orthographic 120 m frame at 25 pixels per metre.
+`plan.py` uses the existing game fonts and `rsvg-convert` from librsvg for
+the labels. No network or global font installation is needed.
+
+```sh
+airport_blender "$src/Kitefin-Cay.blend" -P "$src/render.py" -- plan
+python3 -B "$src/plan.py" && rm "$src/.cutaway.png"
+```
+
+To examine the cabin views separately, pass `"Sunfish cabin" "Skimmer cabin"`
+instead of `plan`. These optional reference JPEGs are local to this source folder.

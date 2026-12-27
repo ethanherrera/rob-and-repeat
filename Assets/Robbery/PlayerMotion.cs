@@ -42,6 +42,13 @@ namespace RobAndRepeat
 
         internal void ClearJump() => jumpRemaining = 0;
 
+        internal void ResetTravel()
+        {
+            steps.ResetStride();
+            verticalSpeed=jumpRemaining=graceRemaining=0;
+            jumped=false;
+        }
+
         internal void Move(CharacterController player, Vector3 horizontal, bool jumpPressed, float dt, Robbery actor,
             bool crouched, bool sprinting)
         {

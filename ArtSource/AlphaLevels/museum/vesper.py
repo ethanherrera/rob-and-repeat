@@ -1,0 +1,303 @@
+"""Prepare the approved opening-night scene and export its walkable museum."""
+from pathlib import Path
+import json
+import math
+import sys
+
+import bpy
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE / 'Vesper on the Quay.blend'
+SURVEY = 'Museum survey.json'
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(HERE.parent))
+
+
+def section(number):
+    return next(c for c in bpy.context.scene.collection.children
+                if c.name.startswith(f'{number:02} | '))
+
+
+def cutaway(enabled):
+    for number in (4, 5, 6, 10):
+        group = section(number)
+        group.hide_render = group.hide_viewport = enabled == (number in (5, 6))
+    bpy.context.view_layer.update()
+
+
+def repair_clipped_tiles():
+    """Collapse repeated corners created when a diagonal passes through a tile vertex."""
+    import bmesh
+    for obj in section(2).objects:
+        if not obj.name.startswith('Mosaic | '):
+            continue
+        mesh = obj.data
+        if not any(p.loop_total > 4 for p in mesh.polygons):
+            continue
+        # Painted tiles have 16 mm grout. Only weld coincident vertices within 0.01 mm.
+        before = len(mesh.vertices)
+        paint = [p.material_index for p in mesh.polygons]
+        area = sum(p.area for p in mesh.polygons)
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(mesh)
+            bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=.00001)
+            bm.to_mesh(mesh)
+        finally:
+            bm.free()
+        mesh.update()
+        assert paint == [p.material_index for p in mesh.polygons]
+        assert abs(area - sum(p.area for p in mesh.polygons)) < .0001
+        assert all(p.normal.z > .999 for p in mesh.polygons)
+        print(obj.name, before-len(mesh.vertices), 'duplicate corners removed', flush=True)
+
+
+def prepare(study):
+    # Only this initial conversion needs the read-only Studio study.
+    assert study != HERE and (study / SOURCE.name).exists()
+    bpy.ops.wm.open_mainfile(filepath=str(study / SOURCE.name), use_scripts=False)
+    scene = bpy.context.scene
+    assert scene['visit'] == 'Opening night'
+    raw = (study / 'heist/venue.js').read_text().split('=', 1)[1].strip().rstrip(';')
+    plan = json.loads(raw)[0]
+    assert (len(plan['rooms']), len(plan['doors']), len(plan['props'])) == (23, 40, 101)
+    survey = {key: plan[key] for key in ('rooms', 'walls', 'doors', 'props', 'start', 'frame')}
+    furniture = section(7)
+    for f in survey['props']:
+        # The two east-wall cabinet fronts and indicator otherwise face into the wall.
+        at = [o for o in furniture.objects
+              if math.dist(o.location.xy, (f['x'], f['y'])) < .001]
+        assert len(at) == 1 and at[0].instance_collection, f
+        obj = at[0]
+        if f['type'] in ('cabinet', 'rack', 'switch'):
+            f['angle'] = -90
+            obj.rotation_euler.z = math.radians(f['angle'])
+        if f['type'] == 'ruby':
+            f['name'] = obj.name = 'Travel case'
+            obj.instance_collection.name = 'Kit | Travel case'
+        if f['type'] == 'workbell':
+            f['name'] = obj.name = 'Metals workbench'
+            obj.instance_collection.name = 'Kit | Metals workbench'
+        f.pop('block', None)
+
+    # Remove people, loose raid stock (including the bell), and optional gates.
+    for number in (8, 12, 13):
+        group = section(number)
+        for obj in list(group.objects):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        bpy.data.collections.remove(group)
+    # The original pedestal includes a sample ring. Keep its velvet mount and glass.
+    for obj in list(bpy.data.collections['Original | Pedestal'].objects):
+        if obj.name.startswith(('Torus', 'Icosphere')):
+            bpy.data.objects.remove(obj, do_unlink=True)
+    for group in list(bpy.data.collections):
+        if group.name.startswith(('Kit | Ticket ', 'Rob and Repeat | BackOffice')):
+            for obj in list(group.objects):
+                if obj.name.split('.')[0] in ('Coins', 'ShiftLedger', 'Coffee', 'ManilaFolders'):
+                    bpy.data.objects.remove(obj, do_unlink=True)
+    for obj in section(1).objects:
+        if obj.name.startswith('Pick up'):
+            obj.name = 'Quay mosaic'
+    repair_clipped_tiles()
+    bpy.data.orphans_purge(do_recursive=True)
+    text = bpy.data.texts.new(SURVEY)
+    text.use_fake_user = True
+    text.write(json.dumps(survey, ensure_ascii=False, indent=2))
+    scene.name = 'Vesper on the Quay'
+    scene['description'] = ('Walkable opening night. For the cutaway hide 05 and 06, show 04 '
+                            'and 10, then switch the camera to plate. Survey in Text Editor.')
+    scene.camera = bpy.data.objects['clock']
+    scene.render.filepath = '//'
+    scene.view_settings.exposure = .47
+    sky = scene.world.node_tree.nodes['Background']
+    sky.inputs[0].default_value = (.087, .176, .296, 1)
+    sky.inputs[1].default_value = .27
+    cutaway(False)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE), compress=True, relative_remap=False)
+
+
+def geometry():
+    """Keep linked fixture kits editable on disk. Realize nested parts only in memory."""
+    cutaway(False)
+    scene = bpy.context.scene
+    assert not bpy.data.libraries
+    assert all(f.filepath == '<builtin>' or f.packed_file for f in bpy.data.fonts)
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in section(7).objects:
+        assert obj.instance_type == 'COLLECTION'
+        obj.select_set(True)
+    assert len(bpy.context.selected_objects) == 101
+    bpy.ops.object.duplicates_make_real(use_base_parent=False, use_hierarchy=False)
+    bpy.context.view_layer.update()
+    objects = [obj for obj in scene.objects if obj.visible_get() and
+               obj.type in ('MESH', 'CURVE', 'FONT', 'SURFACE')]
+    # Blender 5.2 realizes a beveled curve (and its evaluated surface) twice.
+    # Identical text/curve data at the same transform contributes one surface.
+    unique = {}
+    for obj in objects:
+        key = obj
+        if obj.type in ('FONT', 'CURVE'):
+            key = (obj.data.name, tuple(round(q, 5) for row in obj.matrix_world for q in row))
+        unique[key] = obj
+    objects = list(unique.values())
+    # The imported jewelry pedestal uses plain hex names. Preserve its glass swatch.
+    glass = bpy.data.materials['7CCADD']
+    glass.name = 'Swatch_7CCADD'
+    for part, count in [('Eclipsing moon', 1), ('Kiln glass', 150), ('Articulated rib', 28),
+                        ('DeskDrawer1', 2), ('Transit box', 10), ('Panelled dado', 131),
+                        ('Upper wall', 130), ('Drawing cut', 0), ('Optional gate', 0),
+                        ('The recovered bell', 0), ('Coins', 0), ('Uniform', 0)]:
+        found = sum(o.name.split('.')[0] == part for o in objects)
+        assert found == count, (part, found, count)
+    print('Visible museum parts', len(objects), flush=True)
+    return objects
+
+
+def audit_source(site):
+    """Tie the survey to the visible shell, including every open threshold."""
+    def near(objects, point):
+        hits = [o for o in objects if math.dist(o.location.xy, point) < .001]
+        assert len(hits) == 1, (point, hits)
+        return hits[0]
+
+    def parts(name):
+        return [o for o in section(3).objects if o.name.split('.')[0] == name]
+
+    for obj in section(2).objects:
+        if obj.name.startswith('Mosaic | '):
+            for face in obj.data.polygons:
+                corners = {tuple(obj.data.vertices[i].co) for i in face.vertices}
+                assert len(corners) == face.loop_total and face.area > .0001, obj.name
+    for key, name, overlap in [('doors', 'Sill', 0), ('walls', 'Panelled dado', .06)]:
+        objects = parts(name)
+        assert len(objects) == len(site[key])
+        for span in site[key]:
+            a, b = span['a'], span['b']
+            obj = near(objects, [(x+y)/2 for x, y in zip(a, b)])
+            assert abs(obj.dimensions.x - math.dist(a, b) - overlap) < .001, span
+            angle = math.atan2(b[1]-a[1], b[0]-a[0])
+            assert abs(math.sin(obj.rotation_euler.z-angle)) < .001
+    for f in site['props']:
+        kit = near(section(7).objects, (f['x'], f['y']))
+        assert abs(kit.rotation_euler.z-math.radians(f['angle'])) < .001
+        assert abs(kit['play_width']-f['w']) < .001
+        assert abs(kit['play_depth']-f['d']) < .001
+
+
+def render(camera, site):
+    """Source evidence only. The Unity export includes no cameras or lights."""
+    scene = bpy.context.scene
+    work = HERE / '.work'
+    work.mkdir(exist_ok=True)
+    shots = {
+        'world': (1536, 960, 6, HERE / 'Cutaway.jpg'),
+        'clock': (1280, 800, 8, HERE / 'Meridian.jpg'),
+        'plate': (2448, 1656, 6, work / 'plate.jpg'),
+    }
+    width, height, samples, where = shots.get(camera, (1024, 640, 6, work / (camera+'.jpg')))
+    scene.camera = bpy.data.objects[camera]
+    opened = camera in ('world', 'plate')
+    cutaway(opened)
+    if camera == 'plate':
+        assert scene.camera.data.ortho_scale == 68 and abs(scene.camera.location.y-2) < .001
+        (work / 'survey.json').write_text(json.dumps(site, ensure_ascii=False))
+    sky = scene.world.node_tree.nodes['Background']
+    sky.inputs[0].default_value = (.007, .020, .038, 1) if opened else (.087, .176, .296, 1)
+    sky.inputs[1].default_value = .62 if opened else .27
+    scene.view_settings.exposure = -.31 if opened else .47
+    scene.render.resolution_percentage = 100
+    scene.render.resolution_x = width
+    scene.render.resolution_y = height
+    scene.render.image_settings.file_format = 'JPEG'
+    scene.render.image_settings.quality = 95
+    scene.cycles.samples = samples
+    scene.render.filepath = str(where)
+    print('Rendering', where, flush=True)
+    bpy.ops.render.render(write_still=True)
+
+
+def check_export(folder, level):
+    """Read back the exported mesh separately from the collision tests."""
+    from itertools import product
+    import re
+    from mathutils import Vector
+    from check_walks import xz
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(folder / 'World.fbx'), use_anim=False)
+    bpy.context.view_layer.update()
+    scene = bpy.context.scene
+    graph = bpy.context.evaluated_depsgraph_get()
+    objects = list(scene.objects)
+    assert objects and all(o.type == 'MESH' and o.name.startswith('museum_') for o in objects)
+    materials = {m.name for o in objects for m in o.data.materials}
+    assert all(re.fullmatch('Swatch_L?[A-F0-9]{6}', m) for m in materials)
+    assert {'Swatch_7CCADD','Swatch_C7833E','Swatch_142E4B','Swatch_LFFE7AE'} <= materials
+    print(len(objects), 'spatial batches', len(materials), 'swatches',
+          sum(len(o.data.vertices) for o in objects), 'vertices',
+          sum(len(o.data.polygons) for o in objects), 'faces', flush=True)
+
+    # Reopening in Blender retains the shared exporter's FBX half-turn in the XY plane.
+    # Compare the top surface of each walk with the single support plane in the JSON.
+    def world(p, h):
+        return Vector((-p[0], -p[1], h))
+
+    def support(p):
+        hit, point, normal, *_ = scene.ray_cast(graph, world(p, 1.80), (0, 0, -1), distance=2)
+        # The edges of the exterior flagstones have a 45 degree bevel.
+        assert hit and -.06 <= point.z <= .18 and normal.z > .7, (p, hit, point, normal)
+        return point.z
+
+    heights = [support(xz(level['spawn']))]
+    heights.extend(support(xz(view['at'])) for view in level['views'])
+    for walk in level['walks']:
+        for start, end in zip(walk['points'], walk['points'][1:]):
+            a, b = xz(start), xz(end)
+            length = math.dist(a, b)
+            count = math.ceil(length/.15)
+            dx, dz = (b[0]-a[0])/length, (b[1]-a[1])/length
+            for offset in (-.28, 0, .28):
+                for i in range(count+1):
+                    t = length*i/count
+                    p = a[0]+dx*t-dz*offset, a[1]+dz*t+dx*offset
+                    heights.append(support(p))
+    print(len(heights), 'support and headroom probes', round(min(heights), 4),
+          round(max(heights), 4), flush=True)
+
+    # The coral frames are open. Check proximity to a real surface on every fixture.
+    directions = [Vector(ray).normalized() for ray in product((-1, 0, 1), repeat=3) if any(ray)]
+    for item in level['inspections']:
+        at = world(xz(item['at']), item['at']['y'])
+        assert any(scene.ray_cast(graph, at, ray, distance=.16)[0] for ray in directions), item
+    print('Every inspection point has a visible surface within 16 cm.', flush=True)
+
+
+def main():
+    assert bpy.app.background, 'Use the Studio background wrapper.'
+    from alpha_export import DEST, export
+    from museum_layout import layout
+    from check_walks import verify
+    args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    if '--studio' in args:
+        prepare(Path(args[args.index('--studio') + 1]).resolve())
+    else:
+        bpy.ops.wm.open_mainfile(filepath=str(SOURCE), use_scripts=False)
+    survey = json.loads(bpy.data.texts[SURVEY].as_string())
+    audit_source(survey)
+    level = layout(survey)
+    verify(survey, level)
+    if '--render' in args:
+        for camera in args[args.index('--render')+1:]:
+            render(camera, survey)
+    elif '--check' in args:
+        assert level == json.loads((DEST / 'museum/Layout.json').read_text())
+        geometry()
+        check_export(DEST / 'museum', level)
+    else:
+        export('museum', geometry(), level)
+
+
+if __name__ == '__main__':
+    main()
