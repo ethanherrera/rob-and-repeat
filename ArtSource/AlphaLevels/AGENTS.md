@@ -27,9 +27,16 @@ Keep your own script, editable source and README with reconstruction instruction
 
 Use the shared exporter with `export(slug, objects, layout, moving=groups)`. Author the parts in their closed pose. In `groups`, map a unique alphanumeric node name to the Blender objects that move together, including the handle, trim and fasteners. Keep the cavity empty. The exporter excludes these objects from the static mesh, groups the rest by physical centre and writes face colours to the palette UVs. Check colour, glass and emission in Unity.
 
-Each entry in `layout['actions']` uses a short noun in `label`, a physical handle position in `at`, a reach in metres in `radius`, a `kind` of `door`, `lid` or `drawer`, and a list of `parts`. Pass a one-based `inspection` when replacing a previous inspection. Keep the original inspection records in order. Mark `startOpen` only for doors intended to start open.
+Each entry in `layout['actions']` uses a short noun in `label`, a physical handle position in `at`, a reach in metres in `radius`, a `kind` of `door`, `lid` or `drawer`, and a list of `parts`. Pass a one-based `inspection` when replacing a previous inspection. Keep the original inspection records in order. Mark `startOpen` only for doors intended to start open. Set `autoClose` only for powered doors. Sliding hardware alone does not make a door automatic. Check both sides while occupied and during re-entry. Leave manual doors and storage under player control.
 
 Each part has a `node` from the group dictionary. Use a `slide` displacement or a `pivot` and single-axis `turn` in degrees, all in Unity world coordinates. A passage requires a `box` per leaf at the closed pose. Storage defaults to the moving mesh bounds. Verify that the physical panel and collision travel together, the full arc is clear and every doorway has a usable control on each side. Recheck the visitor standing in the sweep. Travelling by lift or ladder must preserve the other fixtures.
+
+## Room layout
+
+- Walk each room from the entrance. Check what belongs there, which way a person would face and how they get to the next door. Leave a clear path with drawers, lids and doors open. Verify a comfortable standing place at each handle from the connected floor.
+- Center each opening on its approach. Match the heads, widths and hardware of neighboring doors serving the same purpose. Pair equal leaves. Use hinged doors into private rooms where space permits, with travel appropriate to the room. Reserve sliders for plausible mechanisms such as lifts, public entrances and train compartments. Test both approaches, the full swing or pocket and the room boundary with the door closed.
+- Put paintings on continuous walls clear of doors. Match the finish to the room on each side. Keep a partition only when it serves the space. Anchor a privacy screen beside the fixture it shields. Check the backs of lockers against the wall, shelf contents facing the aisle and seats grouped around a focal point. Place a handled case on a support with its latch facing a clear approach.
+- Check the exported room at eye height from both directions. A reachable handle alone cannot prove a comfortable layout. Include adjacent rooms, entrance sightlines, moving panels and any new problem view in the repeatable audit.
 
 ## Before handoff
 

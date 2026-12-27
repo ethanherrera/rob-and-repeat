@@ -35,7 +35,9 @@ promenade. The offshore strip, boat and distant islands remain scenery.
   washroom door separates the showers. Both crew locker banks face the
   open aisle, and the freight entrance clears the office return.
 - `doors.py` fits 18 hinged pairs, 11 sliding pairs and two curved aircraft
-  hatches. The three wide service bays stay open. `storage.py` builds empty cases,
+  hatches. Nine powered passenger doors close once the threshold is clear.
+  Quay and loading sliders and both cabin hatches stay manual.
+  The three wide service bays stay open. `storage.py` builds empty cases,
   compartments and drawers for the original 66 inspection targets.
   `fittings.py` groups the moving meshes with their hardware and converts
   hinge axes, travel distances and leaf boxes to Unity coordinates.

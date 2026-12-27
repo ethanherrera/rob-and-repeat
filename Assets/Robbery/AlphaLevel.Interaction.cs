@@ -67,7 +67,7 @@ namespace RobAndRepeat
         {
             public string kind;
             public int inspection;
-            public bool startOpen;
+            public bool startOpen,autoClose;
             public Part[] parts;
             internal bool Door => kind=="door";
             internal bool Open => open;
@@ -75,8 +75,10 @@ namespace RobAndRepeat
             internal string Prompt => open ? closePrompt : openPrompt;
             internal bool NeedsSpace => Time.unscaledTime<blockedUntil;
             internal AudioSource Sound => sound;
-            bool open;
-            float progress,blockedUntil;
+            const float CloseDelay=2f;
+            bool open,timedClose;
+            float progress,blockedUntil,clearSeconds;
+            Bounds threshold;
             AudioSource sound;
             Transform root;
             string openPrompt,closePrompt;
@@ -85,6 +87,13 @@ namespace RobAndRepeat
             {
                 root=world;
                 foreach (var part in parts) part.Bind(world,Door);
+                if (autoClose)
+                {
+                    // Cache the closed opening before startOpen moves the leaves.
+                    threshold=parts[0].Solid.bounds;
+                    foreach (var part in parts) threshold.Encapsulate(part.Solid.bounds);
+                    threshold.Expand(new Vector3(1.5f,0,1.5f));
+                }
                 openPrompt="Open "+label;
                 closePrompt="Close "+label;
                 Reset(startOpen);
@@ -95,7 +104,8 @@ namespace RobAndRepeat
                 if (sound) sound.Stop();
                 open=opened;
                 progress=open ? 1 : 0;
-                blockedUntil=0;
+                blockedUntil=clearSeconds=0;
+                timedClose=false;
                 foreach (var part in parts) part.Pose(progress);
             }
 
@@ -114,7 +124,8 @@ namespace RobAndRepeat
                         blockedUntil=Time.unscaledTime+1;
                         return false;
                     }
-                blockedUntil=0;
+                blockedUntil=clearSeconds=0;
+                timedClose=false;
                 if (!sound)
                 {
                     var source=new GameObject(label);
@@ -127,8 +138,31 @@ namespace RobAndRepeat
                 return true;
             }
 
+            void CheckThreshold(float seconds,CharacterController body)
+            {
+                if (!timedClose && (!open || Moving)) return;
+                if (threshold.Contains(body.transform.TransformPoint(body.center)))
+                {
+                    clearSeconds=0;
+                    // Turn back before contact. An explicit manual close still uses
+                    // the ordinary panel sweep, so it works from arm's length.
+                    if (timedClose)
+                    {
+                        timedClose=false;
+                        Store.SetDoor(ref open,true,sound);
+                    }
+                    return;
+                }
+                if (timedClose) return;
+                clearSeconds+=seconds;
+                if (clearSeconds<CloseDelay) return;
+                clearSeconds=0;
+                timedClose=Toggle(body);
+            }
+
             internal bool Advance(float seconds,CharacterController body)
             {
+                if (autoClose) CheckThreshold(seconds,body);
                 if (!Moving) return false;
                 float next=Mathf.MoveTowards(progress,open ? 1 : 0,seconds/(Door ? .46f : .32f));
                 float t=Mathf.SmoothStep(0,1,next);
@@ -138,11 +172,13 @@ namespace RobAndRepeat
                         // A visitor stepped into the sweep. Reopen on contact while
                         // closing, or pause an opening panel until the way is clear.
                         open=true;
+                        timedClose=false;
                         blockedUntil=Time.unscaledTime+1;
                         if (sound) sound.Stop();
                         return false;
                     }
                 progress=next;
+                if (!Moving) timedClose=false;
                 foreach (var part in parts) part.Pose(t);
                 return true;
             }

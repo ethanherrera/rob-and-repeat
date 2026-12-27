@@ -76,13 +76,15 @@ namespace RobAndRepeat.Tests
             }
         }
 
-        static bool WalkRoute(Robbery game,CharacterController body,AlphaLevel.Walk path,out string failure)
+        static bool WalkRoute(Robbery game,CharacterController body,AlphaLevel.Walk path,out string failure,
+            bool returning=false)
         {
-            game.PlaceVisitor(path.points[0],0);
+            if (!returning) game.PlaceVisitor(path.points[0],0);
             Physics.SyncTransforms();
             var motion=new PlayerMotion();
-            foreach (var point in path.points)
+            for (int i=0;i<path.points.Length;i++)
             {
+                var point=path.points[returning ? path.points.Length-1-i : i];
                 var feet=body.transform;
                 int frames=30+Mathf.CeilToInt(Vector3.Distance(feet.position,point)*35);
                 while (--frames>0)
@@ -100,6 +102,77 @@ namespace RobAndRepeat.Tests
             }
             failure=null;
             return true;
+        }
+
+        static void CheckCover(Robbery game,CharacterController body,string name,List<string> issues)
+        {
+            var stance=typeof(Robbery).GetMethod("SetCrouch",BindingFlags.Instance|BindingFlags.NonPublic);
+            stance.Invoke(game,new object[]{true});
+            Assert.That(body.height,Is.EqualTo(1.2f).Within(.01f),name);
+            var feet=body.transform.position;
+            body.enabled=false;
+            try
+            {
+                // From the spot actually reached, a seat back should shield a crouching
+                // player from either end of the car and leave a standing sightline.
+                foreach (var direction in new[]{Vector3.right,Vector3.left})
+                {
+                    foreach (float height in new[]{body.height-.18f,body.height})
+                    {
+                        if (!Physics.Raycast(feet+Vector3.up*height,direction,out var back,1.4f)
+                            || back.collider.name!="Seat back")
+                            issues.Add($"{name} missing cover toward {direction} at {height:F2} m");
+                    }
+                    if (Physics.Raycast(feet+Vector3.up*1.62f,direction,out var hit,1.4f))
+                        issues.Add($"{name} standing view toward {direction} blocked by {hit.collider.name}");
+                }
+            }
+            finally
+            {
+                body.enabled=true;
+                stance.Invoke(game,new object[]{false});
+            }
+            Assert.That(body.height,Is.EqualTo(1.8f).Within(.01f),name);
+        }
+
+        static void CheckLandings(Robbery game,CharacterController body,string map,List<string> issues)
+        {
+            foreach (var door in game.Visiting.actions)
+            {
+                if (!door.Door) continue;
+                var panel=door.parts[0].box;
+                var center=panel.center;
+                string id=map+" "+door.label+" "+door.parts[0].node;
+                if (door.parts.Length==2)
+                {
+                    var other=door.parts[1].box;
+                    if ((panel.size-other.size).magnitude>.005f) issues.Add(id+" mismatched leaves");
+                    center=(center+other.center)*.5f;
+                }
+                var normal=Quaternion.Euler(panel.pitch,panel.yaw,panel.roll)*
+                    (panel.size.x<panel.size.z ? Vector3.right : Vector3.forward);
+                // Board the aircraft on their pitched ramps in CheckBoarding.
+                if (map=="airport" && door.parts.Length==1) continue;
+                var route=new AlphaLevel.Walk{name=id,points=new Vector3[3]};
+                body.enabled=false;
+                bool clear=true;
+                for (int i=0;i<=1;i++)
+                {
+                    var above=center+normal*(i==0 ? -.85f : .85f);
+                    if (!Physics.Raycast(above,Vector3.down,out var ground,2f)
+                        || Mathf.Abs(center.y-panel.size.y*.5f-ground.point.y)>.25f
+                        || Physics.CheckCapsule(ground.point+Vector3.up*.32f,ground.point+Vector3.up*1.52f,.275f))
+                    {
+                        issues.Add($"{id} obstructed landing at {above:F2}");
+                        clear=false;
+                    }
+                    route.points[i]=ground.point+Vector3.up*.03f;
+                }
+                body.enabled=true;
+                if (!clear) continue;
+                route.points[2]=route.points[0];
+                if (!WalkRoute(game,body,route,out string error)) issues.Add(error);
+            }
         }
 
         static void VerifyCeiling(Robbery game,CharacterController body,AlphaLevel.View view,List<string> issues)
@@ -142,6 +215,27 @@ namespace RobAndRepeat.Tests
             Forward(48);
             Assert.Greater(body.transform.position.z,door.at.z+.5f);
             level.ResetMechanisms();
+        }
+
+        static void CheckTravelCase(Robbery game,CharacterController body,Camera camera)
+        {
+            var level=game.Visiting;
+            var view=System.Array.Find(level.views,v=>v.name=="Collections latch");
+            var action=System.Array.Find(level.actions,a=>a.label=="Travel case");
+            Assert.NotNull(view);
+            Assert.NotNull(action);
+            // Approach head-on and use the same stance for both operations.
+            game.PlaceVisitor(view.at,view.yaw,view.pitch);
+            Physics.SyncTransforms();
+            Assert.AreSame(action,level.Focus(body.transform.position,game.transform));
+            Assert.IsTrue(action.Toggle(body));
+            level.Advance(.5f,body);
+            Assert.IsTrue(action.Open && !action.Moving);
+            Capture(camera,"museum-case-open");
+            Assert.AreSame(action,level.Focus(body.transform.position,game.transform));
+            Assert.IsTrue(action.Toggle(body));
+            level.Advance(.5f,body);
+            Assert.IsFalse(action.Open || action.Moving);
         }
 
         static void CheckBoarding(Robbery game,CharacterController body,AlphaLevel.Walk route)
@@ -233,6 +327,61 @@ namespace RobAndRepeat.Tests
                 return true;
             }
             return false;
+        }
+
+        static void VerifyClosers(AlphaLevel level,string map,CharacterController body)
+        {
+            int powered=0;
+            foreach (var action in level.actions)
+            {
+                string id=map+" "+action.parts[0].node;
+                body.transform.position=level.spawn;
+                if (!action.autoClose)
+                {
+                    action.Reset(true);
+                    action.Advance(10,body);
+                    Assert.IsTrue(action.Open && !action.Moving,id);
+                    action.Reset(action.startOpen);
+                    continue;
+                }
+                powered++;
+                Assert.IsTrue(action.Door,id);
+                var box=action.parts[0].box;
+                var normal=Quaternion.Euler(box.pitch,box.yaw,box.roll)*
+                    (box.size.x<box.size.z ? Vector3.right : Vector3.forward);
+                var middle=(box.center+action.parts[1].box.center)*.5f;
+                foreach (int sign in new[]{-1,1})
+                {
+                    var passage=middle-body.center;
+                    var away=passage+normal*(sign*2.5f);
+                    body.transform.position=away;
+                    action.Reset(false);
+                    Assert.IsTrue(action.Toggle(body),id);
+                    action.Advance(.5f,body);
+                    action.Advance(1.8f,body);
+                    Assert.IsTrue(action.Open && !action.Moving,id);
+                    body.transform.position=passage;
+                    action.Advance(5,body);
+                    Assert.IsTrue(action.Open && !action.Moving,id+" closed on player");
+                    body.transform.position=away;
+                    action.Advance(1.9f,body);
+                    Assert.IsTrue(action.Open && !action.Moving,id+" stale timer");
+                    action.Advance(.17f,body);
+                    Assert.IsTrue(!action.Open && action.Moving,id+" failed to start closing");
+                    Assert.AreSame(Cue.OfficeDoorOpen.Clip(),action.Sound.clip,id);
+                    body.transform.position=passage+normal*(sign*.55f);
+                    action.Advance(.04f,body);
+                    Assert.IsTrue(action.Open,id+" failed to reverse");
+                    action.Advance(.5f,body);
+                    body.transform.position=away;
+                    for (int i=0;i<160;i++) action.Advance(1f/60,body);
+                    Assert.IsFalse(action.Open || action.Moving,id+" failed to close");
+                }
+                action.Reset(action.startOpen);
+            }
+            int expected=map switch { "airport"=>9, "hotel"=>5, "train"=>5, "museum"=>2, _=>0 };
+            Assert.AreEqual(expected,powered,map+" powered doors");
+            level.ResetMechanisms();
         }
 
         static void VerifyMechanisms(AlphaLevel level,AlphaLevel.Map map,Transform eye,
@@ -452,6 +601,7 @@ namespace RobAndRepeat.Tests
                 Assert.IsNull(Object.FindAnyObjectByType<CashierReactions>());
                 Assert.IsNull(RaidFacts.Active);
                 if (map.id=="airport") CheckTerminalEntrance(game,body);
+                if (map.id=="museum") CheckTravelCase(game,body,camera);
                 bool sweep=System.Environment.GetEnvironmentVariable("RR_WALK_MOTION")=="1";
                 int n=0;
                 foreach (var view in level.views)
@@ -464,14 +614,24 @@ namespace RobAndRepeat.Tests
                     game.PlaceVisitor(view.at,view.yaw,view.pitch);
                     Capture(camera,map.id+"-"+n++,sweep);
                 }
+                foreach (var path in level.walks)
+                    if (path.name is "Sunfish boarding" or "Skimmer boarding") CheckBoarding(game,body,path);
                 foreach (var action in level.actions) if (action.Door) action.Reset(true);
                 Physics.SyncTransforms();
+                CheckLandings(game,body,map.id,problems);
+                int coverCount=0;
                 foreach (var path in level.walks)
                 {
-                    if (path.name is "Sunfish boarding" or "Skimmer boarding") CheckBoarding(game,body,path);
                     if (!WalkRoute(game,body,path,out string error)) problems.Add(map.id+" "+error);
+                    else if (path.name.StartsWith("Cover ",System.StringComparison.Ordinal))
+                    {
+                        CheckCover(game,body,path.name,problems);
+                        if (!WalkRoute(game,body,path,out error,returning:true)) problems.Add(map.id+" "+error);
+                        coverCount++;
+                    }
                     CheckDescent(game,body,path,problems);
                 }
+                if (map.id=="train") Assert.AreEqual(28,coverCount);
                 body.enabled=false;
                 Physics.SyncTransforms();
                 foreach (var p in level.inspections)
@@ -484,6 +644,7 @@ namespace RobAndRepeat.Tests
                         problems.Add(map.id+" landing "+p.label+" "+p.to);
                 }
                 VerifyMechanisms(level,map,eye,body,camera,problems);
+                VerifyClosers(level,map.id,body);
                 Debug.Log($"Tested {map.id} {level.actions.Length} mechanisms");
                 Debug.Log($"Walked {map.id} {level.walks.Length} routes, {level.inspections.Length} fixtures, {level.links.Length} transitions");
                 game.LeaveAlphaLevel();

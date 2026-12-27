@@ -70,6 +70,12 @@ SWING = {
 }
 
 
+POWERED = {
+    'Citrus entrance', 'Lounge entrance', 'Terminal entrance', 'Baggage hall door',
+    'Baggage hall exit', 'Terrace door', 'Lounge door', 'Club door', 'Apron door',
+}
+
+
 def move_end(kit, side, line, edge, delta, sign):
     """Stretch just one return. Its base, dado, trim and collision end together."""
     axis = int(side)
@@ -119,6 +125,11 @@ def doorway(kit, n, side, label, line, left, right, trim):
     kit.solid('Door header', t, (0, 0, (header+top)/2), (gap, .25, header-top))
     action = kit.action(label, 'door', t, (0, 0, 1.09), radius=2.25)
     public = trim == LAGOON or n in (1, 16, 18)
+    # The passenger entrances have powered tracks. Freight shutters and
+    # aircraft hatches also slide but remain under manual control.
+    if label in POWERED:
+        assert not swing, label
+        action['autoClose'] = True
     width = span/2-(.207 if swing else .154)
     for s in (-1, 1):
         x = s*(width/2+.001)

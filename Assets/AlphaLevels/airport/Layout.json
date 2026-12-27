@@ -9136,7 +9136,8 @@
             }
           }
         }
-      ]
+      ],
+      "autoClose": true
     },
     {
       "label": "Lounge entrance",
@@ -9188,7 +9189,8 @@
             }
           }
         }
-      ]
+      ],
+      "autoClose": true
     },
     {
       "label": "Terminal entrance",
@@ -9240,7 +9242,8 @@
             }
           }
         }
-      ]
+      ],
+      "autoClose": true
     },
     {
       "label": "Kitchen door",
@@ -9416,7 +9419,8 @@
             }
           }
         }
-      ]
+      ],
+      "autoClose": true
     },
     {
       "label": "Washroom door",
@@ -9654,7 +9658,8 @@
             }
           }
         }
-      ]
+      ],
+      "autoClose": true
     },
     {
       "label": "Quay door",
@@ -9944,7 +9949,8 @@
             }
           }
         }
-      ]
+      ],
+      "autoClose": true
     },
     {
       "label": "Pier door",
@@ -10120,7 +10126,8 @@
             }
           }
         }
-      ]
+      ],
+      "autoClose": true
     },
     {
       "label": "Locker room door",
@@ -10234,7 +10241,8 @@
             }
           }
         }
-      ]
+      ],
+      "autoClose": true
     },
     {
       "label": "Staff door",
@@ -10348,7 +10356,8 @@
             }
           }
         }
-      ]
+      ],
+      "autoClose": true
     },
     {
       "label": "Hangar door",
