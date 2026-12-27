@@ -224,7 +224,11 @@ namespace RobAndRepeat
                     handset.localScale=new Vector3(.018f,.164f,.086f);
                     var tint=new MaterialPropertyBlock();
                     tint.SetColor("_BaseColor",new Color(.012f,.02f,.028f));
-                    prop.GetComponent<Renderer>().SetPropertyBlock(tint);
+                    // The primitive's built-in shader is unavailable in the URP
+                    // player. Reuse this rig's lit swatch and tint only the phone.
+                    var surface=prop.GetComponent<Renderer>();
+                    surface.sharedMaterial=face.sharedMaterial;
+                    surface.SetPropertyBlock(tint);
                 }
                 if (handset) handset.gameObject.SetActive(phone);
                 if (phone && Time.deltaTime>0) rightArm.Pose(Pivot,face,handset,Call.Reach,0);

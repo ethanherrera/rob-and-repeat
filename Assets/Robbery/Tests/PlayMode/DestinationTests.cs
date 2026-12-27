@@ -178,7 +178,12 @@ namespace RobAndRepeat.Tests
                 Assert.True(actor.Rig.Dialing,map.id);
                 host.AdvanceVenue(1f);
                 Assert.Greater(actor.Rig.Call.RingProgress,0);
+                var phone=actor.Pivot.Find("Witness phone").GetComponent<Renderer>();
+                Assert.True(phone.gameObject.activeSelf);
+                Assert.AreSame(actor.Rig.Head.GetComponent<Renderer>().sharedMaterial,phone.sharedMaterial);
+                Assert.AreEqual("Universal Render Pipeline/Lit",phone.sharedMaterial.shader.name);
                 game.AlphaThreaten(actor);
+                Assert.False(phone.gameObject.activeSelf);
                 Assert.False(actor.Rig.Dialing);
                 Assert.Zero(actor.Rig.Call.RingProgress);
                 actor.Rig.Health.Hit(StrikeKind.Bash,true,false);
