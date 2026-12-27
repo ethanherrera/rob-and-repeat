@@ -34,7 +34,35 @@ def check(layout):
     floors = {f[0] for f in FLOORS}
     decks = {'Skimmer deck', 'Sunfish deck'}
     surface, obstacles = [], []
-    for box in layout['boxes']:
+    opened = []
+    actions = layout['actions']
+    replaced = []
+    nodes = set()
+    for a in actions:
+        assert 1.8 <= a['radius'] <= 2.4 and 0 < len(a['label']) < 34 and a['parts']
+        door = a['kind'] == 'door'
+        if not door:
+            assert a['kind'] in ('drawer', 'lid')
+            replaced.append(a['inspection'])
+        for part in a['parts']:
+            node = part['node']
+            assert node.isalnum() and node[0].isalpha() and node not in nodes
+            nodes.add(node)
+            assert ('turn' in part) != ('slide' in part)
+            if 'turn' in part:
+                assert sum(map(bool, xyz(part['turn']))) == 1 and 'pivot' in part
+            if door:
+                box = part['box']
+                assert box['size']['y'] > 1.8
+                x, y, z = xyz(a['at'])
+                x1, z1, x2, z2, h, _ = bounds(box)
+                assert x1-.05 <= x <= x2+.05 and z1-.05 <= z <= z2+.05, node
+                assert h-box['size']['y'] < y < h, node
+                shifted = {k: v+part['slide'][k] for k, v in box['center'].items()}
+                opened.append(dict(box, name=node, center=shifted))
+    assert sorted(replaced) == list(range(1, len(layout['inspections'])+1))
+    print(len(actions), 'controls,', len(nodes), 'moving pieces,', len(opened), 'door leaves.')
+    for box in layout['boxes'] + opened:
         name = box['name']
         x1, z1, x2, z2, h, slope = bounds(box)
         if name in floors or name in decks or slope:
@@ -64,6 +92,16 @@ def check(layout):
     pose(layout['spawn'], 'start')
     for v in layout['views']:
         pose(v['at'], v['name'])
+    for action in actions:
+        if action['kind'] != 'door':
+            continue
+        # Authored walks may be off-centre. Check the union of the closed
+        # panels as well, even at entrances with an asymmetric pocket.
+        panels = [bounds(part['box']) for part in action['parts']]
+        x = (min(b[0] for b in panels)+max(b[2] for b in panels))/2
+        z = (min(b[1] for b in panels)+max(b[3] for b in panels))/2
+        pose(dict(x=x, y=0, z=z), action['label'], exact=False)
+    print('All open door centres clear.')
     for route in layout['walks']:
         name, points = route['name'], route['points']
         for p in points:
@@ -134,8 +172,12 @@ def check(layout):
     failures = []
     inspections = layout['inspections']
     assert len({p['label'] for p in inspections}) == len(inspections)
-    for target in inspections:
-        assert len(target['label']) < 34 and 0 < len(target['detail']) < 88
+    for target in inspections+actions:
+        if 'detail' in target:
+            assert len(target['label']) < 34 and 0 < len(target['detail']) < 88
+        door = target.get('kind') == 'door'
+        side = door and target['parts'][0]['box']['size']['x'] < .2
+        clear = [0, 0]
         x, y, z = xyz(target['at'])
         radius = target['radius']
         near = [(x1, low, z1, x2, high, z2) for x1, z1, x2, z2, low, high, _ in obstacles
@@ -153,10 +195,13 @@ def check(layout):
                     continue
                 if not any(blocks(eye, (x, y, z), b) for b in near):
                     visible += 1
-        if visible < 5:
-            failures.append((target['label'], visible))
+                    offset = i/GRID-x if side else j/GRID-z
+                    if abs(offset) > .5:
+                        clear[int(offset > 0)] += 1
+        if visible < 5 or (door and min(clear) < 5):
+            failures.append((target['label'], visible, clear, target['at']))
     assert not failures, ('No usable approach', failures)
-    print(f'{len(inspections)} inspections visible in range on foot.')
+    print(f'{len(inspections)} inspections and {len(actions)} controls in range, both sides of doors.')
 
 
 def blocks(eye, target, box):
@@ -174,15 +219,21 @@ def blocks(eye, target, box):
     return True
 
 
-def check_scene(layout):
+def check_scene(layout, authored, moving):
     """Check actual evaluated mesh along the routes and through marked doorways."""
     import bpy
-    from mathutils import Vector
-    from cay import layout as rebuild
+    from mathutils import Matrix, Vector
 
     scene = bpy.context.scene
-    footprints = json.loads(bpy.data.texts['Kitefin Cay footprints.json'].as_string())
-    assert rebuild(footprints) == layout
+    assert authored == {k: v for k, v in layout.items() if k != 'palette'}
+    assert len(layout['palette']) == len(set(layout['palette'])) <= 1024
+    for action in layout['actions']:
+        if action['kind'] == 'door':
+            for part in action['parts']:
+                dx, dh, dz = xyz(part['slide'])
+                for obj in moving[part['node']]:
+                    obj.matrix_world = Matrix.Translation((dx, dz, dh)) @ obj.matrix_world
+    bpy.context.view_layer.update()
     assert not bpy.data.libraries
     assert len([f for f in bpy.data.fonts if 'Barlow' in f.name and f.packed_file]) == 2
     graph = bpy.context.evaluated_depsgraph_get()

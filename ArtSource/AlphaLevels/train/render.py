@@ -5,14 +5,47 @@ from pathlib import Path
 import sys
 
 import bpy
+from mathutils import Matrix, Vector
 
+sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 STILLS = HERE / ".stills"
 STILLS.mkdir(exist_ok=True)
 args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 bpy.ops.wm.open_mainfile(filepath=str(HERE / "Copperlark.blend"), load_ui=False,
                          use_scripts=False)
+sys.path.insert(0, str(HERE))
+from walkthrough import layout
+from fittings import fit
+
+geometry = json.loads(bpy.data.texts["Measured geometry.json"].as_string())
+tour = layout(geometry)
+moving = fit(tour, geometry)
 scene = bpy.context.scene
+rest = {o:o.matrix_world.copy() for group in moving.values() for o in group}
+
+
+def pose(opened):
+    """Preview the same pivots as the Unity explorer, before FBX batching."""
+    def vec(a):
+        return Vector((a["x"], a["z"], a["y"]))
+
+    for action in tour["actions"]:
+        for part in action["parts"]:
+            mat = Matrix.Identity(4)
+            if opened is True or opened == action["kind"]:
+                if "slide" in part:
+                    mat = Matrix.Translation(vec(part["slide"]))
+                else:
+                    axis = vec(part["turn"])
+                    pivot = vec(part["pivot"])
+                    mat = (Matrix.Translation(pivot) @
+                           Matrix.Rotation(-math.radians(axis.length), 4, axis.normalized()) @
+                           Matrix.Translation(-pivot))
+            for o in moving[part["node"]]:
+                o.matrix_world = mat @ rest[o]
+    bpy.context.view_layer.update()
+
 scene.render.engine = "CYCLES"
 scene.render.resolution_percentage = 100
 scene.render.threads_mode = "FIXED"
@@ -41,7 +74,36 @@ def render(name, width, height, samples):
     bpy.ops.render.render(write_still=True)
 
 
-if "plan" in args:
+if "review" in args:
+    # Local eye-height checks of the working fittings. Use e.g. -- review
+    # Blue7open to render just one angle. No output goes to the menu.
+    shots = [
+        ("Board", (-8.02,-3.92,1.66), (-6.43,-2.025,1.15)),
+        ("Inside", (-6.96,.14,1.66),(-6.50,-2.025,1.07)),
+        ("Vestibule", (5.79,.09,1.66), (7.212,0,1.22)),
+        ("Berth", (16,-1.28,1.66),(16,.1,1.16)),
+        ("Blue7", (33.99,-.18,1.66), (34.677,1.09,.875)),
+        ("Case", (15.86,.04,1.66),(17.4,.32,.757)),
+        ("Canvas", (-6.26,-.23,1.66),(-5.73,-1.188,.75)),
+        ("Pantry", (4.305,.42,1.66),(4.824,-.824,.706)),
+        ("Bed", (16,-.135,1.66),(15.91,.84,.33)),
+        ("Rack", (43.05,-.265,1.66),(43.392,.94,1.08)),
+        ("Cart", (29.12,-.315,1.66),(29.54,1.15,.62)),
+        ("Stand", (6.33,-4.18,1.66),(6.805,-5.441,1.29)),
+        ("Platform", (-3.83,-3.22,1.66),(.2,-5.8,1.66)),
+        ("Ladder", (9.21,-1.32,1.66),(9.53,1.24,1.382)),
+    ]
+    for opened in (False, True):
+        pose(opened)
+        for label, origin, target in shots:
+            name = label + ("open" if opened else "closed")
+            if len(args)>1 and name not in args:
+                continue
+            camera.location = origin
+            camera.rotation_euler = (Vector(target)-Vector(origin)).to_track_quat("-Z","Y").to_euler()
+            render(name, 560, 350, 3)
+elif "plan" in args:
+    pose("door")
     # The vertical centre of the long strip is -4.25. It includes all
     # platform buildings. Hide rolling stock roofs only for the cutaway.
     scene.render.film_transparent = True
@@ -53,7 +115,6 @@ if "plan" in args:
             col.hide_render = True
     for obj in scene.objects:
         if obj.name.startswith("Orange hour"):
-            from mathutils import Vector
             obj.rotation_euler = Vector((.25, -.37, -1)).to_track_quat("-Z", "Y").to_euler()
     camera.location = (24, 0, 34)
     render("roof", 3072, 160, 3)
@@ -63,8 +124,8 @@ if "plan" in args:
     camera.location = (24, -4.25, 34)
     render("cutaway", 6144, 864, 4)
 else:
-    data = json.loads((HERE.parents[2] / "Assets/AlphaLevels/train/Layout.json").read_text())
-    for view in data["views"]:
+    pose("door" if "open" in args else False)
+    for view in tour["views"]:
         name = view["name"].replace(" ", "")
         if args and name not in args:
             continue

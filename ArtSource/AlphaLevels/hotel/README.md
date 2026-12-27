@@ -21,8 +21,11 @@ The reverse path leads down. The stairs require no button press.
 | P | 7.2 m | Library, bedroom, safe, pantry, spa and private lounge |
 | R | 10.8 m | Cabana, towels, sun deck and the path around all four sides of the pool |
 
-E reads a short detail on a fixture. All pocket doors stand open. The physical
-containers remain closed. The pool is a landmark with a walkable surround.
+[ROB-116](https://linear.app/rob-and-repeat/issue/ROB-116/open-doors-and-containers-in-the-five-alpha-maps-and-simplify)
+adds 19 passage doors and 28 storage interactions. Press E to open or close a
+door, lift a lid or pull out a drawer. Lift doors start open because a car
+waits at each landing. The linen cart, key cubbies and towel shelves remain
+open for inspection. The pool is a landmark with a walkable surround.
 This map contains no people, separate loot items, pickups, inventory, mission,
 save state or audio logic. Movement and interaction belong to the shared
 visitor. The map has no package, account or credential requirements.
@@ -57,6 +60,14 @@ stand, packed Barlow lettering and the Blender text block
 original study model or browser data. Keep metres unchanged. When moving a
 fixture, update the plan solids in the text block and any hand-authored
 interaction, view and route in `layout.py`.
+
+For each export, `fixtures.py` adapts the packed scene in memory. It splits
+moving parts from the fixed furniture, cuts recesses, closes the doors and
+registers their travel and collision. It also separates stair and balcony
+finishes, clears the rooftop cabinet from the stair pier, and keeps only
+the marquee and lift button labels. The master and overhead plan retain
+the original static arrangement. To check the adaptation without replacing
+the Unity assets, append `-- --check` to the local master export command.
 
 The common `../alpha_export.py` writes `World.fbx` and `Layout.json` under
 `Assets/AlphaLevels/hotel/`. The project lead manages the Unity preview,
@@ -104,8 +115,9 @@ Leave the annotated PNG outside Unity.
 `check.py` samples all 22 walks at intervals up to 3.5 cm. It checks support,
 headroom, clearance, the spawn, 10 review cameras and all 12 lift arrivals.
 It also floods each floor from the crossing or lift on a 5 cm grid, reserving
-75 cm of passage. It checks connected approaches to 25 fixtures and every lift
-key. The six pitched stair boxes and three landings are tested by the 3D walks.
+75 cm of passage. It checks the 69 moving nodes, both approaches to all 19
+doors and access to every action, inspection and lift key. The 3D walks
+include the six ramps and three landings with all 28 door leaves parked.
 
 The offline checks approximate clearance. Use the lead's isolated Unity
 `AlphaLevelTests` for CharacterController travel, line of sight, E selection,

@@ -10,6 +10,34 @@ def feet(x, z):
     return vec(x, .03, z)
 
 
+def ceilings(rooms, box):
+    """Tile each surveyed roof with rectangles and the exact 45° corner cuts."""
+    for room in rooms:
+        poly, h = room['poly'], room['h']
+        name = room['name']+' ceiling'
+        edges = list(zip(poly, poly[1:]+poly[:1]))
+        levels = sorted({z for x,z in poly})
+        for low, high in zip(levels, levels[1:]):
+            # The inner rectangle spans the common width of the two ends.
+            sides = []
+            for (x,z), (u,v) in edges:
+                if min(z,v) <= low and max(z,v) >= high:
+                    sides.append([x+(u-x)*(y-z)/(v-z) for y in (low,high)])
+            assert len(sides) == 2, room
+            left, right = sorted(sides, key=sum)
+            a, b = max(left), min(right)
+            box(name, (a+b)/2, (low+high)/2, b-a, high-low, .18, base=h)
+        # One edge of a rotated box runs exactly along the bevel. Its inner
+        # half overlaps the rectangle without leaving a step on the underside.
+        for (x,z), (u,v) in edges:
+            if x==u or z==v:
+                continue
+            assert abs(u-x) == abs(v-z)
+            length = dist((x,z), (u,v))
+            box(name, (x+u)/2-(v-z)/4, (z+v)/2+(u-x)/4, length,
+                length/2, .18, -degrees(atan2(v-z,u-x)), base=h)
+
+
 def collision(site):
     boxes = []
 
@@ -54,11 +82,26 @@ def collision(site):
         if t in ('engine', 'wings'):
             round_base(name, x, z, w/2, .94, 6)
             box(name + ' plinth', x, z, 1.65, 1.65, 4)
+            # The rope protects the bases. Match the broad upper silhouettes
+            # separately so that the wings and the clock also stop overhead rays.
+            if t == 'wings':
+                box('Moth lower wings', x, z-.11, 4.18,.26,1.07, base=1.24)
+                box('Moth wings', x, z-.02, 5.72,.52,1.38, base=2.31)
+                box('Moth upper wings', x, z+.06, 6.72,.55,1.07, base=3.69)
+                for side in (-1,1):
+                    box('Moth wing tip', x+side*2.85, z+.12, 1.38,.53,.61,base=4.76)
+            else:
+                box('Clock orbits', x, z, 3.83,.46,2.76,base=1.76)
+                box('Clock crown', x, z, 2.41,.37,.59,base=4.52)
         elif t == 'whale':
             # Fit the five-stepped elliptical base without blocking the end aisles.
             for length, depth in [(10.29, .67), (9.88, 1.31), (8.88, 1.82),
                                   (7.31, 2.18), (5.16, 2.44), (2.68, 2.52)]:
                 box(name, x, z, length, depth, .54)
+            box('Belljaw skull', x-3.07, z-.66, 2.11,1.32,2.11, -12,base=1.93)
+            box('Belljaw ribs', x-.52, z+.09, 3.55,1.84,1.71, -12,base=2.04)
+            box('Belljaw spine', x+2.42, z+.40, 2.03,.62,.68, 10,base=2.75)
+            box('Belljaw tail', x+3.85, z+.08, 1.02,.45,2.69, 21,base=1.71)
         elif t == 'desk':
             # Two BackOffice sets. Keep both drawer columns approachable beside the chair.
             box('Writing desk', x+.264, z-.467, 1.69, .846, .8)
@@ -69,6 +112,7 @@ def collision(site):
             round_base(name, x, z, radius, top[t])
         else:
             box(name, x, z, w, d, top[t], -f['angle'])
+    ceilings(site['rooms'], box)
     return boxes
 
 
@@ -95,7 +139,7 @@ DRAWERS = {
 }
 
 
-def inspections(site):
+def inspections(site, owners=None):
     points = []
     cases = iter(CASES)
     for f in site['props']:
@@ -103,6 +147,8 @@ def inspections(site):
 
         def point(dx, dz, y, label, detail, radius=1.55):
             assert 0 < len(label) < 34 and 0 < len(detail) < 88
+            if owners is not None:
+                owners.append(f)
             points.append(dict(label=label, detail=detail, at=vec(x+dx, y, z+dz), radius=radius))
 
         if t == 'case':

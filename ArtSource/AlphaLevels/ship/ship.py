@@ -146,6 +146,10 @@ def main():
         return
     from sundog import layout
     from alpha_export import export
+    from fittings import refit
+    containers = list(cargo(scene))
+    data = layout(containers)
+    moving = refit(scene, data, containers)
     objects = [o for o in scene.objects if o.type in {'MESH','FONT','CURVE'}]
     # The packed fonts stay editable at their original resolution in the
     # source. Tessellate painted lettering only as finely as its size warrants.
@@ -154,9 +158,8 @@ def main():
             o.data.resolution_u = 3 if o.data.size < .7 else 5
             o.data.extrude = 0
     from check import verify
-    data = layout(list(cargo(scene)))
     verify(data)
-    export('ship', objects, data)
+    export('ship', objects, data, moving=moving)
 
 
 if __name__ == '__main__':

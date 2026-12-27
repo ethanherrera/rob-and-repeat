@@ -49,11 +49,20 @@ def layout(geometry):
             w, d, h = 2.27, 1.16, 1.83
         if kind == "Screen":
             d = .16
+        if kind == "Mail shutter":
+            z, d = 1.531, .232
         box(kind, x, z, w, d, h)
     box("Panoramic window", -23.42, 0, .22, 3.8, 2.36)
     slab("Engine aisle", 62.79, 0, 12.58, 3.78)
+    box("Engine ceiling", 62.71, 0, 12.43, 3.61, .27, 2.344)
+    box("Cab roof", 69.38, 0, 1.19, 3.37, .24, 2.294)
+    box("Windshield", 69.83, 0, .19, 3.37, 1.18, 1.16)
+    for x in (57.75, 60.29, 62.83, 65.37, 67.91):
+        box("Service light", x, 0, .38, 1.73, .15, 2.20)
     for side in (-1, 1):
         box("Engine casing", 62.8, 1.75*side, 12.6, .2, 2.4)
+        box("Cab side", 69.38, 1.14*side, 1.21, .64, 1.2)
+        box("Cab return", 68.88, 1.51*side, .24, .54, 1.25, 1.086)
 
     # Timber platform, gap plates, train and bellows form one level route.
     slab("Platforms", 16, -4.18, 80, 4.3)
@@ -62,25 +71,44 @@ def layout(geometry):
         box("End rail", x, -4.19, .11, 4.38, 1.3)
     for x in (8.344, 24.344):
         box("Signal lamp", x, -3.893, .28, .28, 5.3)
+        box("Signal lantern", x, -3.893, .69, .69, .93, 4.50)
     for car, hatch in zip(geometry["cars"], geometry["hatches"]):
         x, name = car["x"], car["name"]
         door = x-6.56
         slab(name, x, 0, 15, 3.8)
+        box("Coach ceiling", x, 0, 15, 3.79, .47, 2.385)
+        box("Gangway ceiling", x+8, 0, 1.08, 1.5, .24, 2.157)
+        box("Gangway track", x+7.23, 0, .16, 2.50, .1, 2.286)
+        box("Boarding track", x-5.973, -2.025, 2.24, .166, .08, 2.287)
+        for lamp in (-6.5, -4, -1.5, 1, 3.5, 6):
+            box("Ceiling lamp", x+lamp, 0, .60, .60, .28, 2.115)
         slab("Boarding plate", door, -1.92, 1, .48)
         box("Mountain side", x, 1.82, 15, .35, 2.38)
         box("Boarding jamb", x-7.27, -1.84, .46, .38, 2.38)
         box("Platform side", x+.69, -1.84, 13.62, .38, 2.38)
-        box("Open slider", x-5.402, -2.05, 1.06, .15, 2.28)
         slab("Gangway", x+8, 0, 1.02, 1.49)
         for sign in (-1, 1):
             box("Bellows", x+8, sign*.69, 1.05, .31, 2.27)
         box("Platform edge", x+8, -2.02, 1.05, .1, 1.1)
-        # Each coach has a signed station and its own stairway to a low landing.
+        # Bellwick spans two bays with one station board and two stairways.
         for side in (-1, 1):
             box("Gaslight", x+5.474*side, -5.952, .37, .37, 3.19)
-        box("Station sign", x, -5.827, 3.6, .24, 2.7)
-        box("Bench", x+3.016, -5.623, 1.98, .67, 1.05)
-        box("Platform fixture", x+6.805, -5.441, 1.48, 1.13, 1.3)
+        if x != -16:
+            box("Station board", x, -5.827, 2.146, .247, .50, 1.662)
+            for side in (-1,1):
+                box("Sign post", x+.922*side, -5.827, .082, .14, 2.395)
+        box("Bench", x+3.016, -5.623, 1.98, .60, 1.03)
+        fixture = {
+            -16:("Parcel stand", .90, .90, 1.36), 0:("Parcel stand", .90, .90, 1.36),
+            16:("Timber stack", 1.48, 1.12, .78), 32:("Life ring", 1.04, .19, 1.42),
+            48:("Planter", 1.13, 1.13, 2.13)
+        }[x]
+        box(fixture[0], x+6.805, -5.441, *fixture[1:])
+        box("Depot", x+1.21, -8.666, 5.40, 2.82, 3.21, -.034)
+        if x == 32:
+            box("Pier canopy", x+1.21, -8.07, 6, 4.62, .26, 3.22)
+            for side in (-1,1):
+                box("Canopy upright", x+1.21+2.692*side, -6.075, .118, .118, 3.19)
         box("Timber rail", x-5.56, -6.274, 4.88, .1, 1.08)
         box("Timber rail", x+3.3, -6.274, 9.4, .1, 1.08)
         sx = x-2.243
@@ -103,6 +131,10 @@ def layout(geometry):
                           to=feet(hx, 0, ROOF), yaw=90, radius=1.53))
         links.append(dict(label="Descend to " + name, at=v(hx, 3.55, .94),
                           to=feet(hx, 0), yaw=90, radius=1.45))
+    for x in geometry["cabins"]:
+        box("Cabin track", x, -.267, 2.70, .16, .1, 2.286)
+        for side in (-1,1):
+            box("Cabin reveal", x+.658*side, -.351, .084, .069, 2.30)
     for side in (-1, 1):
         box("Catwalk edge", 16, .59*side, 79, .12, .45, ROOF)
     for x in (7.091, 23.091):
@@ -179,7 +211,9 @@ if __name__ == "__main__":
 
     bpy.ops.wm.open_mainfile(filepath=str(HERE / "Copperlark.blend"), load_ui=False, use_scripts=False)
     geometry = json.loads(bpy.data.texts["Measured geometry.json"].as_string())
-    objects = [o for o in bpy.context.scene.objects if o.type in ("MESH", "FONT", "CURVE")]
+    from fittings import fit
     tour = layout(geometry)
+    moving = fit(tour, geometry)
+    objects = [o for o in bpy.context.scene.objects if o.type in ("MESH", "FONT", "CURVE")]
     check(tour)
-    export("train", objects, tour)
+    export("train", objects, tour, moving=moving)

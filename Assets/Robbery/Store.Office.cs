@@ -14,7 +14,7 @@ namespace RobAndRepeat
         AudioSource staffDoorSound, safeDoorSound;
         public bool SafeEmpty => safeRemaining == 0;
 
-        static void SetDoor(ref bool state, bool open, AudioSource sound)
+        internal static void SetDoor(ref bool state, bool open, AudioSource sound)
         {
             if (state == open) return;
             state = open;

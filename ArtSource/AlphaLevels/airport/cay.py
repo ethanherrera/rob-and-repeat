@@ -107,7 +107,9 @@ def collisions(footprints):
                 name = 'Skimmer strongbox'
         else:
             top = HEIGHT[name]
-            if name == 'Crew kitchenette':
+            if name == 'Pulse bell':
+                name = 'Archive dial'
+            elif name == 'Crew kitchenette':
                 z += GALLEY_SHIFT
             elif name == 'Freight tower' and 58 < x < 61 and z > 9:
                 x += FREIGHT_SHIFT
@@ -181,7 +183,7 @@ def inspections():
     add('Citrus ring case', -21.25, 14.68, 1.29, 'Two white bands wrap around the pink shell.')
     add('Reef satchel', 69.54, 22.44, 1.29, 'The green case has a paper tag tucked between its straps.')
     add('Crew linen cabinet', -20.53, 25.3, .93, 'Folded towels alternate between white and lagoon blue.')
-    add('Salt café counter', -6.25, 14.49, .86, 'Wood slats run along the cabinet below the fruit bowls.')
+    add('Salt café counter', -6.25, 14.49, .86, 'Wood slats run across the cabinet below the cream counter.')
     add('Crew galley', -23.74, 18.15+GALLEY_SHIFT, .94,
         'A wide worktop covers the green storage cabinet.')
     add('Baggage counter', 4.1, 26.485, .89, 'A stripe of wood runs below the cream counter lip.')
@@ -199,14 +201,14 @@ def inspections():
         add(label+' lockers', x, z, 1.08, 'Four vented doors have yellow handles and blank nameplates.')
 
     for label, x, z in [
-        ('M7 Marigold', 22.15, 24.26), ('Coral case', 18.7, 24.26),
+        ('Yellow case', 22.15, 24.26), ('Coral case', 18.7, 24.26),
         ('Lagoon case', 15.23, 24.26), ('Plum case', 12.17, 24.26),
         ('Amber case', 8.23, 22.5), ('Peach case', 10.64, 20.71),
         ('Navy case', 14, 20.71), ('Scarlet case', 17.6, 20.71),
         ('Teal case', 21.43, 20.71), ('Mulberry case', 24.31, 20.74),
         ('Cyan case', 25.74, 22.7)]:
         detail = ('A white diamond marks the yellow shell. The straps are black.'
-                  if label == 'M7 Marigold' else
+                  if label == 'Yellow case' else
                   'A paper tag sits between two white straps on the hard shell.')
         add(label, x, z, 1.08, detail, 1.8)
 

@@ -4,9 +4,9 @@ using UnityEngine;
 
 namespace RobAndRepeat
 {
-    // A static walkthrough never creates a Store, actor population, mission or save slot.
+    // The walkthrough never creates a Store, actor population, mission or save slot.
     [Serializable, Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-    internal sealed class AlphaLevel
+    internal sealed partial class AlphaLevel
     {
         internal readonly struct Map
         {
@@ -42,13 +42,23 @@ namespace RobAndRepeat
             public string name;
             public Vector3 center, size;
             public float pitch, yaw, roll;
+            internal BoxCollider Build(Transform parent)
+            {
+                var node=new GameObject(name ?? "Moving panel");
+                node.transform.SetParent(parent,false);
+                node.transform.SetPositionAndRotation(center,Quaternion.Euler(pitch,yaw,roll));
+                var collider=node.AddComponent<BoxCollider>();
+                collider.size=size;
+                return collider;
+            }
         }
-        [Serializable] internal sealed class Point
+        [Serializable] internal class Point
         {
             public string label, detail;
             public Vector3 at, to;
             public float radius, yaw;
-            internal bool Travel => string.IsNullOrEmpty(detail);
+            internal bool Travel => this is not Mechanism && string.IsNullOrEmpty(detail);
+            internal bool Replaced { get; set; }
         }
         [Serializable] internal sealed class View
         {
@@ -62,6 +72,7 @@ namespace RobAndRepeat
             public Vector3[] points;
         }
 
+        public string[] palette;
         public Vector3 spawn;
         public float yaw;
         public Box[] boxes;
@@ -73,20 +84,44 @@ namespace RobAndRepeat
         internal static AlphaLevel Read(Map map)
         {
             var json=map.Asset<TextAsset>("Layout.json");
-            return json ? JsonUtility.FromJson<AlphaLevel>(json.text) : null;
+            if (!json) return null;
+            var level=JsonUtility.FromJson<AlphaLevel>(json.text);
+            level.actions ??= Array.Empty<Mechanism>();
+            foreach (var action in level.actions)
+                if (action.inspection>0) level.inspections[action.inspection-1].Replaced=true;
+            return level;
         }
+
+        internal Texture2D Atlas { get; private set; }
 
         internal GameObject Build(GameObject prefab, out Material[] paints)
         {
             var world=UnityEngine.Object.Instantiate(prefab,Vector3.zero,Quaternion.identity);
             paints=Store.ApplyPaints(world.transform);
-            foreach (var box in boxes)
+            if (palette is {Length:>0})
             {
-                var node=new GameObject(box.name);
-                node.transform.SetParent(world.transform,false);
-                node.transform.SetPositionAndRotation(box.center,Quaternion.Euler(box.pitch,box.yaw,box.roll));
-                node.AddComponent<BoxCollider>().size=box.size;
+                // The Blender UVs select one original swatch per face. Keep URP lighting,
+                // emission and transparent glass without submitting each paint separately.
+                const int side=32;
+                var texels=new Color32[side*side];
+                for (int i=0;i<palette.Length;i++)
+                {
+                    ColorUtility.TryParseHtmlString("#"+palette[i],out var color);
+                    texels[i]=color;
+                }
+                Atlas=new Texture2D(side,side,TextureFormat.RGBA32,false) {
+                    name="Alpha paints", filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp };
+                Atlas.SetPixels32(texels);
+                Atlas.Apply(false,true);
+                foreach (var paint in paints)
+                {
+                    if (paint.renderQueue>=3000) continue;
+                    paint.SetTexture("_BaseMap",Atlas);
+                    if (paint.IsKeywordEnabled("_EMISSION")) paint.SetTexture("_EmissionMap",Atlas);
+                }
             }
+            foreach (var box in boxes) box.Build(world.transform);
+            foreach (var action in actions) action.Bind(world.transform);
             var sun=new GameObject("Afternoon sun").AddComponent<Light>();
             sun.transform.SetParent(world.transform,false);
             sun.type=LightType.Directional;
@@ -105,25 +140,34 @@ namespace RobAndRepeat
         {
             Point best=null;
             float score=float.NegativeInfinity;
+            var position=eye.position;
+            var forward=eye.forward;
             void Check(Point[] points)
             {
                 if (points==null) return;
                 foreach (var point in points)
                 {
-                    float distance=(point.at-feet-Vector3.up).magnitude;
-                    if (distance>point.radius) continue;
-                    var delta=point.at-eye.position;
-                    float facing=Vector3.Dot(eye.forward,delta.normalized);
-                    float weight=facing-.12f*distance;
-                    if (facing<.34f || weight<=score) continue;
+                    if (point.Replaced) continue;
+                    float range=(point.at-feet-Vector3.up).sqrMagnitude;
+                    if (range>point.radius*point.radius) continue;
+                    float distance=Mathf.Sqrt(range);
+                    var delta=point.at-position;
+                    var direction=delta.normalized;
+                    float facing=Vector3.Dot(forward,direction);
+                    // Angular error stays sensitive close to the reticle. A distance-weighted
+                    // dot product let a higher drawer win even when aiming at the lower handle.
+                    float weight=-(forward-direction).magnitude-.025f*distance;
+                    if (facing<.72f || weight<=score) continue;
                     // Allow a fixture's own face to sit slightly in front of its authored handle.
-                    if (Physics.Raycast(eye.position,delta,delta.magnitude-.32f,
-                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) continue;
+                    if (Physics.Raycast(position,delta,out var hit,delta.magnitude-.32f,
+                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) &&
+                        !(point is Mechanism m && m.Owns(hit.collider))) continue;
                     score=weight;
                     best=point;
                 }
             }
             Check(links);
+            Check(actions);
             Check(inspections);
             return best;
         }

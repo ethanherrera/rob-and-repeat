@@ -1,4 +1,4 @@
-"""Prepare the static tour from the approved Kitefin Cay study or re-export the local blend."""
+"""Export Kitefin Cay with interactive fittings assembled over the clean local scene."""
 from pathlib import Path
 import json
 import sys
@@ -149,6 +149,23 @@ def prepare():
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE), compress=True)
 
 
+def fit(scene, layout):
+    from doors import thresholds
+    from environment import clean, clear_sweeps, overhead
+    from fittings import Kit
+    from storage import install
+
+    clean(scene)
+    kit = Kit(scene, layout)
+    clear_sweeps(kit)
+    overhead(kit)
+    thresholds(kit)
+    install(kit)
+    bpy.context.view_layer.update()
+    print(len(kit.actions), 'actions,', len(kit.moving), 'moving parts', flush=True)
+    return kit.moving
+
+
 def main():
     args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     if 'prepare' in args:
@@ -158,6 +175,7 @@ def main():
     scene = bpy.context.scene
     footprints = json.loads(bpy.data.texts[FOOTPRINTS].as_string())
     layout = cay.layout(footprints)
+    moving = fit(scene, layout)
     objects = [o for o in scene.objects if o.type in {'MESH', 'CURVE', 'FONT'}]
     print('Kitefin Cay', len(objects), 'models', len(layout['boxes']), 'boxes',
           len(layout['inspections']), 'inspections', len(layout['walks']), 'walks', flush=True)
@@ -165,10 +183,10 @@ def main():
         from check import DEST, check, check_scene
         published = json.loads((DEST/'Layout.json').read_text())
         check(published)
-        check_scene(published)
+        check_scene(published, layout, moving)
         return
     from alpha_export import export
-    export('airport', objects, layout)
+    export('airport', objects, layout, moving=moving)
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-"""Adapt the approved, packed Studio Maravelle to a static first-person tour."""
+"""Adapt the approved, packed Studio Maravelle to first-person exploration."""
 import json
 from pathlib import Path
 import sys
@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from alpha_export import export
+from fixtures import prepare_actions
 from layout import KEY_HEIGHT, RIGHT, STOPS, controls, layout
 
 SOURCE = Path.cwd()
@@ -156,9 +157,14 @@ if Path(bpy.data.filepath).resolve() != EDITABLE:
     prepare()
 scene = bpy.context.scene
 floors = json.loads(bpy.data.texts[PLAN].as_string())
+result = layout(floors)
+moving = prepare_actions(scene, floors, result)
 objects = [o for o in scene.objects if o.type in ('MESH', 'FONT', 'CURVE')]
 assert all(o.get('mobile') is None and o.data.get('family') != 'Cast' for o in objects)
 assert all(not o.animation_data for o in scene.objects)
-result = layout(floors)
 print("Maravelle", len(objects), "objects", {k:len(v) for k,v in result.items() if isinstance(v,list)})
-export("hotel", objects, result)
+if "--check" in sys.argv:
+    from check import check
+    check(result)
+else:
+    export("hotel", objects, result, moving=moving)

@@ -231,18 +231,54 @@ def check_export(folder, level):
     scene = bpy.context.scene
     graph = bpy.context.evaluated_depsgraph_get()
     objects = list(scene.objects)
-    assert objects and all(o.type == 'MESH' and o.name.startswith('museum_') for o in objects)
+    nodes = {p['node']: p for a in level['actions'] for p in a['parts']}
+    assert all(o.type == 'MESH' and (o.name.startswith('museum_') or o.name in nodes)
+               for o in objects)
+    assert nodes.keys() <= set(scene.objects.keys())
     materials = {m.name for o in objects for m in o.data.materials}
-    assert all(re.fullmatch('Swatch_L?[A-F0-9]{6}', m) for m in materials)
-    assert {'Swatch_7CCADD','Swatch_C7833E','Swatch_142E4B','Swatch_LFFE7AE'} <= materials
-    print(len(objects), 'spatial batches', len(materials), 'swatches',
-          sum(len(o.data.vertices) for o in objects), 'vertices',
+    assert materials == {'Swatch_7CCADD','Swatch_FFFFFF','Swatch_LFFFFFF'}, materials
+    palette = level['palette']
+    assert {'7CCADD','C7833E','142E4B','FFE7AE'} <= set(palette)
+    assert all(re.fullmatch('[A-F0-9]{6}', color) for color in palette)
+    import numpy as np
+    slots = set()
+    for obj in objects:
+        mesh = obj.data
+        uv = np.empty(len(mesh.loops)*2, dtype=np.float32)
+        mesh.uv_layers.active.uv.foreach_get('vector', uv)
+        texels = np.floor(uv.reshape((-1,2))*32).astype(int)
+        assert np.all((0<=texels) & (texels<32)), obj.name
+        slots.update(np.unique(texels[:,0]+32*texels[:,1]).tolist())
+    assert slots == set(range(len(palette)))
+    print(len(objects)-len(nodes), 'static batches', len(nodes), 'moving parts',
+          len(palette), 'swatches', sum(len(o.data.vertices) for o in objects), 'vertices',
           sum(len(o.data.polygons) for o in objects), 'faces', flush=True)
 
     # Reopening in Blender retains the shared exporter's FBX half-turn in the XY plane.
-    # Compare the top surface of each walk with the single support plane in the JSON.
     def world(p, h):
         return Vector((-p[0], -p[1], h))
+
+    for action in level['actions']:
+        handle = world(xz(action['at']), action['at']['y'])
+        distances = []
+        for part in action['parts']:
+            obj = scene.objects[part['node']]
+            local = obj.matrix_world.inverted() @ handle
+            ok, point, *_ = obj.closest_point_on_mesh(local)
+            assert ok, obj.name
+            distances.append((handle-obj.matrix_world@point).length)
+            if action['kind'] == 'door':
+                box = part['box']
+                centre = world(xz(box['center']), box['center']['y'])
+                lo, hi = (obj.matrix_world@Vector(obj.bound_box[i]) for i in (0,6))
+                assert ((lo+hi)/2-centre).length<.003, obj.name
+                size = sorted((abs(hi.x-lo.x), abs(hi.y-lo.y)))
+                assert abs(size[1]-box['size']['x']) < .002, obj.name
+                assert abs(abs(hi.z-lo.z)-box['size']['y']) < .002, obj.name
+                obj.location += world(xz(part['slide']),0)
+        assert min(distances)<.13, (action['label'],action['at'], distances)
+    bpy.context.view_layer.update()
+    print('Every action sits within 13 cm of its moving hardware or leaf.',flush=True)
 
     def support(p):
         hit, point, normal, *_ = scene.ray_cast(graph, world(p, 1.80), (0, 0, -1), distance=2)
@@ -287,16 +323,22 @@ def main():
     survey = json.loads(bpy.data.texts[SURVEY].as_string())
     audit_source(survey)
     level = layout(survey)
-    verify(survey, level)
     if '--render' in args:
+        verify(survey, level)
         for camera in args[args.index('--render')+1:]:
             render(camera, survey)
-    elif '--check' in args:
-        assert level == json.loads((DEST / 'museum/Layout.json').read_text())
-        geometry()
+        return
+    from museum_motion import assemble
+    objects, moving = assemble(survey, level, geometry())
+    verify(survey, level)
+    print(len(level['actions']), 'actions', len(moving), 'moving nodes', flush=True)
+    if '--check' in args:
+        saved = json.loads((DEST / 'museum/Layout.json').read_text())
+        level['palette'] = saved['palette']
+        assert level == saved
         check_export(DEST / 'museum', level)
     else:
-        export('museum', geometry(), level)
+        export('museum', objects, level, moving=moving)
 
 
 if __name__ == '__main__':

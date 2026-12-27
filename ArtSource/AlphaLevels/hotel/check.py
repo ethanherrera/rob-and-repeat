@@ -142,6 +142,72 @@ def reachable(level, boxes, start):
     return lambda x,z: cells[index(x,z)] == 2
 
 
+def check_actions(data):
+    """Return the physical leaves in their parked positions for route testing."""
+    nodes, indices, parked = set(), set(), []
+    doors = 0
+    for action in data['actions']:
+        kind = action['kind']
+        assert kind in ('door','lid','drawer') and action['parts']
+        assert 1.8 <= action['radius'] <= 2.4
+        if 'inspection' in action:
+            index = action['inspection']
+            assert kind != 'door' and 1 <= index <= len(data['inspections'])
+            assert index not in indices, index
+            indices.add(index)
+        doors += kind == 'door'
+        for p in action['parts']:
+            node = p['node']
+            assert node.isascii() and node.isalnum() and node[0].isalpha()
+            assert node not in nodes, node
+            nodes.add(node)
+            assert ('slide' in p) != ('turn' in p), node
+            vector = xyz(p['slide'] if 'slide' in p else p['turn'])
+            assert sum(c != 0 for c in vector) == 1, (node,vector)
+            if 'turn' in p:
+                assert 'pivot' in p and 75 <= hypot(*vector) <= 110, node
+            if kind != 'door':
+                assert 'box' not in p
+                continue
+            b = p['box']
+            assert .7 <= b['size']['x'] <= 1.6 and b['size']['y'] > 2.25
+            assert abs(p['slide']['y']) < .001
+            assert abs(hypot(*vector)-b['size']['x']) < .08 or node.endswith(('D10','D11','D12'))
+            center = {k:v+p['slide'][k] for k,v in b['center'].items()}
+            parked.append(Solid(dict(b,name=node,center=center)))
+    # Linen and towel racks and the open key cubbies have no moving leaves.
+    assert set(range(1,len(data['inspections'])+1))-indices == {6,7,17}
+    assert doors == 19
+    print(len(data['actions']), 'actions,', len(nodes), 'moving nodes and',len(parked),'door leaves')
+    return parked
+
+
+def thresholds(data, access):
+    """A closed leaf blocks the crossing. Both sides can reach the fixed pull."""
+    count = 0
+    for action in data['actions']:
+        if action['kind'] != 'door':
+            continue
+        leaves = [Solid(dict(p['box'],name=p['node'])) for p in action['parts']]
+        x = sum(b.x for b in leaves)/len(leaves)
+        z = sum(b.z for b in leaves)/len(leaves)
+        hx, hy, hz = xyz(action['at'])
+        level = round(hy/FLOOR)
+        nx, nz = leaves[0].s, leaves[0].c
+        def blocked(x, z):
+            return any(hypot(*[max(0,t) for t in b.horizontal(x,z)]) < RADIUS
+                       for b in leaves)
+        assert blocked(x,z), action['label']
+        for shift in (-.66,.66):
+            px,pz = x+shift*nx,z+shift*nz
+            assert access[level](px,pz) and not blocked(px,pz), (action['label'],px,pz)
+            assert hypot(px-hx,pz-hz,hy-level*FLOOR-1) < action['radius']
+            count += 1
+        for step in range(-13,14):
+            assert access[level](x+step*nx/20,z+step*nz/20), action['label']
+    print(count, 'clear approaches to both sides of the closed doors')
+
+
 def connectivity(data, boxes):
     pairs = set()
     starts = {0: data['spawn']}
@@ -155,7 +221,8 @@ def connectivity(data, boxes):
     endpoints += [v['at'] for v in data['views']] + [v['to'] for v in data['links']]
     for p in endpoints:
         assert access[round(p['y']/FLOOR)](p['x'],p['z']), f'disconnected pose {p}'
-    for point in data['inspections']+data['links']:
+    thresholds(data,access)
+    for point in data['inspections']+data['links']+data['actions']:
         x,y,z = xyz(point['at'])
         level = round(y/FLOOR)
         assert len(point['label']) < 34 and len(point.get('detail','')) < 88
@@ -169,7 +236,7 @@ def connectivity(data, boxes):
 
 
 def check(data):
-    boxes = [Solid(b) for b in data['boxes']]
+    boxes = [Solid(b) for b in data['boxes']]+check_actions(data)
     errors = []
     poses = [('spawn', data['spawn'])]
     poses += [(v['name'], v['at']) for v in data['views']]

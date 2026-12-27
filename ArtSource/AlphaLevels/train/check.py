@@ -34,6 +34,46 @@ def check(data):
         lo, hi = [tuple(c+s*k for c, s in zip(center, size)) for k in (-.5, .5)]
         bounds.append((lo, hi, box["name"]))
 
+    # Check the physical passage with every leaf in its actual open position.
+    # Retain closed bounds separately for the reverse approach and reset.
+    static = list(bounds)
+    closed = []
+    nodes, replaced = set(), []
+    doors = []
+    for action in data["actions"]:
+        door = action["kind"] == "door"
+        assert action["kind"] in ("door", "drawer", "lid")
+        assert 1.8 <= action["radius"] <= 2.4 and 0 < len(action["label"]) < 34
+        assert action["parts"] and not action.get("startOpen")
+        if "inspection" in action:
+            assert not door
+            replaced.append(action["inspection"])
+        leaves = []
+        for part in action["parts"]:
+            node = part["node"]
+            assert node not in nodes and node.isalnum() and node[0].isalpha()
+            nodes.add(node)
+            assert ("slide" in part) != ("turn" in part)
+            if "turn" in part:
+                assert "pivot" in part
+                assert sum(bool(a) for a in xyz(part["turn"])) == 1
+                assert max(map(abs,xyz(part["turn"]))) <= 110
+            else:
+                assert max(map(abs,xyz(part["slide"]))) > .1
+            if door:
+                b = part["box"]
+                c, s, slide = (xyz(a) for a in (b["center"], b["size"], part["slide"]))
+                assert min(s) > 0 and s[1] > 2 and abs(slide[1]) < .001
+                lo, hi = [tuple(x+d*k for x,d in zip(c,s)) for k in (-.5,.5)]
+                leaves.append((lo,hi,node))
+                closed.append((lo,hi,node))
+                lo, hi = [tuple(x+offset for x,offset in zip(corner,slide)) for corner in (lo,hi)]
+                bounds.append((lo,hi,node))
+        if door:
+            doors.append((action, leaves))
+    assert len(doors) == 13
+    assert sorted(replaced) == list(range(1,len(data["inspections"])+1)), replaced
+
     def clearance(p, stairs=False):
         x, y, z = p
         radius, obstacle, supported = 5, None, False
@@ -56,13 +96,13 @@ def check(data):
         assert radius >= .28, ("Collision", obstacle, p, radius)
         return radius
 
-    def visible(p, point):
+    def visible(p, point, obstacles=bounds):
         x, y, z = p
         target = xyz(point["at"])
         if dist((x, y+1, z), target) > point["radius"]:
             return False
         eye = (x, y+1.62, z)
-        return not any(ray_hits(eye, target, lo, hi) for lo, hi, _ in bounds)
+        return not any(ray_hits(eye, target, lo, hi) for lo, hi, _ in obstacles)
 
     poses = [xyz(data["spawn"])] + [xyz(v["at"]) for v in data["views"]]
     for p in poses:
@@ -123,6 +163,24 @@ def check(data):
     for target in data["inspections"] + links:
         assert len(target["label"]) < 34 and len(target.get("detail", "")) < 88
         assert any(visible(p, target) for p in samples), ("Unreachable", target)
+    for a in data["actions"]:
+        assert any(visible(p,a) for p in samples), ("Handle unreachable", a["label"])
+    for a, leaves in doors:
+        lo, hi, name = leaves[0]
+        normal = 0 if hi[0]-lo[0] < hi[2]-lo[2] else 2
+        target = xyz(a["at"])
+        # Actual walks must pass through each closed doorway. Both sides must
+        # have an unobstructed latch approach even with all other doors shut.
+        assert any(hypot(*[max(l[i]-p[i],p[i]-h[i],0) for i in (0,2)]) < .28
+                   for p in samples if p[1] < .1 for l,h,_ in leaves), name
+        for side in (-1,1):
+            assert any(side*(p[normal]-target[normal]) > .36 and visible(p,a,static+closed)
+                       for p in samples), ("Door side unreachable",name,side)
+    for p in poses + [xyz(link["to"]) for link in links]:
+        for lo, hi, name in closed:
+            assert p[1] >= hi[1] or hypot(*[max(lo[i]-p[i],p[i]-hi[i],0) for i in (0,2)]) >= .28, name
+    print(f"{len(doors)} two-sided doors, {len(data['actions'])-len(doors)} storage actions, "
+          f"{len(nodes)} unique parts, all {len(replaced)} original inspections mapped")
     print(f'{len(data["boxes"])} boxes, {len(poses)} clear poses, {len(runs)} connected walks, '
           f'{len(samples)} supported samples, minimum side clearance {minimum:.3f} m')
     print(f'{len(links)} links and {len(data["inspections"])} inspections within sight and reach')

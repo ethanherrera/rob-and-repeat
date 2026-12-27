@@ -11,6 +11,7 @@ namespace RobAndRepeat
         int alphaSelection, alphaPreviewIndex=-1;
         Texture2D alphaPreview;
         AlphaLevel alpha;
+        internal AlphaLevel Visiting => alpha;
         AlphaLevel.Point alphaFocus, reading;
         GameObject alphaWorld;
         Material[] alphaPaints;
@@ -61,7 +62,7 @@ namespace RobAndRepeat
             GUI.DrawTexture(new Rect(-641,-325,92,15),stripes);
             Text(-530,-338,400,40,"ROB & REPEAT",21,Paper,Left,heavy);
             Text(-648,-299,890,104,"ALPHA LEVELS",88,Yellow,Left,headline);
-            Text(-640,-204,1080,42,"Explore without NPCs. You can inspect containers, but nothing enters your inventory.",24,Paper,Left);
+            Text(-640,-204,1080,42,"Open doors and search empty containers. Nothing goes into your inventory.",24,Paper,Left);
             for (int i=0;i<AlphaLevel.Maps.Length;i++)
             {
                 bool current=alphaSelection==i;
@@ -112,8 +113,8 @@ namespace RobAndRepeat
             RenderSettings.ambientMode=AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.78f,.81f,.86f);
             view.clearFlags=CameraClearFlags.Skybox;
-            view.nearClipPlane=.03f;
-            view.farClipPlane=950;
+            view.nearClipPlane=.08f;
+            view.farClipPlane=300;
             view.fieldOfView=WalkFov;
             if (shopMusic) shopMusic.Pause();
             CreateWalker(alpha.spawn);
@@ -154,6 +155,7 @@ namespace RobAndRepeat
             Destroy(player.gameObject);
             Destroy(alphaWorld);
             foreach (var paint in alphaPaints) Destroy(paint);
+            if (alpha.Atlas) Destroy(alpha.Atlas);
             player=null;
             alphaWorld=null;
             alphaPaints=null;
@@ -174,6 +176,7 @@ namespace RobAndRepeat
             }
             if (key.rKey.wasPressedThisFrame || Pad.Triangle)
             {
+                alpha.ResetMechanisms();
                 PlaceVisitor(alpha.spawn,alpha.yaw);
                 return;
             }
@@ -187,10 +190,12 @@ namespace RobAndRepeat
                 PlaceVisitor(alpha.spawn,alpha.yaw);
                 return;
             }
+            alpha.Advance(Time.deltaTime,player);
             alphaFocus=alpha.Focus(player.transform.position,transform);
             if (reading!=alphaFocus) reading=null;
             if (alphaFocus==null || !(key.eKey.wasPressedThisFrame || Pad.Interact)) return;
-            if (alphaFocus.Travel) PlaceVisitor(alphaFocus.to,alphaFocus.yaw);
+            if (alphaFocus is AlphaLevel.Mechanism action) action.Toggle(player);
+            else if (alphaFocus.Travel) PlaceVisitor(alphaFocus.to,alphaFocus.yaw);
             else reading=reading==alphaFocus ? null : alphaFocus;
         }
 
@@ -206,6 +211,11 @@ namespace RobAndRepeat
                 Text(-501,h-139,760,50,reading.label,31,Yellow,Left,headline);
                 Text(-501,h-86,1005,44,reading.detail,21,Paper,Left);
                 Hint(390,h-114,"E","Close",size:19);
+            }
+            else if (alphaFocus is AlphaLevel.Mechanism action)
+            {
+                if (action.NeedsSpace) Text(-330,h-110,660,54,"Step clear and try again",24,Paper,TextAnchor.MiddleCenter);
+                else if (!action.Moving) controls.Prompt(h-83,action.Prompt);
             }
             else if (alphaFocus!=null)
                 controls.Prompt(h-83,alphaFocus.Travel ? alphaFocus.label : "Inspect "+alphaFocus.label);

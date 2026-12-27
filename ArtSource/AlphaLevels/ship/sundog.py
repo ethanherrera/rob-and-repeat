@@ -16,6 +16,10 @@ BRIDGE_GUARD = BRIDGE+1.85
 GANGWAY = (-19.5,-23.85,PIER)
 LADDERS = [('Aft',-16.77,-17.48,-15.96,90), ('Forward',8.77,9.48,7.96,-90)]
 STAIRS = (-19.5,11.5)
+# A continuous soffit over the two aisles with returns tracing the hatch edges.
+# Bounds are shared by the mesh and overhead collision.
+SOFFIT = [(-23,15,2,7.9),(-23,15,-7.9,-4),
+          (-23,-20.8,-4,2),(-18.2,10.2,-4,2),(12.8,15,-4,2)]
 
 
 def vec(x, y, z):
@@ -101,13 +105,23 @@ def weather_deck(t):
             t.solid('Twin bitts',x,y*d,0,.8,1.38,.54)
         t.solid('Forward winch',30,2*d,0,1.23,1.78,1.78)
         t.solid('Funnel',-33.35,3*d,0,8.66,2.65,2.65)
+        for x in (-23.36,-9.35,-3.8,9.18,19.3):
+            t.solid('Rail lantern',x,9.85*d,0,1.775,.31,.29)
         t.solid('Raft canister',-28,5.98*d,0,1.42,1.9,.91)
+    for x in (-28.4,-10.7):
+        t.solid('Mooring post',x,-9.72,0,.46,.83,.4)
     for x in (-20.5,11):
         t.solid('Crane pedestal',x,6.35,0,7.2,1.72,1.72)
 
 
 def lower_hold(t):
     t.solid('Hold deck',-4,0,-3.46,HOLD,38,16)
+    for a,b,c,d in SOFFIT:
+        t.solid('Hold ceiling',(a+b)/2,(c+d)/2,-.285,-.21,b-a,d-c)
+    for x in range(-21,14,4):
+        t.solid('Hold lamp',x,2.6,-.343,-.237,2,.28)
+    for y in (1.42,3.75):
+        t.solid('Overhead line',-3.8,y,-.51,-.27,25.2,.1)
     for x in (-22.9,14.9):
         t.solid('Hold end',x,0,HOLD,-.22,.2,16)
     for d in (-1,1):
@@ -116,14 +130,20 @@ def lower_hold(t):
         t.solid('Bulkhead',.6,(a+b)/2,HOLD,-.22,.36,b-a)
     for a,b in [(-4.93,-3.27),(1.46,3.87)]:
         t.solid('Lintel',.6,(a+b)/2,-.79,-.22,.36,b-a)
+        t.solid('Sliding track',.315,(a+b)/2,-.797,-.715,.117,2*(b-a)+.2)
     for x in (-10,4.5):
         t.solid('Ballast pump',x,-6.43,HOLD,-1.06,4,1.8)
 
 
 def wheelhouse(t):
     t.solid('Deckhouse',-28,0,0,5.2,8.25,11.3)
+    t.solid('Rescue boat',-27.72,-7.01,2.64,4.29,6.1,1.76)
+    t.solid('Wheelhouse lintel',-24.77,3.22,7.68,8,.23,2)
+    t.solid('Wheelhouse track',-24.54,3.22,7.676,7.756,.117,3.84)
     t.ramp('Bridge stairs',-22.28,1.74,-5,0,2.1,BRIDGE)
     for d in (-1,1):
+        t.solid('Service catwalk',-28,5.83*d,2.795,2.965,8.76,1.05)
+        t.solid('Catwalk railing',-27.98,6.32*d,2.94,3.98,8.56,.08)
         t.ramp('Bridge handrail',-22.28+d*.835,.17,-5,1.02,2.1,BRIDGE+1.02,1.02)
         t.solid('Wing rail',-28,7.73*d,BRIDGE,BRIDGE_GUARD,9.3,.12)
         t.solid('Side panes',-28,6.03*d,BRIDGE,8.1,6.6,.2)
@@ -194,14 +214,12 @@ def bay(t, code, x, y, z, length):
     t.solid(code+' sill',front-.52,y,z,z+.107,1.05,2.08)
     t.solid(code+' floor',x,y,z,z+.155,length,2.44)
     t.solid(code+' roof',x,y,z+2.47,z+2.62,length,2.44)
+    for i in range(6 if length==12 else 3):
+        t.solid(code+' ceiling light',front+1.25+1.84*i,y,z+2.36,z+2.47,.26,1.83)
     t.solid(code+' rear',back-.075,y,z,z+2.6,.15,2.44)
     for d in (-1,1):
         t.solid(code+' skin',x,y+d*1.17,z,z+2.6,length,.16)
         t.solid(code+' rack',x-.01,y+d*.79,z+.155,z+1.83,length-2.39,.66)
-        if code == 'A1':
-            t.solid('A1 folded door',front+.55,y+d*1.36,z+.14,z+2.49,1.11,.2)
-        else:
-            t.solid(code+' open door',front-.575,y+d*1.22,z+.14,z+2.49,1.13,.24)
     t.solid(code+' lockbox',back-.564,y,z+.155,z+.967,.764,1.29)
     name, detail = RACKS[code]
     rack_x = front+(5.62 if code=='A1' else 1.7)

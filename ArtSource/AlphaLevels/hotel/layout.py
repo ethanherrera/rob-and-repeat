@@ -5,6 +5,7 @@ HEIGHT = 3.6
 STOPS = ("Lobby", "Guest rooms", "Penthouse", "Pool terrace")
 LIFT = (-4.5, 13.98)
 CAR = .09
+BAR = (11.362, 10.21)  # clear of the stair pier even with the cabinet open
 KEY_HEIGHT = 1.29
 LEFT, RIGHT = 8.212, 9.788
 START, TURN = 11.82, 14.8
@@ -73,7 +74,16 @@ def layout(floors):
             box("Corner pier", 12.059*side, y, -.15, .85, 1.05, 3.6)
     box("Rear seawall", 0, 16.15, -.15, 24.6, .28, 3.64)
     box("Valet canopy", 0, -1.45, 2.54, 5.82, 3.14, .46)
-    box("Service awning", 9.136, -.64, 2.31, 3.33, .97, .33)
+    # Awnings, balcony undersides and fascia over the public pavement.
+    for x, w in ((-7.536,8.6), (4.585,2.69), (9.136,3.332)):
+        box("Striped awning", x, -.632, 2.5315, w, .966, .073, pitch=-17.876)
+        box("Awning valance", x, -1.074, 2.242, w, .075, .234)
+    for x, w in ((-8.746,6.181), (-2.516,5.941), (3.516,5.906), (9.209,5.117)):
+        box("Balcony soffit", x, -.596, 3.225, w, 1.43, .37)
+    for x in (-11.731,11.73):
+        box("Facade fin", x, -.325, -.07, .365, .56, 11.524)
+    for x, w in ((-4.5,8.396), (9,3.798)):
+        box("Roof canopy", x, 13.827, 14.213, w, 4.58, .517)
     box("Luggage trolley", -3.821, 8.592, 0, 1.49, .78, 2.07, yaw=9.167)
     box("Housekeeping cart", 8.355, 9.786, 0, 1.54, .72, 1.64, yaw=15.699)
 
@@ -89,6 +99,12 @@ def layout(floors):
             # cannot put the visitor outside the parapet or onto the water.
             if name in ("Pool", "Pool railing"):
                 h = 3.6
+            # Three cabinets now face into their rooms. Mirror their asymmetric
+            # footprints too, including the projecting hardware.
+            if name.startswith("Dressing mirror") and abs(x)>10:
+                x += -.01 if x > 0 else .01
+            if level==3 and name.startswith("Butler"):
+                x, y = BAR[0]-.02725, BAR[1]
             if name.startswith("Fluted light column"):
                 w = d = .56  # the wide capital is overhead
             box(code+" "+name, x, y, z, w, d, h)
@@ -101,13 +117,23 @@ def layout(floors):
                 box(code+" "+door["name"]+" jamb",door["x"]+dx,door["y"]+dy,z,w,d,2.54)
 
         # Split the plate around the return flight so it has full headroom.
-        slab(code+" floor", -12.1, 12.1, -.12, START, z)
-        slab(code+" west wing", -12.1, 7.4, START, 16.1, z)
-        slab(code+" east wing", 10.6, 12.1, START, 16.1, z)
+        # The underside of each 311 mm structural plate forms the ceiling of
+        # the floor below. Leave the stair penetration open up to its guard.
+        slab(code+" floor", -12.27, 12.27, -.27, START, z, .311)
+        slab(code+" west wing", -12.27, 7.43, START, 16.27, z, .311)
+        slab(code+" east wing", 10.57, 12.27, START, 16.27, z, .311)
+        slab(code+" rear sill", 7.43, 10.57, 15.73, 16.27, z, .311)
+        if level < 3:
+            for x in (-4.61, 1.352, 9.046):
+                box(code+" chandelier", x, 9.997, z+2.97, 1.41, 1.41, .37)
+            for x in (-11.83,11.83):
+                for y in (2,6,10,14):
+                    box(code+" pilaster", x, y, z+.319, .092, 3.52, 2.89)
         if level < 3:
             ramp(code+" first flight", LEFT, z, z+1.8)
             ramp(code+" return flight", RIGHT, z+3.6, z+1.8)
             slab(code+" half landing", 7.4, 10.6, TURN, 15.77, z+1.8, .2)
+        box(code+" stair back", 9, 15.826, z, 3.238, .055, 3.5)
         box(code+" stair divider", 9, 13.303, z-.1, .22, 2.79, 3.7)
         box(code+" landing rail", 9, 15.704, z, 3.22, .14, 3.6)
         if level == 0:
@@ -116,6 +142,8 @@ def layout(floors):
             box("Roof stair guard", LEFT, 11.87, z, 1.56, .17, 2.35)
             for x in (-7.36, -1.692, 7.358, 10.718):
                 box("Roof pier", x, 13.527, z, .27, 4.77, 3.6)
+            for y in (2.222, 5.533):
+                box("Parasol canopy", 6.979, y, z+1.953, 2.48, 2.48, .44)
             for y in (2.658, 6.253):
                 box("Swim ladder", 2.465, y, z, .357, .752, .925)
 
@@ -145,7 +173,7 @@ def layout(floors):
     inspect(0, "Housekeeping cart", 8.171, 9.515, .944,
             "Folded linen fills both sides of the cart.")
     inspect(0, "Key pigeonholes", -8.021, 10.165, 1.558,
-            "Small brass hooks line the numbered slots behind reception.")
+            "Small brass hooks line the slots behind reception.")
     inspect(1, "Palm 101 trunk", -10.968, 3.443, .56,
             "The trunk sits on its own between the bathing alcove and the bed.")
     inspect(1, "Hibiscus 102 trunk", -2.649, 4.34, .55,
@@ -166,7 +194,7 @@ def layout(floors):
             "The brass rim catches the light from the pool.")
     inspect(3, "Towel press", -10.446, 14.587, 1.12,
             "Fresh towels fill the open shelves at the quiet end of the terrace.")
-    inspect(3, "Pool bar cabinet", 10.533, 10.69, .9,
+    inspect(3, "Pool bar cabinet", BAR[0]-.409, BAR[1], .9,
             "The wooden doors sit just below the stone counter.")
 
     # Every lamp stands on a matching two-drawer chest with the pulls on +Z.

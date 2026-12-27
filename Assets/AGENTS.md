@@ -14,6 +14,11 @@ asset paired with its .meta file when adding, moving or deleting it. Check the
 Console, enter Play Mode and exercise the affected interaction. With Unity closed,
 run `make verify` before submitting.
 
+Before adding world lettering or numbers, read [In-world signs and lettering](../ArtSource/AGENTS.md#in-world-signs-and-lettering).
+Review the full route in first person. Keep display fonts and map annotations
+in their own interface. Check moving surfaces for flicker, openings for
+collision from both directions and ceilings with the actual jumping player.
+
 ## Accessible keyholders
 
 Assign every location credential to an NPC in a room reachable before using
@@ -24,6 +29,20 @@ randomized assignments and a carrier who never opens the locked door. Do not
 solve the access problem by unlocking the door or duplicating the key.
 
 ## UI and interaction consistency
+
+Use one clear question or action. “Do you want to see the tutorial?” takes
+Yes or No. “E Take cash” is enough for a tap. For a hold, show the binding
+and progress once. Teach unfamiliar rules at the point of need or after a
+miss, then stop on success. Skip repeated headings, subtitles and paragraphs
+on focus. Keep costs, risk, irreversible outcomes and access cues visible.
+
+For a larger change, study the same decision in shipped games and keep
+research in design notes. [The Last of Us Part II](https://www.playstation.com/en-us/games/the-last-of-us-part-ii/accessibility/)
+lets players adjust how often they see a dodge prompt and offers hints
+when lost. [God of War Ragnarök](https://sms.playstation.com/stories/god-of-war-ragnarok-accessibility-features)
+offers audio cues for interaction icons. Use these as examples of timing and
+optional assistance. Verify that the action remains understandable with
+hints off and that the chosen accessibility cues still work.
 
 Before adding or changing a screen, inspect the closest existing interaction in
 Play Mode. Compare garage prompts with the store doors and safe, and compare

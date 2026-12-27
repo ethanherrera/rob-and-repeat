@@ -8,7 +8,7 @@ Start on the Palm Drive crossing facing the executive club. Take the west
 door for Salt, Citrus and the crew rooms. Go north for the carousel and
 through the loading bay to Skimmer. The east club door opens onto the apron
 and Sunfish. Manta Works is beyond the hangar. Cross the service lane to
-Pomelo Cargo and walk through the open Tide gate to the archive.
+Pomelo Cargo and open the archive door.
 
 The two jets have separate furnished cabins. Walk up and back down the south
 stairs. Both use continuous slopes under the original seven treads and a
@@ -20,19 +20,23 @@ promenade. The offshore strip, boat and distant islands remain scenery.
 - `Kitefin-Cay.blend` contains the editable, static scene, packed Barlow fonts
   and the original non-actor floor footprints in the text block
   `Kitefin Cay footprints.json`. No linked Blender libraries are required.
-- `airport.py` prepares the scene and calls the common exporter. The source
-  uses the open archive and closed cabin roofs. Interior canopy faces and
-  cut-back trim keep the ceilings and boarding openings visible from inside.
-  The crew counter, two freight stacks, a tug, two tool chests and low signs
-  were repositioned to clear passages. The Studio study remains read-only.
-- `cay.py` converts the footprints to physical boxes, fits the aircraft,
-  defines the walk routes and places the read-only inspection points.
-  Coordinates in the study are east, north and up in metres. The JSON uses
-  Unity X, Y and Z for east, up and north respectively.
-- Only fixed luggage, cases, cabinets and cargo are inspectable. The scene
-  has no characters, standalone loot, pickups, inventories or career state.
-  Tour movement and inspection use the shared player. There are no map-specific
-  sounds, save fields or statistics.
+- [ROB-116](https://linear.app/rob-and-repeat/issue/ROB-116) adds the moving
+  parts at export time. `airport.py` loads the local blend, runs `fit` in
+  memory and calls the common exporter. The editable scene and annotated
+  plan remain the original study references. Studio stays read-only.
+- `cay.py` defines the static footprints, inspection order and routes.
+  Coordinates are east, north and up in metres. The JSON uses Unity X, Y
+  and Z for east, up and north respectively.
+- `environment.py` removes study signage and loose props, adjusts fixture
+  clearances and fits ceiling collision to the roof spans and jet cabins.
+  The mounted flight display carries the only text.
+- `doors.py` fits 29 sliding room doors and the two curved aircraft hatches.
+  The three wide service bays remain open. `storage.py` builds empty cases,
+  compartments and drawers for the original 66 inspection targets.
+  `fittings.py` groups the moving meshes with their hardware and converts
+  hinge axes, travel distances and leaf boxes to Unity coordinates.
+- The shared player handles movement, interaction and sound. The airport has
+  no characters, loose loot, pickups, inventory, statistics or career state.
 
 ## Rebuild from the alpha worktree root
 
@@ -73,8 +77,9 @@ airport_blender -P "$src/airport.py" -- check
 
 The first check tests supports and clearance along 14 walks, spawn and
 10 view poses. A 10 cm grid checks connectivity from spawn through all
-32 marked passages with 75 cm clear width. All 66 inspection targets need
-reachable positions within chest range and clear sight at eye height.
+32 marked passages with 75 cm clear width. It checks the open centre of
+each door, both approaches, all 97 controls and the 66 inspection targets.
+Door boxes are translated to their open positions for the route checks.
 The Blender check also verifies that the saved layout matches the source
 and probes visible body and head clearance along routes and through doors.
 The lead verifies real controller movement, focus selection and map switching

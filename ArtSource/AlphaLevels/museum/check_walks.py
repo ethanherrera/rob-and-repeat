@@ -1,4 +1,4 @@
-"""Check the static, single-level museum in metres, independent of the Unity importer."""
+"""Check the single-level museum in metres, independent of the Unity importer."""
 from collections import deque
 from math import ceil, cos, dist, floor, hypot, radians, sin, sqrt
 
@@ -20,6 +20,7 @@ class Solid:
         self.name = box['name']
         self.x, self.z = xz(box['center'])
         self.w, self.d = [n/2 for n in xz(box['size'])]
+        self.bottom = box['center']['y'] - box['size']['y']/2
         self.top = box['center']['y'] + box['size']['y']/2
         self.c, self.s = cos(radians(box['yaw'])), sin(radians(box['yaw']))
         assert self.w > 0 and self.d > 0 and box['size']['y'] > 0
@@ -107,11 +108,92 @@ def inspect_from(target, seen, solids):
     raise AssertionError(f'No clear approach to {target}')
 
 
+def door_solids(site, level):
+    """Check every seam and build the colliders at full travel for the walk test."""
+    seen, claimed, closed, opened = set(), set(), [], []
+    for action in level['actions']:
+        assert 0 < len(action['label']) < 34 and 1.8 <= action['radius'] <= 2.4
+        assert action['kind'] in ('door', 'drawer', 'lid') and action['parts']
+        if 'inspection' in action:
+            i = action['inspection']
+            assert action['kind']!='door' and 1<=i<=len(level['inspections']) and i not in claimed
+            claimed.add(i)
+        for part in action['parts']:
+            node = part['node']
+            assert node not in seen and node[0].isalpha() and node.isalnum()
+            seen.add(node)
+            assert ('slide' in part) != ('turn' in part)
+            if 'turn' in part:
+                assert 'pivot' in part and sum(v!=0 for v in part['turn'].values())==1
+            else:
+                assert hypot(*xz(part['slide'])) > .2
+            if action['kind']!='door':
+                continue
+            leaf = Solid(dict(name=node,**part['box']))
+            assert 0 <= leaf.bottom < .08 and leaf.top>2.18
+            closed.append(leaf)
+            pocket = Solid(dict(name=node,**part['box']))
+            pocket.x += part['slide']['x']
+            pocket.z += part['slide']['z']
+            opened.append(pocket)
+    assert len(claimed)==42
+    assert all(item['label']=='Coral display' for i,item in enumerate(level['inspections'],1)
+               if i not in claimed)
+    assert len(opened) == 2*len(site['doors'])
+    for i, door in enumerate(site['doors']):
+        a, b = door['a'], door['b']
+        span = dist(a,b)
+        # Verify the entire aperture, including the split between uneven leaves.
+        for step in range(51):
+            p = [x+(y-x)*step/50 for x,y in zip(a,b)]
+            assert min(s.clearance(p) for s in closed[2*i:2*i+2]) < .08
+            if .07 < span*step/50 < span-.07:
+                assert all(s.clearance(p) > 0 for s in opened), (i,p)
+    return opened
+
+
+def check_handles(level, seen, solids):
+    """Find a standing approach on each face of a door and at every pull."""
+    sides = storage = 0
+    for action in level['actions']:
+        if action['kind'] != 'door':
+            inspect_from(action,seen,solids)
+            storage += 1
+            continue
+        centre = xz(action['at'])
+        first = action['parts'][0]['box']
+        yaw = radians(first['yaw'])
+        for sign in (-1,1):
+            def approach(offset, walk):
+                eye = (centre[0]+sign*walk*sin(yaw)+offset*cos(yaw),
+                       centre[1]+sign*walk*cos(yaw)-offset*sin(yaw))
+                return (index(eye) in seen and
+                        all(s.crossing(eye,centre) is None for s in solids))
+
+            assert any(approach(dx,walk) for walk in (.95,.75,.55,1.25)
+                       for dx in (0,.1,-.1,.2,-.2,.35,-.35)), (action['label'],centre,sign)
+            sides += 1
+    print(sides,'door approaches and',storage,'storage controls reachable',flush=True)
+
+
 def verify(site, level):
     floor_box, *solids = [Solid(b) for b in level['boxes']]
     assert floor_box.name == 'Quay floor' and abs(floor_box.top) < .0001
     assert not level['links'] and level['walks'][0]['points'][0] == level['spawn']
+    # The capsule sweeps only the bottom 1.8 m. Check the roof coverage
+    # independently so an overhead plate never cuts a room off in plan.
+    ceilings = [s for s in solids if s.name.endswith(' ceiling')]
+    for room in site['rooms']:
+        spans = [s for s in ceilings if s.name == room['name']+' ceiling']
+        assert all(abs(s.bottom-room['h'])<.001 for s in spans)
+        for point in room['poly']+[room['center']]:
+            assert any(s.clearance(point)<.001 for s in spans), (room['id'], point)
+    solids = [s for s in solids if s.bottom < 1.85]
+    if 'actions' in level:
+        solids.extend(door_solids(site,level))
     seen = reachable(xz(level['spawn']), floor_box, solids)
+    if 'actions' in level:
+        check_handles(level, seen, solids)
 
     def pose(v):
         assert v['y'] == .03 and index(xz(v)) in seen, v

@@ -1,4 +1,4 @@
-"""Static checks on the exported ship. Run in CPython without a Unity session."""
+"""Check routes and moving doors on the exported ship. Run in CPython without a Unity session."""
 import json
 from math import ceil, cos, dist, hypot, radians, sin
 from pathlib import Path
@@ -78,8 +78,33 @@ def samples(route):
             yield tuple(u+(v-u)*i/n for u,v in zip(a,b))
 
 
+def door_box(part, fraction):
+    """Pose the closed collision box around its Unity hinge, or along its track."""
+    b = part['box']
+    x,y,z = xyz(b['center'])
+    yaw = 0
+    if 'slide' in part:
+        x,y,z = [n+d*fraction for n,d in zip((x,y,z),xyz(part['slide']))]
+    else:
+        yaw = part['turn']['y']*fraction
+        px,_,pz = xyz(part['pivot'])
+        s,c = sin(radians(yaw)),cos(radians(yaw))
+        x,z = px+(x-px)*c+(z-pz)*s,pz-(x-px)*s+(z-pz)*c
+    return Box(dict(b,center=dict(x=x,y=y,z=z),yaw=yaw,name=part['node']))
+
+
 def verify(data):
+    actions = data['actions']
+    doors = [a for a in actions if a['kind']=='door']
+    replacements = [a['inspection'] for a in actions if 'inspection' in a]
+    expected = [i for i,p in enumerate(data['inspections'],1) if p['label']!='A1 parcel stack']
+    assert sorted(replacements)==expected
+    assert len(doors)==8 and all(len(a['parts'])==2 for a in doors)
+    nodes = [part['node'] for a in actions for part in a['parts']]
+    assert len(nodes)==len(set(nodes)) and all(n.isalnum() and n[0].isalpha() for n in nodes)
     boxes = [Box(b) for b in data['boxes']]
+    boxes += [door_box(part,1) for a in doors for part in a['parts']]
+
     def footing(name, p, tolerance):
         x,y,z = p
         floors = [(top,b.c) for b in boxes if (top:=b.surface(x,z)) is not None
@@ -105,7 +130,7 @@ def verify(data):
             stops.append(stop)
             last = stop
 
-    for item in data['links']+data['inspections']:
+    for item in data['links']+data['inspections']+actions:
         at = xyz(item['at'])
         assert len(item['label'])<34 and len(item.get('detail',''))<88
         def visible(p):
@@ -115,8 +140,18 @@ def verify(data):
             eye = (x,y+1.62,z)
             return not any(b.obscures(eye,at) for b in boxes)
         assert any(visible(p) for p in stops), ('unreachable',item['label'])
+        if item.get('kind')=='door':
+            # At least one walk crosses each closed pair. A player must also
+            # be able to stand clear of its full sweep and use it from either side.
+            sweep = [door_box(part,i/20) for i in range(21) for part in item['parts']]
+            assert any(b.blocks(*p) for b in sweep[:2] for p in stops), item['label']
+            for d in (-1,1):
+                assert any(d*(p[0]-at[0])>RADIUS and visible(p)
+                           and not any(b.blocks(*p) for b in sweep) for p in stops), (
+                               'blocked handle',item['label'],d)
     print(len(poses),'poses,',len(data['walks']),'walks,',len(stops),'samples,',
-          len(data['links']),'links and',len(data['inspections']),'inspections clear.')
+          len(data['links']),'links,',len(data['inspections']),'inspections and',
+          len(actions),'actions clear. All',len(doors),'doorways usable from both sides.')
 
 
 if __name__ == '__main__':
