@@ -95,3 +95,41 @@ The isolated suites passed 274 Edit Mode and 112 Play Mode tests. All nine histo
 The player reported that officers appeared outside immediately. Keep the hidden approach selection described above and let the player see the final run down the street. A timer alone would still produce a sudden appearance at the door. The three-second delay, distance bands and twelve-second response window are local tuning. Existing footsteps and radio carry the response. There are no vehicle sounds or new HUD cues.
 
 On 22 December, 240 isolated Play Mode trials covered eight routes, three shops and ten seeds. Across the 90 stationary trials the first officer spawned at 3.05 seconds, a median 43.84 m from the street target after the first step. Officers reached within 12 m of the doorway at 8.7–12.8 seconds (median 9.55). The clock starts at the alarm report, excluding any caller delay. All 30 immediate Heat 1 departures cleared Heat. Before the Heat 2 firearm change, leaving at 12 seconds at Heat 2 yielded 13 clears and 17 arrests. These scripted routes differ in severity and timing. They establish a playable escape window but do not measure human difficulty. Check whether footsteps are audible from inside and whether a player watching the street can anticipate the approach before adjusting distances.
+
+## Street dispatch proposal · ROB-123
+
+Someone standing near the scene could watch the closest officer turn away
+while a distant partner ran to the report. Pursuit already ranks available
+officers by distance, sight and continuity. Search was passing roster order
+to the same decision. A distant repeat call could also replace the nearer
+officer solely because they occupied the later slot.
+
+The proposal gives the existing ranked lead the first inspection. Partners
+continue to check separate branches. When every officer is distant, keep
+the one nearest the new report and release at most one eligible, hidden
+responder, preferring the farthest. The 44 m check, visibility safeguards
+and mobilization delay still apply. Neither decision uses a hidden player's
+position for the search destination.
+
+[Rich Welsh, Game AI Pro 2, sections 27.3 and 27.4](https://www.gameaipro.com/GameAIPro2/GameAIPro2_Chapter27_Looking_for_Trouble_Making_NPCs_Search_Realistically.pdf)
+distinguishes what triggers a search from how it proceeds. Our choice to
+reuse the existing scorer is local. Straight-line distance can still favor
+an officer behind a long wall. Compare a blocked street before introducing
+another route calculation. No code, package or tuning values were imported.
+
+In isolated Play Mode, place the two real responders 6 m east and 18 m west
+of a robbery report on the street outside Corner Shop. Keep the player at
+Garden. Reverse the roster slots and count 50 ms steps to the first officer
+within the search inspection radius. Run the two StreetSearch cases in
+CityPoliceTests. The same scene and controller gave the following results.
+
+| Slot of closer officer | Original | Proposal |
+| --- | ---: | ---: |
+| 0 | 0.90 s | 0.90 s |
+| 1 | 3.15 s | 0.90 s |
+
+A second call near the Market now retains the nearer officer in both orders.
+The original dropped them in slot 1. Test losing sight on a real escape next.
+The faster first check could make an open street feel less forgiving. Heat,
+weapons, voice and footstep triggers, incident counts and career data have
+no rule changes. Automated timing does not measure perceived fairness.

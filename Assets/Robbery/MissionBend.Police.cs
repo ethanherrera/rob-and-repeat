@@ -60,21 +60,32 @@ namespace RobAndRepeat
             RecordSite(location);
             if (first) SendFootResponse();
             if (tracking) return;
-            // If every responder is several blocks away, keep the lead officer
+            // If every responder is several blocks away, keep the nearest officer
             // travelling and free one unseen support slot for a local response.
             // Nearby units stay on foot through the whole incident.
             if (!first && (Lead-location).sqrMagnitude>44*44)
             {
-                Store.Officer support=null;
-                int active=0;
+                Store.Officer nearest=null,support=null;
+                float closest=float.PositiveInfinity,farthest=-1;
                 foreach(var cop in Roster)
                 {
                     if (!cop.Ready || cop.Withdrawing) continue;
                     var p=CityPoint(cop.Pivot.position);
-                    if ((p-location).sqrMagnitude<44*44) { support=null; break; }
-                    if (++active>1 && !cop.SeesPlayer && CanRetire(p)) support=cop;
+                    float distance=(p-location).sqrMagnitude;
+                    if (distance<44*44) { support=null; break; }
+                    if (distance<closest)
+                    {
+                        nearest=cop;
+                        closest=distance;
+                    }
+                    // Keep the first officer on a tie. Only replace a hidden unit.
+                    if (distance>=farthest && !cop.SeesPlayer && CanRetire(p))
+                    {
+                        support=cop;
+                        farthest=distance;
+                    }
                 }
-                if (support!=null)
+                if (support!=null && support!=nearest)
                 {
                     support.EndPursuit();
                     SendFootResponse();
