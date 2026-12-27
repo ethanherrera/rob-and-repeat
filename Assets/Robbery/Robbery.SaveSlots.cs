@@ -110,6 +110,7 @@ namespace RobAndRepeat
             bool enter=Enter(key);
             if (pendingSlotAction != SlotAction.None)
             {
+                Pad.CancelNorthHold();
                 if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || Click(SlotCancel)) pendingSlotAction = SlotAction.None;
                 else if (enter || Click(SlotConfirm)) CommitSlot();
                 return;
@@ -117,11 +118,13 @@ namespace RobAndRepeat
             if ((key.escapeKey.wasPressedThisFrame || Pad.Back) || Click(SlotBack)) { ResumeGarage(); return; }
             if (key.tabKey.wasPressedThisFrame || Pad.Tab!=0 || Click(SlotToggle))
             {
+                Pad.CancelNorthHold();
                 loadingSlots = !loadingSlots;
                 saveNoticeUntil = 0;
                 RefreshSlots();
                 return;
             }
+            int previousSlot=slotIndex;
             if ((key.upArrowKey.wasPressedThisFrame || Pad.Y<0)) slotIndex = (slotIndex+slots.Length-1)%slots.Length;
             if ((key.downArrowKey.wasPressedThisFrame || Pad.Y>0)) slotIndex = (slotIndex+1)%slots.Length;
             for (int i=0;i<slots.Length;i++)
@@ -132,8 +135,12 @@ namespace RobAndRepeat
                 if (Click(area)) { ActivateSlot(i,false); return; }
                 if (CanDelete(i) && Click(TrashArea(i))) { ActivateSlot(i,true); return; }
             }
+            bool canDelete=CanDelete(slotIndex);
+            bool sameSlot=previousSlot==slotIndex;
+            if (!canDelete || !sameSlot) Pad.CancelNorthHold();
             if (enter) ActivateSlot(slotIndex,false);
-            else if ((key.deleteKey.wasPressedThisFrame || Pad.TriangleHold) && CanDelete(slotIndex)) ActivateSlot(slotIndex,true);
+            else if (canDelete && (key.deleteKey.wasPressedThisFrame || sameSlot && Pad.PollDeleteHold()))
+                ActivateSlot(slotIndex,true);
         }
 
         static DateTime LocalSaveTime(GameSaveData data) =>

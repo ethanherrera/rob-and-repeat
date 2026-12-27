@@ -1,9 +1,12 @@
 using System.Collections;
 using System.Reflection;
+using System.IO;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.DualShock;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.XInput;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -170,6 +173,130 @@ namespace RobAndRepeat.Tests
                 Assert.True(stock.Grid.QuickTransfer(0,empty));
                 stash.Close();
                 Assert.AreEqual(publicAisle || source.restricted ? 0 : 1,reports,source.site+" "+source.fixture);
+            }
+        }
+
+        IEnumerator CheckTypewriterDelete()
+        {
+            var manager=typeof(GameSession).GetField("manager",BindingFlags.Static|BindingFlags.NonPublic);
+            var previous=manager.GetValue(null);
+            int icons=Pad.Icons;
+            var root=Path.Combine(Application.temporaryCachePath,System.Guid.NewGuid().ToString("N"));
+            var saves=new SaveManager(root);
+            string FileAt(string name)=>Path.Combine(root,name+".json");
+            void Pending(string action)=>Assert.AreEqual(action,Read("pendingSlotAction").ToString());
+            IEnumerator HoldNorth()
+            {
+                Input(new GamepadState(GamepadButton.North));
+                Pending("None");
+                yield return new WaitForSecondsRealtime(.45f);
+                Input(new GamepadState(GamepadButton.North));
+                Input(default);
+            }
+            try
+            {
+                manager.SetValue(null,saves);
+                foreach(bool sony in new[]{true,false})
+                {
+                    InputSystem.RemoveDevice(pad);
+                    pad=sony ? InputSystem.AddDevice<DualShockGamepad>() : InputSystem.AddDevice<XInputController>();
+                    Pad.Begin();
+                    Pad.Icons=0;
+                    Input(default);
+                    Assert.AreEqual(sony?"Triangle":"Y",ControllerPrompts.Label("NORTH",Pad.Sony));
+                    foreach(int slot in new[]{1,2})
+                        for(int copy=0;copy<2;copy++)
+                            Assert.True(saves.TrySave(GameSaveData.NewCareer(),saves.Inspect(slot)));
+                    var primary=File.ReadAllBytes(FileAt("career"));
+                    var backup=File.ReadAllBytes(FileAt("career.backup"));
+                    var other=File.ReadAllBytes(FileAt("career-2"));
+                    var otherBackup=File.ReadAllBytes(FileAt("career-2.backup"));
+                    // North already down before entry must not arm the new menu.
+                    Input(new GamepadState(GamepadButton.North));
+                    Mode("SaveGame");
+                    yield return HoldNorth();
+                    Pending("None");
+
+                    // Changing to another populated row cancels the original hold.
+                    Input(new GamepadState(GamepadButton.North));
+                    Input(new GamepadState(GamepadButton.North,GamepadButton.DpadDown));
+                    Assert.AreEqual(1,Read("slotIndex"));
+                    yield return HoldNorth();
+                    Pending("None");
+                    Press(GamepadButton.DpadUp);
+                    Assert.AreEqual(0,Read("slotIndex"));
+                    Press(GamepadButton.North);
+                    Pending("None");
+                    yield return HoldNorth();
+                    Pending("Delete");
+                    Press(GamepadButton.East);
+                    Pending("None");
+                    AssertMode("SaveGame");
+                    Press(GamepadButton.DpadUp);
+                    Assert.AreEqual(2,Read("slotIndex"));
+                    yield return HoldNorth();
+                    Pending("None");
+                    Press(GamepadButton.DpadDown);
+                    Press(GamepadButton.RightShoulder);
+                    yield return HoldNorth();
+                    Pending("None");
+                    Press(GamepadButton.East);
+                    AssertMode("Playing");
+
+                    // Fresh press on the first menu poll, without an intervening neutral frame.
+                    Mode("SaveGame");
+                    Input(new GamepadState(GamepadButton.North));
+                    Pending("None");
+                    yield return new WaitForSecondsRealtime(.45f);
+                    Input(new GamepadState(GamepadButton.North));
+                    Input(default);
+                    Pending("Delete");
+                    CollectionAssert.AreEqual(primary,File.ReadAllBytes(FileAt("career")));
+                    CollectionAssert.AreEqual(backup,File.ReadAllBytes(FileAt("career.backup")));
+                    Press(GamepadButton.South);
+                    Pending("None");
+                    Assert.False(File.Exists(FileAt("career")));
+                    Assert.False(File.Exists(FileAt("career.backup")));
+                    CollectionAssert.AreEqual(other,File.ReadAllBytes(FileAt("career-2")));
+                    CollectionAssert.AreEqual(otherBackup,File.ReadAllBytes(FileAt("career-2.backup")));
+                    Press(GamepadButton.East);
+                }
+
+                Mode("SaveGame");
+                void KeyPress(Key key)
+                {
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
+                    Input(default);
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                    Input(default);
+                }
+                KeyPress(Key.DownArrow);
+                KeyPress(Key.Delete);
+                Pending("Delete");
+                KeyPress(Key.Escape);
+                Pending("None");
+                var trash=(Rect)typeof(Robbery).GetMethod("TrashArea",BindingFlags.Static|BindingFlags.NonPublic)
+                    .Invoke(null,new object[]{1});
+                typeof(Robbery).GetField("menuPointer",Private).SetValue(game,trash.center);
+                foreach(bool down in new[]{true,false})
+                {
+                    InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left,down));
+                    Input(default);
+                }
+                Pending("Delete");
+                KeyPress(Key.Escape);
+                Pending("None");
+                KeyPress(Key.Escape);
+                AssertMode("Playing");
+            }
+            finally
+            {
+                manager.SetValue(null,previous);
+                if(pad.added)InputSystem.RemoveDevice(pad);
+                pad=InputSystem.AddDevice<Gamepad>();
+                Pad.Begin();
+                Pad.Icons=icons;
+                if(Directory.Exists(root))Directory.Delete(root,true);
             }
         }
 
@@ -421,6 +548,7 @@ namespace RobAndRepeat.Tests
                 Assert.False((bool)Read("settingsOpen"));
                 Press(GamepadButton.Start);
                 AssertMode("Playing");
+                yield return CheckTypewriterDelete();
                 Mode("SaveGame");
                 Input(default);
                 Assert.False((bool)Read("loadingSlots"));
