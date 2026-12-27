@@ -1,5 +1,5 @@
 """Set the annotated Maravelle plan from orthographic Blender plates and layout metres."""
-from math import cos, hypot, sin
+from math import cos, hypot, radians, sin
 from pathlib import Path
 import json
 import os
@@ -59,6 +59,30 @@ def arrow(x,y,angle):
     draw.polygon(shape, fill=PAPER, outline=DEEP, width=2)
 
 
+def door_sweep(pt, part):
+    """Trace the leading edge from the closed collider to the parked leaf."""
+    b = part['box']
+    px,pz = part['pivot']['x'],part['pivot']['z']
+    dx,dz = b['center']['x']-px,b['center']['z']-pz
+    yaw = radians(b['yaw'])
+    sign = 1 if dx*cos(yaw)-dz*sin(yaw)>0 else -1
+    dx += sign*cos(yaw)*b['size']['x']/2
+    dz -= sign*sin(yaw)*b['size']['x']/2
+    arc = []
+    for i in range(25):
+        angle = radians(part['turn']['y']*i/24)
+        arc.append(pt(px+dx*cos(angle)+dz*sin(angle),pz+dz*cos(angle)-dx*sin(angle)))
+    hinge = pt(px,pz)
+    for ink,width in ((DEEP,4),(GOLD,2)):
+        draw.line(arc,fill=ink,width=width,joint='curve')
+        draw.line([hinge,arc[-1]],fill=ink,width=width+2)
+    draw.ellipse((hinge[0]-4,hinge[1]-4,hinge[0]+4,hinge[1]+4),fill=GOLD,outline=DEEP)
+
+
+def small_storage(x,y):
+    draw.ellipse((x-9,y-9,x+9,y+9),fill=DEEP,outline=GOLD,width=4)
+
+
 def header():
     text(80,54,'ROB & REPEAT     /     EXPLORATION ALPHA',27,GOLD,True)
     text(77,124,'THE MARAVELLE',85,PAPER,True)
@@ -69,8 +93,9 @@ def header():
     lane([(2007,127),(2088,127)],STAIRS,True)
     text(2110,125,'Stair route',28,PAPER,True)
     pin(2403,69,1,19)
-    text(2438,67,'Inspect a fixture',28,PAPER,True)
-    text(2382,125,'No pickups or NPCs',27,MUTED)
+    text(2438,67,'Fixture index',28,PAPER,True)
+    small_storage(2403,127)
+    text(2438,125,'Other storage',27,MUTED)
     text(2910,55,'N',32,PAPER,True,'mm')
     draw.line((2910,92,2910,145),fill=PAPER,width=4)
     arrow(2910,93,-1.5708)
@@ -78,7 +103,7 @@ def header():
 
 
 ROOMS = [
-    [(-9.15,13.8,'Porter'), (2.39,13.74,'Coat check'), (-9.44,8.68,'Reception'),
+    [(-9.15,13.8,'Porter'), (2.39,13.74,'Coat check'), (-9.12,6.95,'Reception'),
      (-7.83,3.15,'Lounge'), (1.46,5.53,'Lobby'), (8.85,6.21,'Housekeeping'),
      (0,-1.9,'Main entrance'), (9.13,-1.9,'Service door'), (0,17.03,'Waterfront walk')],
     [(-9.81,13.43,'Reading nook'), (3.34,14.28,'Lounge'), (.79,10.77,'Guest corridor'),
@@ -127,6 +152,19 @@ def plan(level, left, top, legend, start):
     for i, routes in enumerate(ROUTES[level]):
         for name in routes:
             lane([pt(*p) for p in WALKS[name]], (LIFT,STAIRS)[i], bool(i))
+    indexed = {}
+    for action in DATA['actions']:
+        at = action['at']
+        if int(at['y']/3.6) != level:
+            continue
+        if action['kind']=='door':
+            for part in action['parts']:
+                if 'turn' in part:
+                    door_sweep(pt,part)
+        elif 'inspection' in action:
+            indexed[action['inspection']] = action
+        else:
+            small_storage(*pt(at['x'],at['z']))
     for x,y,words in ROOMS[level]:
         tag(pt(x,y),words, size=24 if not level else 26)
     tag(pt(-4.5,13.96), 'Glass lift', LIFT)
@@ -136,8 +174,9 @@ def plan(level, left, top, legend, start):
         arrow(sx,sy,-1.5708)
         text(sx+35,sy,'Start',30,PAPER,True)
     if level == 1:
-        tag(pt(-5.616,4.094), 'Adjoining',LIFT,21)
-    fixtures = [p for p in DATA['inspections'] if int(p['at']['y']/3.6)==level]
+        tag(pt(-5.616,5.03), 'Adjoining',LIFT,21)
+    fixtures = [indexed.get(n,p) for n,p in enumerate(DATA['inspections'],1)
+                if int(p['at']['y']/3.6)==level]
     for i, p in enumerate(fixtures):
         number = start+i
         pin(*pt(p['at']['x'],p['at']['z']),number)
@@ -151,9 +190,9 @@ header()
 index = plan(0,80,240,1476,1)
 index = plan(1,1560,240,1320,index)
 draw.line((1560,1473,2960,1473),fill=LINE,width=2)
-text(1564,1510,'OPEN CONNECTIONS',24,GOLD,True)
-text(1564,1554,'Walk between Palm 101 and Hibiscus 102 through the adjoining door.',28,MUTED)
-text(1564,1590,'The service entrance and main entrance both lead back to the crossing.',28,MUTED)
+text(1564,1510,'DOOR SWINGS',24,GOLD,True)
+text(1564,1554,'Gold arcs show where doors swing. The main entrance and lift doors slide.',28,MUTED)
+text(1564,1590,'The adjoining door connects Palm 101 and Hibiscus 102.',28,MUTED)
 draw.line((80,1630,2960,1630),fill=LINE,width=3)
 index = plan(2,80,1676,2754,index)
 index = plan(3,1560,1676,2754,index)

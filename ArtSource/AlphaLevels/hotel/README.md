@@ -26,6 +26,16 @@ adds 19 passage doors and 28 storage interactions. Press E to open or close a
 door, lift a lid or pull out a drawer. Lift doors start open because a car
 waits at each landing. The linen cart, key cubbies and towel shelves remain
 open for inspection. The pool is a landmark with a walkable surround.
+
+[ROB-118](https://linear.app/rob-and-repeat/issue/ROB-118/use-hinged-doors-in-the-maravelle-hotel-alpha)
+gives seven openings a single hinged door and seven a pair. The three guest
+doors swing into their rooms. The adjoining door opens into Palm 101. The
+service pair swings out under the awning. Only the main entrance and the
+four lift stops slide. Those five openings use `autoClose` for
+[ROB-122](https://linear.app/rob-and-repeat/issue/ROB-122/close-powered-alpha-doors-after-the-visitor-passes).
+The four lifts also use `startOpen`. The visitor controls the timing and
+threshold checks. Manual doors and storage stay where the visitor leaves them.
+
 This map contains no people, separate loot items, pickups, inventory, mission,
 save state or audio logic. Movement and interaction belong to the shared
 visitor. The map has no package, account or credential requirements.
@@ -57,17 +67,29 @@ The packed, editable `Maravelle.blend` includes the four floor collections,
 the facade, the waterfront, linked room furniture, the original safe and
 stand, packed Barlow lettering and the Blender text block
 `Maravelle floor measurements.json`. Re-exporting it does not need the
-original study model or browser data. Keep metres unchanged. When moving a
-fixture, update the plan solids in the text block and any hand-authored
-interaction, view and route in `layout.py`.
+original study model or browser data. Keep metres unchanged. Both the export
+and the plan adapt this master in memory.
 
-For each export, `fixtures.py` adapts the packed scene in memory. It splits
-moving parts from the fixed furniture, cuts recesses, closes the doors and
-registers their travel and collision. It also separates stair and balcony
-finishes, clears the rooftop cabinet from the stair pier, and keeps only
-the marquee and lift button labels. The master and overhead plan retain
-the original static arrangement. To check the adaptation without replacing
-the Unity assets, append `-- --check` to the local master export command.
+`placement.py` turns and moves the furniture before splitting the meshes.
+Edit `PLACEMENTS` for alpha adjustments in degrees and metres east and north.
+The script updates the corresponding solids, fits the palm crowns to their
+surroundings, seats the remaining screen at the Room 103 shower and rebuilds
+the ten cases around their original book spines. Recheck the interaction,
+view and route positions in `layout.py` after moving a fixture.
+
+`fixtures.py` cuts storage recesses and separates moving parts. The handing
+table in `room_doors` selects the hinge and swing side in the local wall
+axes. The hinged doors share a 2.193 m head and a 1.06 m interaction height.
+Single leaves measure 1.056 m across, interior pairs use 713 mm per leaf and
+the street service pair uses 968 mm per leaf. Keep the brass returns proud
+of the dark backing on the jambs and lintels. The script also separates
+stair and balcony finishes and keeps only the marquee and lift labels.
+
+To run all pre-export checks without replacing the Unity assets, use
+
+```sh
+maravelle_blender "$hotel/Maravelle.blend" -P "$hotel/hotel.py" -- --check
+```
 
 The common `../alpha_export.py` writes `World.fbx` and `Layout.json` under
 `Assets/AlphaLevels/hotel/`. The project lead manages the Unity preview,
@@ -97,7 +119,8 @@ The same offsets apply to collision and inspection positions.
 Use the same shell variables and wrapper. The plan uses the actual overhead
 Blender renders. The lettering uses the Studio Barlow fonts and the existing
 Python environment with Pillow. Set `MARAVELLE_FONTS` to override the font
-directory. Route lines and numbered fixture pins come from the exported JSON.
+directory. The cutaways show the open doors. The exported JSON supplies the
+walks, swing arcs, 25 numbered fixtures and six additional storage markers.
 
 ```sh
 maravelle_blender "$hotel/Maravelle.blend" -P "$hotel/render.py"
@@ -105,19 +128,34 @@ maravelle_blender "$hotel/Maravelle.blend" -P "$hotel/render.py"
 ```
 
 For one floor, append `-- 1` to the render command, substituting 0 to 3 as
-needed. All four plates are required to regenerate the PNG. For optional
-eye-level Blender checks, append `-- eyes 1 3 6 7 9` instead. Temporary frames
-go in `.plates/` next to the script. Remove the generated frames after review.
-Leave the annotated PNG outside Unity.
+needed. All four plates are required to regenerate the PNG. For player-height
+Blender views, append `-- eyes 5 10 11 12 13 14 15` instead. Add `open` after
+`eyes` to park all passage doors. Temporary frames go in `.plates/` next to
+the script. Remove the generated frames after review. Leave the annotated
+PNG outside Unity.
 
 ## Verify
 
-`check.py` samples all 22 walks at intervals up to 3.5 cm. It checks support,
-headroom, clearance, the spawn, 10 review cameras and all 12 lift arrivals.
-It also floods each floor from the crossing or lift on a 5 cm grid, reserving
-75 cm of passage. It checks the 69 moving nodes, both approaches to all 19
-doors and access to every action, inspection and lift key. The 3D walks
-include the six ramps and three landings with all 28 door leaves parked.
+Before every export, `hotel.py` reads the front of each piece from its
+Blender transform. `placement.check_placement` checks 137 footprints against
+nearby solids and tests access on the usable side of desks, beds, cabinets,
+bookcases and other furniture. Seats face their tables with knee space or look
+into the bedroom or gallery. A blocked approach or a reversed seat fails the
+export. Run the Blender command with `-- --check` to repeat this check.
+
+`check.py` can also read the exported layout alone. It checks the 72 moving
+nodes, both approaches to all 19 doors, frame alignment, automatic closing
+flags and access to every action, inspection and lift key. It sweeps each of
+the 21 hinged leaves in one-degree steps. All 31 door leaves park open for
+the 22 walk tests, including six ramps and three landings. Samples at most
+3.5 cm apart check support, headroom and clearance. A 5 cm grid reserves
+75 cm of passage and checks connectivity to the spawn, 16 review cameras
+and 12 lift arrivals.
+
+For visual review, view 5 looks down the guest corridor. Views 10 and 11
+face the west and south library shelves. Views 12 and 13 show the Room 103
+shower screen and the clear approach to the suite desk. Views 14 and 15 show
+the library and lobby seating groups.
 
 The offline checks approximate clearance. Use the lead's isolated Unity
 `AlphaLevelTests` for CharacterController travel, line of sight, E selection,

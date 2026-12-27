@@ -142,6 +142,105 @@ def reachable(level, boxes, start):
     return lambda x,z: cells[index(x,z)] == 2
 
 
+def posed(part, amount):
+    """Apply the layout's Unity world-space transform about the actual jamb."""
+    b = dict(part['box'],name=part['node'])
+    x, y, z = xyz(b['center'])
+    if 'slide' in part:
+        dx, _, dz = xyz(part['slide'])
+        x, z = x+amount*dx, z+amount*dz
+    else:
+        angle = amount*part['turn']['y']
+        px, _, pz = xyz(part['pivot'])
+        c, s = cos(radians(angle)), sin(radians(angle))
+        x, z = (px+c*(x-px)+s*(z-pz), pz-s*(x-px)+c*(z-pz))
+        b['yaw'] = b.get('yaw',0)+angle
+    b['center'] = dict(x=x,y=y,z=z)
+    return Solid(b)
+
+
+def overlaps(a,b,epsilon=.0001):
+    """Separating axes for two upright boxes, including yawed leaves."""
+    if abs(a.y-b.y) >= a.h+b.h-epsilon:
+        return False
+    dx,dz = a.x-b.x,a.z-b.z
+    c,s = abs(a.c*b.c+a.s*b.s),abs(a.s*b.c-a.c*b.s)
+    for p,q in ((a,b),(b,a)):
+        if (abs(dx*p.c-dz*p.s) >= p.w+q.w*c+q.d*s-epsilon or
+                abs(dx*p.s+dz*p.c) >= p.d+q.d*c+q.w*s-epsilon):
+            return False
+    return True
+
+
+def check_frames(data):
+    """Match the wall centreline and consistent heads, sills and handles."""
+    boxes = [Solid(b) for b in data['boxes']]
+    openings = [b for b in boxes if b.name.endswith(' transom')]
+    jambs = [b for b in boxes if b.name.endswith(' lining')]
+    tops, widths = set(), set()
+    for a in data['actions']:
+        if a['kind']!='door' or 'pivot' not in a['parts'][0]:
+            continue
+        parts = a['parts']
+        level = round(a['at']['y']/FLOOR)
+        frame = [j for j in jambs if j.name==a['label']+' lining']
+        assert len(frame)==2
+        x,z = (sum(getattr(j,k) for j in frame)/2 for k in ('x','z'))
+        assert abs(a['at']['y']-level*FLOOR-1.06)<.001
+        if parts[0]['node'].startswith('Hotel'):
+            assert any(hypot(x-b.x,z-b.z)<.001 and int(b.y/FLOOR)==level
+                       for b in openings), a['label']
+        for p in parts:
+            b = posed(p,0)
+            px,_,pz = xyz(p['pivot'])
+            assert abs(b.y-b.h-level*FLOOR-.05)<.001, b.name
+            tops.add(round(b.y+b.h-level*FLOOR,4))
+            assert abs(abs((b.x-x)*b.s+(b.z-z)*b.c)-.088)<.001
+            assert abs(abs((px-x)*b.s+(pz-z)*b.c)-.127)<.001
+            # Hinge pins sit 3 mm inside the lining. The facing edge must
+            # clear it by 6 mm and paired doors must meet at the centre.
+            assert min(abs(j.horizontal(px,pz)[0]-.003) for j in frame)<.001
+            offset=abs((b.x-x)*b.c-(b.z-z)*b.s)
+            assert abs(offset-(b.w+.006 if len(parts)==2 else 0))<.001
+            if b.name.startswith('Hotel'):
+                widths.add((len(parts),round(b.w*2,3)))
+    assert len(openings)==13 and tops=={2.193} and widths=={(1,1.056),(2,.713)}
+
+
+def swing_checks(data, fixed):
+    """Sweep at one-degree intervals. Test solids and paired meeting edges."""
+    arcs = {}
+    for a in data['actions']:
+        if a['kind'] != 'door':
+            continue
+        sliding = a['label'] in ('Lift doors','Main entrance')
+        for part in a['parts']:
+            assert ('slide' in part) == sliding, a['label']
+            if sliding:
+                continue
+            node = part['node']
+            assert abs(part['turn']['y']) == 90
+            leaf = posed(part,0)
+            px,_,pz = xyz(part['pivot'])
+            assert abs(hypot(leaf.x-px,leaf.z-pz)-leaf.w) < .012, node
+            arc = [posed(part,i/90) for i in range(91)]
+            for other in fixed:
+                if (other.pitch or abs(leaf.y-other.y) >= leaf.h+other.h or
+                        hypot(px-other.x,pz-other.z)>2*leaf.w+other.pad):
+                    continue
+                for i,b in enumerate(arc):
+                    assert not overlaps(b,other), (node,i,other.name)
+            if node in ('HotelD10','HotelD11','HotelD12'):
+                assert len(a['parts'])==1 and arc[-1].z < leaf.z-leaf.w+.01
+            arcs[node]=arc
+        if not sliding and len(a['parts'])==2:
+            left,right=[arcs[p['node']] for p in a['parts']]
+            assert not any(overlaps(l,r) for l,r in zip(left,right)), a['label']
+    assert len(arcs)==21
+    print(len(arcs), 'hinged leaves clear throughout',sum(map(len,arcs.values())), 'poses')
+    return arcs
+
+
 def check_actions(data):
     """Return the physical leaves in their parked positions for route testing."""
     nodes, indices, parked = set(), set(), []
@@ -149,6 +248,9 @@ def check_actions(data):
     for action in data['actions']:
         kind = action['kind']
         assert kind in ('door','lid','drawer') and action['parts']
+        powered = kind == 'door' and action['label'] in ('Lift doors','Main entrance')
+        assert action.get('autoClose',False) is powered, action['label']
+        assert action.get('startOpen',False) is (action['label']=='Lift doors'), action['label']
         assert 1.8 <= action['radius'] <= 2.4
         if 'inspection' in action:
             index = action['inspection']
@@ -170,11 +272,11 @@ def check_actions(data):
                 assert 'box' not in p
                 continue
             b = p['box']
-            assert .7 <= b['size']['x'] <= 1.6 and b['size']['y'] > 2.25
-            assert abs(p['slide']['y']) < .001
-            assert abs(hypot(*vector)-b['size']['x']) < .08 or node.endswith(('D10','D11','D12'))
-            center = {k:v+p['slide'][k] for k,v in b['center'].items()}
-            parked.append(Solid(dict(b,name=node,center=center)))
+            assert .7 <= b['size']['x'] <= 1.35 and b['size']['y'] > 2.12
+            if 'slide' in p:
+                assert abs(p['slide']['y']) < .001
+                assert abs(hypot(*vector)-b['size']['x']) < .08
+            parked.append(posed(p,1))
     # Linen and towel racks and the open key cubbies have no moving leaves.
     assert set(range(1,len(data['inspections'])+1))-indices == {6,7,17}
     assert doors == 19
@@ -182,7 +284,7 @@ def check_actions(data):
     return parked
 
 
-def thresholds(data, access):
+def thresholds(data, access, arcs):
     """A closed leaf blocks the crossing. Both sides can reach the fixed pull."""
     count = 0
     for action in data['actions']:
@@ -203,12 +305,24 @@ def thresholds(data, access):
             assert access[level](px,pz) and not blocked(px,pz), (action['label'],px,pz)
             assert hypot(px-hx,pz-hz,hy-level*FLOOR-1) < action['radius']
             count += 1
+            # Find a real operating position on this side, clear of the entire
+            # swing. The bathtub at the spa rules out a long straight approach.
+            if leaves[0].name in arcs:
+                def can_operate(depth,lateral):
+                    offset = depth if shift>0 else -depth
+                    u,v = x+offset*nx+lateral*nz,z+offset*nz-lateral*nx
+                    return (access[level](u,v) and
+                            hypot(u-hx,v-hz,hy-level*FLOOR-1)<action['radius']-.05 and
+                            all(hypot(*[max(0,t) for t in pose.horizontal(u,v)])>RADIUS+.02
+                                for b in leaves for pose in arcs[b.name]))
+                assert any(can_operate(i/20,d) for i in range(12,37)
+                           for d in (0,.12,-.12,.24,-.24)), (action['label'],shift)
         for step in range(-13,14):
             assert access[level](x+step*nx/20,z+step*nz/20), action['label']
     print(count, 'clear approaches to both sides of the closed doors')
 
 
-def connectivity(data, boxes):
+def connectivity(data, boxes, arcs):
     pairs = set()
     starts = {0: data['spawn']}
     for link in data['links']:
@@ -221,7 +335,7 @@ def connectivity(data, boxes):
     endpoints += [v['at'] for v in data['views']] + [v['to'] for v in data['links']]
     for p in endpoints:
         assert access[round(p['y']/FLOOR)](p['x'],p['z']), f'disconnected pose {p}'
-    thresholds(data,access)
+    thresholds(data,access,arcs)
     for point in data['inspections']+data['links']+data['actions']:
         x,y,z = xyz(point['at'])
         level = round(y/FLOOR)
@@ -233,10 +347,14 @@ def connectivity(data, boxes):
                    for dx in range(-27,28,2) for dz in range(-27,28,2)), point['label']
     print('Connected approaches:', len(endpoints), 'route endpoints and poses,',
           len(data['inspections']), 'fixtures and', len(pairs), 'direct lift links')
+    return access
 
 
 def check(data):
-    boxes = [Solid(b) for b in data['boxes']]+check_actions(data)
+    boxes = [Solid(b) for b in data['boxes']]
+    check_frames(data)
+    arcs = swing_checks(data,boxes)
+    boxes += check_actions(data)
     errors = []
     poses = [('spawn', data['spawn'])]
     poses += [(v['name'], v['at']) for v in data['views']]
@@ -262,7 +380,7 @@ def check(data):
     for note in errors:
         print(note)
     assert not errors, f'{len(errors)} clearance failures'
-    connectivity(data, boxes)
+    return connectivity(data, boxes, arcs), boxes
 
 
 if __name__ == '__main__':

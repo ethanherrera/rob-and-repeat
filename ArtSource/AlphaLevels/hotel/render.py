@@ -4,8 +4,9 @@ import sys
 from math import radians
 from pathlib import Path
 
+import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 assert Path(bpy.data.filepath).resolve() == HERE / "Maravelle.blend"
@@ -13,6 +14,56 @@ output = HERE / ".plates"
 output.mkdir(exist_ok=True)
 scene = bpy.context.scene
 opts = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+sys.dont_write_bytecode = True
+sys.path[:0] = [str(HERE),str(HERE.parent)]
+from fixtures import prepare_actions, islands
+from layout import HEIGHT, layout
+from placement import arrange
+
+
+def prepare_render():
+    """Use the exact export adaptation, keeping changes in memory."""
+    floors = json.loads(bpy.data.texts['Maravelle floor measurements.json'].as_string())
+    arrange(scene,floors)
+    data = layout(floors)
+    groups = prepare_actions(scene,floors,data)
+    for a in data['actions']:
+        if a['kind']!='door' or ('eyes' in opts and 'open' not in opts and not a.get('startOpen')):
+            continue
+        for p in a['parts']:
+            if 'slide' in p:
+                d = p['slide']
+                mat = Matrix.Translation((d['x'],d['z'],d['y']))
+            else:
+                v = p['pivot']
+                base = Matrix.Translation((v['x'],v['z'],v['y']))
+                mat = base @ Matrix.Rotation(-radians(p['turn']['y']),4,'Z') @ base.inverted()
+            for obj in groups[p['node']]:
+                obj.matrix_world = mat @ obj.matrix_world
+    bpy.context.view_layer.update()
+    if 'eyes' in opts:
+        return
+    # New furniture parts are linked at the scene root for the exporter.
+    # Move them into the floor collections for the isolated plan plates.
+    for obj in list(scene.collection.objects):
+        if obj.type!='MESH':
+            continue
+        if obj.name.endswith(('door lining','entrance lining')):
+            # A cutaway through the lintel shows the opening and both jambs.
+            erase = {i for ids,center,size in islands(obj.data) if center.z>2.19 for i in ids}
+            bm = bmesh.new()
+            bm.from_mesh(obj.data)
+            bmesh.ops.delete(bm,geom=[v for v in bm.verts if v.index in erase], context='VERTS')
+            bm.to_mesh(obj.data)
+            bm.free()
+        bottom = min((obj.matrix_world@Vector(v)).z for v in obj.bound_box)
+        level = max(0,min(3,int((bottom+.035)/HEIGHT)))
+        bpy.data.collections[floors[level]['collection']].objects.link(obj)
+        scene.collection.objects.unlink(obj)
+    bpy.context.view_layer.update()
+
+
+prepare_render()
 scene.render.threads_mode = 'FIXED'
 scene.render.threads = 2
 scene.cycles.device = 'CPU'
@@ -56,6 +107,7 @@ def render_floor(k):
             else:
                 obj.hide_render = (obj.name.startswith(('Transom', 'Chandelier', 'Canopy',
                     'Rising sun lintel', 'Street fascia')) or
+                    obj.name.endswith('header') or obj.name.startswith('Marquee enamel') or
                     (obj.type == 'FONT' and abs(obj.rotation_euler.x) > .01))
     camera.data.type = 'ORTHO'
     w, h, y = (33,28,4.75) if k == 0 else (25,17,8)
@@ -71,7 +123,7 @@ if 'eyes' in opts:
     camera.data.lens = 21.5
     views = json.loads((HERE.parents[2]/'Assets/AlphaLevels/hotel/Layout.json').read_text())['views']
     for i, pose in enumerate(views):
-        if len(opts) > 1 and str(i) not in opts:
+        if any(x.isdigit() for x in opts) and str(i) not in opts:
             continue
         at = pose['at']
         camera.location = (at['x'], at['z'], at['y']+1.59)

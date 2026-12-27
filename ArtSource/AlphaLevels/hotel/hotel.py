@@ -13,6 +13,8 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from alpha_export import export
 from fixtures import prepare_actions
+from placement import arrange, furniture_fronts, check_placement
+from check import check
 from layout import KEY_HEIGHT, RIGHT, STOPS, controls, layout
 
 SOURCE = Path.cwd()
@@ -157,14 +159,15 @@ if Path(bpy.data.filepath).resolve() != EDITABLE:
     prepare()
 scene = bpy.context.scene
 floors = json.loads(bpy.data.texts[PLAN].as_string())
+items = arrange(scene, floors)
+fronts = furniture_fronts(items, floors)
 result = layout(floors)
 moving = prepare_actions(scene, floors, result)
 objects = [o for o in scene.objects if o.type in ('MESH', 'FONT', 'CURVE')]
 assert all(o.get('mobile') is None and o.data.get('family') != 'Cast' for o in objects)
 assert all(not o.animation_data for o in scene.objects)
 print("Maravelle", len(objects), "objects", {k:len(v) for k,v in result.items() if isinstance(v,list)})
-if "--check" in sys.argv:
-    from check import check
-    check(result)
-else:
+access, boxes = check(result)
+check_placement(fronts, access, boxes)
+if "--check" not in sys.argv:
     export("hotel", objects, result, moving=moving)

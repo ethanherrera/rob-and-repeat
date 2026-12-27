@@ -99,12 +99,6 @@ def layout(floors):
             # cannot put the visitor outside the parapet or onto the water.
             if name in ("Pool", "Pool railing"):
                 h = 3.6
-            # Three cabinets now face into their rooms. Mirror their asymmetric
-            # footprints too, including the projecting hardware.
-            if name.startswith("Dressing mirror") and abs(x)>10:
-                x += -.01 if x > 0 else .01
-            if level==3 and name.startswith("Butler"):
-                x, y = BAR[0]-.02725, BAR[1]
             if name.startswith("Fluted light column"):
                 w = d = .56  # the wide capital is overhead
             box(code+" "+name, x, y, z, w, d, h)
@@ -172,7 +166,7 @@ def layout(floors):
             "A pair of brass clasps holds down the padded lid.")
     inspect(0, "Housekeeping cart", 8.171, 9.515, .944,
             "Folded linen fills both sides of the cart.")
-    inspect(0, "Key pigeonholes", -8.021, 10.165, 1.558,
+    inspect(0, "Key pigeonholes", -8.021, 10.124, 1.558,
             "Small brass hooks line the slots behind reception.")
     inspect(1, "Palm 101 trunk", -10.968, 3.443, .56,
             "The trunk sits on its own between the bathing alcove and the bed.")
@@ -224,6 +218,12 @@ def layout(floors):
     view("Penthouse", 2, 1.127, 5.077, -164, 11)
     view("Strongbox", 2, 1.58, 2.843, -170, 28)
     view("Rooftop pool", 3, 8.821, 8.222, -108, 6)
+    view("Library west shelves", 2, -8.103, 5.77, -118, 9)
+    view("Penthouse south shelves", 2, -7.928, 2.452, -167, 15)
+    view("Room 103 shower", 1, 4.27, 4.19, -32, 9)
+    view("Suite writing desk", 2, 1.48, 3.778, 3, 7)
+    view("Library seats", 2, -7.498, 6.21, -171, 15)
+    view("Lobby seats", 0, -5.165, 3.63, -101, 15)
     walk("Crosswalk to luggage", 0, (0,-7.42,-.14), (0,-3.62,-.14),
          (0,-2.96), (0,1.24), (0,6.32), (-3.62,7.43))
     walk("Luggage to lift", 0, (-3.62,7.43), (-5.36,7.43), (-5.36,10.86),

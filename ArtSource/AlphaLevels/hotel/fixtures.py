@@ -1,4 +1,4 @@
-"""In-memory ROB-116 adaptations of the packed Maravelle master.
+"""In-memory adaptations of the packed Maravelle master.
 
 Keep the Studio metre axes up to the layout boundary. In local coordinates
 a cabinet faces -Y, its hinge runs along Z and a trunk hinge along X.
@@ -10,7 +10,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-from layout import BAR, HEIGHT, LIFT, vec
+from layout import HEIGHT, LIFT, vec
 
 INK, WOOD, OAK = '102B36', 'A75937', '603432'
 BRASS, GOLD, WINE = 'D79546', 'FFCA65', '812137'
@@ -294,48 +294,128 @@ class Actions:
                                          kind=kind, parts=parts, **opts))
 
     def room_doors(self, scene, floors):
-        by_id = {o['door']:o for o in scene.objects if o.get('door')}
+        # Local +X follows the wall east or north. Hinge -1 is the first jamb
+        # on that axis, +1 the other, and 0 uses both. The swing side is the
+        # sign of local Y. The guest corridor is north of all three bedrooms.
+        handing = {
+            'D00': (-1,-1), 'D01': (0,-1),                # linen, staff
+            'D10': (-1,-1), 'D11': (1,-1), 'D12': (1,-1), # bedrooms
+            'D13': (0,-1), 'D14': (-1,1),                # laundry, adjoining
+            'D20': (0,-1), 'D21': (0,-1), 'D22': (0,-1),  # library, suite, pantry
+            'D23': (0,1), 'D24': (1,1), 'D25': (1,-1),    # salon, dressing, spa
+        }
+        sources = {o['door']:o for o in scene.objects if o.get('door')}
+        assert set(sources) == set(handing)
         for board in floors:
-            for door in board['doors']:
-                key, name = door['id'], door['name']
-                obj = by_id[key]
-                x, y, z = door['x'], door['y'], HEIGHT*board['id']
-                dx, dy = (0,1) if door['vertical'] else (1,0)
-                # Clear the brass threshold and lintel by 3 mm.
-                obj.location, obj.scale = (x,y,.046), (1,.61,.98)
-                if name.isnumeric():
-                    name = 'Room '+name
-                    # A full-width pocket would pass through the end wall of
-                    # the suite. Stack two leaves on parallel tracks instead.
-                    follower = obj.copy()
-                    obj.users_collection[0].objects.link(follower)
-                    obj.location.xy = x-.374,y-.046
-                    follower.location.xy = x+.374,y+.046
-                    obj.scale.xy = follower.scale.xy = (.506,.281)
-                    # Only the leading panel carries pulls.
-                    panels = split(follower,lambda a,b,c,w,d,h: 'body' if abs(b)<.09 else None)
-                    leaves = []
-                    for panel, suffix, travel in ((obj, '', 1.54), (panels['body'],'Rear',.792)):
-                        px, py = panel.location.xy
-                        leaves.append(self.part('Hotel'+key+suffix,[panel],slide=vec(travel,0,0),
-                            box=dict(center=vec(px,py,z+1.231),size=vec(.769,.061,2.37))))
-                    at = vec(x-.624,y,z+1.153)
-                else:
-                    if key == 'D13':
-                        name = 'Laundry'
-                    leaves = [self.part('Hotel'+key,[obj],slide=vec(1.54*dx,1.54*dy,0),
-                        box=dict(center=vec(x,y,z+1.231),size=vec(1.519,.108,2.37),yaw=-90*dy))]
-                    at = vec(x-.497*dx,y-.497*dy,z+1.153)
-                self.action(name+' door',at,leaves,'door')
-                if key in ('D10', 'D12'):
-                    # The two recessed foyers have a short return instead of
-                    # a continuous wall. Enclose the pocket behind the return.
-                    end = x+1.61
-                    pocket = Joinery()
-                    pocket.panel((x+1.13+end)/2,y,z+1.68,end-x-1.13,.225,3.36,'28465D')
-                    pocket.make(Matrix.Identity(4), name+' door pocket')
-                    self.data['boxes'].append(dict(name=name+' door pocket',
-                        center=vec((x+1.13+end)/2,y,z+1.68),size=vec(end-x-1.13,.225,3.36)))
+            for d in board['doors']:
+                key = d['id']
+                # Keep the Studio recessed oak slab, brass mouldings and panels.
+                # The track and the sliding pulls are replaced on both faces.
+                panel = split(sources[key], lambda x,y,z,w,t,h:
+                              'panel' if abs(y)<.082 and z<2.35 else None)['panel']
+                panel.parent = None
+                name = 'Room '+d['name'] if d['name'].isnumeric() else d['name']
+                if key == 'D13':
+                    name = 'Laundry'
+                self.hinged('Hotel'+key, name+' door', (d['x'],d['y'],HEIGHT*board['id']),
+                            d['vertical'], *handing[key], panel)
+
+    def hinged(self, key, label, origin, vertical, hinge, swing, panel=None):
+        """Fit a frame and its leaves from one set of local measurements."""
+        entrance = panel is None
+        paired = hinge == 0
+        surround = 1.24 if entrance else .7655
+        half = .98 if entrance else (.725 if paired else .534)
+        height = 2.143  # common 2.193 m head above the 50 mm sill
+        width = (half if paired else 2*half)-.012
+        sill = .05
+        top = sill+height
+        lintel = 3.34 if entrance else 2.4195
+        plane = swing*.088
+        hinge_y = swing*.127
+        yaw = -90 if vertical else 0
+        basis = Matrix.Translation(origin) @ Matrix.Rotation(pi/2 if vertical else 0,4,'Z')
+
+        def pos(x,y,z):
+            return vec(*(basis @ Vector((x,y,z))))
+
+        def frame_box(name, x,z,w,d,h):
+            self.data['boxes'].append(dict(name=label+' '+name,center=pos(x,0,z),
+                                           size=vec(w,d,h),yaw=yaw))
+
+        # Keep the original outer surround. The 22 mm brass return occupies
+        # the inner 18 mm of the reveal and laps 4 mm into the dark backing.
+        # The same rebate above the leaf leaves only brass facing the opening.
+        inner = half+.018
+        outer = 1.2575 if entrance else surround+.004
+        frame = Joinery()
+        for s in (-1,1):
+            cx = s*(half+surround)/2
+            frame.panel(s*(inner+outer)/2,0,lintel/2,outer-inner,.245,lintel,INK)
+            frame.panel(s*(half+.011),0,(top+.026)/2,.022,.266,top+.026,BRASS)
+            frame.panel(s*(half-.0055),swing*.039,top/2,.019,.018,top,WOOD)
+            if not paired or entrance:
+                for face in (-1,1):
+                    frame.panel(cx,.126*face,top/2,surround-half-.092,.014,top-.145,
+                                JADE if entrance else OAK)
+            frame_box('lining',cx,lintel/2,surround-half,.266,lintel)
+        gap = lintel-top-.006
+        bottom = top+.022
+        frame.panel(0,0,(lintel+bottom)/2,2*inner,.245,lintel-bottom,INK)
+        frame.panel(0,0,top+.016,2*half,.266,.02,BRASS)
+        frame_box('header',0,lintel-gap/2,2*half,.266,gap)
+        if entrance:
+            frame.panel(0,0,.029,2*half,.24,.022,BRASS)
+        parts = []
+        for s in ((-1,1) if paired else (hinge,)):
+            center = s*half/2 if paired else 0
+            pin = s*(half-.003)
+            latch = center-s*(width/2-.102)
+            node = key+('West' if s<0 else 'East') if entrance else key+('B' if paired and s>0 else '')
+            hardware = Joinery()
+            pieces = []
+            if entrance:
+                # A wider glazed pair on the service walk with push rails on
+                # the inside and vertical pulls under the street awning.
+                for edge in (-1,1):
+                    hardware.panel(center+edge*(width-.094)/2,plane,sill+height/2,
+                                   .094,.068,height,JADE)
+                for h,t in ((.168,.235), (1.061,.129), (top-.059,.118)):
+                    hardware.panel(center,plane,h,width-.187,.062,t,JADE)
+                for low,high in ((.2855,.9965),(1.1255,top-.118)):
+                    hardware.panel(center,plane,(low+high)/2,width-.185,.016,high-low,'7CCADD')
+                for face in (-1,1):
+                    hardware.panel(center,plane+face*.033,.161,width-.206,.009,.189,BRASS)
+                for end in (-1,1):
+                    hardware.panel(center+end*.307,plane+.062,1.061,.046,.067,.045,BRASS)
+                    hardware.panel(latch,plane-.062,1.068+end*.151,.035,.065,.032,BRASS)
+                hardware.panel(center,plane+.098,1.061,.662,.032,.047,GOLD)
+                hardware.panel(latch,plane-.096,1.068,.032,.032,.351,GOLD)
+            else:
+                leaf = panel
+                if paired and s>0:
+                    leaf = panel.copy()
+                    bpy.context.scene.collection.objects.link(leaf)
+                scale = Matrix.Diagonal((width/1.519,.426,height/2.386,1))
+                leaf.matrix_world = basis @ Matrix.Translation((center,plane,sill)) @ scale
+                pieces.append(leaf)
+                for face in (-1,1):
+                    hardware.panel(latch,plane+face*.04,1.035,.064,.017,.201,INK)
+                    hardware.panel(latch,plane+face*.065,1.06,.034,.049,.033,BRASS)
+                    hardware.panel(latch+s*.048,plane+face*.087,1.06,.135,.023,.026,GOLD)
+                    hardware.panel(latch,plane+face*.051,.985,.021,.011,.025,BRASS)
+                    if key in ('HotelD10','HotelD11','HotelD12'):
+                        hardware.panel(0,plane+face*.04,1.514,.026,.012,.026,GOLD)
+                        hardware.panel(0,plane+face*.047,1.514,.015,.005,.015,INK)
+            for z in (.249,1.069,height-.162):
+                frame.panel(pin,hinge_y,z,.017,.019,.12,BRASS)
+                hardware.panel(pin-.025*s,hinge_y-swing*.007,z,.046,.011,.097,BRASS)
+            pieces.append(hardware.make(basis, label+' hardware'))
+            parts.append(self.part(node,pieces,pivot=pos(pin,hinge_y,0),
+                turn=vec(0,0,s*swing*90),box=dict(center=pos(center,plane,sill+height/2),
+                size=vec(width,.068 if entrance else .075,height),yaw=yaw)))
+        frame.make(basis,label+' lining')
+        self.action(label,pos(latch,plane,1.06),parts,'door')
 
     def glass_doors(self, scene):
         templates = {}
@@ -357,28 +437,26 @@ class Actions:
             assert len(leaves) == 2
             # A stationary observation car awaits the visitor at each stop.
             self.action('Lift doors', vec(x,y-1.257,level*HEIGHT+1.33),
-                        leaves, 'door', startOpen=True)
+                        leaves, 'door', startOpen=True, autoClose=True)
 
-        for label, key, cx, half, height in (
-                ('Main entrance','Main',0,1.30,2.49),
-                ('Service entrance','Service',9.1495,1.24,2.34)):
-            leaves = []
-            for sign, side in ((-1,'West'),(1,'East')):
-                obj = bpy.data.objects.new(label+' '+side,templates[sign])
-                scene.collection.objects.link(obj)
-                obj.scale = ((half-.008)/.89,1,height/2.54)
-                x, y = cx+sign*half/2, -.209
-                obj.location = (x,y,.032)
-                leaves.append(self.part(key+side,[obj],slide=vec(sign*(half+.025),0,0),
-                    box=dict(center=vec(x,y,.032+height/2),size=vec(half-.008,.087,height))))
-            header = Joinery()
-            header.panel(cx,y,height+.088,half*2,.188,.11,BRASS)
-            header.panel(cx,y,(3.49+height+.143)/2,half*2,.15,3.49-height-.143,INK)
-            header.make(Matrix.Identity(4),label+' header')
-            self.data['boxes'].append(dict(name=label+' header',
-                center=vec(cx,y,(height+.033+3.49)/2),size=vec(2*half,.19,3.49-height-.033)))
-            self.action(label, vec(cx,y,1.24),leaves,'door')
-
+        # The public portal alone has an automatic sliding storefront.
+        leaves = []
+        for sign, side in ((-1,'West'),(1,'East')):
+            obj = bpy.data.objects.new('Main entrance '+side,templates[sign])
+            scene.collection.objects.link(obj)
+            obj.scale = (1.292/.89,1,2.49/2.54)
+            x, y = sign*.65, -.209
+            obj.location = (x,y,.032)
+            leaves.append(self.part('Main'+side,[obj],slide=vec(sign*1.325,0,0),
+                box=dict(center=vec(x,y,1.277),size=vec(1.292,.087,2.49))))
+        header = Joinery()
+        header.panel(0,y,2.578,2.6,.188,.11,BRASS)
+        header.panel(0,y,3.0615,2.6,.15,.857,INK)
+        header.make(Matrix.Identity(4),'Main entrance header')
+        self.data['boxes'].append(dict(name='Main entrance header',
+            center=vec(0,y,3.0065),size=vec(2.6,.19,.967)))
+        self.action('Main entrance', vec(0,y,1.24),leaves,'door',autoClose=True)
+        self.hinged('Service','Service entrance',(9.1495,y,0),False,0,-1)
 
     def trunk(self, obj, index):
         # Keep the original rounded, inset lid and its catches. The original
@@ -602,16 +680,6 @@ def prepare_actions(scene, floors, data):
     for obj in scene.objects:
         if obj.type == 'MESH':
             kits[obj.data.get('kit_id')].append(obj)
-    # Face the pool and clear the stair pier with the leaf both open and shut.
-    for cabinet in kits['hutch']:
-        if cabinet.matrix_world.translation.z > 10:
-            cabinet.location.xy = BAR
-            cabinet.rotation_euler.z = -pi/2
-    for basin in kits['vanity']:
-        if abs(basin.location.x)>10:
-            basin.rotation_euler.z += pi
-    bpy.context.view_layer.update()
-
     def nearest(obj, candidates):
         at = obj.matrix_world.translation
         def score(i):
