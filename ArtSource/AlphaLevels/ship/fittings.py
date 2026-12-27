@@ -6,6 +6,7 @@ import re
 import bpy
 import bmesh
 from sundog import SOFFIT, STAIRS, vec
+from cargo import center, fit_interior, islands
 
 INK = '122133'
 STEEL = '536E76'
@@ -22,19 +23,8 @@ def split(obj, classify):
     bm = bmesh.new()
     bm.from_mesh(source)
     parts = defaultdict(list)
-    for first in bm.verts:
-        if first.tag:
-            continue
-        island = [first]
-        first.tag = True
-        for v in island:
-            for e in v.link_edges:
-                w = e.other_vert(v)
-                if not w.tag:
-                    w.tag = True
-                    island.append(w)
-        center = [round(sum(v.co[i] for v in island)/len(island),5) for i in range(3)]
-        parts[classify(*center)].extend(v.index for v in island)
+    for island in islands(bm):
+        parts[classify(*center(island))].extend(v.index for v in island)
     bm.free()
     assert None in parts, obj.name
     detached = {}
@@ -92,24 +82,6 @@ class Shapes:
         obj = bpy.data.objects.new(name,objmesh)
         bpy.context.scene.collection.objects.link(obj)
         return obj
-
-
-def separate_castings(scene):
-    # On the Studio shells the end castings and both long rails have the
-    # same outer face at 1.230 m. Stand the steel proud of the paint on each
-    # linked skin once. Keep the floor and roof faces clear of the castings.
-    skins = {o.data for o in scene.objects if o.type=='MESH' and o.data.name.startswith('ISO ')}
-    assert skins
-    for mesh in skins:
-        corners = {i for face in mesh.polygons if mesh.materials[face.material_index].name=='Enamel '+STEEL
-                   for i in face.vertices}
-        assert len(corners)==8*8, mesh.name
-        for i in corners:
-            p = mesh.vertices[i].co
-            if abs(p.y)>1.22:
-                p.y = math.copysign(1.242,p.y)
-            p.z = max(.008,min(2.592,p.z))
-        mesh.update()
 
 
 def close_seams(scene, fixed):
@@ -219,6 +191,11 @@ class Fittings:
                 if -.13<v.co.x<-.048:
                     v.co.x += .013
             leaf.data.update()
+            # Keep the rod profile, without bevels down each long facet.
+            for modifier in leaf.modifiers:
+                if modifier.type=='BEVEL':
+                    modifier.limit_method = 'ANGLE'
+                    modifier.angle_limit = math.radians(45)
             px,py = front+.015,y+d*1.06
             leaf.location = (px-leaf.parent.location.x,py-y,.031)
             leaf.rotation_euler.z = 0
@@ -226,12 +203,12 @@ class Fittings:
             hardware = Shapes()
             # Seal the daylight between the leaves. The seal moves with the left leaf.
             if d<0:
-                hardware.add(px,y,z+1.317,.043,.052,2.28,INK)
+                hardware.add(px,y,z+1.317,.098,.052,2.26,INK)
             for offset in (.329,.551):
                 hardware.add(px-.093,y+d*offset,z+1.2,.119,.036,.052,STEEL)
-            hardware.add(px+.065,y+d*.424,z+1.2,.06,.36,.07,BRASS)
+            hardware.add(px+.052,y+d*.424,z+1.2,.022,.36,.07,BRASS)
             for h in (.42,1.31,2.14):
-                self.fixed.add(front-.011,y+d*1.09,z+h,.14,.078,.17,STEEL)
+                self.fixed.add(front-.011,y+d*1.09,z+h,.14,.096,.17,STEEL)
             node = code+side.title()
             leaves.append(self.part(node,[leaf,hardware.mesh(node+'Grip')],
                 pivot=vec(px,py,z),turn=vec(0,0,-d*90),
@@ -251,7 +228,9 @@ class Fittings:
             leaf.add(x,center,top-.09,.078,w-.012,.18,color)
             for q in (-1,1):
                 leaf.add(x,center+q*(w/2-.061),bottom+.4+h/2,.078,.11,h-1.16,color)
-            leaf.add(x,center,mid+.4,.028,w-.218,h-1.16,'glass' if glass else STEEL)
+            # The insert meets the inner edges of the two 110 mm stiles.
+            # Overlap here leaves coincident faces when the panel retracts.
+            leaf.add(x,center,mid+.4,.028,w-2*(.061+.055),h-1.16,'glass' if glass else STEEL)
             for q in (-1,1):
                 leaf.add(x+q*.047,center,bottom+.17,.018,w-.048,.19,INK)
                 leaf.add(x+q*.055,y+d*.112,bottom+1.095,.038,.089,.33,INK)
@@ -267,6 +246,9 @@ class Fittings:
         self.fixed.tub(x,y,z+.20,.627,1.21,.581,TINT[code])
         # The three insets were separated by only half a millimetre.
         for v in lid.data.vertices:
+            # Seat the dark strip inside the silver lip, clear of the end faces.
+            if abs(v.co.y)>.63 and round(v.co.z,4) in (.7825,.8435):
+                v.co.y = math.copysign(.624,v.co.y)
             if abs(v.co.z-.954)<.001 or abs(v.co.z-.964)<.0001:
                 v.co.z += .004
         lid.data.update()
@@ -281,9 +263,10 @@ class Fittings:
         # side racks remain fixed, with the moving pull on the aisle side.
         cy = y+d*.782
         self.fixed.add(x,cy,z+1.791,.85,.576,.063,TRIM)
-        self.fixed.add(x,cy+d*.26,z+1.596,.81,.039,.31,INK)
+        self.fixed.add(x,cy+d*.26,z+1.596,.739,.039,.31,INK)
         for side in (-1,1):
             self.fixed.add(x+side*.391,cy,z+1.60,.043,.56,.32,INK)
+            self.fixed.add(x+side*.328,cy,z+1.443,.042,.48,.010,STEEL)
         tray = Shapes()
         tray.tub(x,cy-d*.024,z+1.448,.72,.474,.134,TINT[code],.023)
         tray.add(x,y+d*.508,z+1.596,.725,.035,.291,TINT[code])
@@ -327,7 +310,19 @@ class Fittings:
                 return False
             if code=='H2' and abs(u+length/2-1.7)<.47 and v<0 and h>.90:
                 return 'ProduceBin'
-        pieces = split(bpy.context.scene.objects['Parcel shelves '+code],shelf)
+        shelves = bpy.context.scene.objects['Parcel shelves '+code]
+        pieces = split(shelves,shelf)
+        fit_interior(code,length,fittings.data,shelves.data,
+                     pieces['ProduceBin'].data if code=='H2' else None)
+        if code in ('D9','U3'):
+            # Four stacks on each rack. Feet sit directly under both straps
+            # where the old three-case stacks had 32 mm of daylight per tier.
+            for d in (-1,1):
+                for i in range(4):
+                    for dx in (-.293,.293):
+                        cx = front+1.7+.98*i+dx
+                        for h in (.536,.930):
+                            self.fixed.add(cx,y+d*.78,z+h,.049,.435,.032,INK)
         if code=='H2':
             x0 = front+1.7
             grip = Shapes()
@@ -357,7 +352,7 @@ class Fittings:
         self.action('Chart chest','lid',(-29.25,2.77,6.305),[lid],'Chart chest')
 
         # Vented double locker. Move the actual ten vents and both brass pulls.
-        self.fixed.add(-31,-.73,6.52,.051,1.95,2.16,INK)
+        self.fixed.add(-31,-.73,6.52,.051,1.859,2.16,INK)
         for i in range(4):
             self.fixed.add(-30.76,-.73,5.47+i*.696,.44,1.94,.052,STEEL)
         doors = []
@@ -369,12 +364,14 @@ class Fittings:
                          pivot=vec(-30.50,-.73+d*.955,6.52),turn=vec(0,0,-d*93)))
         self.action('Bridge locker','lid',(-30.43,-1.16,6.61),doors,'Bridge locker')
 
-        self.fixed.add(-25.05,-2.87,5.87,.055,.975,.87,INK)
+        self.fixed.add(-25.05,-2.87,5.87,.055,.857,.87,INK)
         for d in (-1,1):
             self.fixed.add(-25.74,-2.87+d*.457,5.87,1.36,.057,.87,INK)
         for i,title in enumerate(('Lower','Middle','Upper')):
             z = 5.63+.26*i
             self.fixed.add(-25.73,-2.87,z-.13,1.41,.876,.023,INK)
+            for d in (-1,1):
+                self.fixed.add(-25.76,-2.87+d*.333,z-.109,1.28,.045,.020,STEEL)
             drawer = Shapes()
             drawer.tub(-25.95,-2.87,z-.099,.96,.78,.187,STEEL)
             drawer.add(-26.46,-2.87,z,.07,.829,.231,STEEL)
@@ -387,7 +384,6 @@ class Fittings:
 
 def refit(scene,data,containers):
     tour = Fittings(data)
-    separate_castings(scene)
     close_seams(scene,tour.fixed)
     simplify(scene,tour.fixed)
     for code,x,y,z,length in containers:

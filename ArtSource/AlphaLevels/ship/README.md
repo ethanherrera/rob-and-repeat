@@ -32,6 +32,11 @@ onto empty interiors. The taped A1 parcel stack remains inspectable.
   overhead liner, and passes closed parts and their pivots or slides to the
   shared exporter. Cargo doors swing into the free space before the racks.
   Only the transom name and four small freight plates keep lettering.
+- `cargo.py` trims the linked shell panels to the floor, posts and roof.
+  It removes buried rib faces and roof details under matching full tiers,
+  fits the U3 rails and clears the inner grips when the doors swing inward.
+  The cases rest on feet, the cartons meet their supports and the sliding
+  trays have runners. The original Blender file stays editable.
 - `sundog.py` defines collision, paired ladder landings, inspections, views
   and routes. Blender XY is the plan and Z is elevation. The deck sits at
   0 m, the hold at −3.20 m, the roof run at +5.24 m and the bridge at +5.42 m.
@@ -54,6 +59,7 @@ study="$HOME/projects/Rob and Repeat Studio/studies/ship"
 wrapper="$HOME/projects/Rob and Repeat Studio/tools/blender"
 (cd "$study" && "$wrapper" -t 2 --python-exit-code 1 --factory-startup -P "$ship/ship.py")
 python3 -B "$ship/check.py"
+(cd "$study" && "$wrapper" -t 2 --python-exit-code 1 --factory-startup -P "$ship/check_geometry.py" -- --open)
 # Optional, only to redraw the original annotated plan.
 (cd "$study" && "$wrapper" -t 2 --python-exit-code 1 --factory-startup -P "$ship/plan.py")
 ```
@@ -71,3 +77,33 @@ side clear of the moving leaves.
 The integration lead runs the actual controller and inspection checks with
 `AlphaLevelTests` in isolated Unity Play Mode. The tour has no NPCs, pickups,
 inventory, raid state, career statistics or save changes.
+
+## Cargo motion regression
+
+[ROB-120](https://linear.app/rob-and-repeat/issue/ROB-120) exposed a dark
+floor edge sharing the painted rear panel on every tier. The original eight
+cameras missed the worst angle. Keep the following zero-based views in the
+[Unity camera sweep](../../../runbooks/alpha-levels.md).
+
+| View | Unity feet (x, y, z) | Yaw, pitch | Surface |
+| --- | --- | --- | --- |
+| 8 | 11.42, 0.03, −3.93 | −67, −10 | Rear panels by the forward stairs |
+| 9 | 13, 0.03, −7.4 | 23, −10 | Port lane, left edge |
+| 10 | 13, 0.03, 7.84 | 158, −15 | Starboard lane, right edge |
+
+`check_geometry.py` imports the actual FBX with its adjacent layout, checks
+the moving nodes and palette UVs, then compares triangles around the 40
+shells, roof rails and wheelhouse furniture. It checks for nearly parallel
+faces pointing the same way within 0.5 mm. Projected edges must overlap
+by more than 0.02 mm. Opposing faces and shared edges are ordinary joins.
+The closed pose must pass. To measure an earlier export, replace
+`--open` above with `--report "/absolute/path/to/ship"` pointing to that
+export's directory. The report prints the conflicts without enforcing a pass.
+
+The original export had 228,813 triangles and 8,116 flagged pairs including
+buried and same-colour surfaces. The revised export has 208,409 triangles
+and zero flagged pairs in the closed pose. The optional `--open` report
+also moves all 37 parts to their endpoints. The open hold slider near H2
+also clears the check after fitting the inset between the two stiles.
+This check covers geometry only. Use the camera sweep to measure visible
+reversals during a pan and the player test to assess frame pacing.

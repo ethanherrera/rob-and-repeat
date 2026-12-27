@@ -147,9 +147,11 @@ def main():
     from sundog import layout
     from alpha_export import export
     from fittings import refit
+    from cargo import finish
     containers = list(cargo(scene))
     data = layout(containers)
     moving = refit(scene, data, containers)
+    finish(scene)
     objects = [o for o in scene.objects if o.type in {'MESH','FONT','CURVE'}]
     # The packed fonts stay editable at their original resolution in the
     # source. Tessellate painted lettering only as finely as its size warrants.

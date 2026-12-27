@@ -107,8 +107,10 @@ def verify(data):
 
     def footing(name, p, tolerance):
         x,y,z = p
+        # Walk samples follow the centreline. A camera on the first descending
+        # tread stands at the rounded capsule's contact height on the ramp.
         floors = [(top,b.c) for b in boxes if (top:=b.surface(x,z)) is not None
-                  and abs(top-(y-.03))<=tolerance]
+                  and min(abs(top-(y-.03)),abs(top+RADIUS*(1/b.c-1)-(y-.03)))<=tolerance]
         assert floors, (name,'unsupported',p)
         y,cosine = max(floors)
         # The rounded foot contacts a slope ahead of the centreline.

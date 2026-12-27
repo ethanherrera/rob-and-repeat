@@ -3777,6 +3777,36 @@
       },
       "yaw": 151,
       "pitch": 6
+    },
+    {
+      "name": "Forward stack ends",
+      "at": {
+        "x": 11.42,
+        "y": 0.03,
+        "z": -3.93
+      },
+      "yaw": -67,
+      "pitch": -10
+    },
+    {
+      "name": "Port cargo lane",
+      "at": {
+        "x": 13,
+        "y": 0.03,
+        "z": -7.4
+      },
+      "yaw": 23,
+      "pitch": -10
+    },
+    {
+      "name": "Starboard cargo lane",
+      "at": {
+        "x": 13,
+        "y": 0.03,
+        "z": 7.84
+      },
+      "yaw": 158,
+      "pitch": -15
     }
   ],
   "walks": [

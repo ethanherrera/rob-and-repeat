@@ -273,6 +273,11 @@ def routes(t):
     t.view('C7', (10.06,-5.68),98,-7)
     t.view('Inside D9',(14.86,3.25,.155),90,9)
     t.view('Wheelhouse',(-28.65,4.94,BRIDGE),151,6)
+    # Preserve the original eight indices. Look straight at the stacked rear
+    # panels, then catch the same seams at each edge during a deck pan.
+    t.view('Forward stack ends',(11.42,-3.93),-67,-10)
+    t.view('Port cargo lane',(13,-7.4),23,-10)
+    t.view('Starboard cargo lane',(13,7.84),158,-15)
 
 
 def layout(containers):
