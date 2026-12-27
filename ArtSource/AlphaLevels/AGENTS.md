@@ -1,5 +1,5 @@
-# Alpha levels
-The separate Alpha build shares each FBX and Layout between an empty walkthrough and a playable security job. Keep all people, pickup items, credentials and alarms out of the walkthrough and the exported geometry. Neither mode has police, Heat or career writes.
+# Career maps
+All five exported maps are regular destinations alongside San Rosario. Keep people, loot and alarms out of the FBX. Use the shared job systems for their behavior, including police, Heat and settlement. Test floors, ramps and doors against the player and the responding patrols. Mark boundaries in the source, keep roof crews on the ground and test sprint jumps from the highest reachable edge.
 
 Job.json owns cast, routes, gate indices, alarms, exits and stock. Match every action to the original Layout node and check the moving tray or lid against the measured rest point. Use the existing inventory catalog, shared prompts and person rigs. Keep opportunities available together, preserve an ungated exit and test the intended source of each credential. After changing a route, run the isolated job tests and refresh its development map with actual player-height captures. Keep proposals separate. See [the build and checks](../../runbooks/alpha-levels.md).
 
@@ -15,7 +15,7 @@ In a map script, after preparing the Blender scene, use
     export('airport', objects, layout)
 where objects is your explicit iterable of Blender objects (meshes, text or curves, regardless of visibility, final evaluated transforms in current view layer). Lead supplies alpha_export.py which bakes and combines geometry, preserves swatches and converts Blender WORLD (x,y,z) to Unity (x,z,y) automatically. Don't flip axes yourself unless needed to pose the art. Your layout must already be in Unity (x,z,y of Blender), metres. Y is up, yaw 0 faces +Z, yaw 90 faces +X. Capsule radius .28 height 1.8, step .18, eyes 1.62. Minimum clear width .75 m. Set feet just .03 above support. No auto collision. Author simple boxes aligned to the geometry, include floors, walls, large furniture, unobtrusive barriers to avoid falling through/out. Inspect across floors carefully. Use walkable slopes or paired links for climbs. Do not duplicate moving pieces in static boxes. A link moves the visitor directly to a clear landing when they use E nearby. An inspection gives a short read-only detail, no inventory. Keep inspection points close to visible surface and reachable, above floor. No debug props.
 
-layout is a Python dict serialized as Layout.json alongside World.fbx in Assets/AlphaLevels/<slug> by the exporter. Example shape, all vectors are dicts, not arrays.
+layout is a Python dict serialized as Layout.json alongside World.fbx in Assets/Resources/AlphaLevels/<slug> by the exporter. Example shape, all vectors are dicts, not arrays.
     v = lambda x,y,z: dict(x=x,y=y,z=z)
     layout = dict(spawn=v(0,.03,0), yaw=0, boxes=[
       dict(name="Floor",center=v(0,-.1,0),size=v(12,.2,9),yaw=0,pitch=0,roll=0)],

@@ -9,7 +9,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
-DEST = HERE.parents[2] / 'Assets/AlphaLevels/museum'
+DEST = HERE.parents[2] / 'Assets/Resources/AlphaLevels/museum'
 
 
 def location(v):

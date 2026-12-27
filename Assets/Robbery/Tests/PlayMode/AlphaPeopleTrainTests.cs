@@ -25,6 +25,8 @@ namespace RobAndRepeat.Tests
                     {
                         var path=person.route;
                         CheckPath(person,opened);
+                        foreach (var point in path)
+                            Assert.AreEqual(0,game.alphaChart.Floor(point),person.name+" must stay off the roof");
                         if (string.IsNullOrEmpty(person.credential)) continue;
                         Assert.True(person.staff && !person.guard);
                         foreach (var point in path)

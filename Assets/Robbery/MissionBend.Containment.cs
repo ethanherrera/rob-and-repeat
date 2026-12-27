@@ -13,6 +13,7 @@ namespace RobAndRepeat
         internal int Perimeter { get; private set; }=-1;
         internal bool AtReportedShop(Vector3 point)
         {
+            if (VenueRoot) return false;
             if(reported[BankSite] && (InBank(point) || Flat(point-BankEntrance).sqrMagnitude<=HeatRadius*HeatRadius)) return true;
             for(int i=0;i<shops.Length;i++)
                 if (reported[i] && Flat(point-sites[i].localPosition).sqrMagnitude<=HeatRadius*HeatRadius) return true;
@@ -29,6 +30,7 @@ namespace RobAndRepeat
 
         internal int Interior(Vector3 point)
         {
+            if (VenueRoot) return -1;
             if(InBank(point)) return BankSite;
             for(int i=0;i<shops.Length;i++)
             {
@@ -64,6 +66,7 @@ namespace RobAndRepeat
         bool entrancesExcluded;
         void RecordSite(Vector3 point)
         {
+            if (VenueRoot) return;
             if (!entrancesExcluded)
             {
                 for(int site=0;site<sites.Length;site++)

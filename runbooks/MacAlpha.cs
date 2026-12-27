@@ -19,8 +19,6 @@ namespace RobAndRepeat
                 scenes=scenes, locationPathName="Rob and Repeat.app",
                 target=BuildTarget.StandaloneOSX, options=BuildOptions.None
             };
-            if (System.Environment.GetEnvironmentVariable("RR_ALPHA_LEVELS")=="1")
-                options.extraScriptingDefines=new[]{"RR_ALPHA_LEVELS"};
             var report=BuildPipeline.BuildPlayer(options);
             if (report.summary.result!=BuildResult.Succeeded) throw new BuildFailedException(report.summary.result.ToString());
         }

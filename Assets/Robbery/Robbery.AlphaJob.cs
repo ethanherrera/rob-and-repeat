@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using System;
 using UnityEngine;
 
@@ -16,14 +15,15 @@ namespace RobAndRepeat
         bool alphaDanger,alphaEnabled,alphaExitRequested;
         int alphaSecuredGoods;
 
-        // The title owns this world. No garage, global session, slot, mission or dispatcher.
-        internal void EnterAlphaJob(int index,int seed)
+        bool PracticeJob => AlphaLive && facts==null;
+
+        void PrepareDestination(int index,int seed)
         {
-            if (alphaWorld || !titleScreen) return;
             EnterAlphaLevel(index);
             if (!alphaWorld) return;
             var map=AlphaLevel.Maps[index];
             alphaJob=AlphaJob.Read(map,alpha,seed);
+            if (facts!=null) facts.statistics.current.destination=map.id;
             // The exported approach leads to the first endpoint. On reverse
             // visits use the other landing, including for fall recovery.
             if (alphaJob.Arrival!=alphaJob.exits[0])
@@ -33,6 +33,31 @@ namespace RobAndRepeat
                 PlaceVisitor(alpha.spawn,alpha.yaw);
             }
             alphaSeed=seed;
+        }
+
+        void StartMapSystems()
+        {
+            StartAlphaLoot();
+            StartAlphaPeople();
+            StartAlphaPockets();
+            StartAlphaSecurity();
+            StartAlphaMap();
+        }
+
+        void StopMapSystems()
+        {
+            StopAlphaMap();
+            StopAlphaSecurity();
+            StopAlphaPockets();
+            StopAlphaPeople();
+            StopAlphaLoot();
+        }
+
+        // Isolated regression fixture. Normal jobs always use the garage loadout.
+        internal void EnterAlphaJob(int index,int seed)
+        {
+            if (alphaWorld || !titleScreen) return;
+            PrepareDestination(index,seed);
             alphaPicker=titleScreen=false;
             career=GameSaveData.NewCareer();
             bag=career.inventory.pack;
@@ -62,11 +87,7 @@ namespace RobAndRepeat
             waitForInteractRelease=waitForMouseRelease=true;
             alphaExitRequested=false;
             alphaSecuredGoods=0;
-            StartAlphaLoot();
-            StartAlphaPeople();
-            StartAlphaPockets();
-            StartAlphaSecurity();
-            StartAlphaMap();
+            StartMapSystems();
             SetMode(ScreenMode.Playing);
             Physics.SyncTransforms();
         }
@@ -74,11 +95,7 @@ namespace RobAndRepeat
         void StopAlphaJob()
         {
             stash?.Close();
-            StopAlphaMap();
-            StopAlphaSecurity();
-            StopAlphaPockets();
-            StopAlphaPeople();
-            StopAlphaLoot();
+            StopMapSystems();
             stash=null;
             medicine?.Cancel();
             medicine=null;
@@ -157,7 +174,7 @@ namespace RobAndRepeat
             }
             // A nearby exit is a fallback, never a substitute for an aimed interaction.
             if(!occupied) alphaFocus=alpha.Focus(player.transform.position,transform);
-            if(!occupied && alphaFocus==null && NearAlphaExit(out var exit))
+            if(PracticeJob && !occupied && alphaFocus==null && NearAlphaExit(out var exit))
             {
                 AlphaHint("Extract at "+exit.name);
                 alphaExitRequested=pressed;
@@ -188,6 +205,7 @@ namespace RobAndRepeat
         {
             TickAlphaSecurity(dt);
             TickAlphaPeople(dt);
+            if (!PracticeJob) return;
             // Security resolves on the same frame before departure.
             if(!alphaExitRequested) return;
             alphaExitRequested=false;
@@ -225,4 +243,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

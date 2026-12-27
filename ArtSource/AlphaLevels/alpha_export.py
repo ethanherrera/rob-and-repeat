@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-DEST = Path(__file__).resolve().parents[2] / 'Assets/AlphaLevels'
+DEST = Path(__file__).resolve().parents[2] / 'Assets/Resources/AlphaLevels'
 
 
 def swatch(material):
@@ -127,6 +127,19 @@ def export(slug, objects, layout, moving=None):
     layout['palette'] = sorted({c.lstrip('L') for c in colors})
     assert len(layout['palette']) <= 32*32
     slots = {c: layout['palette'].index(c.lstrip('L')) for c in colors}
+    # Extend only exposed edges for jumping players. Shots and interaction
+    # rays still see the modeled rails at their actual height.
+    edges = {
+        'train': {'Catwalk edge', 'Catwalk stop', 'Timber rail', 'End rail', 'Lower rail',
+                  'Landing side', 'Stair rail', 'Platform edge'},
+        'museum': {'Sea wall'},
+        'ship': {'Ship rail', 'Quay end', 'Quay edge', 'Berth edge', 'Gangway rail',
+                 'Fore rail', 'Aft rail', 'Wing rail', 'Outboard rail', 'Bridge guard'},
+        'hotel': {'Quay edge', 'Promenade rail', 'R Pool railing'},
+    }.get(slug, set())
+    for box in layout['boxes']:
+        if box['name'] in edges:
+            box['perimeter'] = True
     layout_text = json.dumps(layout, ensure_ascii=False, allow_nan=False, indent=2)
     for i, (key, (vertices, faces, paints)) in enumerate(batches.items()):
         name = key if isinstance(key, str) else f'{slug}_{i}'

@@ -12,7 +12,7 @@ from cay import passages
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 ART = HERE.parents[1]
-LAYOUT = json.loads((ROOT/'Assets/AlphaLevels/airport/Layout.json').read_text())
+LAYOUT = json.loads((ROOT/'Assets/Resources/AlphaLevels/airport/Layout.json').read_text())
 PLAN = ART / 'FloorPlans/AlphaAirport.png'
 W, H, HEADER = 3000, 1525, 182
 INK, PAPER, GOLD, CORAL, MINT = '#112637', '#fff4d8', '#ffb52a', '#c33f26', '#5df2ce'

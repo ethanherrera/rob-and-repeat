@@ -113,7 +113,7 @@ namespace RobAndRepeat
                     if (!InRange(candidate) || !candidate.Vision.Confirmed || !candidate.SeesPlayer || candidate.Recharge>0 ||
                         candidate.Vision.AlertRemaining>0 || !Trace(candidate,target,out _)) continue;
                     var pos=candidate.Pivot.position;
-                    if (layout.Entering(pos,target)) continue;
+                    if (layout!=null && layout.Entering(pos,target)) continue;
                     float distance=(pos-target).sqrMagnitude;
                     if (distance>=closest) continue;
                     best=candidate==Security ? SecuritySlot : i;

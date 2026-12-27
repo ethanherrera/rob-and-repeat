@@ -17,8 +17,8 @@ namespace RobAndRepeat
         static readonly MenuChoice[] SettingsChoices={MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Back};
         bool settingsMenu;
         MenuChoice[] PauseChoices => settingsMenu ? SettingsChoices :
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-            AlphaLive ? AlphaChoices :
+#if UNITY_EDITOR
+            PracticeJob ? AlphaChoices :
 #endif
             garage ? GarageChoices : JobChoices;
 
@@ -86,12 +86,7 @@ namespace RobAndRepeat
             changingScene = choosingSave = choosingTips = false;
             ResetPauseMenu();
             GameSession.Reattach(null);
-#if RR_ALPHA_LEVELS && !UNITY_EDITOR
-            // Enter the isolated walkthrough without even reading the slot summaries.
-            SelectAlphaLevels();
-#else
             LoadTitleChoices();
-#endif
             LoadTitleArt();
         }
 
@@ -101,7 +96,8 @@ namespace RobAndRepeat
             titleChoices = System.Array.Exists(slots,s => s.Data != null)
                 ? new[]{MenuChoice.NewGame,MenuChoice.LoadGame,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Quit}
                 : new[]{MenuChoice.NewGame,MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Controls,MenuChoice.Quit};
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
+#if UNITY_EDITOR
+            if (Application.productName!="RobAndRepeatRegression") return;
             int at = titleChoices.Length - 4;
             System.Array.Resize(ref titleChoices,titleChoices.Length+1);
             System.Array.Copy(titleChoices,at,titleChoices,at+1,titleChoices.Length-at-1);
@@ -148,7 +144,7 @@ namespace RobAndRepeat
 
         void UpdateTitle(Keyboard key,Mouse mouse)
         {
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
+#if UNITY_EDITOR
             if (alphaPicker) { UpdateAlphaPicker(key,mouse); return; }
 #endif
             if (choosingTips) { ChooseTips(key,mouse); return; }
@@ -253,7 +249,7 @@ namespace RobAndRepeat
                 if (menuClick && choices[i]!=MenuChoice.Resume) menuClick.Play();
                 switch (choices[i])
                 {
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
+#if UNITY_EDITOR
                     case MenuChoice.AlphaLevels: SelectAlphaLevels(); break;
 #endif
                     case MenuChoice.NewGame: choosingTips=true; skipTips=false; break;
@@ -294,7 +290,7 @@ namespace RobAndRepeat
             GUI.DrawTexture(new Rect(-w,-h,2*w,2*h),titleArt,ScaleMode.ScaleAndCrop);
             GUI.color = tint;
             GUI.DrawTexture(new Rect(-w,-h,2*w,2*h),titleShade);
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
+#if UNITY_EDITOR
             if (alphaPicker) { DrawAlphaPicker(w,h); return; }
 #endif
             var prior=GUI.matrix;
@@ -371,8 +367,8 @@ namespace RobAndRepeat
             Card(-300,-143,600,286);
             GUI.DrawTexture(new Rect(-262,-108,74,9),stripes);
             Text(-262,-93,532,72,AbandonSelected?"ABANDON ROBBERY?":titleScreen?"QUIT GAME?":"RETURN TO MAIN MENU?",55,Paper,Left,headline);
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-            if(AlphaLive) Text(-262,-15,524,40,"Leave this haul and return to Alpha Levels?",22,Paper,Left);
+#if UNITY_EDITOR
+            if(PracticeJob) Text(-262,-15,524,40,"Leave this haul and return to Alpha Levels?",22,Paper,Left);
             else
 #endif
             if (AbandonSelected)

@@ -35,6 +35,19 @@ namespace RobAndRepeat
         internal Vector3 WorldPoint(Vector3 city) => streets.TransformPoint(city);
         internal float Heading(float yaw) => yaw-streets.eulerAngles.y;
 
+        // Smaller destinations share the city response and its coordinates but
+        // don't instantiate San Rosario scenery, shops, bank or street portals.
+        internal Transform VenueRoot { get; private set; }
+        Vector3 venueApproach;
+        internal Store OpenVenue(Transform world,Vector3 approach)
+        {
+            VenueRoot=streets=world;
+            venueApproach=Flat(approach);
+            Physics.SyncTransforms();
+            Routes=new CityRoutes(world);
+            return shops[0]=gameObject.AddComponent<Store>();
+        }
+
         internal Store BuildShops()
         {
             void Add(int index,GameSession.Job job,Vector3 entrance,float heading)
@@ -101,6 +114,7 @@ namespace RobAndRepeat
 
         void Awake()
         {
+            if (GameSession.MapIndex>=0) return;
             streets=new GameObject("San Rosario").transform;
             // Keep the lighting direction fixed relative to the streets as the shop frame changes.
             foreach (var light in FindObjectsByType<Light>())

@@ -141,9 +141,6 @@ build)
     trap 'cleanup' EXIT
     cp -cR Assets Packages ProjectSettings "$temp/"
     if [ "${RR_ALPHA_LEVELS:-0}" = 1 ]; then
-        # Only this isolated preview packages the otherwise unreferenced level assets.
-        mv "$temp/Assets/AlphaLevels" "$temp/Assets/Resources/AlphaLevels"
-        mv "$temp/Assets/AlphaLevels.meta" "$temp/Assets/Resources/AlphaLevels.meta"
         sed -i '' 's/^    Standalone: com.ethanherrera.RobAndRepeat$/    Standalone: com.ethanherrera.RobAndRepeat.AlphaLevels/' "$temp/ProjectSettings/ProjectSettings.asset"
     fi
     mkdir "$temp/Library"

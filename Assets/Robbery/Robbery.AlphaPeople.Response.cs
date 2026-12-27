@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using UnityEngine;
 
 namespace RobAndRepeat
@@ -120,8 +119,10 @@ namespace RobAndRepeat
                 bool armed=AlphaThreatInReach(weapon,offset);
                 bool seenWeapon=armed && actor.Sees(WeaponPosition,player);
                 bool onCall=actor.Searching>0;
-                bool sees=onCall && actor.Sees(AlphaChest,player);
-                if (rig.Vision.Advance(seenWeapon || sees,dt,
+                // A counter can screen the torso while the weapon and face are
+                // still visible. As in Store.Resistance, keep sight and aim separate.
+                bool sees=seenWeapon || onCall && (actor.Sees(transform.position,player) || actor.Sees(AlphaChest,player));
+                if (rig.Vision.Advance(sees,dt,
                     actor.Spec.guard ? alphaProfiles.patrol.noticeSeconds : rig.Profile.noticeSeconds))
                 {
                     actor.Incident=feet;
@@ -228,4 +229,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

@@ -160,24 +160,24 @@ namespace RobAndRepeat
             GUI.DrawTexture(new Rect(-w,h-414,2*w,414),fade,ScaleMode.StretchToFill,true,0,
                 Tint(new Color(.01f,.04f,.04f,.81f)),0,0);
             GUI.DrawTexture(new Rect(x,y,94,10),stripes);
-            Text(new Rect(x,y+20,540,30),garage ? "B A C K   A T   T H E   H I D E O U T" : GameSession.Selected==GameSession.Job.MissionBend ? "F R E E   R O A M" : "J O B   S T A R T E D",bold,18,Yellow);
-            Text(new Rect(x,y+46,640,94),garage ? "GARAGE" : GameSession.JobName,display,82,Paper);
+            Text(new Rect(x,y+20,540,30),garage ? "B A C K   A T   T H E   H I D E O U T" : GameSession.Selected==GameSession.Job.MissionBend || GameSession.MapIndex>=0 ? "F R E E   R O A M" : "J O B   S T A R T E D",bold,18,Yellow);
+            Text(new Rect(x,y+46,640,94),garage ? "GARAGE" : GameSession.JobName,display,GameSession.JobName.Length>14 ? 62 : 82,Paper);
             GUI.color = previous;
         }
 
         void Step(float y,string title,string description,bool exit)
         {
-            Box(-267,y,44,44,Slate,7);
+            Box(BriefX-267,y,44,44,Slate,7);
             if (exit)
             {
-                Box(-257,y+11,3,22,Yellow);
-                Box(-257,y+11,13,3,Yellow);
-                Box(-257,y+30,13,3,Yellow);
-                Text(new Rect(-251,y+2,26,38),">",bold,26,Yellow,true);
+                Box(BriefX-257,y+11,3,22,Yellow);
+                Box(BriefX-257,y+11,13,3,Yellow);
+                Box(BriefX-257,y+30,13,3,Yellow);
+                Text(new Rect(BriefX-251,y+2,26,38),">",bold,26,Yellow,true);
             }
-            else GUI.DrawTexture(new Rect(-259,y+8,28,28),flag,ScaleMode.ScaleToFit,true,0,Tint(Yellow),0,0);
-            Text(new Rect(-205,y-3,440,21),title,bold,15,Muted);
-            Text(new Rect(-205,y+17,475,32),description,body,22,Paper);
+            else GUI.DrawTexture(new Rect(BriefX-259,y+8,28,28),flag,ScaleMode.ScaleToFit,true,0,Tint(Yellow),0,0);
+            Text(new Rect(BriefX-205,y-3,440,21),title,bold,15,Muted);
+            Text(new Rect(BriefX-205,y+17,475,32),description,body,22,Paper);
         }
 
         internal void DrawExitWarning(Robbery ui,bool garage, System.Action cancel, System.Action confirm)
@@ -192,22 +192,41 @@ namespace RobAndRepeat
             else if (ui.ActionButton(new Rect(-48,84,324,60),"ENTER","Discard and leave",Yellow,true)) confirm();
         }
 
+        const float BriefX=186;
+        readonly string[] shortcuts={"1","2","3","4","5","6"};
+        Texture2D picture;
+        int pictured=-2;
+
         internal void DrawBrief(Robbery ui,float w,float h,System.Action cancel,System.Action start)
         {
             Box(-w,-h,2*w,2*h,new Color(.01f,.04f,.04f,.86f));
-            Box(-299,-229,598,503,Dark,10);
-            GUI.DrawTexture(new Rect(-299,-219,598,198),district,ScaleMode.ScaleAndCrop);
-            GUI.DrawTexture(new Rect(-299,-201,598,180),fade,ScaleMode.StretchToFill,true,0,
+            for (int i=0;i<=AlphaLevel.Maps.Length;i++)
+            {
+                var job=GameSession.Destination(i);
+                bool active=job==GameSession.Selected;
+                var title=i==0 ? "San Rosario" : AlphaLevel.Maps[i-1].label;
+                if (ui.ActionButton(new Rect(-485,-218+82*i,345,71),Pad.Active ? null : shortcuts[i],
+                    title,active ? Yellow : Slate,active)) ui.SelectJob(job);
+            }
+            int map=GameSession.MapIndex;
+            if (map!=pictured)
+            {
+                pictured=map;
+                picture=map<0 ? district : AlphaLevel.Maps[map].Asset<Texture2D>("Preview.jpg");
+            }
+            Box(BriefX-299,-229,598,503,Dark,10);
+            GUI.DrawTexture(new Rect(BriefX-299,-219,598,198),picture,ScaleMode.ScaleAndCrop);
+            GUI.DrawTexture(new Rect(BriefX-299,-201,598,180),fade,ScaleMode.StretchToFill,true,0,
                 Tint(new Color(.01f,.04f,.04f,.97f)),0,0);
-            Box(-269,-204,119,34,Yellow,3);
-            Text(new Rect(-269,-204,119,34),"FREE ROAM",bold,16,Dark,true);
-            Text(new Rect(-267,-126,534,90),GameSession.JobName,display,69,Paper);
-            Step(10,"O B J E C T I V E","Explore the district and choose your targets.",false);
-            Box(-246,58,2,19,Slate);
+            Box(BriefX-269,-204,119,34,Yellow,3);
+            Text(new Rect(BriefX-269,-204,119,34),"FREE ROAM",bold,16,Dark,true);
+            Text(new Rect(BriefX-267,-126,534,90),GameSession.JobName,display,GameSession.JobName.Length>14 ? 53 : 69,Paper);
+            Step(10,"O B J E C T I V E","Choose your targets.",false);
+            Box(BriefX-246,58,2,19,Slate);
             Step(82,"E S C A P E",Pad.Active?"Clear Heat and find your exit on the map.":"Clear Heat and find your exit on the map (M).",true);
-            Box(-267,153,534,1,Slate);
-            if (ui.ActionButton(new Rect(-267,179,190,62),"ESC","Stay here",Slate)) cancel();
-            if (ui.ActionButton(new Rect(-61,179,328,62),"ENTER","Leave garage",Yellow,true)) start();
+            Box(BriefX-267,153,534,1,Slate);
+            if (ui.ActionButton(new Rect(BriefX-267,179,190,62),"ESC","Stay here",Slate)) cancel();
+            if (ui.ActionButton(new Rect(BriefX-61,179,328,62),"ENTER","Leave garage",Yellow,true)) start();
         }
     }
 }

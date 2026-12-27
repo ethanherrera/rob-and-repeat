@@ -153,10 +153,8 @@ namespace RobAndRepeat
 #endif
             if (titleScreen)
             {
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
                 if (alphaWorld) DrawAlphaVisit(halfW,halfH);
                 else
-#endif
                 {
                     DrawTitle(halfW,halfH);
                     DrawMenuPointer();
@@ -194,9 +192,7 @@ namespace RobAndRepeat
                     DrawToast(-ToastWidth/2,-302);
                 }
                 else if (mode==ScreenMode.Backpack) DrawInventory();
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
                 else if (AlphaLive && mode==ScreenMode.Map) DrawAlphaMap();
-#endif
                 else if (mode==ScreenMode.Map) DrawMap();
                 else if (mode==ScreenMode.Pause) DrawPause();
                 else if (mode==ScreenMode.SaveGame) DrawSaveGame();
@@ -243,14 +239,12 @@ namespace RobAndRepeat
                 DrawTimer(36-halfH);
                 DrawCompass(compass);
             }
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive)
             {
                 DrawTimer(36-halfH);
                 DrawAlphaCompass(compass);
                 DrawAlphaPeople(halfW,halfH);
             }
-#endif
             DrawBagHud(halfW-40,36-halfH);
             if (store)
             {
@@ -338,12 +332,12 @@ namespace RobAndRepeat
         void DrawJobObjective(float halfW,float halfH,float scale)
         {
             markerCount=0;
-            DrawConversation(scale);
+            if (!AlphaLive) DrawConversation(scale);
             DrawKnockouts(scale);
             if (store.Security!=null) DrawOfficer(scale,store.Security,Store.SecuritySlot);
             for(int i=0;i<store.patrol.Length;i++) DrawOfficer(scale,store.patrol[i],i);
             for (int i=0;i<store.Witnesses.Length;i++) DrawAwareness(scale,store.Witnesses[i],i);
-            if (district) return;
+            if (district || AlphaLive) return;
             var pos=player.transform.position;
             bool outdoors=!store.Inside(pos);
             string objective=store.Warning ? "Leave the restricted area" : store.ExitBlocked ? "LOSE THE COPS" : !enteredShop ? (store.Royale ? "Enter Royale" : store.Market ? "Enter 8/12 Market" : "Enter the corner shop") :
@@ -443,9 +437,7 @@ namespace RobAndRepeat
                 controls.Prompt(y,"Release to let go",true,"G");
                 return;
             }
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive && !pickup && warning<=0) { DrawAlphaAction(y); return; }
-#endif
             if ((canBash && tieTarget==null) || canDrag)
             {
                 string action=canDrag ? "Hold to drag" : "Knock out";

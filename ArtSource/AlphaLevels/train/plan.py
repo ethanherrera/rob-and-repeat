@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent
 STILLS = HERE / ".stills"
 FONTS = Path.home() / "projects/Rob and Repeat Studio/fonts"
-tour = json.loads((HERE.parents[2] / "Assets/AlphaLevels/train/Layout.json").read_text())
+tour = json.loads((HERE.parents[2] / "Assets/Resources/AlphaLevels/train/Layout.json").read_text())
 inspections = {p["label"]: p["at"] for p in tour["inspections"]}
 ladders = [p["at"] for p in tour["links"][::2]]
 bays = [w["points"][-1] for w in tour["walks"] if w["name"].startswith("Cover ")]

@@ -5,7 +5,7 @@
 
 - [Civilian replays](civilian-replays.md) checks shop reactions, reporting and escape across seeds.
 
-- [Play the alpha maps](alpha-levels.md) covers the separate security jobs, empty walkthroughs and Mac verification.
+- [Check career maps](alpha-levels.md) covers garage selection, extraction, police, isolated saves and Mac verification.
 
 - [Private Mac alpha](mac-alpha.md) covers Developer ID signing, notarization, packaging, uploading, verifying and rolling back a restricted itch.io build.
 

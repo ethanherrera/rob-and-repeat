@@ -3,7 +3,7 @@ import json
 from math import ceil, cos, dist, hypot, radians, sin
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parents[3]/'Assets/AlphaLevels/ship'
+OUTPUT = Path(__file__).resolve().parents[3]/'Assets/Resources/AlphaLevels/ship'
 STEP = .18
 HEIGHT = 1.8
 RADIUS = .28

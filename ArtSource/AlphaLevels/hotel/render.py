@@ -121,7 +121,7 @@ if 'eyes' in opts:
     scene.render.film_transparent = False
     scene.cycles.samples = 4
     camera.data.lens = 21.5
-    views = json.loads((HERE.parents[2]/'Assets/AlphaLevels/hotel/Layout.json').read_text())['views']
+    views = json.loads((HERE.parents[2]/'Assets/Resources/AlphaLevels/hotel/Layout.json').read_text())['views']
     for i, pose in enumerate(views):
         if any(x.isdigit() for x in opts) and str(i) not in opts:
             continue

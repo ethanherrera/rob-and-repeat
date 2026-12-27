@@ -18,6 +18,11 @@ namespace RobAndRepeat
         BoxCollider registerBase, registerBody, cashTray, drawerFront;
         MissionBend city;
         internal bool CityShop => city;
+        internal bool Venue => city && city.VenueRoot;
+        internal void AdvanceVenue(float dt)
+        {
+            AdvancePolice(dt);
+        }
         internal float MovementScale => PlayerMotion.SpeedScale(CityShop);
         internal float TravelDistance(float speed,float dt,ActorHealth actor=null) => speed*MovementScale*dt*(actor?.Mobility ?? 1f);
         internal int CityTaken;
@@ -121,6 +126,17 @@ namespace RobAndRepeat
         void Awake()
         {
             city=GetComponent<MissionBend>();
+            if (Venue)
+            {
+                // The destination owns the building and residents. This component
+                // provides the same district dispatch, patrols, weapons and arrest.
+                root=new GameObject("Responders").transform;
+                root.SetParent(city.VenueRoot,false);
+                Witnesses=System.Array.Empty<Witness>();
+                SetUpPolice();
+                materialsToRelease=ApplyPaints(root);
+                return;
+            }
             var job=city ? city.Building : GameSession.Selected;
             Budget=LootBudget.Load(job);
             if(CityShop)
@@ -289,7 +305,7 @@ namespace RobAndRepeat
                 exitBadge.position = ExitPoint + Vector3.up * (1.48f + .08f * Mathf.Sin(Time.time * 2.6f));
             }
             UpdateFlash();
-            FollowHand();
+            if (!Venue) FollowHand();
         }
 
         void ApplySignMaterial()

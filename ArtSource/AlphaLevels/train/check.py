@@ -3,7 +3,7 @@ import json
 from math import ceil, dist, floor, hypot
 from pathlib import Path
 
-LAYOUT = Path(__file__).resolve().parents[3] / "Assets/AlphaLevels/train/Layout.json"
+LAYOUT = Path(__file__).resolve().parents[3] / "Assets/Resources/AlphaLevels/train/Layout.json"
 
 
 def xyz(value):

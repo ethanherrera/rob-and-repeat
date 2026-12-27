@@ -77,7 +77,9 @@ loot, mark the solution, or guide a player to an exit they did not pin.
 Existing camera props stay passive. Check that each item has a purpose
 in the current mode before placing it.
 
-Ethan expects every map, including an Alpha, to feel like the same game.
+All six destinations are regular career jobs. The AlphaLevels folder and
+Alpha class names are internal identifiers. Reuse the same travel, Heat,
+police, settlement and save paths on each map.
 Before editing, identify the closest working regular job and trace actual
 input through the shared state change, feedback, cancellation and cleanup.
 Check outcomes as well as appearance. Trace each regular rule from the job

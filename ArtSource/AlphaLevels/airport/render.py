@@ -14,7 +14,7 @@ import airport
 import cay
 
 args = sys.argv[sys.argv.index('--')+1:]
-layout = json.loads((ROOT/'Assets/AlphaLevels/airport/Layout.json').read_text())
+layout = json.loads((ROOT/'Assets/Resources/AlphaLevels/airport/Layout.json').read_text())
 scene = bpy.context.scene
 assert scene.name == 'Kitefin Cay'
 # Apply the exact walls, door hardware and furnishing transforms used by Unity.

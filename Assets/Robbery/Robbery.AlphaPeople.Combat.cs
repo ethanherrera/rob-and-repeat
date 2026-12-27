@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using UnityEngine;
 
 namespace RobAndRepeat
@@ -56,6 +55,11 @@ namespace RobAndRepeat
                 actor.Face(center,dt);
             }
             bool clear=visible && AlphaUnobstructed(target,muzzle,player);
+            if (visible && !clear)
+            {
+                target=center+Vector3.up*(player.height*.34f);
+                clear=AlphaUnobstructed(target,muzzle,player);
+            }
             bool facing=clear && Vector3.Dot(actor.Facing,delta.normalized)>.93f;
             bool aimed=visible && weapons.HasGunEquipped &&
                 Vector3.Dot(transform.forward,(rig.Head.position-transform.position).normalized)>.94f;
@@ -105,7 +109,7 @@ namespace RobAndRepeat
         {
             if (!AlphaRear(actor,transform.position)) return;
             HitAlphaActor(actor,StrikeKind.Bash,HitZone.Torso,actor.Rig.Head.position,transform.forward,true);
-            AlphaReport(player.transform.position);
+            AlphaReport(player.transform.position,crime:Crime.Assault);
         }
 
         internal bool AlphaStrike(Ray aim,StrikeKind strike)
@@ -125,6 +129,8 @@ namespace RobAndRepeat
                 part=hit;
                 victim=actor;
             }
+            // Let the regular strike resolver handle a nearer responder.
+            if (victim!=null && store && store.NearestOfficer(aim,ref range,out _)!=null) victim=null;
             var source=player.transform.position;
             bool observed=AlphaWitnessed(source);
             if (shot)
@@ -146,7 +152,8 @@ namespace RobAndRepeat
                 HitAlphaActor(victim,strike,Store.Region(part,rig.Head,rig.Limbs),aim.GetPoint(range),aim.direction,rear);
                 observed|=!rig.Health.Incapacitated;
             }
-            AlphaReport(source,confirmed:observed);
+            var crime=victim!=null && victim.Rig.Health.Dead ? Crime.Killing : Crime.Assault;
+            AlphaReport(source,confirmed:observed,crime:crime);
             return victim!=null;
         }
 
@@ -154,8 +161,11 @@ namespace RobAndRepeat
         {
             var rig=actor.Rig;
             bool standing=!actor.Inventory.Body;
+            bool alive=!rig.Health.Dead;
             bool anchor=rig.CarriesCredential;
             if (!rig.ReceiveHit(this,strike,rear,zone,point,direction,ref alphaImpactTint,anchor)) return;
+            if (alive && rig.Health.Dead)
+                facts?.Kill(store,strike,zone==HitZone.Head,actor.Spec.guard ? "Guard" : "Civilian");
             if (actor.Reload) actor.Reload.Stop();
             if (!rig.Health.Incapacitated)
             {
@@ -175,4 +185,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

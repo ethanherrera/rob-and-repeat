@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -413,4 +412,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

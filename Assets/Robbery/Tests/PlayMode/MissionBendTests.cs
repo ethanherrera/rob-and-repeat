@@ -166,7 +166,20 @@ namespace RobAndRepeat.Tests
                     Press(Key.M);
                     Assert.AreEqual("Playing",Read("mode").ToString());
                     Invoke("SetMode",System.Enum.Parse(Read("mode").GetType(),"Brief"));
-                    Press(Key.Digit4);
+                    Assert.AreEqual(GameSession.Job.MissionBend,GameSession.Selected);
+                    var destinations=new[]{GameSession.Job.Airport,GameSession.Job.Hotel,
+                        GameSession.Job.Train,GameSession.Job.Ship,GameSession.Job.Museum};
+                    for(int i=0;i<destinations.Length;i++)
+                    {
+                        Press((Key)((int)Key.Digit2+i));
+                        Assert.AreEqual(destinations[i],GameSession.Selected);
+                        Assert.AreEqual("Brief",Read("mode").ToString());
+                    }
+                    Press(Key.DownArrow);
+                    Assert.AreEqual(GameSession.Job.MissionBend,GameSession.Selected);
+                    Press(Key.UpArrow);
+                    Assert.AreEqual(GameSession.Job.Museum,GameSession.Selected);
+                    Press(Key.Digit1);
                     Assert.AreEqual(GameSession.Job.MissionBend,GameSession.Selected);
                     Press(Key.Enter);
                     yield return Arrive("Prototype");

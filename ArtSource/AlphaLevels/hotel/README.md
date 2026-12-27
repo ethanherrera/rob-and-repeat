@@ -92,7 +92,7 @@ maravelle_blender "$hotel/Maravelle.blend" -P "$hotel/hotel.py" -- --check
 ```
 
 The common `../alpha_export.py` writes `World.fbx` and `Layout.json` under
-`Assets/AlphaLevels/hotel/`. The project lead manages the Unity preview,
+`Assets/Resources/AlphaLevels/hotel/`. The project lead manages the Unity preview,
 metadata, isolated Play Mode runs and build. Preserve those files.
 
 To reconstruct the editable master from Studio, run the following **only

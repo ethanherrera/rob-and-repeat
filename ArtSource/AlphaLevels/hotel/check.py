@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FILE = HERE.parents[2]/'Assets/AlphaLevels/hotel/Layout.json'
+FILE = HERE.parents[2]/'Assets/Resources/AlphaLevels/hotel/Layout.json'
 HEAD = 1.8
 STEP = .18
 RADIUS = .28

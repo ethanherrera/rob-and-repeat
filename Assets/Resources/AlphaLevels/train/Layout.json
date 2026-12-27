@@ -1122,7 +1122,8 @@
         "x": 1.05,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "End rail",
@@ -1135,7 +1136,8 @@
         "x": 0.11,
         "y": 1.3,
         "z": 4.38
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "End rail",
@@ -1148,7 +1150,8 @@
         "x": 0.11,
         "y": 1.3,
         "z": 4.38
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Signal lamp",
@@ -1447,7 +1450,8 @@
         "x": 1.05,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Gaslight",
@@ -1525,7 +1529,8 @@
         "x": 4.88,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Timber rail",
@@ -1538,7 +1543,8 @@
         "x": 9.4,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Station step",
@@ -1616,7 +1622,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Stair rail",
@@ -1629,7 +1636,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower landing",
@@ -1655,7 +1663,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Landing side",
@@ -1668,7 +1677,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower rail",
@@ -1681,7 +1691,8 @@
         "x": 1.65,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Roof Observation",
@@ -1954,7 +1965,8 @@
         "x": 1.05,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Gaslight",
@@ -2071,7 +2083,8 @@
         "x": 4.88,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Timber rail",
@@ -2084,7 +2097,8 @@
         "x": 9.4,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Station step",
@@ -2162,7 +2176,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Stair rail",
@@ -2175,7 +2190,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower landing",
@@ -2201,7 +2217,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Landing side",
@@ -2214,7 +2231,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower rail",
@@ -2227,7 +2245,8 @@
         "x": 1.65,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Roof Dining",
@@ -2500,7 +2519,8 @@
         "x": 1.05,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Gaslight",
@@ -2617,7 +2637,8 @@
         "x": 4.88,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Timber rail",
@@ -2630,7 +2651,8 @@
         "x": 9.4,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Station step",
@@ -2708,7 +2730,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Stair rail",
@@ -2721,7 +2744,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower landing",
@@ -2747,7 +2771,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Landing side",
@@ -2760,7 +2785,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower rail",
@@ -2773,7 +2799,8 @@
         "x": 1.65,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Roof Sleeper",
@@ -3046,7 +3073,8 @@
         "x": 1.05,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Gaslight",
@@ -3202,7 +3230,8 @@
         "x": 4.88,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Timber rail",
@@ -3215,7 +3244,8 @@
         "x": 9.4,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Station step",
@@ -3293,7 +3323,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Stair rail",
@@ -3306,7 +3337,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower landing",
@@ -3332,7 +3364,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Landing side",
@@ -3345,7 +3378,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower rail",
@@ -3358,7 +3392,8 @@
         "x": 1.65,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Roof Parlor",
@@ -3631,7 +3666,8 @@
         "x": 1.05,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Gaslight",
@@ -3748,7 +3784,8 @@
         "x": 4.88,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Timber rail",
@@ -3761,7 +3798,8 @@
         "x": 9.4,
         "y": 1.08,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Station step",
@@ -3839,7 +3877,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Stair rail",
@@ -3852,7 +3891,8 @@
         "x": 0.1,
         "y": 1.55,
         "z": 1.76
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower landing",
@@ -3878,7 +3918,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Landing side",
@@ -3891,7 +3932,8 @@
         "x": 0.1,
         "y": 1.1,
         "z": 1.51
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Lower rail",
@@ -3904,7 +3946,8 @@
         "x": 1.65,
         "y": 1.1,
         "z": 0.1
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Roof Baggage",
@@ -4047,7 +4090,8 @@
         "x": 79,
         "y": 0.45,
         "z": 0.12
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Catwalk edge",
@@ -4060,7 +4104,8 @@
         "x": 79,
         "y": 0.45,
         "z": 0.12
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Bridge lantern",
@@ -4125,7 +4170,8 @@
         "x": 0.12,
         "y": 1.4,
         "z": 1.28
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Catwalk stop",
@@ -4138,7 +4184,8 @@
         "x": 0.12,
         "y": 1.4,
         "z": 1.28
-      }
+      },
+      "perimeter": true
     },
     {
       "name": "Seat back",

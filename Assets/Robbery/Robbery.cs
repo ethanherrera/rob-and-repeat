@@ -50,19 +50,13 @@ namespace RobAndRepeat
         AudioSource bustedPolice;
         JobOutcome outcome;
         int PotentialLoot =>
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             AlphaLive ? AlphaPotential :
-#endif
             district ? district.PotentialLoot : store.PotentialLoot;
         string JobTitle =>
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             AlphaLive ? AlphaLevel.Maps[alphaSelection].title :
-#endif
             GameSession.JobName;
         bool InJob => store
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             || AlphaLive
-#endif
             ;
         JobGrade ResultGrade => new(JobHaul,PotentialLoot,outcome);
         DroppedItem pickup;
@@ -102,7 +96,7 @@ namespace RobAndRepeat
         {
             float speed=draggingBody ? 1.6f : crouching ? CrouchSpeed : sprint ? stamina.SprintSpeed :
                 weapons && weapons.Unarmed ? PlayerMotion.UnarmedSpeed : PlayerMotion.WalkSpeed;
-            return speed*PlayerMotion.SpeedScale(district);
+            return speed*PlayerMotion.SpeedScale(district || AlphaLive && !PracticeJob);
         }
         Garage garage;
         GameSaveData career;
@@ -197,7 +191,13 @@ namespace RobAndRepeat
             menuClick = SpatialSound.Attach(gameObject, Cue.MenuClick);
             if (titleScreen) return;
             pickupSound = SpatialSound.Attach(new GameObject("Pickup sound"));
-            if (garage)
+            int destination=garage ? -1 : GameSession.MapIndex;
+            if (destination>=0)
+            {
+                PrepareDestination(destination,UnityEngine.Random.Range(1,int.MaxValue));
+                store=gameObject.AddComponent<MissionBend>().OpenVenue(AlphaRoot,alphaJob.Arrival.at);
+            }
+            else if (garage)
             {
                 player = garage.GetComponent<CharacterController>();
                 yaw = player.transform.eulerAngles.y;
@@ -217,6 +217,7 @@ namespace RobAndRepeat
             }
             view = GetComponent<Camera>();
             StartWeaponView();
+            if (AlphaLive) StartMapSystems();
             if (garage)
             {
                 foreach (var drop in career.garageDrops) DroppedItem.Restore(player,drop);
@@ -246,14 +247,12 @@ namespace RobAndRepeat
 
         void SetMode(ScreenMode next)
         {
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive && next!=ScreenMode.Playing)
             {
                 alphaOpening=null;
                 alphaHintText=alphaSecondary=null;
                 alphaExitRequested=false;
             }
-#endif
             Pad.Barrier();
             sortTap.Cancel();
             padGrid.Reset();
@@ -278,8 +277,8 @@ namespace RobAndRepeat
             if (mode != next && mode != ScreenMode.Results && next != ScreenMode.Results &&
                 (next!=ScreenMode.Stash || garage) && menuClick)
                 menuClick.Play();
-            if (store) store.ReleasePile();
-            if (store && next!=ScreenMode.Playing) store.StopDial();
+            if (store && !AlphaLive) store.ReleasePile();
+            if (store && !AlphaLive && next!=ScreenMode.Playing) store.StopDial();
             SetPickTurning(false);
             activeLock=null;
             if (settingsOpen) CloseSettings();
@@ -314,15 +313,13 @@ namespace RobAndRepeat
         void OnApplicationFocus(bool active)
         {
             if (!active) { Pad.Barrier(); padGrid.Reset(); ResetBodyAction(); SetPickTurning(false); }
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (!active && AlphaLive) alphaOpening=null;
-#endif
             hasFocus = active;
             SyncHeartbeat();
             if (!active) StopJewelry();
             if (store) store.PauseTaser(!active || mode!=ScreenMode.Playing);
             ResetTie();
-            if (!active && store) store.StopDial();
+            if (!active && store && !AlphaLive) store.StopDial();
             if (!active) { CancelJewelPress(); stash?.CancelDrag(); medicine?.Cancel(); withdrawal.Cancel(); }
             pressedButton = null;
             if (!active) { sprinting = false; motion.ClearJump(); }
@@ -367,9 +364,7 @@ namespace RobAndRepeat
 
         void OnDisable()
         {
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             LeaveAlphaLevel();
-#endif
             ReleaseDevices();
             if(RaidFacts.Active==facts) RaidFacts.Active=null;
 #if UNITY_EDITOR || DEBUG
@@ -383,7 +378,7 @@ namespace RobAndRepeat
             StopHealthAudio();
             StopJewelry();
             SetPickTurning(false);
-            if (store) { store.StopDial(); store.StopTaser(); }
+            if (store) { if (!store.Venue) store.StopDial(); store.StopTaser(); }
             if (bustedPolice) bustedPolice.Stop();
             if (titleShade) Destroy(titleShade);
             stash?.Close();
@@ -474,6 +469,9 @@ namespace RobAndRepeat
             if (store) store.EmitSound(sound,transform.parent.position);
         }
 
+        bool AtJobExit => AlphaLive ? NearAlphaExit(out _) :
+            district ? district.AtExit(district.CityPoint(player.transform.position)) : store.AtExit(player.transform.position);
+
         void AdvanceEncounter(float dt)
         {
             if (district) district.AdvanceBank(dt);
@@ -483,7 +481,8 @@ namespace RobAndRepeat
             if (district) district.TickOtherAlarms(dt);
             bool wasStunned=Stunned;
             bool tampering=activeLock!=null || bankView?.kind is MissionBend.Fixture.Relay or MissionBend.Fixture.Door;
-            store.ObserveWeapon(weapons.ThreatWeapon,WeaponPosition,dt,tampering);
+            if (AlphaLive) store.AdvanceVenue(dt);
+            else store.ObserveWeapon(weapons.ThreatWeapon,WeaponPosition,dt,tampering);
             if (!wasStunned && Stunned) InterruptForStun();
         }
 
@@ -499,9 +498,7 @@ namespace RobAndRepeat
                 if (stamina.Exhausted) sprinting = false;
             }
             UpdateEye();
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive && mode==ScreenMode.Playing && hasFocus) AdvanceAlphaJob(Time.deltaTime);
-#endif
             if (store && mode == ScreenMode.Playing && hasFocus)
             {
                 AdvanceEncounter(Time.deltaTime);
@@ -512,7 +509,7 @@ namespace RobAndRepeat
                     return;
                 }
                 // Resolve extraction after this frame's detection and arrest checks.
-                bool atExit=district ? district.AtExit(district.CityPoint(player.transform.position)) : store.AtExit(player.transform.position);
+                bool atExit=AtJobExit;
                 if (!atExit) waitForExitReentry=false;
                 else if (!waitForExitReentry && !store.ExitBlocked) RequestExit();
             }
@@ -524,7 +521,7 @@ namespace RobAndRepeat
             if(facts!=null && store && !facts.settled)
             {
                 facts.heat|=store.Dispatch.Heat!=Crime.None;
-                facts.officeVisited|=store.InMarketOffice(player.transform.position);
+                if (!AlphaLive) facts.officeVisited|=store.InMarketOffice(player.transform.position);
             }
             districtMusic?.Advance(Time.unscaledDeltaTime, store && store.Dispatch.Heat != Crime.None);
             if (changingScene) return;
@@ -571,14 +568,12 @@ namespace RobAndRepeat
             }
             TrackTime(key,mouse);
             HandleInput(key,mouse);
-            if (!titleScreen && !district && !travel.Loading) TickTutorial(key);
+            if (!titleScreen && !district && !AlphaLive && !travel.Loading) TickTutorial(key);
         }
 
         void HandleInput(Keyboard key,Mouse mouse)
         {
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (titleScreen && alphaWorld) { WalkAlpha(key,mouse); return; }
-#endif
             // Advance exactly once for every menu, including nested dialogs and the computer.
             if (titleScreen || mode != ScreenMode.Playing) UpdateMenuPointer(mouse);
             if (titleScreen) { UpdateTitle(key,mouse); return; }
@@ -601,6 +596,11 @@ namespace RobAndRepeat
             if (activeLock!=null && mode==ScreenMode.Playing) { UpdateLock(key,mouse); return; }
             if (mode == ScreenMode.Brief)
             {
+                int count=AlphaLevel.Maps.Length+1;
+                int row=StepMenu(key,GameSession.MapIndex+1,count);
+                for (int i=0;i<count;i++)
+                    if (key[(Key)((int)UnityEngine.InputSystem.Key.Digit1+i)].wasPressedThisFrame) row=i;
+                SelectJob(GameSession.Destination(row));
                 if (key.escapeKey.wasPressedThisFrame || Pad.Back) ResumeGarage();
                 else if (Enter(key))
                     RequestExit();
@@ -660,14 +660,10 @@ namespace RobAndRepeat
                 UpdateSaveGame(key,mouse);
                 return;
             }
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive && mode==ScreenMode.Map) { UpdateAlphaMap(key,mouse); return; }
-#endif
             if (mode == ScreenMode.Map) { UpdateMap(key, mouse); return; }
             if ((district
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
                 || AlphaLive
-#endif
                 ) && mode == ScreenMode.Playing && (key.mKey.wasPressedThisFrame || Pad.Map))
             {
                 SetMode(ScreenMode.Map);
@@ -784,9 +780,7 @@ namespace RobAndRepeat
                 bool held=(key.eKey.isPressed || Pad.InteractHeld) && !waitForInteractRelease;
                 bool hostile=key.fKey.wasPressedThisFrame || Pad.Hostile;
                 bool grab=key.gKey.wasPressedThisFrame || Pad.Left, grabbing=key.gKey.isPressed || Pad.LeftHeld;
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
                 if(AlphaLive) { TickAlphaJob(Time.deltaTime,pressed,hostile,grab,grabbing); return; }
-#endif
                 TickActions(Time.deltaTime,pressed,held,hostile,grab,grabbing);
             }
         }
@@ -810,9 +804,7 @@ namespace RobAndRepeat
 
         void FinishStash()
         {
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive) CloseAlphaStorage();
-#endif
             waitForInteractRelease=true;
             if(returnToRewards)
             {
@@ -861,9 +853,11 @@ namespace RobAndRepeat
                 recoilVelocity=0;
                 ApplyAim();
             }
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-            if (AlphaLive && AlphaStrike(aim,strike)) return;
-#endif
+            if (AlphaLive && AlphaStrike(aim,strike))
+            {
+                RecordAttack(strike,true);
+                return;
+            }
             if (!store)
             {
                 if (strike == StrikeKind.Bullet)
@@ -880,15 +874,20 @@ namespace RobAndRepeat
                 return;
             }
             bool hitPerson = store.Strike(aim, strike, out bool hitSurface);
+            RecordAttack(strike,hitPerson);
+            if (!hitPerson && !hitSurface && (strike == StrikeKind.Swing || strike == StrikeKind.Stab))
+                weapons.PlayKnifeMiss(strike);
+            if (hitPerson) canCompliment = canThreaten = false;
+        }
+
+        void RecordAttack(StrikeKind strike,bool hitPerson)
+        {
             if(Tracking?.current is {} raid)
             {
                 raid.attacks++;
                 if(hitPerson) raid.hits++;
                 Tracking.Record("attack."+strike,hitPerson?1:0);
             }
-            if (!hitPerson && !hitSurface && (strike == StrikeKind.Swing || strike == StrikeKind.Stab))
-                weapons.PlayKnifeMiss(strike);
-            if (hitPerson) canCompliment = canThreaten = false;
         }
 
         void CreateWalker(Vector3 feet)
@@ -1036,11 +1035,9 @@ namespace RobAndRepeat
 
         internal void EndJob(JobOutcome result)
         {
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-            if (AlphaLive) { FinishAlphaJob(result); return; }
-#endif
+            if (PracticeJob) { FinishAlphaJob(result); return; }
             if (!store || mode==ScreenMode.Results || travel.Loading) return;
-            if (district && result==JobOutcome.Escaped && store.ExitBlocked) return;
+            if ((district || AlphaLive) && result==JobOutcome.Escaped && store.ExitBlocked) return;
             outcome=result;
             weapons.InterruptAttack();
             facts?.Finish(result,bag);
@@ -1055,7 +1052,7 @@ namespace RobAndRepeat
                 jobMagazine=null;
                 weapons.Ammo=ammo=new PistolAmmo(bag,null);
             }
-            if (district) district.StopAlarms(); else store.StopAlarm();
+            if (district) district.StopAlarms(); else if (AlphaLive) alphaSiren?.Stop(); else store.StopAlarm();
             if (result==JobOutcome.Busted)
             {
                 bustedPolice=SpatialSound.Attach(gameObject, Cue.BustedPolice);
@@ -1075,19 +1072,15 @@ namespace RobAndRepeat
         void LeaveResults()
         {
             if (bustedPolice) bustedPolice.Stop();
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-            if (AlphaLive) { LeaveAlphaLevel(); return; }
-#endif
+            if (PracticeJob) { LeaveAlphaLevel(); return; }
             travel.Begin(true);
         }
 
         bool Drop(ItemInstance item)
         {
-            if (store) return store.Drop(player,item);
+            if (store && !AlphaLive) return store.Drop(player,item);
             var model = DroppedItem.GarageModel(item);
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive) return model && DroppedItem.TryDrop(player,item,model,AlphaRoot);
-#endif
             return model && DroppedItem.TryDrop(player,item,model);
         }
 

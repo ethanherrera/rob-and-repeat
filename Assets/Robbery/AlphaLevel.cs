@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using System;
 using UnityEngine;
 
@@ -11,28 +10,25 @@ namespace RobAndRepeat
         internal readonly struct Map
         {
             internal readonly string id, label, title;
-            internal Map(string id, string label, string title)
+            internal readonly GameSession.Job job;
+            internal Map(GameSession.Job job,string id, string label, string title)
             {
-                this.id=id; this.label=label; this.title=title;
+                this.job=job; this.id=id; this.label=label; this.title=title;
             }
 
             internal T Asset<T>(string file) where T : UnityEngine.Object
             {
-#if UNITY_EDITOR
-                return UnityEditor.AssetDatabase.LoadAssetAtPath<T>("Assets/AlphaLevels/"+id+"/"+file);
-#else
                 return Resources.Load<T>("AlphaLevels/"+id+"/"+System.IO.Path.GetFileNameWithoutExtension(file));
-#endif
             }
         }
 
         internal static readonly Map[] Maps =
         {
-            new("airport","Airport","KITEFIN CAY"),
-            new("hotel","Hotel","MARAVELLE"),
-            new("train","Train","COPPERLARK"),
-            new("ship","Container ship","SUNDOG"),
-            new("museum","Museum","VESPER ON THE QUAY")
+            new(GameSession.Job.Airport,"airport","Airport","KITEFIN CAY"),
+            new(GameSession.Job.Hotel,"hotel","Hotel","MARAVELLE"),
+            new(GameSession.Job.Train,"train","Train","COPPERLARK"),
+            new(GameSession.Job.Ship,"ship","Container ship","SUNDOG"),
+            new(GameSession.Job.Museum,"museum","Museum","VESPER ON THE QUAY")
         };
 
         // Serialized by the Blender scripts in ArtSource/AlphaLevels.
@@ -42,6 +38,7 @@ namespace RobAndRepeat
             public string name;
             public Vector3 center, size;
             public float pitch, yaw, roll;
+            public bool perimeter;
             internal BoxCollider Build(Transform parent)
             {
                 var node=new GameObject(name ?? "Moving panel");
@@ -49,6 +46,14 @@ namespace RobAndRepeat
                 node.transform.SetPositionAndRotation(center,Quaternion.Euler(pitch,yaw,roll));
                 var collider=node.AddComponent<BoxCollider>();
                 collider.size=size;
+                if (perimeter)
+                {
+                    var barrier=new GameObject("Jump boundary") { layer=2 }; // Ignore Raycast
+                    barrier.transform.SetParent(node.transform,false);
+                    var wall=barrier.AddComponent<BoxCollider>();
+                    wall.center=Vector3.up*(size.y*.5f+2);
+                    wall.size=new Vector3(size.x,4,size.z);
+                }
                 return collider;
             }
         }
@@ -182,4 +187,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

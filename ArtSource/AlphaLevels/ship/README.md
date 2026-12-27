@@ -50,7 +50,7 @@ onto empty interiors. The taped A1 parcel stack remains inspectable.
 From the alpha worktree root on the Studio Mac, run the queued wrapper in the
 ship study directory. Only the wrapper subshells change directory. No Studio
 scene is saved. The default export reads the local master and writes
-`Assets/AlphaLevels/ship/World.fbx` and `Layout.json`. It leaves the Unity
+`Assets/Resources/AlphaLevels/ship/World.fbx` and `Layout.json`. It leaves the Unity
 preview and metadata alone.
 
 ```sh

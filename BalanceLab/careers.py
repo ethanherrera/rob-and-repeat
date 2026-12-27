@@ -43,6 +43,11 @@ def summary(envelope):
                   raidsHistory=rows('robberies',100,'number seconds heatSeconds kills heads cash jewelry goods stores damage attacks hits visited locks safes','outcome'),
                   metrics=rows('metrics',512,'count value seconds','key'),
                   cells=rows('cells',4096,'x z seconds'))
+    for raid, saved in zip(result['raidsHistory'], s['robberies']):
+        destination=saved.get('destination') or ''
+        if destination not in ('','airport','hotel','train','ship','museum'):
+            raise ValueError('Invalid destination')
+        raid['destination']=destination
     if not 0<len(result['chapter'])<=128 or result['chapterSeconds']>result['garageSeconds']+result['raidSeconds']:
         raise ValueError('Invalid chapter')
     return identity,stamp,result

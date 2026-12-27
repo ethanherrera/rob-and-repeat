@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../../..')
 const work = resolve(here, '.work')
 const survey = JSON.parse(readFileSync(resolve(work, 'survey.json')))
-const layout = JSON.parse(readFileSync(resolve(root, 'Assets/AlphaLevels/museum/Layout.json')))
+const layout = JSON.parse(readFileSync(resolve(root, 'Assets/Resources/AlphaLevels/museum/Layout.json')))
 const plate = readFileSync(resolve(work, 'plate.jpg')).toString('base64')
 const path = resolve(root, 'ArtSource/FloorPlans/AlphaMuseum.png')
 

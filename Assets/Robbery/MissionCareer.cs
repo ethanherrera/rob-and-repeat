@@ -133,7 +133,8 @@ namespace RobAndRepeat
                 if (g.from!=Objective.TwoStores||g.item!="duffle_standard"||g.count!=1) return false;
             }
             foreach(var k in recent)
-                if(k==null||k.raid<1||k.raid>raids||k.seconds<0||k.location is not ("Corner Shop" or "8/12 Market" or "Royale" or "Royale Bank")||
+                if(k==null||k.raid<1||k.raid>raids||k.seconds<0||k.location is not ("Corner Shop" or "8/12 Market" or "Royale" or "Royale Bank") &&
+                    !System.Array.Exists(AlphaLevel.Maps,m=>m.title==k.location)||
                     k.actor is not ("Civilian" or "Guard" or "Officer")||
                     (uint)k.weapon>(uint)StrikeKind.Bash) return false;
             // Older format-4 careers can still claim their original Double Dip bag.

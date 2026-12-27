@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using UnityEngine;
 
 namespace RobAndRepeat
@@ -120,9 +119,11 @@ namespace RobAndRepeat
             alphaWarningTime=Mathf.Max(0,alphaWarningTime-dt);
         }
 
-        internal void AlphaReport(Vector3 at,bool confirmed=false,bool alarm=false)
+        internal void AlphaReport(Vector3 at,bool confirmed=false,bool alarm=false,Crime crime=Crime.Robbery)
         {
             if (!AlphaLive || !alphaDevices || !(alarm || confirmed || AlphaWitnessed(at))) return;
+            // Local witnesses and alarm contacts share one district incident.
+            if (store) store.CityReport(crime,at,alarm,fromCaller:true);
             // A search and its first transfer may describe the same incident.
             if (alphaReportDelay>0 && (at-alphaLastReport).sqrMagnitude<1f) return;
             alphaReportDelay=.8f;
@@ -167,4 +168,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

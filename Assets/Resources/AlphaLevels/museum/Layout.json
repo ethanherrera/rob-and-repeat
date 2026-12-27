@@ -32,7 +32,8 @@
         "y": 2,
         "z": 0.43
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Sea wall",
@@ -46,7 +47,8 @@
         "y": 2,
         "z": 0.43
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Sea wall",
@@ -60,7 +62,8 @@
         "y": 2,
         "z": 41.4
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Sea wall",
@@ -74,7 +77,8 @@
         "y": 2,
         "z": 41.4
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Wall",

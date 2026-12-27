@@ -9,7 +9,7 @@ from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE.parents[1]/'FloorPlans/AlphaShip.png'
-DATA = json.loads((HERE.parents[2]/'Assets/AlphaLevels/ship/Layout.json').read_text())
+DATA = json.loads((HERE.parents[2]/'Assets/Resources/AlphaLevels/ship/Layout.json').read_text())
 W, H = 2400, 2050
 UNIT = 26
 CX, CY = W/2, 478

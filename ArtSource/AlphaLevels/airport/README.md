@@ -79,7 +79,7 @@ airport_blender -P "$src/airport.py"
 ```
 
 The shared `../alpha_export.py` writes `World.fbx` and `Layout.json` under
-`Assets/AlphaLevels/airport/`. The lead owns the Unity metadata and in-game
+`Assets/Resources/AlphaLevels/airport/`. The lead owns the Unity metadata and in-game
 menu preview. The ordinary export preserves the editable scene.
 
 To reconstruct the local blend **from scratch**, use the command below in

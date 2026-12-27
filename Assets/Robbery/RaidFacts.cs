@@ -38,7 +38,7 @@ namespace RobAndRepeat
             for(int i=0;i<pockets.Count;i++)
             {
                 var item=pockets.ItemAt(i);
-                if(item.IsCash || item.Goods!=null) origins.TryAdd(item.uuid,(site,Source.Pocket));
+                if(item.IsCash || item.IsJewelry || item.Goods!=null) origins.TryAdd(item.uuid,(site,Source.Pocket));
                 if(item.Goods!=null)foreach(var id in item.extraIds)origins.TryAdd(id,(site,Source.Pocket));
             }
         }
@@ -82,7 +82,7 @@ namespace RobAndRepeat
             if(head) heads++;
             if(log.Count==64) log.RemoveAt(0);
             log.Add(new MissionCareer.Kill{raid=career.raids+1,seconds=(int)(Time.time-start),weapon=kind,
-                head=head,actor=actor,location=store.AtBank?"Royale Bank":store.Royale?"Royale":store.Market?"8/12 Market":"Corner Shop"});
+                head=head,actor=actor,location=store.Venue?GameSession.JobName:store.AtBank?"Royale Bank":store.Royale?"Royale":store.Market?"8/12 Market":"Corner Shop"});
         }
         internal string Special(Store store)
         {

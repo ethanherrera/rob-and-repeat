@@ -25,7 +25,8 @@ Start every new map with the same interaction in a regular job. Follow the
 input through the prompt, game state, audio, inventory and result. Share the
 code path, including failure, cancellation and controller input. Geometry,
 patrols and access rules belong to the map. Keep any gameplay exceptions
-explicit, such as Alpha visits using local guards and no career settlement.
+explicit. Every destination uses the garage loadout, police, Heat, outcome
+and typewriter. Only isolated Editor test fixtures may use a practice kit.
 
 Use the same JobTravel endpoint assignment and range check as MissionBend.
 The map, compass, pointer, controller, action prompt and settlement must all
@@ -35,12 +36,12 @@ through StartWeaponView so hands and sleeves use the normal camera settings.
 
 Use OpenSearch and StashScreen for containers, including drawers, nightstands
 and display cases. Keep the catalog name, icon and UUID when an item moves.
-Alpha is level design with existing mechanics. Avoid invented quest steps,
+Design levels with existing mechanics. Avoid invented quest steps,
 item aliases, special credential owners and NPC approvals. A lock can state
 what it requires. Keep the holder, loot and route a discovery. No owner
 subtitles, solution hints, persistent shortcut strips or automatic exit pins.
 Use the normal camera prop, guards and wired alarms. Use only existing
-catalog items and avoid mission materials without an Alpha use. New gameplay
+catalog items and avoid mission materials without a use in that location. New gameplay
 or HUD ideas need Ethan's explicit approval before implementation. Use the same
 actor hit handler, Gore preference, ragdolls, HUD and map controls as normal
 jobs. Check the player-visible result on a regular job and the affected maps

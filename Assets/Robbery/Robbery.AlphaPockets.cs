@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using UnityEngine;
 
 namespace RobAndRepeat
@@ -22,6 +21,7 @@ namespace RobAndRepeat
                 inventory.Give(random.Next(2)==0 ? ItemDefinition.Change : ItemDefinition.Cash);
                 if(!spec.guard && random.Next(4)==0) inventory.Give(ItemDefinition.Lockpick);
                 actor.Inventory=inventory;
+                facts?.TagPockets(inventory.Grid,store);
             }
             alphaBashTarget=null;
             weapons.Impact+=AlphaPocketImpact;
@@ -74,6 +74,21 @@ namespace RobAndRepeat
             var weapon=weapons.ThreatWeapon;
             float range=weapon==WeaponType.Fists ? AlphaSearchReach : Store.InteractionRange;
             var actor=AlphaTarget(ray,range,out float distance);
+            if(store && store.Venue)
+            {
+                var limit=actor==null ? AlphaSearchReach : Mathf.Min(AlphaSearchReach,distance);
+                if(Physics.Raycast(ray,out var hit,limit,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                    limit=hit.distance;
+                var fallen=store.FallenPockets(ray,limit);
+                if(fallen!=null)
+                {
+                    if(!weapons.HandsFree || BodyAction(ray,hit,fallen,grab,grabbing)) return true;
+                    AlphaHint("Loot","F",true);
+                    if(canDrag) alphaSecondary="Hold to drag";
+                    if(hostile) OpenSearch(fallen);
+                    return true;
+                }
+            }
             if(actor==null) return false;
             bool rear=distance<=AlphaRearReach && AlphaRear(actor,ray.origin);
             if(actor.Down || rear)
@@ -113,4 +128,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

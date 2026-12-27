@@ -225,6 +225,57 @@ namespace RobAndRepeat.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator CalmGuardRespondsToVisiblePistolWithoutAnAlarm()
+        {
+            for (int map=0;map<AlphaLevel.Maps.Length;map++)
+            {
+                game.EnterAlphaJob(map,1234);
+                var guard=Guard();
+                var feet=guard.Pivot.position+guard.Facing*Mathf.Min(2.4f,
+                    Vector3.Distance(guard.Pivot.position,guard.Spec.route[1])-.15f);
+                var look=Quaternion.LookRotation(guard.Rig.Head.position-(feet+Vector3.up*1.62f)).eulerAngles;
+                game.PlaceVisitor(feet,look.y,Mathf.DeltaAngle(0,look.x));
+                Physics.SyncTransforms();
+                var weapons=game.GetComponentInChildren<WeaponView>();
+                weapons.Select(WeaponType.Pistol);
+                for(int i=0;i<35;i++) weapons.AdvancePose(.02f);
+                Assert.True(weapons.HasGunEquipped);
+                Assert.False(guard.Alert);
+                Advance(56);
+                Assert.True(guard.Rig.Resistance.Revealed,game.LiveJob.id+" "+guard.Rig.Resistance.Phase);
+                game.LeaveAlphaLevel();
+                yield return null;
+            }
+        }
+
+        [Test]
+        public void GuardCanSeeAGunAboveCoverWithoutShootingThroughSolidWalls()
+        {
+            game.EnterAlphaJob(Train,1234);
+            var guard=Guard();
+            var feet=guard.Pivot.position+guard.Facing*2.4f;
+            game.PlaceVisitor(feet,Quaternion.LookRotation(-guard.Facing).eulerAngles.y);
+            var cover=new GameObject("Counter").AddComponent<BoxCollider>();
+            cover.transform.SetParent(game.AlphaRoot);
+            cover.transform.position=feet-guard.Facing*.45f+Vector3.up*.689f;
+            cover.transform.rotation=Quaternion.LookRotation(guard.Facing);
+            cover.size=new Vector3(1.8f,1.378f,.08f);
+            Physics.SyncTransforms();
+            Assert.False(guard.Sees(feet+Vector3.up*1.296f));
+            Assert.True(guard.Sees(game.transform.position));
+            var weapons=game.GetComponentInChildren<WeaponView>();
+            weapons.Select(WeaponType.Pistol);
+            for(int i=0;i<35;i++) weapons.AdvancePose(.02f);
+            Advance(48);
+            Assert.True(guard.Rig.Resistance.Revealed,guard.Rig.Resistance.Phase.ToString());
+            int rounds=guard.Rig.Resistance.Rounds;
+            cover.size=new Vector3(2,3,.08f);
+            Physics.SyncTransforms();
+            Advance(90);
+            Assert.AreEqual(rounds,guard.Rig.Resistance.Rounds);
+        }
+
         [Test]
         public void CoachWallStopsSightAndGuardReusesTheSameWeaponAfterSearching()
         {

@@ -78,6 +78,22 @@ namespace RobAndRepeat
             }
         }
 
+        // Use animated limbs rather than the wider movement capsule. The
+        // limit is the closest wall or person already found along this ray.
+        internal Officer NearestOfficer(Ray aim,ref float distance,out Transform closest)
+        {
+            Officer result=null;
+            closest=null;
+            foreach (var officer in Responders)
+            {
+                if (officer.Health.Dead || !officer.Pivot.gameObject.activeInHierarchy ||
+                    !NearestPart(officer.Parts,aim,ref distance,out var part)) continue;
+                result=officer;
+                closest=part;
+            }
+            return result;
+        }
+
         public bool Strike(Ray aim, StrikeKind kind, out bool hitSurface)
         {
             if (kind==StrikeKind.Bash) { hitSurface=false; return false; }
@@ -98,14 +114,12 @@ namespace RobAndRepeat
                 }
             }
             {
-                // Movement boxes are wider than the limbs and cannot tell an arm from a chest.
-                foreach (var officer in Responders)
+                var nearest=NearestOfficer(aim,ref distance,out var officerPart);
+                if (nearest!=null)
                 {
-                    if (officer.Health.Dead || !officer.Pivot.gameObject.activeInHierarchy ||
-                        !NearestPart(officer.Parts,aim,ref distance,out var part)) continue;
-                    hitOfficer=officer;
+                    hitOfficer=nearest;
                     victim=null;
-                    closest=part;
+                    closest=officerPart;
                     hitSurface=true;
                 }
                 if (!melee)

@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using System;
 using UnityEngine;
 
@@ -224,4 +223,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

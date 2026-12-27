@@ -196,7 +196,7 @@ namespace RobAndRepeat
                 }
                 delta=AvoidPlayer(Pivot.position,delta,Floor(shop.transform.position));
                 if (city.Interior(city.CityPoint(Pivot.position+delta))>=0 || !grid.Clear(pos,city.CityPoint(Pivot.position+delta))) { repath=0; return 0; }
-                Pivot.position+=delta;
+                Pivot.position=city.WorldPoint(grid.Supported(city.CityPoint(Pivot.position+delta)));
                 steps.Advance(Pivot,delta,.97f,true);
                 return delta.sqrMagnitude>.00001f ? 1 : 0;
             }

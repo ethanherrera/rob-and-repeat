@@ -9,7 +9,7 @@ namespace RobAndRepeat
     {
         const int Width=881, Height=521, Count=Width*Height;
         const float Cell=.25f;
-        static readonly Vector3 Origin=MissionBend.Offset+new Vector3(0,0,-140);
+        readonly Vector3 Origin=MissionBend.Offset+new Vector3(0,0,-140);
         readonly bool[] walls=new bool[Count], blocked=new bool[Count];
         readonly int[] queue=new int[Count], next=new int[Count], distance=new int[Count], stamp=new int[Count];
         readonly List<BoxCollider> doors=new();
@@ -17,6 +17,61 @@ namespace RobAndRepeat
         readonly Transform streets;
         int version,source=-1,read,end;
         internal int Version { get; private set; }
+
+        readonly float[] pavement;
+        readonly List<Vector3> slides=new();
+
+        // Response is on the entry level, like the streets surrounding San Rosario
+        // shops. Never project an officer across water or onto a ceiling. Only the
+        // exported floor slabs support this grid. Doors remain live obstacles.
+        internal CityRoutes(Transform world)
+        {
+            streets=world;
+            Origin=new Vector3(-60,0,-50);
+            pavement=new float[Count];
+            System.Array.Fill(walls,true);
+            var boxes=world.GetComponentsInChildren<BoxCollider>();
+            foreach (var box in boxes)
+            {
+                if (box.transform.parent!=world || box.isTrigger || !box.enabled) continue;
+                var b=box.bounds;
+                // Include the ship's sloping gangway and its low pier. Do not
+                // treat the submerged hold or steep stair undersides as streets.
+                var normal=box.transform.up;
+                if (b.max.y< -2.05f || b.max.y>.17f || normal.y<.98f) continue;
+                var top=box.transform.TransformPoint(box.center+Vector3.up*(box.size.y*.5f));
+                for (int z=Mathf.Max(1,Z(b.min));z<=Mathf.Min(Height-2,Z(b.max));z++)
+                    for (int x=Mathf.Max(1,X(b.min));x<=Mathf.Min(Width-2,X(b.max));x++)
+                    {
+                        int k=z*Width+x;
+                        var sample=Point(k);
+                        sample.y=Vector3.Dot(normal,top-sample)/normal.y;
+                        var pos=box.transform.InverseTransformPoint(sample)-box.center;
+                        if (Mathf.Abs(pos.x)>box.size.x*.5f || Mathf.Abs(pos.z)>box.size.z*.5f) continue;
+                        if (walls[k] || pavement[k]<sample.y) pavement[k]=sample.y;
+                        walls[k]=false;
+                    }
+            }
+            foreach (var box in boxes)
+            {
+                if (!box.enabled || box.isTrigger || box.bounds.max.y<=.17f || box.bounds.min.y>=1.94f ||
+                    (Physics.DefaultRaycastLayers & (1<<box.gameObject.layer))==0) continue;
+                if (box.transform.parent==world) Paint(box,walls);
+                else
+                {
+                    doors.Add(box);
+                    angles.Add(default);
+                    slides.Add(default);
+                }
+            }
+            Refresh();
+        }
+
+        internal Vector3 Supported(Vector3 point)
+        {
+            if (pavement!=null) point.y=pavement[Index(point)];
+            return point;
+        }
 
         internal CityRoutes(Transform root,Store[] shops,BoxCollider vault=null)
         {
@@ -54,7 +109,8 @@ namespace RobAndRepeat
             for(int i=0;i<doors.Count;i++)
             {
                 var angle=doors[i].enabled ? doors[i].transform.parent.localRotation : default;
-                if (angles[i]==angle) continue;
+                if (angles[i]==angle && (pavement==null || slides[i]==doors[i].transform.position)) continue;
+                if (pavement!=null) slides[i]=doors[i].transform.position;
                 angles[i]=angle;
                 changed=true;
             }
@@ -84,10 +140,10 @@ namespace RobAndRepeat
                 }
         }
 
-        static int X(Vector3 p)=>Mathf.RoundToInt((p.x-Origin.x)/Cell);
-        static int Z(Vector3 p)=>Mathf.RoundToInt((p.z-Origin.z)/Cell);
-        static Vector3 Point(int k)=>Origin+new Vector3(k%Width,0,k/Width)*Cell;
-        static int Index(Vector3 p)=>Mathf.Clamp(Z(p),0,Height-1)*Width+Mathf.Clamp(X(p),0,Width-1);
+        int X(Vector3 p)=>Mathf.RoundToInt((p.x-Origin.x)/Cell);
+        int Z(Vector3 p)=>Mathf.RoundToInt((p.z-Origin.z)/Cell);
+        Vector3 Point(int k)=>Origin+new Vector3(k%Width,0,k/Width)*Cell;
+        int Index(Vector3 p)=>Mathf.Clamp(Z(p),0,Height-1)*Width+Mathf.Clamp(X(p),0,Width-1);
         internal bool Open(Vector3 p)=>!blocked[Index(p)];
         internal bool Clear(Vector3 a,Vector3 b)
         {
@@ -129,6 +185,7 @@ namespace RobAndRepeat
         void Visit(int k,int parent)
         {
             if (blocked[k] || stamp[k]==version) return;
+            if (pavement!=null && Mathf.Abs(pavement[k]-pavement[parent])>.21f) return;
             stamp[k]=version;
             distance[k]=distance[parent]+1;
             next[k]=parent;

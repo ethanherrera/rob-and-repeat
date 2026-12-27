@@ -373,7 +373,7 @@ function careerPanel(){
  const mean=fn=>done.length?duration(done.reduce((v,r)=>v+fn(r),0)/done.length):'—';
  return [esc(m.name),rows.length,done.length,mean(r=>r.completed-r.unlocked),mean(r=>r.completed),done.length?(done.reduce((v,r)=>v+r.lastRaid-r.firstRaid,0)/done.length).toFixed(1):'—'];
  });
- const raids=saves.flatMap((c,i)=>c.raidsHistory.slice().reverse().map(r=>[i+1,'#'+r.number,esc(r.outcome),duration(r.seconds),['Corner','Market','Royale','Bank'].filter((_,j)=>r.visited&(1<<j)).join(', ')||'—',duration(r.heatSeconds),money(r.cash+r.jewelry),r.goods,r.hits+' / '+r.attacks,r.kills,r.damage,r.locks,r.safes]));
+ const raids=saves.flatMap((c,i)=>c.raidsHistory.slice().reverse().map(r=>[i+1,'#'+r.number,esc(r.outcome),duration(r.seconds),({airport:'Kitefin Cay',hotel:'Maravelle',train:'Copperlark',ship:'Sundog',museum:'Vesper'})[r.destination]||['Corner','Market','Royale','Bank'].filter((_,j)=>r.visited&(1<<j)).join(', ')||'—',duration(r.heatSeconds),money(r.cash+r.jewelry),r.goods,r.hits+' / '+r.attacks,r.kills,r.damage,r.locks,r.safes]));
  const totals=new Map(),cells=new Map();
  for(const c of saves){
   for(const m of c.metrics){

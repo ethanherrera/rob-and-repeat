@@ -32,7 +32,8 @@
         "y": 2.81,
         "z": 0.12
       },
-      "yaw": -0.0
+      "yaw": -0.0,
+      "perimeter": true
     },
     {
       "name": "Quay end",
@@ -46,7 +47,8 @@
         "y": 2.81,
         "z": 0.12
       },
-      "yaw": -90.0
+      "yaw": -90.0,
+      "perimeter": true
     },
     {
       "name": "Berth edge",
@@ -60,7 +62,8 @@
         "y": 2.81,
         "z": 0.12
       },
-      "yaw": -0.0
+      "yaw": -0.0,
+      "perimeter": true
     },
     {
       "name": "Mooring bollard",
@@ -116,7 +119,8 @@
         "y": 4.8,
         "z": 11.06
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Quay end",
@@ -130,7 +134,8 @@
         "y": 2.81,
         "z": 0.12
       },
-      "yaw": -90.0
+      "yaw": -90.0,
+      "perimeter": true
     },
     {
       "name": "Berth edge",
@@ -144,7 +149,8 @@
         "y": 2.81,
         "z": 0.12
       },
-      "yaw": -180.0
+      "yaw": -180.0,
+      "perimeter": true
     },
     {
       "name": "Mooring bollard",
@@ -200,7 +206,8 @@
         "y": 4.8,
         "z": 11.06
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Gangway",
@@ -438,7 +445,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": 45.0
+      "yaw": 45.0,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -452,7 +460,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": 11.30993
+      "yaw": 11.30993,
+      "perimeter": true
     },
     {
       "name": "Aft rail",
@@ -466,7 +475,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -0.0
+      "yaw": -0.0,
+      "perimeter": true
     },
     {
       "name": "Fore rail",
@@ -480,7 +490,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -0.0
+      "yaw": -0.0,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -494,7 +505,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -9.72758
+      "yaw": -9.72758,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -508,7 +520,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -27.69947
+      "yaw": -27.69947,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -522,7 +535,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -41.98721
+      "yaw": -41.98721,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -536,7 +550,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -63.43495
+      "yaw": -63.43495,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -550,7 +565,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -116.56505
+      "yaw": -116.56505,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -564,7 +580,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -138.01279
+      "yaw": -138.01279,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -578,7 +595,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -152.30053
+      "yaw": -152.30053,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -592,7 +610,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -170.27242
+      "yaw": -170.27242,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -606,7 +625,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": -180.0
+      "yaw": -180.0,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -620,7 +640,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": 168.69007
+      "yaw": 168.69007,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -634,7 +655,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": 135.0
+      "yaw": 135.0,
+      "perimeter": true
     },
     {
       "name": "Ship rail",
@@ -648,7 +670,8 @@
         "y": 2.7,
         "z": 0.18
       },
-      "yaw": 90.0
+      "yaw": 90.0,
+      "perimeter": true
     },
     {
       "name": "Twin bitts",
@@ -1614,7 +1637,8 @@
         "y": 1.85,
         "z": 0.12
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Side panes",
@@ -1684,7 +1708,8 @@
         "y": 1.85,
         "z": 0.12
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Side panes",
@@ -1782,7 +1807,8 @@
         "y": 1.85,
         "z": 15.52
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Bridge guard",
@@ -1796,7 +1822,8 @@
         "y": 1.85,
         "z": 9.86
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Bridge guard",
@@ -1810,7 +1837,8 @@
         "y": 1.85,
         "z": 3.62
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Glazing",
@@ -2006,7 +2034,8 @@
         "y": 1.89,
         "z": 0.12
       },
-      "yaw": 0
+      "yaw": 0,
+      "perimeter": true
     },
     {
       "name": "Inboard rail",

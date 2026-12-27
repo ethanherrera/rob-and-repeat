@@ -1,10 +1,10 @@
-# Play the alpha maps
+# Check career maps
 
-This local Mac preview opens directly on Alpha Levels. It uses the game's title scene, movement, input, materials, footsteps and prompts. Enter starts a private security job. Space opens an empty walkthrough. Neither reads or writes a career. Returning to the regular main menu restores the normal game, including its usual slot access.
+Check all six destinations after changing the garage, geometry, player controls, security or career settlement. Use a disposable regression product for automated tests. Never run test inputs against a personal career.
 
 ## Build and launch
 
-Use the licensed editor pinned in ProjectSettings, Git LFS, the Mac standalone module and a desktop session. No service credentials are needed. Check for other batch jobs before starting and keep Unity runs sequential. From the alpha checkout run
+Use the licensed editor pinned in ProjectSettings, Git LFS, the Mac standalone module and a desktop session. No service credentials are needed. Check for other batch jobs before starting and keep Unity runs sequential. From the Unity project root run
 
 ```sh
 df -h . "${TMPDIR:-/tmp}"
@@ -13,11 +13,13 @@ make setup
 make verify
 make test-edit
 RR_WALK_MOTION=1 RR_WALK_PROOF="$PWD/Logs/proof" make test-play
-make alpha-levels
-open -n "$PWD/Builds/AlphaLevels/Rob and Repeat.app"
+make build-mac
+version=$(awk '/^  bundleVersion: / {print $2; exit}' ProjectSettings/ProjectSettings.asset)
+app="$PWD/Builds/MacAlpha/$version/Rob and Repeat.app"
+open -n "$app"
 ```
 
-Only the temporary project created by this target moves the five FBXs, layouts, job files and previews from Assets/AlphaLevels into Resources and enables RR_ALPHA_LEVELS. The build uses a distinct app identifier. Regular builds omit the selector, data and walkthrough code. In the Editor, open the main menu in Play Mode and select Alpha Levels. Never copy this preview over the installed game or publish it as a release.
+The normal build includes the five exports in Assets/Resources/AlphaLevels. At the garage door choose San Rosario, Airport, Hotel, Train, Container ship or Museum. Check click, keys 1–6 and controller selection. Cancel returns to the garage without starting a job. Departure must use the current equipment and health. Verify the title has no separate level picker.
 
 ## Check each revision
 
@@ -25,23 +27,24 @@ Open the [route sheets beside the floor plans](../ArtSource/FloorPlans/AlphaRout
 
 Select a map and press Enter. Check the regular compass, timer and pack. There should be no exit distance, automatic bearing or map reminder at spawn. Use M to place a pin, change floors and clear the pin. Only the chosen bearing should appear. Check that a locked door asks for the required item without identifying its holder. Search a staff member from behind with F, transfer the key or card and try the door again with E. Check that using E on a person does not grant access.
 
-Press E once on a trunk, drawer or case. Check the container inventory against a store shelf. Browse, exit with Esc, then reopen and drag or Shift-click an item into the pack. Check controller transfer too. A full pack or closing without taking must leave the original item. Reopening after a transfer should show an empty grid. Check one assigned exit opposite the arrival on both the map and compass. At the arrival, E must not extract. Use E at the opposite exit and verify the result. Exercise both assignments with AlphaJobTests.OnlyTheOppositeEndIsShownAndAcceptsExitInBothDirections. Return to the picker after escaping, dying or abandoning. The next visit must start clean.
+Press E once on a trunk, drawer or case. Check the container inventory against a store shelf. Browse, exit with Esc, then reopen and drag or Shift-click an item into the pack. Check controller transfer too. A full pack or closing without taking must leave the original item. Reopening after a transfer should show an empty grid. Check one assigned exit opposite the arrival on both the map and compass. At the arrival, E must not extract. Face out and walk onto the opposite exit with Heat clear. Verify automatic extraction. Exercise both assignments with AlphaJobTests.OnlyTheOppositeEndIsShownAndAcceptsExitInBothDirections. Check the garage after escape, death, arrest and abandonment. Use DestinationTests to check the slot before an explicit save and after reloading. Check transient staff keys disappear.
 
-On each map, try a public container without keys, then open the locked areas during the same visit. Check a witnessed theft and an unseen one. Camera props alone must never alert guards. A wired alarm or an eyewitness can alert local guards. Either panel cuts the same wired contacts for that visit. Cutting it leaves eyewitnesses active, keeps locks intact and does not clear an existing alert. Check lockers and stacked drawers one pull at a time. Taking from one must leave its neighbours untouched. At the museum till, look for the bundle inside its own well. Equip the knife and pistol on every map and compare the hand and sleeve with the regular job. The district dispatcher and Heat bar stay absent.
+On each map, try a public container without keys, then open the locked areas during the same visit. Check a witnessed theft and an unseen one. Camera props alone must never alert guards. A wired alarm or an eyewitness can alert local guards. Either panel cuts the same wired contacts for that visit. Cutting it leaves eyewitnesses active, keeps locks intact and does not clear an existing alert. Check lockers and stacked drawers one pull at a time. Taking from one must leave its neighbours untouched. At the museum till, look for the bundle inside its own well. Equip the knife and pistol on every map and compare the hand and sleeve with the regular job. Check that an alarm starts Heat and dispatches officers, active Heat blocks escape and losing pursuit lets Heat clear. Police enter on the main approach level. Check upper floors with local guards.
 
-At Maravelle, walk from the crosswalk to the lobby. Facing the entrance, E should open the doors. Turn toward the street at the curb and use E to extract. Repeat at the service entrance. Only gear you dropped should trigger a warning. Check all lift buttons without a card.
+At Maravelle, walk from the crosswalk to the lobby. Facing the entrance, E should open the doors. At the assigned curb, face the street and walk out. Repeat at the service entrance. Only gear you dropped should trigger a warning. Check all lift buttons without a card.
 
-Compare a regular job and Alpha under the same Gore setting. Check calm
+Compare San Rosario and each destination under the same Gore setting. Check calm
 patrol poses, hit reactions, body search and hold G to drag. Recover a
 required key or card before moving its carrier. Check Off, Blood only and
 Full on a fresh visit each time. Verify the effect resets on leaving, the
-preference survives, and guard alerts stay local. Use the isolated runner
+preference survives, and confirmed incidents reach dispatch. Use the isolated runner
 for automated checks. Keep any manual settings changes out of the player's
 profile.
 
-## Check the empty walkthrough
+## Check geometry and traversal
 
-Highlight a map and press Space or the north face button. Walk with WASD, look with the mouse, toggle sprint with Shift, crouch with C and jump with Space. Aim at a door, drawer or lid and press E to open or close it. Powered passenger entrances, train gangways, lifts and the museum vestibule close after two clear seconds. Step back into the threshold during closing to check that they reopen. Try the same wait at a manual door, cabinet and lid. Each should stay as placed. Open from inside a door swing. You should stay in place as the panel moves. Move clear and walk back against the leaf to confirm collision has resumed. A closing door must reopen if you occupy the doorway. A few fixed displays and open fixtures still offer a description. Look away to dismiss it. Use E at a lift button, ladder or roof hatch. R resets the moving parts and returns to the entrance. Esc returns to the picker. On a pad, use the sticks, west face button to interact, north face button to restart and Menu to leave.
+
+Walk with WASD, look with the mouse, toggle sprint with Shift, crouch with C and jump with Space. Aim at a door, drawer or lid and press E to open or close it. Powered passenger entrances, train gangways, lifts and the museum vestibule close after two clear seconds. Step back into the threshold during closing to check that they reopen. Try the same wait at a manual door, cabinet and lid. Each should stay as placed. Open from inside a door swing. You should stay in place as the panel moves. Move clear and walk back against the leaf to confirm collision has resumed. A closing door must reopen if you occupy the doorway. A few fixed displays and open fixtures still offer a description. Look away to dismiss it. Use E at a lift button, ladder or roof hatch. Check initial fixture positions on a fresh trip. Use the Play Mode walkthrough fixture for isolated geometry checks.
 
 - At Kitefin Cay, open the luggage. Use the hinged crew and freight doors from each side. Check the pier entrance with the washroom shut. Board both aircraft and jump under the cabin ceiling.
 - At Maravelle, try the lift buttons, open the guest rooms, pull out a bottom drawer, then walk up and down all three stair flights. Check book spines from the library seating and the screen at the shower in 103.
@@ -49,7 +52,7 @@ Highlight a map and press Space or the north face button. Walk with WASD, look w
 - At Pier 07, cross the gangway, go below deck and open C7 and its empty lockbox. Check the lower hold from both directions.
 - At Vesper, walk both gallery corridors and check the approaches to Receiving. Open the Collections travel case from the front.
 
-Review Logs/import.log, Logs/EditMode.xml, Logs/PlayMode.xml, Logs/proof and Logs/MacAlpha.log. Check the final signature with `codesign --verify --deep --strict "Builds/AlphaLevels/Rob and Repeat.app"`. Recheck after any scene, movement, selection or build change. Use only the isolated regression product for automated inputs and save fixtures.
+Review Logs/import.log, Logs/EditMode.xml, Logs/PlayMode.xml, Logs/proof and Logs/MacAlpha.log. Check the final signature with `codesign --verify --deep --strict "$app"`. Recheck after any scene, movement, selection or build change. Use only the isolated regression product for automated inputs and save fixtures.
 
 ## Camera motion and contact
 
@@ -61,4 +64,4 @@ Play the local build at normal display settings to judge feel. Keep the prior ap
 
 ## Recovery
 
-The build is local. Quit the preview and launch the normal installed game to return to the standard build. A failed build leaves the previous preview in place. If an asset import fails, check the matching ArtSource/AlphaLevels subfolder's README, re-export the affected map, keep the Unity metadata and rerun the checks above. The plans are in ArtSource/FloorPlans/Alpha*.png.
+The build is local. A failed build leaves the previous local app in place. Keep test saves isolated and avoid saving a newer career in an older build. If an asset import fails, check the matching ArtSource/AlphaLevels subfolder's README, re-export the affected map, keep the Unity metadata and rerun the checks above. The plans are in ArtSource/FloorPlans/Alpha*.png.

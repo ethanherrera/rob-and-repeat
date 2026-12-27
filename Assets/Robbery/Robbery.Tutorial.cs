@@ -64,7 +64,7 @@ namespace RobAndRepeat
         void EnterTutorialScreen(ScreenMode next)
         {
             menuTip=Lesson.None;
-            if (district || career==null || !career.tutorialEnabled) return;
+            if (district || AlphaLive || career==null || !career.tutorialEnabled) return;
             var lesson=next switch {
                 ScreenMode.Backpack=>Lesson.Pack, ScreenMode.Stash=>Lesson.Stash,
                 ScreenMode.Brief=>Lesson.Brief, ScreenMode.Results=>Lesson.Results,
@@ -211,7 +211,7 @@ namespace RobAndRepeat
             string text=menuTip switch {
                 Lesson.Stash=>"Left travels with you. Right stays safe. Shift + click moves an item across.     F1   Stash guide",
                 Lesson.Pack=>"Click to select. Drag to move. R rotates. E uses the selected action.     F1   Backpack guide",
-                Lesson.Brief=>"Choose with 1–4. Enter travels to the location. Esc takes you back to the garage.",
+                Lesson.Brief=>"Choose with 1–6. Enter travels to the location. Esc takes you back to the garage.",
                 _=>ResultGrade.Passed?"Your grade is based on the share of loot you brought home. Take it all for an S.":"Get out with a positive haul to pass. Enter returns home. R retries."
             };
             float y=menuTip==Lesson.Brief ? 352 : -398;
@@ -225,7 +225,7 @@ namespace RobAndRepeat
                 Hint(35,y+20,menuTip==Lesson.Pack?"NORTH":"WEST",menuTip==Lesson.Pack?"Sort":"Quick transfer",false,18);
                 Hint(333,y+20,"F1","Help",false,18);
             }
-            else if(menuTip==Lesson.Brief)Hint(-475,y+20,"OK","Leave for San Rosario",false,18);
+            else if(menuTip==Lesson.Brief)Hint(-475,y+20,"OK","Leave garage",false,18);
             else Hint(-475,y+20,"OK","Return to the garage",false,18);
         }
     }

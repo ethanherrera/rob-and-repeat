@@ -241,8 +241,8 @@ namespace RobAndRepeat
                     Text(-40,y,315,51,value,24,Mint,Right,heavy);
                 }
                 Panel(-275,-62,550,2,Slate);
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-                if(AlphaLive)
+#if UNITY_EDITOR
+                if(PracticeJob)
                 {
                     Row(-47,"Cash secured",Money(CarriedCash));
                     Row(8,"Jewelry value",Money(CarriedValue-CarriedCash));
@@ -258,8 +258,8 @@ namespace RobAndRepeat
                 }
             }
             var destination="Return to garage";
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-            if(AlphaLive) destination="Alpha Levels";
+#if UNITY_EDITOR
+            if(PracticeJob) destination="Alpha Levels";
 #endif
             if(ActionButton(new Rect(-164,escaped?165:65,328,66),"ENTER",destination,Yellow,true)) LeaveResults();
         }

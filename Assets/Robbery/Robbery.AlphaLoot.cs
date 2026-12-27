@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -68,6 +67,7 @@ namespace RobAndRepeat
                 var item=ItemInstance.Create(cache.pool[random.Next(cache.pool.Length)]);
                 var stock=new AlphaStock(cache,item,action.label,AlphaLevel.Maps[alphaSelection].title) { Released=action.Open };
                 alphaStock.Add(action,stock);
+                facts?.TagPockets(stock.Container.Grid,store);
                 AlphaPotential+=item.Worth;
                 if (action.Open) ShowAlphaItem(action,stock);
             }
@@ -158,4 +158,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

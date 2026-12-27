@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 FONTS = Path(os.environ.get('MARAVELLE_FONTS', ROOT.parent/'Rob and Repeat Studio/fonts'))
-DATA = json.loads((ROOT/'Assets/AlphaLevels/hotel/Layout.json').read_text())
+DATA = json.loads((ROOT/'Assets/Resources/AlphaLevels/hotel/Layout.json').read_text())
 OUT = ROOT/'ArtSource/FloorPlans/AlphaHotel.png'
 WALKS = {v['name']: [(p['x'],p['z']) for p in v['points']] for v in DATA['walks']}
 INK, DEEP, LINE = '#09252D', '#041A22', '#30616A'

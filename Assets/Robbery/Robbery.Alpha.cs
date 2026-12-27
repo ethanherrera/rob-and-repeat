@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -119,7 +118,7 @@ namespace RobAndRepeat
             view.nearClipPlane=.08f;
             view.farClipPlane=300;
             view.fieldOfView=WalkFov;
-            if (shopMusic) shopMusic.Pause();
+            if (titleScreen && shopMusic) shopMusic.Pause();
             CreateWalker(alpha.spawn);
             PlaceVisitor(alpha.spawn,alpha.yaw);
             pressedButton=null;
@@ -144,6 +143,14 @@ namespace RobAndRepeat
         internal void LeaveAlphaLevel()
         {
             if (!alphaWorld) return;
+            if (AlphaLive && !PracticeJob)
+            {
+                // Regular travel owns the player, weapons and scene lifetime.
+                StopMapSystems();
+                FreeMapMaterials();
+                alphaJob=null;
+                return;
+            }
             if (AlphaLive) StopAlphaJob();
             if (shopMusic) shopMusic.UnPause();
             view.nearClipPlane=priorNear;
@@ -158,8 +165,7 @@ namespace RobAndRepeat
             alphaWorld.SetActive(false);
             Destroy(player.gameObject);
             Destroy(alphaWorld);
-            foreach (var paint in alphaPaints) Destroy(paint);
-            if (alpha.Atlas) Destroy(alpha.Atlas);
+            FreeMapMaterials();
             player=null;
             alphaWorld=null;
             alphaPaints=null;
@@ -169,6 +175,12 @@ namespace RobAndRepeat
             crouched=sprinting=false;
             yaw=pitch=0;
             SelectAlphaLevels();
+        }
+
+        void FreeMapMaterials()
+        {
+            foreach (var paint in alphaPaints) Destroy(paint);
+            if (alpha.Atlas) Destroy(alpha.Atlas);
         }
 
         void WalkAlpha(Keyboard key,Mouse mouse)
@@ -227,4 +239,3 @@ namespace RobAndRepeat
         }
     }
 }
-#endif

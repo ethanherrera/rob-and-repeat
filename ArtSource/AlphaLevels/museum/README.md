@@ -35,7 +35,7 @@ museum_blender -P "$museum/vesper.py"
 museum_blender -P "$museum/vesper.py" -- --check
 ```
 
-The first call writes only `Assets/AlphaLevels/museum/World.fbx` and `Layout.json` through the common exporter. For a read-only check of an existing payload, use only the second call. The lead manages Unity tests, metadata, menu captures and builds.
+The first call writes only `Assets/Resources/AlphaLevels/museum/World.fbx` and `Layout.json` through the common exporter. For a read-only check of an existing payload, use only the second call. The lead manages Unity tests, metadata, menu captures and builds.
 
 The scene keeps linked furniture kits, cameras and packed fonts. The text block `Museum survey.json` contains the room polygons, openings, wall runs and fixture positions. Update it alongside geometry. Plan coordinates run east and north in metres. North becomes Unity +Z and height becomes +Y. Collections 05 and 06 show the full building. For the section plate, hide those collections and enable 04 and 10.
 

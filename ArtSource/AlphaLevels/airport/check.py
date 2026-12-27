@@ -9,7 +9,7 @@ from cay import FLOORS, passages
 import pier
 
 ROOT = Path(__file__).resolve().parents[3]
-DEST = ROOT / 'Assets/AlphaLevels/airport'
+DEST = ROOT / 'Assets/Resources/AlphaLevels/airport'
 STEP = .18
 CLEARANCE = .75/2
 GRID = 10  # 10 cm flood cells, with continuous samples along authored walks
