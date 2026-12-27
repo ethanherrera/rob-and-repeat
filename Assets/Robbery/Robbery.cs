@@ -809,7 +809,9 @@ namespace RobAndRepeat
             if(returnToRewards)
             {
                 returnToRewards=false;
+                int focus=menuIndex;
                 SetMode(ScreenMode.Pause);
+                menuIndex=focus;
                 OpenJournal(Journal.Rewards);
             }
             else SetMode(ScreenMode.Playing);
