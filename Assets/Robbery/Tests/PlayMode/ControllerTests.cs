@@ -26,11 +26,11 @@ namespace RobAndRepeat.Tests
         object Read(string field)=>typeof(Robbery).GetField(field,Private).GetValue(game);
         void Invoke(string method,params object[] args)=>typeof(Robbery).GetMethod(method,Private).Invoke(game,args);
         void Mode(string name)=>Invoke("SetMode",System.Enum.Parse(Read("mode").GetType(),name));
-        void Input(GamepadState state)
+        void Input(GamepadState state,bool scroll=false)
         {
             InputSystem.QueueStateEvent(pad,state);
             InputSystem.Update();
-            Pad.Poll(keyboard,mouse,false);
+            Pad.Poll(keyboard,mouse,scroll);
             Invoke("HandleInput",keyboard,mouse);
         }
         void Press(GamepadButton button){Input(new GamepadState(button));Input(default);}
@@ -173,6 +173,57 @@ namespace RobAndRepeat.Tests
                 Assert.True(stock.Grid.QuickTransfer(0,empty));
                 stash.Close();
                 Assert.AreEqual(publicAisle || source.restricted ? 0 : 1,reports,source.site+" "+source.fixture);
+            }
+        }
+
+        IEnumerator CheckRobmeDpad()
+        {
+            var previous=pad;
+            int icons=Pad.Icons;
+            foreach(bool sony in new[]{true,false})
+            {
+                pad=sony ? InputSystem.AddDevice<DualShockGamepad>() : InputSystem.AddDevice<XInputController>();
+                try
+                {
+                    Pad.Begin();
+                    Pad.Icons=0;
+                    Mode("Robme");
+                    Input(default);
+                    Press(GamepadButton.DpadRight);
+                    Assert.AreEqual(sony,Pad.Sony);
+                    Assert.AreEqual(1,Read("bagChoice"));
+                    foreach(var button in new[]{GamepadButton.DpadUp,GamepadButton.DpadDown})
+                    {
+                        Press(button);
+                        Assert.AreEqual(0,Read("product"),button+" tap");
+                        var held=new GamepadState(button);
+                        Input(held);
+                        Assert.AreNotEqual(0,Pad.Y);
+                        Assert.AreEqual(0,Read("product"),button+" second press");
+                        yield return new WaitForSecondsRealtime(.4f);
+                        Input(held);
+                        Input(default);
+                        Assert.AreEqual(0,Read("product"),button+" hold");
+                        Assert.AreEqual(1,Read("bagChoice"));
+                    }
+                    Press(GamepadButton.DpadLeft);
+                    Assert.AreEqual(0,Read("bagChoice"));
+                    Input(new GamepadState{leftStick=Vector2.down});
+                    Input(default);
+                    Assert.AreEqual(1,Read("product"));
+                    Input(new GamepadState(GamepadButton.DpadDown){rightStick=Vector2.up},scroll:true);
+                    Input(default);
+                    Assert.AreEqual(0,Read("product"),"Right-stick scroll takes priority over the D-pad");
+                    Press(GamepadButton.East);
+                    AssertMode("Playing");
+                }
+                finally
+                {
+                    InputSystem.RemoveDevice(pad);
+                    pad=previous;
+                    Pad.Begin();
+                    Pad.Icons=icons;
+                }
             }
         }
 
@@ -512,18 +563,23 @@ namespace RobAndRepeat.Tests
                 Press(GamepadButton.East);
                 AssertMode("Playing");
                 CheckContainerTransfers(stash,pack,grid);
+                yield return CheckRobmeDpad();
                 Mode("Robme");
                 Input(default);
                 Press(GamepadButton.DpadDown);
-                Assert.AreEqual(1,Read("product"));
+                Assert.AreEqual(0,Read("product"));
                 Assert.AreEqual(WeaponType.Pistol,weapon.SelectedSlot,"Browsing products must not holster the pistol");
                 Press(GamepadButton.RightShoulder);
-                Assert.AreEqual(2,Read("product"));
+                Assert.AreEqual(1,Read("product"));
                 Assert.IsNull(Read("fence"));
                 Press(GamepadButton.LeftShoulder);
-                Assert.AreEqual(1,Read("product"));
+                Assert.AreEqual(0,Read("product"));
                 Input(new GamepadState{rightTrigger=1});Input(default);
                 Assert.NotNull(Read("fence"));
+                Press(GamepadButton.DpadDown);
+                Assert.AreEqual(10,Read("fenceCell"));
+                Press(GamepadButton.DpadUp);
+                Assert.AreEqual(0,Read("fenceCell"));
                 Press(GamepadButton.RightShoulder);
                 Assert.AreEqual(5,Read("fenceCell"));
                 Press(GamepadButton.RightStick);

@@ -19,6 +19,7 @@ namespace RobAndRepeat
         internal static bool Busy {get; private set;}
         internal static Vector2 Move,Look;
         internal static int X,Y;
+        internal static int StickY {get; private set;}
         internal static bool UsingDpad=>Active && device.dpad.ReadValue()!=Vector2.zero;
         internal static int HorizontalDirection=>Active?direction.x:0;
         internal static int Tab => Right ? 1 : Left ? -1 : 0;
@@ -75,7 +76,7 @@ namespace RobAndRepeat
             ConfirmHeld=SquareHeld=LeftHeld=FireHeld=SprintHeld=CrouchHeld=false;
             Slot1=Slot2=Holster=Discard=TriangleHold=Busy=false;
             Move=Look=Vector2.zero;
-            X=Y=0;
+            X=Y=StickY=0;
         }
         internal static bool Jump=>Confirm || Right;
         internal static bool Crouch=>R3 || Back;
@@ -200,8 +201,14 @@ namespace RobAndRepeat
             if(!d.leftShoulder.isPressed)bumperStart=-1;
             if(bumperStart>=0 && now-bumperStart>=.55f){Discard=true;bumperStart=-1;}
             var v=d.dpad.ReadValue();
-            if(v==Vector2.zero)v=Move;
-            if(scroll && Mathf.Abs(Look.y)>.5f)v=new Vector2(0,Look.y);
+            // Right-stick scrolling can override a held D-pad direction.
+            bool fromStick=v==Vector2.zero;
+            if(fromStick)v=Move;
+            if(scroll && Mathf.Abs(Look.y)>.5f)
+            {
+                v=new Vector2(0,Look.y);
+                fromStick=true;
+            }
             Vector2Int step=default;
             if(Mathf.Abs(v.x)>Mathf.Abs(v.y) && Mathf.Abs(v.x)>.5f)step.x=v.x>0?1:-1;
             else if(Mathf.Abs(v.y)>.5f)step.y=v.y>0?-1:1;
@@ -211,6 +218,7 @@ namespace RobAndRepeat
                 if(first)repeatStart=now;
                 direction=step;
                 X=step.x;Y=step.y;
+                if(fromStick)StickY=step.y;
                 float interval=first?.34f:Mathf.Lerp(.14f,.055f,now-repeatStart);
                 nextRepeat=now+interval/Mathf.Pow(2,2*MenuSpeed);
             }

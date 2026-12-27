@@ -78,7 +78,7 @@ namespace RobAndRepeat
             if (browsingGuide) { UpdateGuide(key,mouse); return; }
             if (browsingPeptides) { BrowsePeptides(key,Click); return; }
             if (fence!=null) { UpdateFence(key,Click); return; }
-            int category=Pad.Tab!=0?Pad.Tab:Pad.Y;
+            int category=Pad.Tab!=0?Pad.Tab:Pad.StickY;
             for (int i=0;i<ProductNames.Length;i++)
                 if (category!=0 && i==(product+category+ProductNames.Length)%ProductNames.Length || key[(Key)((int)UnityEngine.InputSystem.Key.Digit1+i)].wasPressedThisFrame || Click(ProductTab(i)))
                 {
