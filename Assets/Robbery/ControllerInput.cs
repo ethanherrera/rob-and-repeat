@@ -83,6 +83,21 @@ namespace RobAndRepeat
         internal static bool InteractHeld=>SquareHeld;
         internal static bool Hostile=>Triangle;
         internal static void RestartHold()=>bumperStart=-1;
+        internal static void CancelNorthHold()=>northStart=-1;
+        static bool PollNorthHold(Gamepad pad,float now)
+        {
+            if(pad.buttonNorth.wasPressedThisFrame)northStart=now;
+            if(!pad.buttonNorth.isPressed)northStart=-1;
+            if(northStart<0 || now-northStart<.35f)return false;
+            northStart=-1;
+            return true;
+        }
+
+        // The typewriter can accept a fresh hold before the first neutral frame.
+        // Barrier cleared the timer, so a carried button cannot arm deletion.
+        internal static bool PollDeleteHold() =>
+            blocked && Active ? PollNorthHold(device,Time.unscaledTime) : TriangleHold;
+
         internal static void Barrier()
         {
             blocked=true;
@@ -180,9 +195,7 @@ namespace RobAndRepeat
             Actions=Fire=d.rightTrigger.wasPressedThisFrame;
             FireHeld=d.rightTrigger.isPressed;
             Stab=d.leftTrigger.wasPressedThisFrame;
-            if(Triangle)northStart=now;
-            if(!d.buttonNorth.isPressed)northStart=-1;
-            if(northStart>=0 && now-northStart>=.35f){TriangleHold=true;northStart=-1;}
+            TriangleHold=PollNorthHold(d,now);
             if(Left)bumperStart=now;
             if(!d.leftShoulder.isPressed)bumperStart=-1;
             if(bumperStart>=0 && now-bumperStart>=.55f){Discard=true;bumperStart=-1;}
