@@ -88,6 +88,10 @@ namespace RobAndRepeat
             internal bool OccupiesDoorway(CharacterController body) =>
                 Overlaps(body,box.center,Quaternion.Euler(box.pitch,box.yaw,box.roll),body.radius-body.skinWidth);
 
+            internal bool OccupiesDoorway(BoxCollider body) =>
+                Physics.ComputePenetration(Solid,box.center,Quaternion.Euler(box.pitch,box.yaw,box.roll),
+                    body,body.transform.position,body.transform.rotation,out _,out _);
+
             bool Overlaps(CharacterController body,Vector3 center,Quaternion rotation,float radius)
             {
                 var inv=Quaternion.Inverse(rotation);
@@ -106,6 +110,7 @@ namespace RobAndRepeat
             public bool startOpen,autoClose,register;
             public Part[] parts;
             internal bool Door => kind=="door";
+            internal Store.Officer[] Responders { private get; set; }
             internal bool Open => open;
             internal bool Moving => progress!=(open ? 1f : 0f);
             internal string Prompt => open ? closePrompt : openPrompt;
@@ -164,7 +169,12 @@ namespace RobAndRepeat
             {
                 if (!Door) return false;
                 foreach (var part in parts)
+                {
                     if (part.OccupiesDoorway(body)) return true;
+                    if (Responders==null) continue;
+                    foreach (var cop in Responders)
+                        if (cop.Ready && part.OccupiesDoorway(cop.Body)) return true;
+                }
                 return false;
             }
 
@@ -198,10 +208,19 @@ namespace RobAndRepeat
                 return true;
             }
 
+            bool AtThreshold(CharacterController body)
+            {
+                if (threshold.Contains(body.transform.TransformPoint(body.center))) return true;
+                if (Responders!=null)
+                    foreach (var cop in Responders)
+                        if (cop.Ready && threshold.Contains(cop.Pivot.TransformPoint(cop.Body.center))) return true;
+                return false;
+            }
+
             void CheckThreshold(float seconds,CharacterController body)
             {
                 if (!timedClose && (!open || Moving)) return;
-                if (threshold.Contains(body.transform.TransformPoint(body.center)))
+                if (AtThreshold(body))
                 {
                     clearSeconds=0;
                     // Powered doors reverse as soon as the threshold is occupied.
@@ -225,8 +244,7 @@ namespace RobAndRepeat
                 bool moved=Moving;
                 if (moved)
                 {
-                    // A closing door must never leave a visitor inside its final
-                    // solid. An opening leaf can always pass through the visitor.
+                    // A closing door must never leave someone inside its final solid.
                     if (!open && InDoorway(body))
                     {
                         timedClose=false;

@@ -28,6 +28,30 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
+        public void PracticeAlarmsKeepLocalGuardsWithoutDispatchOnEitherArrival()
+        {
+            for(int i=0;i<AlphaLevel.Maps.Length;i++)
+            for(int side=0;side<2;side++)
+            {
+                game.EnterAlphaJob(i,168+side);
+                var job=game.LiveJob;
+                Assert.AreSame(job.exits[side],job.Arrival,job.id);
+                Assert.AreEqual(job.people.Length,game.alphaPeople.Count,job.id);
+                Assert.True(game.alphaPeople.Exists(a=>a.Spec.guard && a.Pivot.gameObject.activeInHierarchy),job.id);
+                game.AlphaReport(game.transform.position,alarm:true);
+                Assert.True(game.AlphaAlerted,job.id);
+                for(int tick=0;tick<120;tick++)
+                {
+                    game.TickAlphaSecurity(.05f);
+                    game.TickAlphaPeople(.05f);
+                }
+                Assert.IsNull(game.GetComponent<MissionBend>(),job.id);
+                Assert.IsNull(game.GetComponent<Store>(),job.id);
+                game.LeaveAlphaLevel();
+            }
+        }
+
+        [Test]
         public void VesperStaffStayAccessibleAndAllPatrolLegsHaveFloorAndHeadroom()
         {
             game.EnterAlphaJob(Museum,1234);

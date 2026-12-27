@@ -44,7 +44,7 @@ namespace RobAndRepeat
             VenueRoot=streets=world;
             venueApproach=Flat(approach);
             Physics.SyncTransforms();
-            Routes=new CityRoutes(world);
+            Routes=new CityRoutes(world,venueApproach);
             return shops[0]=gameObject.AddComponent<Store>();
         }
 

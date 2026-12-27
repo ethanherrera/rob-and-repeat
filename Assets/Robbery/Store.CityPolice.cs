@@ -221,14 +221,14 @@ namespace RobAndRepeat
                     return 0;
                 }
                 repath-=dt;
-                if (repath<=0 || routeVersion!=grid.Version || (pos-waypoint).sqrMagnitude<.015f)
+                if (repath<=0 || routeVersion!=grid.Version || Floor(pos-waypoint).sqrMagnitude<.015f)
                 {
                     routeVersion=grid.Version;
                     waypoint=grid.Next(pos,goal);
                     repath=.35f;
                 }
                 var direction=Floor(city.WorldPoint(waypoint)-Pivot.position);
-                if (direction.sqrMagnitude<.00001f) return 0;
+                if (direction.sqrMagnitude<CityRoutes.MinMoveSquared) return 0;
                 if (!shop.Lethal || !FacingTarget)
                     Pivot.rotation=Quaternion.RotateTowards(Pivot.rotation,Quaternion.LookRotation(direction),650*dt);
                 float speed=Withdrawing ? 2 : city.Responding ? 4.25f : Assignment is Duty.Search or Duty.Guard ? Profile.searchSpeed*.86f : Profile.Speed;
@@ -237,14 +237,20 @@ namespace RobAndRepeat
                 {
                     if (peer==this || !peer.Ready) continue;
                     var gap=peer.Pivot.position-Pivot.position;
-                    if ((gap-delta).sqrMagnitude<.62f*.62f && Vector3.Dot(delta,gap)>0)
-                        delta=Vector3.Cross(Vector3.up,gap.normalized)*delta.magnitude;
+                    if ((gap-delta).sqrMagnitude>=.62f*.62f || Vector3.Dot(delta,gap)<=0) continue;
+                    var slide=Vector3.Cross(Vector3.up,gap.normalized)*delta.magnitude;
+                    // Passing a posted officer on the way in, the usual sidestep
+                    // can run straight into the outer wall on every retry.
+                    if (shop.Venue && peer.Assignment==Duty.Guard && grid.Exterior(pos) &&
+                        !grid.Exterior(goal) && Vector3.Dot(slide,delta)<0) slide=-slide;
+                    delta=slide;
                 }
                 delta=AvoidPlayer(Pivot.position,delta,Floor(shop.transform.position));
-                if (city.Interior(city.CityPoint(Pivot.position+delta))>=0 || !grid.Clear(pos,city.CityPoint(Pivot.position+delta))) { repath=0; return 0; }
-                Pivot.position=city.WorldPoint(grid.Supported(city.CityPoint(Pivot.position+delta)));
+                var to=city.CityPoint(Pivot.position+delta);
+                if (city.Interior(to)>=0 || !grid.CanWalk(pos,to)) { repath=0; return 0; }
+                Pivot.position=city.WorldPoint(grid.Supported(to));
                 steps.Advance(Pivot,delta,.97f,true);
-                return delta.sqrMagnitude>.00001f ? 1 : 0;
+                return delta.sqrMagnitude>CityRoutes.MinMoveSquared ? 1 : 0;
             }
         }
     }
