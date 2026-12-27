@@ -41,6 +41,7 @@ namespace RobAndRepeat
                 var item=ItemInstance.Create("records");
                 if(!bag.Receive(item)){Notify("No space in inventory");return;}
                 facts.Issue(item);
+                GuideToExit();
                 SpatialSound.PlayAt(Cue.PaperDocument,s.Origin);
             }
             else if(bag.UseTool(bag.SmallestStack("tracker")))
@@ -89,6 +90,7 @@ namespace RobAndRepeat
                 Notify("No space in inventory");
                 return;
             }
+            GuideToExit();
             if(s.kind==Fixture.Cart) district.TripBank(s);
             if(gold) facts.Register(loot,district,RaidFacts.Source.Bullion);
             PlayItem(ItemSounds.Resolve(loot.definitionId,ItemAction.Collect),s.Origin);

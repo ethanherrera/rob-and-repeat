@@ -128,6 +128,93 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
+        public IEnumerator FirstJobCanIgnoreTheShopAndLeaveAfterTakingFromTheBank()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            var previous=GameSession.Current;
+            var selected=GameSession.Selected;
+            var data=GameSaveData.NewCareer();
+            data.tutorialEnabled=true;
+            GameSession.Reattach(data);
+            GameSession.Selected=GameSession.Job.MissionBend;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Object.FindAnyObjectByType<Robbery>();
+                var city=game.GetComponent<MissionBend>();
+                var player=game.GetComponentInParent<CharacterController>();
+                object Read(string field)=>typeof(Robbery).GetField(field,Private).GetValue(game);
+                ((JobTravel)Read("travel")).Release();
+                var shop=city.Spawn==MissionBend.Parking ? new Vector2(46,67.2f) : new Vector2(163.5f,64.4f);
+                Assert.AreEqual(shop,game.MapTarget);
+                Assert.AreEqual(Lesson.Arrival,Read("currentTip"));
+                Assert.IsNull(Read("waypoint"));
+
+                // Use the same street collision grid as the district, up to each public entrance.
+                void CheckRoute(Vector3 from,Vector3 entrance)
+                {
+                    for(int i=0;i<200 && Vector3.Distance(from,entrance)>.5f;i++)
+                    {
+                        var step=city.Routes.Next(from,entrance);
+                        Assert.True(city.Routes.Clear(from,step));
+                        Assert.AreNotEqual(from,step,"Blocked approach from "+from);
+                        from=step;
+                    }
+                    Assert.Less(Vector3.Distance(from,entrance),.51f);
+                }
+                CheckRoute(MissionBend.Parking,Vector3.back*6.6f);
+                CheckRoute(MissionBend.Garden,MissionBend.Offset+new Vector3(164.5f,0,-55));
+
+                void MoveTo(Vector3 point)
+                {
+                    player.enabled=false;
+                    player.transform.position=city.WorldPoint(point)+Vector3.up*.05f;
+                    player.enabled=true;
+                    Physics.SyncTransforms();
+                }
+                MoveTo(MissionBend.BankEntrance+Vector3.back*3);
+                float yaw=0;
+                city.Approach(player,ref yaw);
+                typeof(Robbery).GetMethod("TickTutorial",Private).Invoke(game,new object[]{Keyboard.current});
+                Assert.IsNull(game.MapTarget,"Entering another business retires the suggestion");
+                var drawer=city.Stations.Find(s=>s.kind==MissionBend.Fixture.Drawer);
+                game.UseBank(drawer);
+                Assert.IsNull(game.MapTarget,"Opening the drawer is not taking cash");
+                int start=((Backpack)Read("bag")).Value;
+                game.UseBank(drawer);
+                Assert.Greater(((Backpack)Read("bag")).Value,start);
+                Assert.AreEqual(Robbery.Plan(city.Extraction),game.MapTarget);
+                Assert.AreEqual(Lesson.Cash,Read("currentTip"));
+                Assert.Zero((int)data.lessons,"Transient route tips must not consume lesson bits");
+                Assert.IsNull(Read("waypoint"));
+                MoveTo(city.Extraction);
+                city.Approach(player,ref yaw);
+                typeof(Robbery).GetField("hasFocus",Private).SetValue(game,true);
+                var lateUpdate=typeof(Robbery).GetMethod("LateUpdate",Private);
+                lateUpdate.Invoke(game,null);
+                Assert.AreEqual("Playing",Read("mode").ToString(),"Heat blocks automatic extraction");
+                for(int i=0;i<800 && city.Dispatch.Heat!=Crime.None;i++)
+                    city.Active.ObserveWeapon(WeaponType.Fists,game.transform.position,.05f);
+                Assert.AreEqual(Crime.None,city.Dispatch.Heat);
+                lateUpdate.Invoke(game,null);
+                Assert.AreEqual("Results",Read("mode").ToString());
+                Assert.AreEqual(1,data.progress.raids);
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                game=Object.FindAnyObjectByType<Robbery>();
+                Assert.IsNull(game.MapTarget,"No automatic pin on the second visit");
+                Assert.AreEqual(Lesson.None,Read("currentTip"));
+            }
+            finally
+            {
+                Time.timeScale=1;
+                GameSession.Selected=selected;
+                GameSession.Reattach(previous);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SanRosarioCombinesShopsBlocksBothHotExitsAndCommitsOnlyOnSuccess()
         {
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
@@ -166,8 +253,15 @@ namespace RobAndRepeat.Tests
                     Press(Key.M);
                     Assert.AreEqual("Playing",Read("mode").ToString());
                     Invoke("SetMode",System.Enum.Parse(Read("mode").GetType(),"Brief"));
-                    Press(Key.Digit4);
-                    Assert.AreEqual(GameSession.Job.MissionBend,GameSession.Selected);
+                    foreach(var digit in new[]{Key.Digit1,Key.Digit2,Key.Digit3,Key.Digit4})
+                    {
+                        Press(digit);
+                        Assert.AreEqual("Brief",Read("mode").ToString());
+                        Assert.AreEqual(GameSession.Job.MissionBend,GameSession.Selected);
+                    }
+                    Press(Key.Escape);
+                    Assert.AreEqual("Playing",Read("mode").ToString());
+                    Invoke("SetMode",System.Enum.Parse(Read("mode").GetType(),"Brief"));
                     Press(Key.Enter);
                     yield return Arrive("Prototype");
                     game=Object.FindAnyObjectByType<Robbery>();
@@ -192,6 +286,7 @@ namespace RobAndRepeat.Tests
                     ((JobTravel)Read("travel")).Release();
                     typeof(Robbery).GetField("hasFocus",Private).SetValue(game,true);
                     Assert.IsNull(Read("waypoint"));
+                    Assert.IsNull(game.MapTarget,"Skipping tips leaves the compass free");
                     if (exit==MissionBend.Parking)
                     {
                         void Pointer(Vector2 point,MouseState state)
@@ -202,12 +297,21 @@ namespace RobAndRepeat.Tests
                             Pad.Poll(keyboard,mouse,false);
                             Invoke("HandleInput",keyboard,mouse);
                         }
+                        Press(Key.Escape);
+                        Press(Key.F1);
+                        Assert.True(data.tutorialEnabled);
+                        Assert.NotNull(game.MapTarget);
+                        Press(Key.Escape);
                         Press(Key.M);
                         Assert.AreEqual("Map",Read("mode").ToString());
                         Assert.AreEqual(0,Time.timeScale);
                         Press(Key.Tab);
                         Assert.AreEqual("Map",Read("mode").ToString());
                         var left=new MouseState().WithButton(MouseButton.Left);
+                        Pointer(Vector2.zero,new MouseState().WithButton(MouseButton.Right));
+                        Pointer(Vector2.zero,new MouseState());
+                        Assert.Null(game.MapTarget);
+                        data.tutorialEnabled=false;
                         var bank=new Vector2(-490,66);
                         Pointer(bank,left);
                         Pointer(bank,new MouseState());

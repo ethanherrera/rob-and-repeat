@@ -53,14 +53,17 @@ namespace RobAndRepeat
     {
         readonly Action<Cue> play;
         readonly Action<string> track;
-        internal InventoryActions(Action<Cue> play,Action<string> track=null)
+        readonly Action collected;
+        internal InventoryActions(Action<Cue> play,Action<string> track=null,Action collected=null)
         {
             this.play=play;
             this.track=track;
+            this.collected=collected;
         }
         void Transferred(Backpack from,Backpack to,string id)
         {
             var action=TransferAction(from,to);
+            if (action==ItemAction.Collect) collected?.Invoke();
             track?.Invoke(action==ItemAction.Collect?"pocket."+id:from==to?"inventory.move":"inventory.transfer");
             play(ItemSounds.Resolve(id,action));
         }
@@ -109,6 +112,7 @@ namespace RobAndRepeat
             if (index<0 || index>=from.Count || entry<0 || entry>=from.ItemAt(index).cashIds.Count) return false;
             string id=from.ItemAt(index).EntryAt(entry).kind;
             if (!from.TakePiece(index,entry,to,target,cell)) return false;
+            if (TransferAction(from,to)==ItemAction.Collect) collected?.Invoke();
             track?.Invoke("bag.withdraw");
             play(ItemSounds.Resolve(id,ItemAction.Collect));
             return true;
@@ -118,6 +122,7 @@ namespace RobAndRepeat
         {
             string id=from.ItemAt(index).definitionId;
             if (!from.DepositAt(index,to,target)) return false;
+            if (TransferAction(from,to)==ItemAction.Collect) collected?.Invoke();
             track?.Invoke("bag.deposit");
             play(ItemSounds.Resolve(id,ItemAction.Collect));
             return true;
@@ -130,7 +135,11 @@ namespace RobAndRepeat
             string id = item.IsBag
                 && item.cashIds.Count>0 ? item.EntryAt(item.cashIds.Count-1).kind
                 : item.definitionId;
+            // The primary action can fill a local bag instead of moving the loot
+            // out of the container, including a partial cash deposit.
+            int before=bag.IsPocket && other!=null ? other.LootValue : -1;
             if (!(item.IsBag ? bag.Withdraw(index) : bag.MoveToDuffle(index, target,other))) return false;
+            if (before>=0 && other.LootValue>before) collected?.Invoke();
             track?.Invoke(item.IsBag?"bag.withdraw":"bag.deposit");
             play(ItemSounds.Resolve(id, ItemAction.Collect));
             return true;
@@ -211,7 +220,9 @@ namespace RobAndRepeat
 
         internal bool LoadBullets(Backpack bag,int index,Backpack other=null)
         {
+            bool taking=bag.IsPocket && other!=null && bag.MagazineIndex(false)<0;
             if (!bag.LoadBullets(index,other)) return false;
+            if (taking) collected?.Invoke();
             track?.Invoke("magazine.load");
             play(ItemSounds.Resolve(ItemDefinition.Bullet,ItemAction.Move));
             return true;

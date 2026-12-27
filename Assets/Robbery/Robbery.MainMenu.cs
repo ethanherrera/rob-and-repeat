@@ -199,10 +199,11 @@ namespace RobAndRepeat
                 }
                 return;
             }
-            if (!titleScreen && !settingsMenu && !district && ((key.f1Key.wasPressedThisFrame || Pad.L3) || MenuClick(TipsToggle,mouse)))
+            if (!titleScreen && !settingsMenu && CanToggleTips && ((key.f1Key.wasPressedThisFrame || Pad.L3) || MenuClick(TipsToggle,mouse)))
             {
                 career.tutorialEnabled=!career.tutorialEnabled;
-                if (!career.tutorialEnabled) currentTip=Lesson.None;
+                if (district) RefreshRouteTip();
+                else if (!career.tutorialEnabled) currentTip=Lesson.None;
                 pressedButton=null;
                 return;
             }
@@ -324,7 +325,7 @@ namespace RobAndRepeat
                 controls.Button(ChoiceArea(i),choices[i] is MenuChoice.Resume or MenuChoice.Back?"ESC":null,MenuLabel(choices[i]),menuIndex==i?selected:Slate,
                     false,light:menuIndex==i,center:true);
             }
-            if (!settingsMenu && !district) controls.Button(TipsToggle,"F1",career.tutorialEnabled?"Skip tutorial":"Enable tips",Slate,
+            if (!settingsMenu && CanToggleTips) controls.Button(TipsToggle,"F1",career.tutorialEnabled?"Skip tutorial":"Enable tips",Slate,
                 TipsToggle.Contains(menuPointer),center:true);
             if (!confirmingLeave) return;
             Panel(-Screen.width/UiScale,-Screen.height/UiScale,2*Screen.width/UiScale,2*Screen.height/UiScale,new Color(.02f,.06f,.07f,.88f));

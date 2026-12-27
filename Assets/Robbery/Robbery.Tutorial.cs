@@ -61,6 +61,35 @@ namespace RobAndRepeat
         bool moved;
         bool Seen(Lesson lesson) => (career.lessons & lesson)!=0;
 
+        // The district has one optional route per visit. It never consumes the
+        // standalone job lessons or writes a waypoint on the player's behalf.
+        enum FirstJob { Off, Shop, Take, Exit }
+        FirstJob firstJob;
+        int FirstShop => district.Spawn==MissionBend.Parking ? 0 : 1;
+        bool CanToggleTips => !district || firstJob!=FirstJob.Off;
+
+        void BeginFirstJob()
+        {
+            if (career.progress.raids!=0 || Seen(Lesson.Home)) return;
+            firstJob=FirstJob.Shop;
+            RefreshRouteTip();
+        }
+
+        void GuideToExit()
+        {
+            if (firstJob is not (FirstJob.Shop or FirstJob.Take)) return;
+            firstJob=FirstJob.Exit;
+            RefreshRouteTip();
+        }
+
+        void RefreshRouteTip()
+        {
+            currentTip=!career.tutorialEnabled ? Lesson.None : firstJob switch {
+                FirstJob.Shop=>Lesson.Arrival, FirstJob.Exit=>Lesson.Cash, _=>Lesson.None
+            };
+            tipLeft=7;
+        }
+
         void EnterTutorialScreen(ScreenMode next)
         {
             menuTip=Lesson.None;
@@ -86,7 +115,19 @@ namespace RobAndRepeat
 
         void TickTutorial(Keyboard key)
         {
-            if (!career.tutorialEnabled || mode!=ScreenMode.Playing || activeLock!=null || Stunned) return;
+            if (mode!=ScreenMode.Playing || FullscreenActivity!=null || Stunned) return;
+            if (district)
+            {
+                if (firstJob==FirstJob.Shop && (enteredShop || store.AtBank && MissionBend.InBank(district.CityPoint(player.transform.position))))
+                {
+                    firstJob=FirstJob.Take;
+                    currentTip=Lesson.None;
+                }
+                if (currentTip!=Lesson.None && !travel.Arriving && (tipLeft-=Time.deltaTime)<=0)
+                    currentTip=Lesson.None;
+                return;
+            }
+            if (!career.tutorialEnabled) return;
             float dt=Time.deltaTime;
             quietTime-=dt;
             tipLeft-=dt;
@@ -175,12 +216,14 @@ namespace RobAndRepeat
 
         void DrawTutorial(float halfW,float halfH)
         {
-            if (!career.tutorialEnabled || currentTip==Lesson.None || Stunned || !hasFocus) return;
+            if (!career.tutorialEnabled || currentTip==Lesson.None || Stunned || !hasFocus || district && travel.Arriving) return;
             var (title,bodyText)=currentTip switch {
                 Lesson.Move=>("Move around","Use WASD to move and the mouse to look.\nExplore the garage at your own pace."),
                 Lesson.Mobility=>("Get moving","Tap Shift while moving forward to sprint.\nC toggles crouch. Space jumps."),
                 Lesson.Kit=>("Check your kit","Tab opens your backpack and pauses play.\nYour weapons have their own slots."),
-                Lesson.Door=>("Choose a job","Face the orange door and press E.\nYou can browse before heading out."),
+                Lesson.Door=>("Head out","Press E at the orange garage door.\nYou can still back out."),
+                Lesson.Arrival when district=>(Landmarks[FirstShop].name,"Try the register or pick another target."),
+                Lesson.Cash when district=>(district.ExitName,"Walk here with zero Heat to leave."),
                 Lesson.Arrival=>("First job","The timer counts up. Take what you can\nand return to the yellow street marker."),
                 Lesson.Gun=>("Pistol","Left click to fire. Hold for more shots.\nR reloads a spare. 3 puts the gun away."),
                 Lesson.Knife=>("Knife","Left click to swing. Right click to stab.\n1 and 2 switch slots. 3 puts it away."),
@@ -196,12 +239,13 @@ namespace RobAndRepeat
                 _=>("Garage computer","Use E at the computer to buy gear, sell\njewelry or read Thief’s Guide.")
             };
             float x=halfW-454,y=168-halfH;
-            if(Pad.Active && DrawControllerTip(x,y,title))return;
+            if(!district && Pad.Active && DrawControllerTip(x,y,title))return;
             Card(x,y,414,141);
             Panel(x,y+12,5,117,Yellow,2);
             Text(x+23,y+8,370,44,title.ToUpperInvariant(),34,Yellow,Left,headline);
             Text(x+23,y+50,382,54,bodyText,19,Paper,Left);
-            if(Pad.Active)Hint(x+23,y+116,"PAUSE","Controls and tips",false,15);
+            if(district)Hint(x+23,y+116,"M","Map",false,17);
+            else if(Pad.Active)Hint(x+23,y+116,"PAUSE","Controls and tips",false,15);
             else Text(x+23,y+104,370,29,"Esc  /  Pause for controls or to skip tips",16,Muted,Left);
         }
 
@@ -211,7 +255,7 @@ namespace RobAndRepeat
             string text=menuTip switch {
                 Lesson.Stash=>"Left travels with you. Right stays safe. Shift + click moves an item across.     F1   Stash guide",
                 Lesson.Pack=>"Click to select. Drag to move. R rotates. E uses the selected action.     F1   Backpack guide",
-                Lesson.Brief=>"Choose with 1–4. Enter travels to the location. Esc takes you back to the garage.",
+                Lesson.Brief=>"Enter leaves for San Rosario. Esc keeps you in the garage.",
                 _=>ResultGrade.Passed?"Your grade is based on the share of loot you brought home. Take it all for an S.":"Get out with a positive haul to pass. Enter returns home. R retries."
             };
             float y=menuTip==Lesson.Brief ? 352 : -398;

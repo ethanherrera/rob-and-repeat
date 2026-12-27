@@ -26,6 +26,18 @@ namespace RobAndRepeat
         static Rect LandmarkRow(int i) => new(-540,-148+i*39,220,39);
         static Vector2 UV(Vector2 point) => new((point.x+60)/340,(205-point.y)/260);
         Vector2? waypoint;
+        internal Vector2? MapTarget => waypoint ?? (!career.tutorialEnabled ? null : firstJob switch {
+            FirstJob.Shop=>Landmarks[FirstShop].point, FirstJob.Exit=>Landmarks[ExitRow].point, _=>(Vector2?)null
+        });
+
+        void ChooseWaypoint(Vector2? point)
+        {
+            waypoint=point;
+            // Clearing a suggestion opts out for this visit. A manual pin always
+            // wins, even when the player chose the same landmark as the suggestion.
+            if (!point.HasValue) firstJob=FirstJob.Off;
+            else if (firstJob==FirstJob.Shop) firstJob=FirstJob.Take;
+        }
         int mapFocus=-1;
         Vector2 mapCursor;
         void ControlMap()
@@ -66,23 +78,24 @@ namespace RobAndRepeat
             if (Pad.Triangle || mouse.rightButton.wasPressedThisFrame)
             {
                 pressedButton=null;
-                waypoint=null;
+                ChooseWaypoint(null);
                 return;
             }
             for (int i=0;i<Landmarks.Length;i++)
                 if (MenuClick(LandmarkRow(i),mouse))
                 {
-                    waypoint=Landmarks[i].point;
+                    ChooseWaypoint(Landmarks[i].point);
                     return;
                 }
             if (!Pad.Confirm && !MenuClick(MapArea,mouse)) return;
-            waypoint=(menuPointer-MapOrigin)/MapScale;
+            var point=(menuPointer-MapOrigin)/MapScale;
             foreach (var place in Landmarks)
-                if (Vector2.Distance(place.point,waypoint.Value)*MapScale<=16)
+                if (Vector2.Distance(place.point,point)*MapScale<=16)
                 {
-                    waypoint=place.point;
+                    point=place.point;
                     break;
                 }
+            ChooseWaypoint(point);
         }
 
         void LoadMapArt()
@@ -154,7 +167,8 @@ namespace RobAndRepeat
                 if (offset.sqrMagnitude<58*58) LandmarkIcon(i,center+Rotate(offset),21);
             }
             MapIcon(6,center,27);
-            Vector2 bearing=waypoint.HasValue ? (waypoint.Value-here).normalized : Vector2.zero;
+            var target=MapTarget;
+            Vector2 bearing=target.HasValue ? (target.Value-here).normalized : Vector2.zero;
             var north=center+Rotate(Vector2.down)*(bearing.y<-.96f ? 54 : 70);
             Panel(north.x-9,north.y-9,18,18,Chip,9);
             Text(north.x-9,north.y-9,18,18,"N",12,Paper,TextAnchor.MiddleCenter,heavy);
@@ -178,13 +192,14 @@ namespace RobAndRepeat
             GUI.DrawTextureWithTexCoords(MapArea,mapArt,new Rect(uv.x,uv.y,220f/340,MapArea.height/MapScale/260));
             var here=Plan(district.CityPoint(player.transform.position));
             BankFootprint(MapOrigin,MapScale);
-            string distance=waypoint.HasValue ? $"{Mathf.RoundToInt(Vector2.Distance(here,waypoint.Value))} m" : "";
-            bool custom=waypoint.HasValue;
+            var target=MapTarget;
+            string distance=target.HasValue ? $"{Mathf.RoundToInt(Vector2.Distance(here,target.Value))} m" : "";
+            bool custom=target.HasValue;
             for (int i=0;i<Landmarks.Length;i++)
             {
                 var place=Landmarks[i];
                 var row=LandmarkRow(i);
-                bool selected=waypoint==place.point;
+                bool selected=target==place.point;
                 LandmarkIcon(i,MapOrigin+place.point*MapScale,35);
                 LandmarkIcon(i,new Vector2(-519,row.center.y),29);
                 Text(-495,row.y,158,row.height,place.name,17,selected||Pad.Active && mapFocus==i||row.Contains(menuPointer)?Yellow:Paper,Left,selected?heavy:body);
@@ -193,9 +208,9 @@ namespace RobAndRepeat
                 Text(-385,row.y,53,row.height,distance,15,Yellow,Right);
             }
             MapIcon(6,MapOrigin+here*MapScale,40,district.Heading(yaw));
-            if (waypoint.HasValue)
+            if (target.HasValue)
             {
-                var p=MapOrigin+waypoint.Value*MapScale;
+                var p=MapOrigin+target.Value*MapScale;
                 p.x=Mathf.Clamp(p.x,MapArea.xMin+16,MapArea.xMax-16);
                 p.y=Mathf.Max(MapArea.yMin+20,p.y-(custom?11:28));
                 MapIcon(7,p,40);
