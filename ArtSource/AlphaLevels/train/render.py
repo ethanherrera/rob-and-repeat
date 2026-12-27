@@ -93,6 +93,18 @@ if "review" in args:
         ("Platform", (-3.83,-3.22,1.66),(.2,-5.8,1.66)),
         ("Ladder", (9.21,-1.32,1.66),(9.53,1.24,1.382)),
     ]
+    # Frame the actual endpoints from both eye heights. Use the same aim
+    # in each pair to show which part of the window line is screened.
+    ends = {w["name"]: w["points"][-1] for w in tour["walks"]}
+    for name, bay, direction in (("Booth", "Dining 08", 1), ("Between", "Parlor 02", -1),
+                                 ("Velvet", "Parlor 09", 1), ("Lounge", "Observation 05", -1),
+                                 ("Suite", "Day suite 01", 1)):
+        p = ends["Cover " + bay]
+        x, z = p["x"], p["z"]
+        shots.append((name+"Aisle", (x, -1.04 if name=="Suite" else 0, 1.66), (x, z, .67)))
+        for label, eye in (("Low", 1.02), ("High", 1.62)):
+            origin = (x, z, p["y"]+eye)
+            shots.append((name+label, origin, (x+direction, z, p["y"]+eye)))
     for opened in (False, True):
         pose(opened)
         for label, origin, target in shots:

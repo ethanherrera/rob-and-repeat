@@ -12,6 +12,7 @@ FONTS = Path.home() / "projects/Rob and Repeat Studio/fonts"
 tour = json.loads((HERE.parents[2] / "Assets/AlphaLevels/train/Layout.json").read_text())
 inspections = {p["label"]: p["at"] for p in tour["inspections"]}
 ladders = [p["at"] for p in tour["links"][::2]]
+bays = [w["points"][-1] for w in tour["walks"] if w["name"].startswith("Cover ")]
 navy, panel, line = "#0C2027", "#14323B", "#34545E"
 cream, silver, mint, brass, blue = "#FFF1D9", "#BCD4DB", "#73EDC2", "#FFCA72", "#99D5FF"
 L, R = 112, 3184
@@ -38,6 +39,12 @@ def tag(x, y, title, color, size=32):
 
 def dot(x, y, color, radius=12):
     draw.ellipse((x-radius, y-radius, x+radius, y+radius), color, navy, 4)
+
+
+def cover(x, y):
+    # A shield distinguishes each crouch position from the fixture dots.
+    draw.polygon([(x-15, y-12), (x, y-16), (x+15, y-12), (x+14, y+4),
+                  (x+10, y+11), (x, y+18), (x-10, y+11), (x-14, y+4)], blue, navy, 4)
 
 
 def ladder(x, y):
@@ -70,15 +77,17 @@ def paste(img, xy):
 # The same type family, enamel colors and car numbers as the Studio study.
 text(L, 69, "VESPER RANGE RAILWAY", 37, brass)
 text(L-4, 155, "COPPERLARK", 135, cream, "display")
-text(1170, 92, "Start at Bellwick, facing the dining car. All five doors are open.", 47)
-path([(1172, 177), (1270, 177)])
-text(1290, 174, "Walking route", 37, silver, "text")
-entrance(1630, 175)
-text(1671, 174, "Board here", 37, silver, "text")
-ladder(1951, 176)
-text(1993, 174, "Roof ladder", 37, silver, "text")
-dot(2297, 176, brass, 16)
-text(2330, 174, "Inspect", 37, silver, "text")
+text(930, 92, "Board the dining car at Bellwick. Crouch between seats for cover from both ends.", 47)
+path([(932, 177), (1030, 177)])
+text(1050, 174, "Walking route", 37, silver, "text")
+entrance(1380, 175)
+text(1421, 174, "Board here", 37, silver, "text")
+ladder(1698, 176)
+text(1740, 174, "Roof ladder", 37, silver, "text")
+dot(2042, 176, brass, 16)
+text(2075, 174, "Inspect", 37, silver, "text")
+cover(2291, 176)
+text(2323, 174, "Crouch cover", 37, silver, "text")
 for i in range(5):
     draw.rectangle((R-320+i*64, 164, R-256+i*64, 182), cream if i%2 == 0 else line)
 text(R-342, 172, "5 m", 34, cream, anchor="rm")
@@ -138,6 +147,9 @@ for row, top in enumerate((409, 1449)):
         ladder(*point(hx,1.35))
         sx = i*16-16-2.243
         path([point(sx,-3), point(sx,-8.6)])
+    for bay in bays:
+        if left <= bay["x"] < left+48:
+            cover(*point(bay["x"], bay["z"]))
     if row == 0:
         mark("Bar hatbox", "Hatbox")
         mark("Dining duffle", "Duffle", False, 88)

@@ -9,6 +9,15 @@ sys.dont_write_bytecode = True
 
 DECK = .01
 ROOF = 3.006
+# Clear the landing 85 cm inside the two sleeping compartments and at the
+# gangway. Keep the headboard against the window and the sliders in place.
+BERTH_SCALE = .78
+PARTITION_INSET = .21
+TRUNK_INSET = .10
+
+
+def berth_depth(z):
+    return 1.635 + (z-1.635)*BERTH_SCALE
 
 
 def v(x, y, z):
@@ -20,6 +29,7 @@ def feet(x, z, floor=DECK):
 
 
 def layout(geometry):
+    from seating import add_layout, replaces
     boxes, links, inspections, views, walks = [], [], [], [], []
 
     def box(name, x, z, width, depth, height, base=DECK):
@@ -41,14 +51,27 @@ def layout(geometry):
     # Measured in the Studio study. Close off the cab at the original console
     # and adjust the duffle stand to its actual silhouette in this scene.
     for x, z, w, d, h, kind in geometry["solids"]:
+        if replaces(kind, x):
+            continue
         if kind == "Jamb" and x > 70:
             continue
         if kind == "Luggage" and abs(x+5.73) < .01:
             w, d, h = .68, .56, .91
         if kind == "Motor":
             w, d, h = 2.27, 1.16, 1.83
+        if kind == "Berth":
+            # Include the projecting drawer pull below the quilt.
+            z, d = berth_depth(1.215), .85*BERTH_SCALE
         if kind == "Screen":
             d = .16
+            if x > 21:
+                x -= PARTITION_INSET/2
+                w -= PARTITION_INSET
+        if kind == "Cabin" and x > 22:
+            x -= PARTITION_INSET
+            w = .168  # include the two wainscot rails
+        if kind == "Luggage" and abs(x-21.48) < .01:
+            x -= TRUNK_INSET
         if kind == "Mail shutter":
             z, d = 1.531, .232
         box(kind, x, z, w, d, h)
@@ -199,6 +222,7 @@ def layout(geometry):
              (sx, -6.349, .044), (sx, -5.7), (sx, -3))
         if car["id"] in (0, 1):
             walk(car["name"] + " parcels", (x+6.805, -3), (x+6.805, -3.65), (x+6.805, -4.2))
+    add_layout(geometry, box, walk)
     return dict(spawn=views[0]["at"], yaw=views[0]["yaw"], boxes=boxes, links=links,
                 inspections=inspections, views=views, walks=walks)
 

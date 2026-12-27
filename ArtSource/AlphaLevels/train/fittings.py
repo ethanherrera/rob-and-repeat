@@ -8,7 +8,7 @@ import bpy
 from mathutils import Vector
 from math import pi
 from pathlib import Path
-from walkthrough import v
+from walkthrough import BERTH_SCALE, PARTITION_INSET, TRUNK_INSET, berth_depth, v
 
 GOLD, BRASS, WOOD = "E8B96E", "C58D39", "693523"
 INK, LINING, PINE = "192936", "163B3F", "205451"
@@ -207,6 +207,21 @@ def simplify():
     bpy.data.batch_remove(ids=remove)
 
 
+def sleeper_landing():
+    # Move the end partition with its mouldings and lamps. Shorten only the
+    # adjoining screen from its free end, keeping the sliding door jamb fixed.
+    wall = pieces("Partition")[-1]
+    screen = pieces("Screen")[-1]
+    assert abs(wall.matrix_world.translation.x-22.12) < .01
+    assert abs(screen.matrix_world.translation.x-21.41) < .01
+    wall.location.x -= PARTITION_INSET
+    screen.scale.x *= 1-PARTITION_INSET/screen.dimensions.x
+    screen.location.x -= PARTITION_INSET/2
+    # Keep the whole case, stand and hinge together, clear even at 88 degrees.
+    bpy.data.objects["Luggage silk"].location.x -= TRUNK_INSET
+    bpy.context.view_layer.update()
+
+
 class Workshop:
     def __init__(self, tour):
         self.moving = {}
@@ -228,10 +243,12 @@ class Workshop:
             data["box"] = dict(center=unity(box[0]), size=unity(box[1]))
         return data
 
-    def action(self, label, at, parts, kind="door", index=None, radius=2.05):
+    def action(self, label, at, parts, kind="door", index=None, radius=2.05, auto_close=False):
         data = dict(label=label, at=unity(at), radius=radius, kind=kind, parts=parts)
         if index is not None:
             data["inspection"] = index
+        if auto_close:
+            data["autoClose"] = True
         self.actions.append(data)
 
     def doors(self, geometry):
@@ -301,8 +318,7 @@ class Workshop:
             size = (.139,width,2.246) if gangway else (width,.139,2.246)
             parts.append(self.part(stem+suffix, [obj], slide=(0,d,0) if gangway else (d,0,0),
                                    box=((ox,oy,1.161),size)))
-        self.action(label, (x,y,1.07), parts)
-
+        self.action(label, (x,y,1.07), parts, auto_close=gangway)
 
     def trunks(self):
         # Each case and its lid already have a local hinge in the study.
@@ -401,10 +417,16 @@ class Workshop:
             drawer.tray(0,-.024,.128,1.774,.679,.305,"986543",.026)
             drawer.board(0,-.373,.3,1.809,.057,.363,WOOD)
             drawer.board(0,-.403,.422,1.717,.008,.011,GOLD)
-            frame.mesh("Bed frame",(x,y,z))
+            # Narrow the berth along the window. Move the drawer and frame
+            # with the quilt, retaining the existing pull travel and height.
+            y = berth_depth(y)
+            bed.location.y = y
+            support = frame.mesh("Bed frame",(x,y,z))
             obj = drawer.mesh("Underbed drawer",(x,y,z))
+            for piece in (bed, support, obj):
+                piece.scale.y = BERTH_SCALE
             part = self.part(f"Drawer{i}",[obj],slide=(0,-.264,0))
-            self.action(f"Cabin {i} berth drawer",(x-.639,y-.437,.313),[part],"drawer",i+15)
+            self.action(f"Cabin {i} berth drawer",(x-.639,y-.437*BERTH_SCALE,.313),[part],"drawer",i+15)
 
     def pantry(self):
         pantry, = pieces("Pantry •")
@@ -516,8 +538,11 @@ class Workshop:
 
 
 def fit(tour, geometry):
+    from seating import furnish
     separate_seams()
     simplify()
+    furnish(geometry)
+    sleeper_landing()
     shop = Workshop(tour)
     shop.doors(geometry)
     shop.trunks()
