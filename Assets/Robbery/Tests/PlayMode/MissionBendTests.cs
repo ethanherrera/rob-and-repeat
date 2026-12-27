@@ -436,7 +436,15 @@ namespace RobAndRepeat.Tests
                     }
                     yield return Arrive("Garage");
                     Assert.AreSame(data,GameSession.Current);
-                    if (exit==Vector3.zero) Assert.AreEqual(0,data.inventory.pack.Count);
+                    if (exit==Vector3.zero)
+                    {
+                        Assert.Zero(data.inventory.pack.Count);
+                        Assert.IsNull(data.equippedMagazine);
+                        Assert.AreEqual(1,data.progress.abandons);
+                        Assert.AreEqual(2,data.progress.escapes);
+                        Assert.AreEqual(4,data.inventory.stash.UnitsOf(ItemDefinition.Ibuprofen));
+                        Assert.AreEqual(1,data.inventory.stash.UnitsOf(ItemDefinition.Adrenaline));
+                    }
                 }
             }
             finally

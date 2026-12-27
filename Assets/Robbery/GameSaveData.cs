@@ -71,7 +71,7 @@ namespace RobAndRepeat
             if (pockets!=null) inventory.Pockets=pockets;
             inventory.pack=escaped ? carried : new Backpack();
             equippedMagazine=escaped ? magazine : null;
-            refill=outcome==JobOutcome.Abandoned ? null : MinimumLoadout.Refill(this);
+            refill=MinimumLoadout.Refill(this);
         }
         public int fenceRate; // Zero is par for new and pre-market saves.
         public bool spareIssued;

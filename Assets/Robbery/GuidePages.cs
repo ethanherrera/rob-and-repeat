@@ -132,7 +132,7 @@ namespace RobAndRepeat
                 ("Write it down","Use the garage typewriter to save in one of three slots. Going back to the main menu discards unsaved progress.")),
             new("Losing a job","Garage","Guide/Confirm","Stuck in a job? Pause and choose Abandon Robbery.",
                 ("Know what you risk","Getting caught, dying or abandoning costs your backpack contents and loaded magazine. Your weapons, pockets and stash stay safe."),
-                ("Starting over","Finish a job to refill basic supplies for free. Check your stash or collect overflow in Rewards. Abandoning skips the refill.")),
+                ("Starting over","Missing basic supplies are free after every job, even if you abandon it. Check your stash or collect overflow in Rewards.")),
             new("Royale Bank","San Rosario","Guide/BankClearing","Find the bank on the district map. Teller cash is behind the counter. Gold is in the reserve.",
                 ("Reserve cutters","Trade a Royale diamond ring at Robme. Pack the cutters. Get the relay order in Supplies. Your first cut uses the kit. Wrong cuts trip the alarm."),
                 ("Read the seal","Find today’s seal in Records. Memorize it and head to Clearing. Turn the vault rings to match the seal, then spin the wheel.")),

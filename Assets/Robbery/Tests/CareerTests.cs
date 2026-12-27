@@ -585,7 +585,7 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(4,working.Used);
             data.CompleteJob(outcome,pack,null,working);
             Assert.AreEqual(outcome==JobOutcome.Escaped?1:0,data.inventory.pack.UnitsOf("Ruby"));
-            Assert.AreEqual(outcome==JobOutcome.Abandoned?0:3,data.inventory.stash.UnitsOf(ItemDefinition.Ibuprofen));
+            Assert.AreEqual(3,data.inventory.stash.UnitsOf(ItemDefinition.Ibuprofen));
             Assert.Zero(data.inventory.stash.UnitsOf(ItemDefinition.Magazine));
             Assert.Zero(data.inventory.stash.UnitsOf(ItemDefinition.Bullet));
             Assert.True(saves.TrySave(data));
@@ -708,26 +708,27 @@ namespace RobAndRepeat.Tests
         [TestCase(JobOutcome.Died)]
         [TestCase(JobOutcome.Busted)]
         [TestCase(JobOutcome.Abandoned)]
-        public void LossClearsCarriedGearAndRefillsOnlyCompletedJobs(JobOutcome outcome)
+        public void LossClearsCarriedGearAndRefillsMissingSupplies(JobOutcome outcome)
         {
             var data=GameSaveData.NewCareer();
             data.inventory.stash.Pack();
             data.inventory.pack.Pack();
-            string stash=JsonUtility.ToJson(data.inventory.stash);
+            Assert.True(saves.TrySave(data));
+            data=new SaveManager(dir).Load(null);
+            string duffle=data.inventory.stash.ItemAt(0).uuid;
             string knife=data.slot1.uuid, gun=data.slot2.uuid;
             data.CompleteJob(outcome,data.inventory.pack,data.equippedMagazine);
             Assert.IsTrue(saves.TrySave(data));
             var loaded=new SaveManager(dir).Load(null);
             Assert.AreEqual(knife,loaded.slot1.uuid);
             Assert.AreEqual(gun,loaded.slot2.uuid);
-            if (outcome==JobOutcome.Abandoned)
-                Assert.AreEqual(stash,JsonUtility.ToJson(loaded.inventory.stash));
-            else
-            {
-                Assert.AreEqual(4,loaded.inventory.stash.UnitsOf(ItemDefinition.Ibuprofen));
-                Assert.AreEqual(1,loaded.inventory.stash.UnitsOf(ItemDefinition.Adrenaline));
-                Assert.AreEqual(15,loaded.inventory.stash.ItemAt(loaded.inventory.stash.MagazineIndex(true)).Rounds);
-            }
+            var stash=loaded.inventory.stash;
+            Assert.AreEqual(duffle,stash.ItemAt(0).uuid);
+            Assert.AreEqual(1,stash.UnitsOf(ItemDefinition.Duffle));
+            Assert.AreEqual(4,stash.UnitsOf(ItemDefinition.Ibuprofen));
+            Assert.AreEqual(1,stash.UnitsOf(ItemDefinition.Adrenaline));
+            Assert.AreEqual(1,stash.UnitsOf(ItemDefinition.Magazine));
+            Assert.AreEqual(15,stash.ItemAt(stash.MagazineIndex(true)).Rounds);
             Assert.IsNull(loaded.refill);
             Assert.IsNull(loaded.equippedMagazine);
             var pack=loaded.inventory.pack;
