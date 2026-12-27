@@ -187,6 +187,7 @@ namespace RobAndRepeat.Tests
             Read<JobTravel>(game,"travel").Release();
             var mode=Read<object>(game,"mode").GetType();
             var shop=game.GetComponent<Store>();
+            game.TakeDamage(25,Vector3.right);
             shop.Dispatch.Report(Crime.Robbery);
             shop.Dispatch.Advance(PoliceDispatch.ResponseSeconds);
             shop.Dispatch.UpdatePursuit(true,true,false,.1f);
@@ -231,7 +232,7 @@ namespace RobAndRepeat.Tests
                 }
                 CollectionAssert.AreEqual(new[]{"Resume","Missions","Options","Controls","Abandon"},Choices(game));
                 string before=JsonUtility.ToJson(data);
-                string stash=JsonUtility.ToJson(data.inventory.stash);
+                var duffle=data.inventory.stash.ItemAt(0);
                 var first=data.slot1;
                 var second=data.slot2;
                 Press(Key.DownArrow);
@@ -279,7 +280,9 @@ namespace RobAndRepeat.Tests
                 Click(0,190);
                 Assert.IsTrue(Read<bool>(game,"confirmingLeave"));
                 Click(115,75);
+                Assert.AreNotEqual("Results",Read<object>(game,"mode").ToString());
                 Assert.IsTrue(Read<JobTravel>(game,"travel").Loading);
+                game.EndJob(JobOutcome.Abandoned);
                 double deadline=Time.realtimeSinceStartupAsDouble+15;
                 while (SceneManager.GetActiveScene().name!="Garage" && Time.realtimeSinceStartupAsDouble<deadline)
                     yield return null;
@@ -287,11 +290,21 @@ namespace RobAndRepeat.Tests
                 yield return null;
                 var home=Object.FindAnyObjectByType<Robbery>();
                 Assert.AreSame(data,Read<GameSaveData>(home,"career"));
+                Assert.AreEqual(Robbery.MaxHealth-25,home.Health);
                 Assert.Zero(data.inventory.pack.Count);
                 Assert.IsNull(data.equippedMagazine);
                 Assert.AreSame(first,data.slot1);
                 Assert.AreSame(second,data.slot2);
-                Assert.AreEqual(stash,JsonUtility.ToJson(data.inventory.stash));
+                var stash=data.inventory.stash;
+                Assert.AreSame(duffle,stash.ItemAt(0));
+                Assert.AreEqual(1,stash.UnitsOf(ItemDefinition.Duffle));
+                Assert.AreEqual(4,stash.UnitsOf(ItemDefinition.Ibuprofen));
+                Assert.AreEqual(1,stash.UnitsOf(ItemDefinition.Adrenaline));
+                Assert.AreEqual(1,stash.UnitsOf(ItemDefinition.Magazine));
+                Assert.AreEqual(15,stash.ItemAt(stash.MagazineIndex(true)).Rounds);
+                Assert.AreEqual(1,data.progress.raids);
+                Assert.AreEqual(1,data.progress.statistics.robberies.Count);
+                Assert.AreEqual("Abandoned",data.progress.statistics.robberies[0].outcome);
                 CollectionAssert.AreEqual(new[]{"Resume","Missions","Options","Controls","MainMenu"},Choices(home));
                 Assert.AreEqual(1,data.progress.abandons);
             }
