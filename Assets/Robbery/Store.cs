@@ -129,8 +129,7 @@ namespace RobAndRepeat
                 root=new GameObject("Responders").transform;
                 root.SetParent(city.VenueRoot,false);
                 Witnesses=System.Array.Empty<Witness>();
-                SetUpPolice();
-                materialsToRelease=ApplyPaints(root);
+                PrepareResponders();
                 return;
             }
             var job=city ? city.Building : GameSession.Selected;
@@ -177,15 +176,8 @@ namespace RobAndRepeat
             if(CityShop) StockGoods(job);
             if (!Royale) PlaceSecurityCameras();
             duffleModel = Instantiate(Resources.Load<GameObject>("CompactDuffle"),root,false).transform;
-            SetUpPolice();
-            if (Royale) SetUpSecurity();
-            materialsToRelease = ApplyPaints(root,Market ? shoppers : null,Security?.Pivot);
+            PrepareResponders();
             GlazeStorefront();
-            foreach (var officer in patrol)
-            {
-                officer.EquipPistol(false);
-                officer.Pivot.gameObject.SetActive(false);
-            }
             duffleModel.gameObject.SetActive(false);
             // The FBX parts share the shop origin. Turn the whole station around
             // the counter centre, keeping interaction surfaces in the same frame.
@@ -210,6 +202,21 @@ namespace RobAndRepeat
             if (Market && !CityShop) BuildMarket();
             SetUpCheckout();
             if (RegisterStacks<bundles.Length) UpdateDrawer(false,0,0);
+        }
+
+        void PrepareResponders()
+        {
+            SetUpPolice();
+            if (Royale) SetUpSecurity();
+            // ApplyPaints visits active meshes. Then park the entire reserve,
+            // including colliders and hit targets, until dispatch calls Spawn.
+            // The on-site security guard is separate and stays on duty.
+            materialsToRelease=ApplyPaints(root,Market ? shoppers : null,Security?.Pivot);
+            foreach (var officer in patrol)
+            {
+                officer.EquipPistol(false);
+                officer.Pivot.gameObject.SetActive(false);
+            }
         }
 
         void SetUpCheckout()

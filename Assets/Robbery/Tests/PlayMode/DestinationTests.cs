@@ -335,6 +335,50 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
+        public IEnumerator ReservePoliceStayOffTheMapUntilDispatched()
+        {
+            var failures=new System.Collections.Generic.List<string>();
+            for (int i=-1;i<AlphaLevel.Maps.Length;i++)
+            {
+                GameSession.Reattach(GameSaveData.NewCareer());
+                var job=i<0 ? GameSession.Job.MissionBend : AlphaLevel.Maps[i].job;
+                GameSession.Selected=job;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Arrive();
+                var host=game.GetComponent<Store>();
+                if (host.Venue)
+                {
+                    Assert.True(game.alphaPeople.Exists(a=>a.Spec.guard && a.Pivot.gameObject.activeInHierarchy),job+" guard");
+                    for (int step=0;step<100;step++) host.AdvanceVenue(.05f);
+                }
+                Assert.AreEqual(Crime.None,host.Dispatch.Heat,job.ToString());
+                if (job==GameSession.Job.Airport)
+                {
+                    game.PlaceVisitor(new Vector3(0,.13f,2.75f),180,12);
+                    AlphaLevelTests.Capture(game.GetComponent<Camera>(),"airport-curb",warm:true);
+                }
+                Physics.SyncTransforms();
+                int active=0,solid=0;
+                foreach(var cop in host.patrol)
+                {
+                    if (cop.Pivot.gameObject.activeInHierarchy) active++;
+                    if (cop.Body.bounds.size.sqrMagnitude>0) solid++;
+                }
+                // Unassigned officers used to stand at the origin, with live
+                // colliders and hittable meshes despite every Ready flag being false.
+                var first=host.patrol[0];
+                var aim=new Ray(first.Head.position+first.Pivot.forward*.55f,-first.Pivot.forward);
+                float distance=1;
+                bool target=host.NearestOfficer(aim,ref distance,out _)!=null;
+                string report=$"{job} before dispatch: {active} active, {solid} physical, target={target}";
+                Debug.Log(report);
+                if (active!=0 || solid!=0 || target) failures.Add(report);
+            }
+            CollectionAssert.IsEmpty(failures,string.Join("\n",failures));
+        }
+
+        [UnityTest]
         public IEnumerator RespondersUseRegularCombatAndRecordTheRightLocation()
         {
             var career=GameSaveData.NewCareer();
@@ -382,7 +426,15 @@ namespace RobAndRepeat.Tests
                 game.EndJob(JobOutcome.Escaped);
                 Assert.False(RaidFacts.Active.settled);
                 for (int i=0;i<130;i++) host.AdvanceVenue(.05f);
-                Assert.True(System.Array.Exists(host.patrol,cop=>cop.Ready),map.id+" no patrol");
+                int deployed=0;
+                foreach (var cop in host.patrol)
+                {
+                    Assert.AreEqual(cop.Ready,cop.Pivot.gameObject.activeInHierarchy,map.id+" reserve");
+                    if (!cop.Ready) continue;
+                    Assert.Greater(cop.Body.bounds.size.sqrMagnitude,0,map.id);
+                    deployed++;
+                }
+                Assert.That(deployed,Is.InRange(1,MissionBend.Strength(Crime.Robbery)),map.id);
                 var witness=Observer(game,false);
                 game.AlphaReport(TestFloor,witness:witness,crime:Crime.Assault);
                 Assert.AreEqual(Crime.Robbery,host.Dispatch.Heat);
