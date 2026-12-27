@@ -12,6 +12,7 @@ namespace RobAndRepeat
             internal readonly AlphaJob.Gate Gate;
             internal readonly Pockets Container;
             internal readonly string SearchPrompt;
+            internal bool WarnOnSearch => Container?.WarnOnSearch==true;
             internal ItemInstance Item => Container?.Grid.Count>0 ? Container.Grid.ItemAt(0) : null;
             internal Transform Model,Packing;
             internal bool Released;
@@ -96,7 +97,7 @@ namespace RobAndRepeat
             var stock=AlphaContents(action);
             if (action.Open && stock?.Container!=null)
             {
-                AlphaHint(stock.SearchPrompt);
+                AlphaHint(stock.SearchPrompt,danger:stock.WarnOnSearch);
                 if (pressed) BrowseAlphaStorage(action,stock);
                 return;
             }
@@ -107,7 +108,8 @@ namespace RobAndRepeat
             string prompt=need is ItemDefinition.StaffKey or ItemDefinition.StaffCard
                 ? AccessPrompt(need,ready)
                 : ready ? action.Prompt : "Needs reserve cutters";
-            AlphaHint(prompt,danger:alarm,enabled:ready);
+            bool restricted=stock!=null && !string.IsNullOrEmpty(stock.Gate.requires);
+            AlphaHint(prompt,danger:alarm || stock?.WarnOnSearch==true || restricted && !action.Open,enabled:ready);
             if (!ready) return;
             // Only an accepted opening spends a tool or triggers a contact.
             if (!pressed || !action.Toggle(player) || !action.Open || stock==null) return;
@@ -119,7 +121,8 @@ namespace RobAndRepeat
             }
             stock.Released=true;
             if (stock.Item!=null) ShowAlphaItem(action,stock);
-            if (alarm) AlphaReport(action.at,alarm:true);
+            if (alarm || restricted && stock.Container==null)
+                AlphaReport(action.at,alarm:alarm);
             if (stock.Container!=null) alphaOpening=action;
         }
 

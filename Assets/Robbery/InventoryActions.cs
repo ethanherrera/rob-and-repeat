@@ -148,6 +148,11 @@ namespace RobAndRepeat
             return combined;
         }
 
+        // Split and combine only rearrange the current grid. These two actions
+        // can send contents directly to an equipped bag or magazine.
+        internal static bool TransfersContents(InventoryPrimary primary) =>
+            primary is InventoryPrimary.DepositCash or InventoryPrimary.LoadMagazine;
+
         public bool Primary(Backpack bag,int index,out string message,Backpack other=null)
         {
             // Only player storage is a fallback. A shelf, body or delivery slot

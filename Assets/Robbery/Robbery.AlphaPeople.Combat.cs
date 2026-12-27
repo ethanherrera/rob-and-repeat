@@ -132,28 +132,15 @@ namespace RobAndRepeat
             // Let the regular strike resolver handle a nearer responder.
             if (victim!=null && store && store.NearestOfficer(aim,ref range,out _)!=null) victim=null;
             var source=player.transform.position;
-            bool observed=AlphaWitnessed(source);
-            if (shot)
-            {
-                foreach (var actor in alphaPeople)
-                {
-                    if (actor.Down || (actor.Pivot.position-source).sqrMagnitude>15*15) continue;
-                    // A shot has a local sound origin, independent of playback volume.
-                    observed=true;
-                    if (ArmedGuard(actor)) continue;
-                    actor.Incident=source;
-                    Frighten(actor);
-                }
-            }
             if (victim!=null)
             {
                 var rig=victim.Rig;
                 bool rear=ActorHealth.FromBehind(victim.Facing,aim.origin-victim.Pivot.position);
                 HitAlphaActor(victim,strike,Store.Region(part,rig.Head,rig.Limbs),aim.GetPoint(range),aim.direction,rear);
-                observed|=!rig.Health.Incapacitated;
+                if (shot && store) store.ReactToAttack(true,aim.origin);
             }
             var crime=victim!=null && victim.Rig.Health.Dead ? Crime.Killing : Crime.Assault;
-            AlphaReport(source,confirmed:observed,crime:crime);
+            AlphaReport(source,crime:crime,witness:victim,shot:shot);
             return victim!=null;
         }
 

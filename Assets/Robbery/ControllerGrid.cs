@@ -294,7 +294,7 @@ namespace RobAndRepeat
             }
         }
 
-        internal static void PadItemPanel(InteractionUI ui,Rect area,ItemInstance item,MedicineHold med,bool pocket,bool transferable,bool all,bool holding,bool hasPistol=false)
+        internal static void PadItemPanel(InteractionUI ui,Rect area,ItemInstance item,MedicineHold med,bool pocket,bool transferable,bool all,bool holding,bool hasPistol=false,bool illegalTake=false)
         {
             Panel(area.x,area.y,area.width,area.height,Chip,7);
             float y=area.y+4;
@@ -313,19 +313,20 @@ namespace RobAndRepeat
                 }
                 else if(item.IsJewelBag)Row("OK","Open bag");
                 else if(Withdrawal.OnConfirm(item))Row("OK",item.SeparateLabel+" (hold)");
-                else if(item.Primary!=InventoryPrimary.None && item.Primary!=InventoryPrimary.CombineStacks)Row("OK",item.PrimaryLabel);
+                else if(item.Primary!=InventoryPrimary.None && item.Primary!=InventoryPrimary.CombineStacks)
+                    Row("OK",item.PrimaryLabel,illegalTake && InventoryActions.TransfersContents(item.Primary));
                 if(item.CanSeparate && (item.Primary!=InventoryPrimary.Separate || item.IsJewelBag))Row("WEST",item.SeparateLabel+" (hold)");
                 if(item.CanWithdrawAll)Row("NORTH","Withdraw all");
                 else if(item.IsStackable)Row("NORTH","Combine stacks");
-                Row("RB","Drop");
+                Row("RB","Drop",illegalTake);
                 Row("LB","Hold to discard",true);
             }
             else
             {
-                if(holding || item!=null)Row("OK",holding?"Place":"Pick up");
+                if(holding || item!=null)Row("OK",holding?"Place":"Pick up",illegalTake);
                 if(!holding && item!=null)Row("RT","Item actions");
                 if(item?.CanRotate==true)Row(holding?"NORTH":"R3","Rotate");
-                if(transferable && item!=null)Row("WEST","Quick transfer");
+                if(transferable && item!=null)Row("WEST","Quick transfer",illegalTake);
                 else if(!transferable && !holding && item?.IsMagazine==true && hasPistol)Row("WEST","Insert magazine");
                 if(!holding && all)Row("LT","Stash all");
             }

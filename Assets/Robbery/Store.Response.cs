@@ -49,11 +49,13 @@ namespace RobAndRepeat
             }
         }
 
+        internal const float GunshotRadius=26f;
+
         internal void EmitSound(SoundEvent sound,Vector3 point)
         {
             float radius=sound switch
             {
-                SoundEvent.Gunshot or SoundEvent.CopGunshot => !CityShop && Inside(point) ? float.PositiveInfinity : 26f,
+                SoundEvent.Gunshot or SoundEvent.CopGunshot => !CityShop && Inside(point) ? float.PositiveInfinity : GunshotRadius,
                 SoundEvent.Glass => 14,
                 SoundEvent.Impact => 8,
                 SoundEvent.Register => 3.5f,

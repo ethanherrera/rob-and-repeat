@@ -29,7 +29,8 @@ namespace RobAndRepeat
             var screen=view.WorldToViewportPoint(head);
             if (screen.z<=view.nearClipPlane || screen.z>=view.farClipPlane ||
                 screen.x<0 || screen.x>1 || screen.y<0 || screen.y>1) return false;
-            return store.MarkerSight(view.transform.position,head);
+            return AlphaLive ? AlphaUnobstructed(view.transform.position,head,player) :
+                store.MarkerSight(view.transform.position,head);
         }
 
         internal struct MarkerTrack
@@ -59,8 +60,16 @@ namespace RobAndRepeat
                 last=now;
             }
         }
-        readonly MarkerTrack[] markerTracks=new MarkerTrack[Store.SecuritySlot+1+16];
-        readonly Vector2[] markers=new Vector2[Store.SecuritySlot+1+16];
+        MarkerTrack[] markerTracks=new MarkerTrack[Store.SecuritySlot+1+16];
+        Vector2[] markers=new Vector2[Store.SecuritySlot+1+16];
+
+        void ReserveWitnessMarkers(int witnesses)
+        {
+            int count=Store.SecuritySlot+1+witnesses;
+            if (count<=markerTracks.Length) return;
+            System.Array.Resize(ref markerTracks,count);
+            System.Array.Resize(ref markers,count);
+        }
         int markerCount;
 
         float MarkerCeiling(float x,float w,float h)
@@ -68,7 +77,7 @@ namespace RobAndRepeat
             float top=Mathf.Lerp(156,38,Mathf.InverseLerp(470,560,x+w));
             if (!district) top=Mathf.Max(top,Mathf.Lerp(156,38,
                 Mathf.InverseLerp(38,128,Mathf.Abs(x)-TimerHalfWidth)));
-            float right=ToastVisible ? 335 : store.Dispatch.Heat!=Crime.None ? 238 : 156;
+            float right=ToastVisible ? 335 : store && store.Dispatch.Heat!=Crime.None ? 238 : 156;
             top=Mathf.Max(top,Mathf.Lerp(right,38,Mathf.InverseLerp(390,480,w-x)));
             return top-h;
         }
@@ -122,13 +131,14 @@ namespace RobAndRepeat
                 ScaleMode.ScaleToFit,true,0,Tint(Paper),0,0);
         }
 
-        void DrawAwareness(float scale,Store.Witness witness,int index)
+        void DrawAwareness(float scale,Store.Witness witness,int index,bool sheltering=false)
         {
-            if (witness.Health.Incapacitated || witness.Gone || witness.Fleeing) return;
+            bool sleeping=AlphaLive && witness.Health.KnockedOut && !witness.Health.Dead && witness.Inventory.Body;
+            if ((!sleeping && witness.Health.Incapacitated) || witness.Gone || witness.Fleeing) return;
             var vision = witness.Vision;
-            bool calling=witness.Dialing;
+            bool calling=store && !sleeping && witness.Dialing;
             bool handlingCash=witness.Activity==Store.WitnessActivity.HandlingCash;
-            bool activity=witness.Restrained || calling || handlingCash || witness.Activity==Store.WitnessActivity.Surrendered;
+            bool activity=sleeping || sheltering || witness.Restrained || calling || handlingCash || witness.Activity==Store.WitnessActivity.Surrendered;
             if (!activity && vision.Suspicion <= 0 && vision.AlertRemaining <= 0) return;
 
             var type=witness.Restrained ? MarkerType.Restrained : calling ? MarkerType.Calling :
@@ -136,7 +146,7 @@ namespace RobAndRepeat
             var display=markerModes[(int)type];
             if (display==MarkerMode.Off) return;
 
-            var world = witness.Head.position + Vector3.up*.4f;
+            var world = sleeping ? witness.Inventory.Body.Center : witness.Head.position + Vector3.up*.4f;
             var pixel = view.WorldToScreenPoint(world);
             var point = new Vector2(pixel.x - Screen.width * .5f, Screen.height * .5f - pixel.y) / scale;
             // Leave a constant gap above the hair even across the store.
@@ -146,14 +156,15 @@ namespace RobAndRepeat
                 pixel.y<Screen.height+scale*60;
             int slot=Store.SecuritySlot+1+index;
             if ((uint)slot>=markerTracks.Length) return;
+            bool Visible() => sleeping ? AlphaUnobstructed(transform.position,world,player) : HeadVisible(witness);
             if (display==MarkerMode.Always)
-                overhead=markerTracks[slot].Above(witness,overhead && HeadVisible(witness),Time.unscaledTime);
+                overhead=markerTracks[slot].Above(witness,overhead && Visible(),Time.unscaledTime);
             if (overhead)
             {
                 point.y=Mathf.Max(point.y,MarkerCeiling(point.x,halfWidth,halfHeight));
-                if (display==MarkerMode.Visible && !HeadVisible(witness)) return;
+                if (display==MarkerMode.Visible && !Visible()) return;
             }
-            else if (display==MarkerMode.Visible) return;
+            else if (display==MarkerMode.Visible || sleeping) return;
             bool alert = vision.Confirmed;
             Color previous = GUI.color;
             float opacity = !activity && alert ? Mathf.Clamp01(vision.AlertRemaining / .22f) : 1;
@@ -168,12 +179,24 @@ namespace RobAndRepeat
                 direction = new Vector2(local.x, -local.z);
                 if (direction.sqrMagnitude < .0001f) direction = Vector2.down;
                 direction.Normalize();
-                point = direction * Mathf.Min(halfHeight-64,112+index*76);
+                point = direction * (AlphaLive ? Mathf.Min(halfHeight-252,144) : Mathf.Min(halfHeight-64,112+index*76));
             }
 
             if (!PlaceMarker(slot,witness,overhead,ref point,halfHeight))
             {
                 GUI.color=previous;
+                return;
+            }
+            if (AlphaLive && !AlphaMarkerSpace(point,halfWidth,halfHeight,ToastVisible))
+            {
+                markerCount--;
+                GUI.color=previous;
+                return;
+            }
+            if (sleeping)
+            {
+                GUI.color=previous;
+                DrawSleepMarker(point.x,point.y);
                 return;
             }
             if (!overhead) DrawBearing(point+direction*49,direction,calling ? Coral : activity ? Mint : alert ? Orange : Paper);

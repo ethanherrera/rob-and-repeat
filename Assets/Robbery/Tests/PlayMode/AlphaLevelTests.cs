@@ -183,7 +183,7 @@ namespace RobAndRepeat.Tests
         {
             var stance=typeof(Robbery).GetMethod("SetCrouch",BindingFlags.Instance|BindingFlags.NonPublic);
             stance.Invoke(game,new object[]{true});
-            Assert.That(body.height,Is.EqualTo(1.2f).Within(.01f),name);
+            Assert.That(body.height,Is.InRange(.59f,1.21f),name);
             var feet=body.transform.position;
             body.enabled=false;
             try
@@ -192,12 +192,19 @@ namespace RobAndRepeat.Tests
                 // player from either end of the car and leave a standing sightline.
                 foreach (var direction in new[]{Vector3.right,Vector3.left})
                 {
-                    foreach (float height in new[]{body.height-.18f,body.height})
+                    // Keep the seat-back requirement even when the adjacent
+                    // seat base or table lets the player duck lower than 1.2 m.
+                    foreach (float height in new[]{1.02f,1.2f})
                     {
                         if (!Physics.Raycast(feet+Vector3.up*height,direction,out var back,1.4f)
                             || back.collider.name!="Seat back")
                             issues.Add($"{name} missing cover toward {direction} at {height:F2} m");
                     }
+                    float eye=Mathf.Max(body.height-.18f,body.height*.81f);
+                    foreach (float height in new[]{eye,body.height})
+                        if (!Physics.Raycast(feet+Vector3.up*height,direction,out var cover,1.4f)
+                            || cover.collider.name is not ("Seat base" or "Seat back"))
+                            issues.Add($"{name} exposed toward {direction} at crouch {height:F2} m");
                     if (Physics.Raycast(feet+Vector3.up*1.62f,direction,out var hit,1.4f))
                         issues.Add($"{name} standing view toward {direction} blocked by {hit.collider.name}");
                 }

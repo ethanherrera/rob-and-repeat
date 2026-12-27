@@ -124,6 +124,7 @@ namespace RobAndRepeat
             {
                 CityReport(Crime.Assault,w.ShotLocation.Value,fromCaller:true);
             }
+            else if (Venue) CityReport(w.Call.Known,w.reportPoint,fromCaller:true);
             else ReportCrime(w.Call.Known);
         }
 

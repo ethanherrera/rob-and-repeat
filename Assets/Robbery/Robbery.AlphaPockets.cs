@@ -38,16 +38,7 @@ namespace RobAndRepeat
         }
 
         static bool AlphaRear(AlphaActor actor,Vector3 eyes) =>
-            !actor.Down && !actor.Alert && ActorHealth.FromBehind(actor.Facing,eyes-actor.Pivot.position);
-
-        // Both issuing an order and recognizing a weapon use the horizontal
-        // reach of Store.CanThreatenAt, in addition to aim and line of sight.
-        static bool AlphaThreatInReach(WeaponType weapon,Vector3 offset)
-        {
-            offset.y=0;
-            return weapon==WeaponType.Pistol || weapon==WeaponType.Knife &&
-                offset.sqrMagnitude<=Store.KnifeThreatRange*Store.KnifeThreatRange;
-        }
+            !actor.Down && !actor.Alert && Store.CanPickpocket(actor.Rig,eyes);
 
         void AlphaPocketImpact(StrikeKind strike)
         {
@@ -120,7 +111,7 @@ namespace RobAndRepeat
                 }
                 return true;
             }
-            if(!AlphaThreatInReach(weapon,actor.Pivot.position-player.transform.position)) return false;
+            if(!Store.ThreatInReach(weapon,actor.Pivot.position-player.transform.position)) return false;
             if(!weapons.HandsFree) return true;
             AlphaHint("Threaten","F",true);
             if(hostile) AlphaThreaten(actor);

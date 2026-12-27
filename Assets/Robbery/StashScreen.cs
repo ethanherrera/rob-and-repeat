@@ -120,12 +120,20 @@ namespace RobAndRepeat
         static int Units(Backpack grid)
         {
             int units=0;
-            for(int i=0;i<grid.Count;i++)units+=grid.ItemAt(i).Quantity;
+            for(int i=0;i<grid.Count;i++)
+            {
+                var item=grid.ItemAt(i);
+                // Count dollars, not stacks. Splitting or merging cash in the
+                // drawer is legal, removing either half is still a transfer.
+                units+=item.IsCash ? item.Cash : item.Quantity;
+            }
             return units;
         }
 
         internal void ShowPockets(Backpack pack,ISearchContainer pockets,System.Action noticeTheft=null)
         {
+            // Show selects the source immediately when the pack is empty.
+            containerTitle=pockets.Title;
             Show(new GarageInventory {pack=pack,stash=pockets.Grid});
             container=pockets;
             // The world is paused. Resolve theft once when play resumes, even for
@@ -133,7 +141,6 @@ namespace RobAndRepeat
             onTheft=pockets.IllegalTake && !pockets.IllegalSearch ? noticeTheft : null;
             originalUnits=Units(pockets.Grid);
             owner=pockets.Owner;
-            containerTitle=pockets.Title;
             source=pockets.Grid;
             selected=source.Count-1;
             message=source.Delivery!=null?"Move the sealed parcel here":selected<0 ? "Empty" : "Selected in "+containerTitle.ToLowerInvariant();
@@ -190,7 +197,7 @@ namespace RobAndRepeat
             container=null;
             inventory.stash.DuffleFilled -= fullSound;
             inventory = null;
-            owner=null;
+            owner=containerTitle=null;
         }
 
         const int VisibleRows=8;
@@ -508,10 +515,10 @@ namespace RobAndRepeat
             GUI.Label(rect,text,label);
         }
 
-        void Button(Rect r, string key, string text, bool enabled, bool primary = false)
+        void Button(Rect r, string key, string text, bool enabled, bool primary = false,bool danger=false)
         {
             controls.Button(r,key,text,primary && enabled ? Yellow : Slate,!held && r.Contains(pointer),
-                light:primary && enabled,center:true,enabled:enabled);
+                light:primary && enabled,center:true,enabled:enabled,danger:danger);
         }
 
         void Grid(Backpack bag, string title, string caption)
@@ -569,11 +576,13 @@ namespace RobAndRepeat
                 Text(new Rect(-40,Origin(source).y+source.Height*Cell(source)+6,396,48),DiscardName(source,selected),30,Paper,headline);
             if (!Searching) GUI.DrawTexture(new Rect(526,-356,70,12),stripes,ScaleMode.ScaleToFit);
             bool hasItem = selected >= 0;
+            bool illegalTake=Searching && source.IsPocket && container.IllegalTake;
             var binding=SelectedControls;
+            bool illegalPrimary=illegalTake && binding!=null && InventoryActions.TransfersContents(binding.Primary);
             string action = source.IsProtected?"To backpack":inventory.stash.Delivery!=null?"Deliver":Searching ? "Take item" : source == inventory.pack ? "Stash item" : "Take item";
             if(Pad.Active)
             {
-                PadItemPanel(controls,new Rect(-600,141,416,187),binding as ItemInstance,medicine,source.IsPocket,CanTransfer,!Searching,held);
+                PadItemPanel(controls,new Rect(-600,141,416,187),binding as ItemInstance,medicine,source.IsPocket,CanTransfer,!Searching,held,illegalTake:illegalTake);
             }
             else
             {
@@ -581,11 +590,11 @@ namespace RobAndRepeat
             else if (DualAction)
             {
                 controls.HoldButton(SplitButton,source.ItemAt(selected),SplitButton.Contains(pointer));
-                Button(PrimaryButton,"E",binding.PrimaryLabel,true);
+                Button(PrimaryButton,"E",binding.PrimaryLabel,true,danger:illegalPrimary);
             }
             else if (hasItem && source.ItemAt(selected).CanSeparate)
                 controls.HoldButton(CashButton,source.ItemAt(selected),CashButton.Contains(pointer));
-            else if (CanUsePrimary) Button(CashButton,"E",binding.PrimaryLabel,true);
+            else if (CanUsePrimary) Button(CashButton,"E",binding.PrimaryLabel,true,danger:illegalPrimary);
             else if (hasItem && source.ItemAt(selected).IsCutters) Text(CashButton,"Reserve cutters",20,Paper,heavy,TextAnchor.MiddleCenter);
             else if (hasItem && source.ItemAt(selected).IsMagazine) Text(CashButton,"Empty magazine",19,Muted,heavy,TextAnchor.MiddleCenter);
             else if (hasItem && source.ItemAt(selected).IsWeapon) Text(CashButton,source.ItemAt(selected).WeaponInfo.FullLabel,19,Paper,heavy,TextAnchor.MiddleCenter);
@@ -596,12 +605,12 @@ namespace RobAndRepeat
             else if (ShowWithdrawAll) Button(CombineButton,"W","Withdraw all",true);
             else if (ShowMedicine) medicine.Draw(controls,CombineButton,source.ItemAt(selected),CombineButton.Contains(pointer));
             else if (ShowCombine) Button(CombineButton,"SHIFT + E","Combine stacks",true);
-            Button(DropButton,"G","Drop",hasItem);
+            Button(DropButton,"G","Drop",hasItem,danger:illegalTake);
             controls.Button(DiscardButton,"Q","Discard",Slate,!held && DiscardButton.Contains(pointer),
                 danger:true,center:true,enabled:hasItem);
             if (Searching)
             {
-                controls.Button(MoveButton,null,action,Slate,CanTransfer && MoveButton.Contains(pointer),danger:source.IsPocket && container.IllegalTake,center:true);
+                controls.Button(MoveButton,null,action,Slate,CanTransfer && MoveButton.Contains(pointer),danger:illegalTake,center:true);
                 if (!CanTransfer) controls.Disabled(MoveButton.x,MoveButton.y,MoveButton.width,MoveButton.height);
             }
             else Button(MoveButton,null,action,hasItem);
@@ -621,7 +630,8 @@ namespace RobAndRepeat
             else
             {
             controls.Hint(-271,369,"LMB","Select / drag",false,17);
-            controls.Hint(-103,369,"SHIFT + LMB","Transfer",false,17);
+            var from=held ? source : UnderPointer() ?? source;
+            controls.Hint(-103,369,"SHIFT + LMB","Transfer",Searching && container.IllegalTake && from==inventory.stash,17);
             if (CanRotate) Button(RotateButton,"R","Rotate",true);
             Button(CloseButton,"TAB / ESC","Close",true);
             }

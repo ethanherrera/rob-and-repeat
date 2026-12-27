@@ -28,6 +28,19 @@ patrols and access rules belong to the map. Keep any gameplay exceptions
 explicit. Every destination uses the garage loadout, police, Heat, outcome
 and typewriter. Only isolated Editor test fixtures may use a practice kit.
 
+Keep local recognition separate from police dispatch. Use WitnessCall and
+SecurityTeam for phone and radio progress, interruption, handoff, audio and
+the normal calling marker. Never raise Heat on suspicion, an investigation
+lead or a witness spotting a crime. Preserve actual wired contacts and direct
+police observations. Verify an interrupted call, a completed call and a cut
+alarm in a career job. A walk-through fixture alone cannot verify dispatch.
+
+Register solid low cover with CoverSurface. Test standing, crouching and the
+exposed flank against real geometry. Derive red world prompts and keyboard
+and controller actions from the same container access policy. Check both
+opening and reopening. Browsing monitored stock costs nothing. Only taking
+it can trigger a theft report. Keep public actions neutral.
+
 Use the same JobTravel endpoint assignment and range check as MissionBend.
 The map, compass, pointer, controller, action prompt and settlement must all
 use that visit's single extraction. Never offer the arrival point as an exit.

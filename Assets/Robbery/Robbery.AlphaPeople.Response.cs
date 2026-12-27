@@ -30,7 +30,7 @@ namespace RobAndRepeat
         {
             actor.Walk(false);
             actor.Searching=0;
-            if (actor.Fear<=0) actor.Rig.Actor.Threaten();
+            if (actor.Fear<=0 && !actor.Rig.Call.Panicked) actor.Rig.Actor.Threaten();
             actor.Fear=actor.Rig.Profile.surrender.x;
         }
 
@@ -42,15 +42,12 @@ namespace RobAndRepeat
             else Frighten(actor);
         }
 
-        internal void AlphaDispatch(Vector3 at)
+        void InvestigateAlphaIncident(Vector3 at)
         {
-            // Receive a lead once. Other rooms learn a position, never a shot
-            // solution. No calls back into the security reporting path.
+            // An investigation lead is neither visual identification nor a call.
             foreach (var actor in alphaPeople)
             {
-                if (actor.Down) continue;
-                if (ObservesAct(actor,at)) IdentifyPlayer(actor,at);
-                else if (ArmedGuard(actor))
+                if (!actor.Down && ArmedGuard(actor) && !actor.Rig.Vision.Confirmed)
                 {
                     var delta=actor.Pivot.position-at;
                     if (Mathf.Abs(delta.y)>2f || delta.sqrMagnitude>24*24) continue;
@@ -63,33 +60,34 @@ namespace RobAndRepeat
         internal void AlphaThreaten(AlphaActor actor)
         {
             if (actor.Down) return;
-            IdentifyPlayer(actor,player.transform.position);
-            AlphaReport(player.transform.position,confirmed:true);
+            AlphaReport(player.transform.position,witness:actor);
+            if (store && !actor.Spec.guard)
+            {
+                actor.Fear=0;
+                actor.Rig.Surrender(0);
+            }
         }
 
         void TickFear(AlphaActor actor,float dt)
         {
             var rig=actor.Rig;
             rig.Vision.Advance(false,dt);
+            // Surrender ends in Witness.AdvanceCall when compliance runs out.
+            if (rig.Activity==Store.WitnessActivity.Surrendered) return;
             actor.Fear-=dt;
             if (!actor.Sheltering)
             {
                 actor.Face(actor.Incident,dt);
                 if (actor.Fear>rig.Profile.surrender.x-.65f) return;
                 rig.HideProp();
-                rig.Actor.TakeCover();
-                SpatialSound.PlayAt(Cue.ClothRustle,actor.Pivot.position+Vector3.up);
-                actor.Sheltering=true;
-                rig.Body.size=new Vector3(.69f,1.05f,.69f);
-                rig.Body.center=Vector3.down*.445f;
+                rig.TakeCover(voluntary:true);
             }
             if (actor.Fear>0 || Time.frameCount<=actor.HoldFrame) return;
-            actor.Sheltering=false;
+            rig.Call.Settle();
             actor.Fear=0;
-            rig.Body.size=new Vector3(.65f,1.94f,.45f);
-            rig.Body.center=Vector3.zero;
             rig.Vision.ResetSight();
-            rig.Actor.Recover();
+            rig.StandUp();
+            rig.RefreshBodyHeight();
         }
 
         internal void TickAlphaPeople(float dt)
@@ -111,23 +109,31 @@ namespace RobAndRepeat
                     }
                     continue;
                 }
+                if (!actor.Spec.guard && rig.Call.Calling && !actor.Sheltering)
+                {
+                    actor.Walk(false);
+                    actor.Face(actor.Incident,dt);
+                    continue;
+                }
                 if (actor.Fear>0 || actor.Sheltering) { TickFear(actor,dt); continue; }
                 if (rig.Actor.Recovering) continue;
                 if (rig.Actor.IsPanicked && !rig.Fighting) rig.Actor.Settle();
 
                 var offset=feet-actor.Pivot.position;
-                bool armed=AlphaThreatInReach(weapon,offset);
+                bool armed=Store.ThreatInReach(weapon,offset);
                 bool seenWeapon=armed && actor.Sees(WeaponPosition,player);
-                bool onCall=actor.Searching>0;
+                bool searching=actor.Searching>0;
                 // A counter can screen the torso while the weapon and face are
                 // still visible. As in Store.Resistance, keep sight and aim separate.
-                bool sees=seenWeapon || onCall && (actor.Sees(transform.position,player) || actor.Sees(AlphaChest,player));
+                bool sees=seenWeapon || searching && rig.Vision.Confirmed &&
+                    (actor.Sees(transform.position,player) || actor.Sees(AlphaChest,player));
                 if (rig.Vision.Advance(sees,dt,
                     actor.Spec.guard ? alphaProfiles.patrol.noticeSeconds : rig.Profile.noticeSeconds))
                 {
-                    actor.Incident=feet;
+                    // Other witnesses build their own suspicion before identifying a weapon.
+                    if (store) store.WitnessOffense(rig,Crime.Robbery,feet);
                     IdentifyPlayer(actor,feet);
-                    if (!onCall) AlphaReport(feet,confirmed:true);
+                    AlertResidents(feet,false);
                     if (actor.Fear>0) continue;
                 }
 
@@ -142,6 +148,7 @@ namespace RobAndRepeat
                     if (actor.Searching<=0)
                     {
                         Holster(actor);
+                        rig.Call.Settle();
                         rig.Vision.ResetSight();
                     }
                     else if (rig.Vision.Confirmed)
@@ -174,57 +181,14 @@ namespace RobAndRepeat
             return Mathf.Abs(point.x)>380 || bottom>164;
         }
 
-        void DrawAlphaPeople(float w,float h)
+        void DrawAlphaPeople(float scale)
         {
             if (Event.current.type!=EventType.Repaint) return;
-            markerCount=0;
+            if (!store) markerCount=0;
             for (int i=0;i<alphaPeople.Count;i++)
             {
                 var actor=alphaPeople[i];
-                var rig=actor.Rig;
-                var vision=rig.Vision;
-                if (rig.Health.Dead) continue;
-                bool sleeping=rig.Health.KnockedOut;
-                if (!actor.Down && vision.Suspicion<=0 && vision.AlertRemaining<=0) continue;
-                var type=actor.Down ? MarkerType.Downed : MarkerType.Awareness;
-                var display=markerModes[(int)type];
-                if (display==MarkerMode.Off) continue;
-                var anchor=sleeping ? actor.Inventory.Body.Center : rig.Head.position;
-                var pixel=view.WorldToViewportPoint(anchor);
-                var point=new Vector2((pixel.x*2-1)*w,(1-pixel.y*2)*h-60);
-                bool overhead=pixel.z>view.nearClipPlane && pixel.z<view.farClipPlane &&
-                    AlphaMarkerSpace(point,w,h,ToastVisible) && AlphaUnobstructed(transform.position,anchor,player);
-                var direction=Vector2.zero;
-                if (!overhead)
-                {
-                    if (display!=MarkerMode.Always || sleeping) continue;
-                    var local=player.transform.InverseTransformDirection(anchor-transform.position);
-                    direction=new Vector2(local.x,-local.z).normalized;
-                    if (direction.sqrMagnitude<.001f) direction=Vector2.down;
-                    point=direction*Mathf.Min(h-252,144);
-                }
-                if (!PlaceMarker(i,actor,overhead,ref point,h)) continue;
-                if (!AlphaMarkerSpace(point,w,h,ToastVisible))
-                {
-                    markerCount--;
-                    continue;
-                }
-                if (!overhead)
-                    DrawBearing(point+direction*49,direction,actor.Sheltering ? Mint : vision.Confirmed ? Orange : Paper);
-                if (sleeping)
-                {
-                    DrawSleepMarker(point.x,point.y);
-                    continue;
-                }
-                bool alert=vision.Confirmed;
-                int frame=actor.Sheltering ? 0 : alert ? 63 : Mathf.RoundToInt(vision.Suspicion*62);
-                GUI.DrawTextureWithTexCoords(new Rect(point.x-29,point.y-29,58,58),rings,
-                    new Rect(frame%8/8f,(7-frame/8)/8f,.125f,.125f));
-                if (actor.Sheltering)
-                    GUI.DrawTexture(new Rect(point.x-19,point.y-19,38,38),surrenderIcon,
-                        ScaleMode.ScaleToFit,true,0,Tint(Mint),0,0);
-                else Text(point.x-29,point.y-31,58,58,alert?"!":"?",40,
-                    alert?Orange:Yellow,TextAnchor.MiddleCenter,headline);
+                DrawAwareness(scale,actor.Rig,i,actor.Sheltering);
             }
         }
     }

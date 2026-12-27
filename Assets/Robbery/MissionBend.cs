@@ -132,7 +132,7 @@ namespace RobAndRepeat
                 collider.transform.SetParent(site.transform,false);
                 collider.transform.SetPositionAndRotation(Offset+new Vector3(part.x,part.y,part.z),Quaternion.Euler(0,part.yaw,0));
                 collider.size=new Vector3(part.w,part.h,part.d);
-                if (part.cover) collider.gameObject.AddComponent<CoverSurface>();
+                CoverSurface.Register(collider,part.cover);
             }
             RenderSettings.ambientMode=AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.73f,.74f,.79f);

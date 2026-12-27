@@ -28,7 +28,7 @@ namespace RobAndRepeat
 
             internal float Pause,Searching,Fear;
             internal Vector3 Incident;
-            internal bool Sheltering;
+            internal bool Sheltering => Rig.Activity is Store.WitnessActivity.Sheltering or Store.WitnessActivity.Surrendered;
             internal int HoldFrame=-1;
             internal CopAim Aim;
             internal Rigidbody Anchor;
@@ -200,6 +200,13 @@ namespace RobAndRepeat
                 alphaPeople.Add(new AlphaActor(person,rig,(float)random.NextDouble()));
                 wardrobe[pivot]=person.guard ? "253C55" : person.staff ? "176052" : shirts[guest%shirts.Length];
             }
+            ReserveWitnessMarkers(alphaPeople.Count);
+            if (store && store.Venue)
+            {
+                var residents=new Store.Witness[alphaPeople.Count];
+                for(int i=0;i<residents.Length;i++) residents[i]=alphaPeople[i].Rig;
+                store.BindResidents(residents);
+            }
             string Uniform(MeshRenderer part,string swatch)
             {
                 if (swatch is "Swatch_152438" or "Swatch_462436" or "Swatch_205451" or "Swatch_101C29" or "Swatch_4D2538")
@@ -214,7 +221,7 @@ namespace RobAndRepeat
         {
             foreach (var person in alphaPeople) person.Rig.ReleasePaints();
             // MarkerTrack holds its last owner. Release the roster on exit.
-            for (int i=0;i<alphaPeople.Count && i<markerTracks.Length;i++) markerTracks[i]=default;
+            System.Array.Clear(markerTracks,0,markerTracks.Length);
             alphaPeople.Clear();
             if (alphaRoster)
             {

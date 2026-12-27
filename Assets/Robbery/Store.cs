@@ -19,10 +19,6 @@ namespace RobAndRepeat
         MissionBend city;
         internal bool CityShop => city;
         internal bool Venue => city && city.VenueRoot;
-        internal void AdvanceVenue(float dt)
-        {
-            AdvancePolice(dt);
-        }
         internal float MovementScale => PlayerMotion.SpeedScale(CityShop);
         internal float TravelDistance(float speed,float dt,ActorHealth actor=null) => speed*MovementScale*dt*(actor?.Mobility ?? 1f);
         internal int CityTaken;

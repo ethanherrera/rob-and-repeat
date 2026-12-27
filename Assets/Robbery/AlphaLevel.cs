@@ -125,7 +125,7 @@ namespace RobAndRepeat
                     if (paint.IsKeywordEnabled("_EMISSION")) paint.SetTexture("_EmissionMap",Atlas);
                 }
             }
-            foreach (var box in boxes) box.Build(world.transform);
+            foreach (var box in boxes) CoverSurface.RegisterSolid(box.Build(world.transform));
             foreach (var action in actions) action.Bind(world.transform);
             var sun=new GameObject("Afternoon sun").AddComponent<Light>();
             sun.transform.SetParent(world.transform,false);

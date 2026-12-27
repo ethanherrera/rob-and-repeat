@@ -104,7 +104,7 @@ namespace RobAndRepeat
                 attentionTime=0;
             }
 
-            void StandUp()
+            internal void StandUp()
             {
                 shuffling=false;
                 Activity=WitnessActivity.None;

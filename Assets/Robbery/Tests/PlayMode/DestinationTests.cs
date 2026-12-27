@@ -142,6 +142,177 @@ namespace RobAndRepeat.Tests
             }
         }
 
+        static readonly Vector3 TestFloor=new(185,0,170);
+
+        // Isolate the observer from patrols, while retaining the destination's
+        // real actors, stock, store, dispatch and police controller.
+        static Robbery.AlphaActor Observer(Robbery game,bool guard)
+        {
+            var actor=game.alphaPeople.Find(a=>a.Spec.guard==guard);
+            game.PlaceVisitor(TestFloor,0);
+            actor.Pivot.SetPositionAndRotation(TestFloor+Vector3.forward*2,Quaternion.identity);
+            Physics.SyncTransforms();
+            Assert.True(game.AlphaWitnessed(TestFloor));
+            return actor;
+        }
+
+        [UnityTest]
+        public IEnumerator WatchedTransfersNeedACompletedCallOnEveryMap()
+        {
+            foreach(var map in AlphaLevel.Maps)
+            {
+                GameSession.Reattach(GameSaveData.NewCareer());
+                GameSession.Selected=map.job;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Arrive();
+                var host=game.GetComponent<Store>();
+                var actor=Observer(game,false);
+                var item=System.Array.Find(game.Visiting.actions,a=>game.AlphaContents(a)?.Item?.IsCash==true);
+                item.Reset(true);
+                game.TickAlphaLoot(item,true);
+                OpenAlphaStorage(game,item);
+                Assert.False(actor.Rig.Call.Pending,map.id+" browsing");
+                Assert.True(TransferAlphaStorage(game,item));
+                Assert.AreEqual(Crime.None,host.Dispatch.Heat,map.id+" immediate");
+                Assert.True(actor.Rig.Dialing,map.id);
+                host.AdvanceVenue(1f);
+                Assert.Greater(actor.Rig.Call.RingProgress,0);
+                game.AlphaThreaten(actor);
+                Assert.False(actor.Rig.Dialing);
+                Assert.Zero(actor.Rig.Call.RingProgress);
+                actor.Rig.Health.Hit(StrikeKind.Bash,true,false);
+                for (int i=0;i<150;i++) host.AdvanceVenue(.05f);
+                Assert.AreEqual(Crime.None,host.Dispatch.Heat,map.id+" interrupted");
+                Assert.False(host.ExitBlocked);
+
+                var next=game.alphaPeople.Find(a=>a!=actor && !a.Spec.guard);
+                next.Pivot.SetPositionAndRotation(TestFloor+Vector3.forward*3,Quaternion.identity);
+                Physics.SyncTransforms();
+                game.AlphaReport(TestFloor);
+                Assert.True(next.Rig.Dialing);
+                host.AdvanceVenue(next.Rig.Call.Duration-.05f);
+                Assert.AreEqual(Crime.None,host.Dispatch.Heat,map.id+" early");
+                host.AdvanceVenue(.06f);
+                Assert.AreEqual(Crime.Robbery,host.Dispatch.Heat,map.id);
+                Assert.False(next.Rig.Dialing);
+                Assert.True(host.ExitBlocked);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator GuardRadioHasARealCallerAndCanBeInterrupted()
+        {
+            GameSession.Reattach(GameSaveData.NewCareer());
+            GameSession.Selected=GameSession.Job.Hotel;
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Arrive();
+            var host=game.GetComponent<Store>();
+            var guard=Observer(game,true);
+            game.AlphaReport(TestFloor);
+            Assert.AreEqual(Crime.None,host.Dispatch.Heat);
+            Assert.True(host.GuardCalling && guard.Rig.Dialing);
+            host.AdvanceVenue(1);
+            Assert.Greater(host.GuardCall.Progress,0);
+            guard.Rig.Health.Hit(StrikeKind.Bash,true,false);
+            host.AdvanceVenue(.05f);
+            Assert.True(host.GuardCalling);
+            Assert.Less(host.GuardCall.RingProgress,.1f);
+            foreach (var actor in game.alphaPeople)
+                if(actor.Spec.guard) actor.Rig.Health.Hit(StrikeKind.Bash,true,false);
+            host.AdvanceVenue(5);
+            Assert.False(host.GuardCalling);
+            Assert.AreEqual(Crime.None,host.Dispatch.Heat);
+        }
+
+        [UnityTest]
+        public IEnumerator SolidFurnishingsLowerCrouchAndIllegalPromptsAreRed()
+        {
+            foreach(var map in AlphaLevel.Maps)
+            {
+                GameSession.Reattach(GameSaveData.NewCareer());
+                GameSession.Selected=map.job;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Arrive();
+                var point=map.job switch
+                {
+                    GameSession.Job.Hotel=>new Vector3(-9.7f,.03f,3.09f),
+                    GameSession.Job.Airport=>new Vector3(11,.03f,4.91f),
+                    GameSession.Job.Train=>new Vector3(4.82f,.04f,-.27f),
+                    GameSession.Job.Museum=>new Vector3(-22.82f,.03f,15.02f),
+                    _=>new Vector3(-31,.03f,-5.02f)
+                };
+                Assert.Less(CoverSurface.CrouchHeight(game.gameObject.scene,point,1.2f,1.2f),1.2f,map.id);
+                var danger=typeof(Robbery).GetField("alphaDanger",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+                foreach(var action in game.Visiting.actions)
+                {
+                    var stock=game.AlphaContents(action);
+                    if (stock?.Container==null) continue;
+                    action.Reset(false);
+                    game.TickAlphaLoot(action,false);
+                    Assert.True((bool)danger.GetValue(game),map.id+" closed "+action.label);
+                    action.Reset(true);
+                    game.TickAlphaLoot(action,false);
+                    Assert.True((bool)danger.GetValue(game),map.id+" open "+action.label);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CrouchingByTheAirportCounterConcealsOnlyTheCoveredAngle()
+        {
+            GameSession.Reattach(GameSaveData.NewCareer());
+            GameSession.Selected=GameSession.Job.Airport;
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Arrive();
+            var guard=game.alphaPeople.Find(a=>a.Spec.guard);
+            var body=game.GetComponentInParent<CharacterController>();
+            var feet=new Vector3(11,.03f,4.91f);
+            game.PlaceVisitor(feet,0);
+            guard.Pivot.SetPositionAndRotation(feet+Vector3.forward*3.6f,Quaternion.identity);
+            Physics.SyncTransforms();
+            bool Seen() => guard.Sees(feet+Vector3.up*(body.height*.72f),body);
+            Assert.True(Seen(),"standing");
+            typeof(Robbery).GetMethod("SetCrouch",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)
+                .Invoke(game,new object[]{true});
+            Physics.SyncTransforms();
+            Assert.Less(body.height,1.2f);
+            Assert.False(Seen(),"counter");
+            guard.Pivot.SetPositionAndRotation(feet+Vector3.right*2,Quaternion.Euler(0,90,0));
+            Physics.SyncTransforms();
+            Assert.True(Seen(),"exposed flank");
+        }
+
+        [UnityTest]
+        public IEnumerator NearbyGunfireInterruptsDialingWithoutReportingThroughWalls()
+        {
+            GameSession.Reattach(GameSaveData.NewCareer());
+            GameSession.Selected=GameSession.Job.Train;
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var game=Arrive();
+            var host=game.GetComponent<Store>();
+            var caller=Observer(game,false);
+            game.AlphaReport(TestFloor);
+            host.AdvanceVenue(1);
+            Assert.True(caller.Rig.Dialing);
+            caller.Pivot.rotation=Quaternion.Euler(0,180,0);
+            Physics.SyncTransforms();
+            Assert.False(game.AlphaWitnessed(TestFloor));
+            game.AlphaStrike(new Ray(game.transform.position,Vector3.up),StrikeKind.Bullet);
+            Assert.True(caller.Rig.Call.Pending);
+            Assert.False(caller.Rig.Dialing);
+            Assert.AreEqual(Crime.Assault,caller.Rig.Call.Known);
+            Assert.AreEqual(Crime.None,host.Dispatch.Heat);
+            Assert.False(host.GuardCalling,"No guard could hear the shot");
+            caller.Rig.Health.Hit(StrikeKind.Bash,true,false);
+            host.AdvanceVenue(7);
+            Assert.AreEqual(Crime.None,host.Dispatch.Heat);
+        }
+
         static void TryJump(Robbery game,Vector3 feet,Vector3 direction,float edge)
         {
             var body=game.GetComponentInParent<CharacterController>();
@@ -207,7 +378,10 @@ namespace RobAndRepeat.Tests
                 Assert.False(RaidFacts.Active.settled);
                 for (int i=0;i<130;i++) host.AdvanceVenue(.05f);
                 Assert.True(System.Array.Exists(host.patrol,cop=>cop.Ready),map.id+" no patrol");
-                game.AlphaReport(game.transform.position,confirmed:true,crime:Crime.Assault);
+                var witness=Observer(game,false);
+                game.AlphaReport(TestFloor,witness:witness,crime:Crime.Assault);
+                Assert.AreEqual(Crime.Robbery,host.Dispatch.Heat);
+                for(int i=0;i<130 && host.Dispatch.Heat!=Crime.Assault;i++) host.AdvanceVenue(.05f);
                 Assert.AreEqual(Crime.Assault,host.Dispatch.Heat);
                 for(int i=0;i<24;i++) host.AdvanceVenue(.05f);
                 // Break contact beyond the connected grid and let the ordinary

@@ -278,7 +278,7 @@ namespace RobAndRepeat
                 (next!=ScreenMode.Stash || garage) && menuClick)
                 menuClick.Play();
             if (store && !AlphaLive) store.ReleasePile();
-            if (store && !AlphaLive && next!=ScreenMode.Playing) store.StopDial();
+            if (store && next!=ScreenMode.Playing) store.StopDial();
             SetPickTurning(false);
             activeLock=null;
             if (settingsOpen) CloseSettings();
@@ -319,7 +319,7 @@ namespace RobAndRepeat
             if (!active) StopJewelry();
             if (store) store.PauseTaser(!active || mode!=ScreenMode.Playing);
             ResetTie();
-            if (!active && store && !AlphaLive) store.StopDial();
+            if (!active && store) store.StopDial();
             if (!active) { CancelJewelPress(); stash?.CancelDrag(); medicine?.Cancel(); withdrawal.Cancel(); }
             pressedButton = null;
             if (!active) { sprinting = false; motion.ClearJump(); }
@@ -378,7 +378,7 @@ namespace RobAndRepeat
             StopHealthAudio();
             StopJewelry();
             SetPickTurning(false);
-            if (store) { if (!store.Venue) store.StopDial(); store.StopTaser(); }
+            if (store) { store.StopDial(); store.StopTaser(); }
             if (bustedPolice) bustedPolice.Stop();
             if (titleShade) Destroy(titleShade);
             stash?.Close();
@@ -481,7 +481,7 @@ namespace RobAndRepeat
             if (district) district.TickOtherAlarms(dt);
             bool wasStunned=Stunned;
             bool tampering=activeLock!=null || bankView?.kind is MissionBend.Fixture.Relay or MissionBend.Fixture.Door;
-            if (AlphaLive) store.AdvanceVenue(dt);
+            if (AlphaLive) store.AdvanceVenue(dt,weapons.ThreatWeapon);
             else store.ObserveWeapon(weapons.ThreatWeapon,WeaponPosition,dt,tampering);
             if (!wasStunned && Stunned) InterruptForStun();
         }
@@ -1052,7 +1052,7 @@ namespace RobAndRepeat
                 jobMagazine=null;
                 weapons.Ammo=ammo=new PistolAmmo(bag,null);
             }
-            if (district) district.StopAlarms(); else if (AlphaLive) alphaSiren?.Stop(); else store.StopAlarm();
+            if (district) district.StopAlarms(); else store.StopAlarm();
             if (result==JobOutcome.Busted)
             {
                 bustedPolice=SpatialSound.Attach(gameObject, Cue.BustedPolice);

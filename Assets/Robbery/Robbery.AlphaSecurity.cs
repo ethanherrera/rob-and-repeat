@@ -47,7 +47,7 @@ namespace RobAndRepeat
             var boxes=alphaWorld.GetComponentsInChildren<BoxCollider>();
             alphaDevices=new GameObject("Local security");
             alphaDevices.transform.SetParent(alphaWorld.transform,false);
-            alphaSiren=SpatialSound.Attach(alphaDevices,Cue.BuildingAlarm);
+            if (!store) alphaSiren=SpatialSound.Attach(alphaDevices,Cue.BuildingAlarm);
             var cameraModel=Resources.Load<GameObject>("SecurityCamera");
             for (int i=0;i<alphaJob.cameras.Length;i++)
             {
@@ -119,22 +119,54 @@ namespace RobAndRepeat
             alphaWarningTime=Mathf.Max(0,alphaWarningTime-dt);
         }
 
-        internal void AlphaReport(Vector3 at,bool confirmed=false,bool alarm=false,Crime crime=Crime.Robbery)
+        internal void AlphaReport(Vector3 at,bool alarm=false,Crime crime=Crime.Robbery,
+            AlphaActor witness=null,bool shot=false)
         {
-            if (!AlphaLive || !alphaDevices || !(alarm || confirmed || AlphaWitnessed(at))) return;
-            // Local witnesses and alarm contacts share one district incident.
-            if (store) store.CityReport(crime,at,alarm,fromCaller:true);
-            // A search and its first transfer may describe the same incident.
+#if UNITY_EDITOR || DEBUG
+            if (DebugSettings.Current?.Silent==true) return;
+#endif
+            if (!AlphaLive || !alphaDevices) return;
+            // Only a live wired contact uses Royale's direct alarm path.
+            alarm &= !AlphaBypassed;
+            if (alarm)
+            {
+                if (store) store.SoundAlarm(at);
+                else if (alphaSiren && alphaSiren.clip) alphaSiren.Play();
+            }
+
+            bool detected=alarm;
+            foreach (var actor in alphaPeople)
+            {
+                if (actor.Down) continue;
+                bool seen=actor==witness || ObservesAct(actor,at);
+                if (!seen && (!shot || (actor.Pivot.position-at).sqrMagnitude>Store.GunshotRadius*Store.GunshotRadius))
+                    continue;
+                detected=true;
+                // A heard shot conveys its origin, not the identity of the
+                // shooter or the fate of a victim behind a wall.
+                if (store)
+                {
+                    if (!seen && actor.Spec.guard)
+                        store.QueueGuardReport(at,Crime.Assault,sender:actor.Rig);
+                    else store.WitnessOffense(actor.Rig,seen ? crime : Crime.Assault,at);
+                    if (shot && !actor.Spec.guard) actor.Rig.Gunfire(at);
+                }
+                if (seen) IdentifyPlayer(actor,at);
+                else if (!ArmedGuard(actor)) { actor.Incident=at; Frighten(actor); }
+            }
+            if (detected) AlertResidents(at,alarm);
+        }
+
+        void AlertResidents(Vector3 at,bool alarm)
+        {
+            // Suppress duplicate local cues only. A second witness or a more
+            // serious offense still has its own call and interruption state.
             if (alphaReportDelay>0 && (at-alphaLastReport).sqrMagnitude<1f) return;
             alphaReportDelay=.8f;
             alphaLastReport=at;
-            if (!AlphaAlerted)
-            {
-                if (alarm && alphaSiren.clip) alphaSiren.Play();
-                else SpatialSound.PlayAlert();
-            }
+            if (!AlphaAlerted && !alarm) SpatialSound.PlayAlert();
             alphaWarningTime=4f;
-            AlphaDispatch(at);
+            InvestigateAlphaIncident(at);
         }
 
         internal bool AlphaPanel(Ray ray,bool pressed)
@@ -150,7 +182,7 @@ namespace RobAndRepeat
                     return true;
                 }
                 bool ready=AlphaHas(ItemDefinition.Cutters);
-                AlphaHint(ready ? "Disable alarm" : "Needs reserve cutters",enabled:ready);
+                AlphaHint(ready ? "Disable alarm" : "Needs reserve cutters",danger:true,enabled:ready);
                 if (!pressed || !ready || !SpendAlphaCutters()) return true;
                 AlphaBypassed=true;
                 foreach(var face in alphaPanels)

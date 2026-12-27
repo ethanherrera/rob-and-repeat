@@ -284,7 +284,7 @@ namespace RobAndRepeat.Tests
             var apron=guard.Pivot.position+guard.Facing*2.4f;
             Stand(apron);
             var weapon=guard.Rig.Resistance.CarriedWeapon;
-            game.AlphaDispatch(apron);
+            game.AlphaReport(apron);
             Advance(34);
             var prop=guard.Rig.HeldProp;
             Assert.True(prop && prop.gameObject.activeSelf,"Guard must draw before losing sight");
@@ -298,7 +298,7 @@ namespace RobAndRepeat.Tests
             Assert.AreSame(weapon,guard.Rig.Resistance.CarriedWeapon);
             var fresh=guard.Pivot.position+guard.Facing*2f;
             Stand(fresh);
-            game.AlphaDispatch(fresh);
+            game.AlphaReport(fresh);
             Advance(35);
             Assert.True(guard.Rig.Vision.Confirmed);
             Assert.AreSame(prop,guard.Rig.HeldProp);
@@ -478,7 +478,7 @@ namespace RobAndRepeat.Tests
             var at=guard.Pivot.position+guard.Facing*2;
             Stand(at);
             int full=game.Health;
-            game.AlphaDispatch(at);
+            game.AlphaReport(at);
             Advance(75);
             Assert.False(guard.Rig.Resistance.Armed);
             Assert.True(guard.Sheltering);

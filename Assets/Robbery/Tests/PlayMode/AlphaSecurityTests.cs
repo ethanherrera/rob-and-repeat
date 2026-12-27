@@ -145,10 +145,10 @@ namespace RobAndRepeat.Tests
             Assert.False(game.AlphaWitnessed(incident));
             game.AlphaReport(incident);
             Assert.False(game.AlphaAlerted,"A camera prop cannot witness a theft");
-            game.AlphaReport(incident,confirmed:true);
+            game.AlphaReport(incident,alarm:true);
             Assert.True(game.AlphaAlerted);
             Assert.AreEqual(incident,game.AlphaLastReport);
-            game.AlphaReport(incident+Vector3.right*.1f,confirmed:true);
+            game.AlphaReport(incident+Vector3.right*.1f,alarm:true);
             Assert.AreEqual(incident,game.AlphaLastReport,"Repeated event moved the investigation");
             Assert.True(game.AlphaPanel(WestPanel(),true));
             Assert.True(game.AlphaBypassed);

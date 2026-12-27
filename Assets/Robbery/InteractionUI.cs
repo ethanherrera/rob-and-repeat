@@ -197,7 +197,7 @@ namespace RobAndRepeat
             float x = center ? r.center.x-ContentWidth(key,title,size)/2 : r.x+16;
             if (key!=null)
             {
-                Key(x,r.center.y,key,light);
+                Key(x,r.center.y,key,light,danger && enabled);
                 x+=KeyWidth(key)+12;
             }
             Color color = !enabled ? Muted : light ? Dark : danger ? Coral : Paper;

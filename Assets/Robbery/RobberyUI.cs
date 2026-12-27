@@ -243,7 +243,7 @@ namespace RobAndRepeat
             {
                 DrawTimer(36-halfH);
                 DrawAlphaCompass(compass);
-                DrawAlphaPeople(halfW,halfH);
+                DrawAlphaPeople(scale);
             }
             DrawBagHud(halfW-40,36-halfH);
             if (store)
@@ -452,7 +452,7 @@ namespace RobAndRepeat
                 Hint(40,y,"TAB","Backpack",false,19);
                 return;
             }
-            if(aimedStock!=null){controls.Prompt(y,aimedStock.Grid.Delivery!=null?"Deliver parcel":"Search "+aimedStock.Title.ToLowerInvariant(),aimedStock.IllegalSearch,"E");return;}
+            if(aimedStock!=null){controls.Prompt(y,aimedStock.Grid.Delivery!=null?"Deliver parcel":"Search "+aimedStock.Title.ToLowerInvariant(),aimedStock.WarnOnSearch,"E");return;}
             if(bankFocus!=null) { controls.Prompt(y,BankHint(bankFocus),true,"E");
                 if(BankCash(bankFocus))Panel(-105,y+30,210*Mathf.Clamp01(elapsed/LootDuration),6,Mint,3);
                 if(BankTask(bankFocus) is string task)controls.Prompt(y-54,task,true,"F"); return; }
