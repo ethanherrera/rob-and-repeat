@@ -114,8 +114,15 @@ def prepare(study):
     sky.inputs[0].default_value = (.087, .176, .296, 1)
     sky.inputs[1].default_value = .27
     cutaway(False)
+
+def save_source(site, destination=SOURCE):
+    text = bpy.data.texts[SURVEY]
+    text.clear()
+    text.write(json.dumps(site, ensure_ascii=False, indent=2))
+    bpy.data.orphans_purge(do_recursive=True)
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE), compress=True, relative_remap=False)
+    assert bpy.ops.wm.save_as_mainfile(filepath=str(destination), compress=True,
+                                      relative_remap=False)=={'FINISHED'}
 
 
 def geometry():
@@ -146,8 +153,8 @@ def geometry():
     glass = bpy.data.materials['7CCADD']
     glass.name = 'Swatch_7CCADD'
     for part, count in [('Eclipsing moon', 1), ('Kiln glass', 150), ('Articulated rib', 28),
-                        ('DeskDrawer1', 2), ('Transit box', 10), ('Panelled dado', 131),
-                        ('Upper wall', 130), ('Drawing cut', 0), ('Optional gate', 0),
+                        ('DeskDrawer1', 2), ('Transit box', 10), ('Panelled dado', 128),
+                        ('Upper wall', 127), ('Drawing cut', 0), ('Optional gate', 0),
                         ('The recovered bell', 0), ('Coins', 0), ('Uniform', 0)]:
         found = sum(o.name.split('.')[0] == part for o in objects)
         assert found == count, (part, found, count)
@@ -155,8 +162,55 @@ def geometry():
     return objects
 
 
+def audit_hang(site):
+    """Every frame must sit on one uninterrupted wall above the dado rail."""
+    from mathutils import Vector
+    from museum_rooms import middle
+    parts = list(section(5).objects)
+    frames = [o for o in parts if o.name.split('.')[0]=='Frame']
+    assert len(frames)==12 and all(w['kind']!='display' for w in site['walls'])
+    for obj in frames:
+        corners = [obj.matrix_world@Vector(v) for v in obj.bound_box]
+        assert min(p.z for p in corners)>1.106,obj.name
+        face = obj.matrix_world.to_3x3().col[1].xy.normalized()
+        back = max(p.xy.dot(face) for p in corners)
+
+        def supported(wall):
+            if wall['kind']!='wall':
+                return False
+            a,b = [Vector(wall[k]) for k in ('a','b')]
+            axis = (b-a).normalized()
+            if abs(axis.dot(face))>.001:
+                return False
+            depth = .13 if len(wall['rooms'])==1 else .105
+            if abs(a.dot(face)-back-depth)>.001:
+                return False
+            return all(.1 < (p.xy-a).dot(axis) < (b-a).length-.1 for p in corners)
+        assert sum(supported(w) for w in site['walls'])==1,obj.name
+
+    rooms = {r['id']:r for r in site['rooms']}
+    assert len([o for o in parts if o.name.startswith('Cornice | ')])==len(rooms)-1
+    for wall in site['walls']+site['doors']:
+        if len(wall['rooms'])<2:
+            continue
+        name = {'wall':'Upper wall','glass':'Window head','door':'Lintel'}[wall['kind']]
+        obj, = [o for o in parts if o.name.split('.')[0]==name
+                and math.dist(o.location.xy,middle(wall))<.001]
+        for key in wall['rooms']:
+            room = rooms[key]
+            paint = bpy.data.objects[room['name']+' | ceiling'].active_material
+            across = Vector(room['center'])-Vector(middle(wall))
+            face, = [p for p in obj.data.polygons if abs(p.normal.y)>.99 and
+                     (obj.rotation_euler.to_matrix()@p.normal).xy.dot(across)>0]
+            assert obj.data.materials[face.material_index]==paint,(key,obj.name)
+    print('12 supported frames, continuous room crowns and room-side wall finishes checked.',
+          flush=True)
+
+
 def audit_source(site):
     """Tie the survey to the visible shell, including every open threshold."""
+    audit_hang(site)
+
     def near(objects, point):
         hits = [o for o in objects if math.dist(o.location.xy, point) < .001]
         assert len(hits) == 1, (point, hits)
@@ -179,6 +233,18 @@ def audit_source(site):
             assert abs(obj.dimensions.x - math.dist(a, b) - overlap) < .001, span
             angle = math.atan2(b[1]-a[1], b[0]-a[0])
             assert abs(math.sin(obj.rotation_euler.z-angle)) < .001
+    headers, lintels = [[obj for obj in section(5).objects if obj.name.split('.')[0]==n]
+                        for n in ('Architrave','Lintel')]
+    for door in site['doors']:
+        a,b = door['a'],door['b']
+        pos = [(x+y)/2 for x,y in zip(a,b)]
+        header, lintel = near(headers,pos),near(lintels,pos)
+        h = door['head']
+        assert abs(header.location.z-header.dimensions.z/2-h)<.001,door
+        assert abs(header.dimensions.x-math.dist(a,b)-.137)<.001,door
+        assert abs(lintel.dimensions.x-math.dist(a,b)-.018)<.001,door
+        gap = lintel.location.z-lintel.dimensions.z/2-h
+        assert .05 < gap < header.dimensions.z,(door,gap)
     for f in site['props']:
         kit = near(section(7).objects, (f['x'], f['y']))
         assert abs(kit.rotation_euler.z-math.radians(f['angle'])) < .001
@@ -186,7 +252,7 @@ def audit_source(site):
         assert abs(kit['play_depth']-f['d']) < .001
 
 
-def render(camera, site):
+def render(camera, site, portals):
     """Source evidence only. The Unity export includes no cameras or lights."""
     scene = bpy.context.scene
     work = HERE / '.work'
@@ -200,6 +266,8 @@ def render(camera, site):
     scene.camera = bpy.data.objects[camera]
     opened = camera in ('world', 'plate')
     cutaway(opened)
+    for obj in portals:
+        obj.hide_render = opened
     if camera == 'plate':
         assert scene.camera.data.ortho_scale == 68 and abs(scene.camera.location.y-2) < .001
         (work / 'survey.json').write_text(json.dumps(site, ensure_ascii=False))
@@ -218,11 +286,12 @@ def render(camera, site):
     bpy.ops.render.render(write_still=True)
 
 
-def check_export(folder, level):
+def check_export(folder, site, level):
     """Read back the exported mesh separately from the collision tests."""
     from itertools import product
     import re
     from mathutils import Vector
+    from museum_review import check_open, motion
     from check_walks import xz
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -275,7 +344,7 @@ def check_export(folder, level):
                 size = sorted((abs(hi.x-lo.x), abs(hi.y-lo.y)))
                 assert abs(size[1]-box['size']['x']) < .002, obj.name
                 assert abs(abs(hi.z-lo.z)-box['size']['y']) < .002, obj.name
-                obj.location += world(xz(part['slide']),0)
+                obj.matrix_world = motion(part) @ obj.matrix_world
         assert min(distances)<.13, (action['label'],action['at'], distances)
     bpy.context.view_layer.update()
     print('Every action sits within 13 cm of its moving hardware or leaf.',flush=True)
@@ -308,6 +377,7 @@ def check_export(folder, level):
         at = world(xz(item['at']), item['at']['y'])
         assert any(scene.ray_cast(graph, at, ray, distance=.16)[0] for ray in directions), item
     print('Every inspection point has a visible surface within 16 cm.', flush=True)
+    check_open(site,level)
 
 
 def main():
@@ -321,22 +391,35 @@ def main():
     else:
         bpy.ops.wm.open_mainfile(filepath=str(SOURCE), use_scripts=False)
     survey = json.loads(bpy.data.texts[SURVEY].as_string())
+    from museum_rooms import revise
+    if '--studio' in args:
+        revise(survey)
+        audit_source(survey)
+        save_source(survey)
     audit_source(survey)
     level = layout(survey)
-    if '--render' in args:
-        verify(survey, level)
-        for camera in args[args.index('--render')+1:]:
-            render(camera, survey)
-        return
     from museum_motion import assemble
     objects, moving = assemble(survey, level, geometry())
     verify(survey, level)
     print(len(level['actions']), 'actions', len(moving), 'moving nodes', flush=True)
+    if '--render' in args:
+        # Use the same furniture, edited walls and sign removal as the FBX.
+        # Show door openings on the plan. The eye-level render keeps the leaves.
+        keep = set(objects) | {o for parts in moving.values() for o in parts}
+        keep.update(section(4).objects)
+        for obj in bpy.context.scene.objects:
+            if obj.type in ('MESH','CURVE','FONT','SURFACE'):
+                obj.hide_render = obj not in keep
+        portals = [o for key,parts in moving.items() if key.startswith('Portal') for o in parts]
+        portals += [o for o in objects if o.name.startswith('Entrance drive')]
+        for camera in args[args.index('--render')+1:]:
+            render(camera, survey, portals)
+        return
     if '--check' in args:
         saved = json.loads((DEST / 'museum/Layout.json').read_text())
         level['palette'] = saved['palette']
         assert level == saved
-        check_export(DEST / 'museum', level)
+        check_export(DEST / 'museum', survey, level)
     else:
         export('museum', objects, level, moving=moving)
 

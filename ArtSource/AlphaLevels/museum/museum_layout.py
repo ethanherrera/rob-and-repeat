@@ -59,8 +59,6 @@ def collision(site):
         height = max(heights[key] for key in wall['rooms'])
         # Include skirting, brass rails and the 68.5 mm jamb return at open ends.
         width = .342 if len(wall['rooms']) == 1 else .292
-        if wall['kind'] == 'display':
-            height, width = 2.16, .39
         box(wall['kind'].title(), (a[0]+b[0])/2, (a[1]+b[1])/2,
             dist(a, b) + .137, width, height, yaw)
 
@@ -106,7 +104,7 @@ def collision(site):
             # Two BackOffice sets. Keep both drawer columns approachable beside the chair.
             box('Writing desk', x+.264, z-.467, 1.69, .846, .8)
             box('Filing cabinet', x-.856, z-.568, .47, .724, 1.27)
-            box('Swivel chair', x+.174, z+.539, .863, .868, 1.05)
+            box('Swivel chair', x+.18, z+.34, .632, .644, 1.05)
         elif d == 0:
             radius = dict(tree=1.05, table=.67, column=.36).get(t, w/2)
             round_base(name, x, z, radius, top[t])
@@ -151,6 +149,10 @@ def inspections(site, owners=None):
                 owners.append(f)
             points.append(dict(label=label, detail=detail, at=vec(x+dx, y, z+dz), radius=radius))
 
+        def front(depth, h, *args):
+            angle = radians(f['angle'])
+            point(depth*sin(angle), -depth*cos(angle), h, *args)
+
         if t == 'case':
             point(0, -.31, 1.15, *next(cases))
         elif t == 'coral':
@@ -162,7 +164,7 @@ def inspections(site, owners=None):
             point(-.85, -.28, 1.3, 'Ticket till',
                   'Two rows of cream and brass keys sit above the cash drawer.')
         elif t in DRAWERS:
-            point(0, -f['d']/2-.08, .75, *DRAWERS[t])
+            front(f['d']/2+.08, .75, *DRAWERS[t])
         elif t == 'lockers':
             point(.43, 0, 1.12, 'Cloakroom lockers',
                   'Each blue door has a brass pull and a white label near the top.')
@@ -179,7 +181,7 @@ def inspections(site, owners=None):
             point(-.28, 0, 1.25, 'Registry key cabinet',
                   'Ten empty brass pegs stand out against the green fabric.')
         elif t == 'ruby':
-            point(0, -.58, 1.18, 'Collections travel case',
+            front(.58, 1.144, 'Collections travel case',
                   'Two brass bands run across the lid on either side of a velvet pad.')
         elif t == 'shelves':
             side = 1 if f['angle'] == 180 else -1
@@ -187,7 +189,7 @@ def inspections(site, owners=None):
                   'Two shelves of lidded boxes alternate with a row of pigment jars.', 1.35)
         elif t == 'crate':
             # Use the accessible face of the wall-backed consignments.
-            inside = 1 if z < 12 or -10 < x < -8 or x == -18.32 else -1
+            inside = 1 if z < 14 else -1
             point(0, inside*.67, .91, 'Transit crate',
                   'Twin straps run across the lid. A green compass rose marks the centre.', 1.4)
     assert next(cases, None) is None
@@ -201,25 +203,52 @@ def layout(site):
         ('The Belljaw', -20.25, -3.28, 34, -14),
         ('Vesper Moth', 19.65, -3.37, 3, -10),
         ('Conservation walk', -10.25, 11.32, 88, 0),
-        ('Registry', 20.64, 14.94, -65, 7),
-        ('Receiving', -29, 12.62, 82, -4),
+        ('Registry', 20.30, 15.88, -74, 7),
+        ('Receiving', -29, 13.5, 90, -4),
+        ('Loading bays', -22.94, 13.5, 90, 4),
+        ('Receiving from Prints', -19.43, 7.14, -20, 3),
+        ('Chart room', 9.44, 6.09, 47, 4),
+        ('North Meridian', -1.5, 6.36, 63, 1),
+        ('Collections latch', -7.48, 16.5, 90, 22),
+        ('Shop aisle', 7.89, -7.14, 76, 8),
+        ('Café aisle', -12.58, -6.66, 117, 11),
+        ('Cloakroom and restroom', -12.17, -7, -90, 5),
+        ('Print gallery', -7.9, 8, -90, 3),
+        ('Collections', -7.6, 14.13, 29, 8),
+        ('Preparation', -12.72, 14.12, -20, 4),
+        ('Metals', -3.66, 13.88, 44, 5),
+        ('Specimen lab', 10.28, 14.18, -46, 4),
+        ('Staff kitchen', 12.25, 10.88, 18, 6),
+        ('Office and registry', 12.18, 14.09, 90, 5),
+        ('Curator', 17.74, 13.18, 131, 9),
+        ('Small clocks', 8.26, -2.67, 17, 6),
+        ('Orchid room', 19.5, -4.64, 180, 7),
+        ('Coral chapel', -24.71, 1.52, -90, 6),
+        ('Wind lobby', -2.88, -11.45, 88, 2),
+        ('Ticket hall', -4.07, -8.04, 77, 6),
+        ('Cloakroom', -17.53, -8.5, -90, 7),
+        ('Restroom', -17.45, -6.34, -53, 9),
+        ('Print doors', -8.74, 2.04, -42, -7),
+        ('Chart drawers', 11.84, 6.35, -28, 6),
+        ('Conservation from kitchen', 10.02, 11.49, -90, 0),
+        ('Inner entrance', 0, -7, 180, -2),
     ]
     walks = [
         ('Wharf to Eclipse Engine', [site['start'], (0,-13), (0,-10), (0,-7), (0,-4), (0,-1)]),
-        ('Soundings and coral', [(0,-1), (-4,-1), (-7,-1), (-9,-1), (-9,-1.6),
-                                 (-21.75,-1.6), (-22,1.6), (-24,1.6), (-26.5,1.6)]),
-        ('Print gallery to Receiving', [(-26.5,1.6), (-21.8,1.6), (-21,3.2),
-                                        (-20.6,5), (-20.6,6.62), (-21,8.4),
-                                        (-21.18,10), (-21.34,12.95), (-24,13.2), (-28,13.2)]),
-        ('Small clocks to Glasshouse', [(0,-1), (4,-1.4), (7,-1.4), (9.6,-1.4),
-                                        (9.6,2.6), (12,2.6), (15,2.6), (16,0),
+        ('Soundings and coral', [(0,-1), (-4,-1), (-7,-1.2), (-9,-1.2), (-9,-1.6),
+                                 (-21.75,-1.6), (-22,1.5), (-24,1.5), (-26.5,1.5)]),
+        ('Print gallery to Receiving', [(-26.5,1.5), (-21.8,1.5), (-21,3.2),
+                                        (-20.5,5), (-20.5,6.62), (-20.5,8.4),
+                                        (-20.5,10), (-20.5,13.5), (-24,13.5), (-28,13.5)]),
+        ('Small clocks to Glasshouse', [(0,-1), (4,-1.2), (7,-1.2), (9.5,-1.2),
+                                        (9.5,2.5), (12,2.5), (15,2.5), (16,0),
                                         (19.5,-1), (19.5,-4), (19.5,-7.2)]),
         ('Meridian to Metals', [(0,-1), (-3.6,-1.2), (-4.8,-.4), (-4.8,5.6),
-                               (-4.68,10), (-4.68,11.5), (-3.55,11.5), (-3.55,14.65),
+                               (-4.5,10), (-4.5,11.5), (-3.475,11.5), (-3.475,14.65),
                                (-.5,14.65), (-.5,15.3)]),
-        ('Laboratories to Registry', [(-.5,15.3), (4,15.55), (8.7,15.2), (11,15.2),
-                                      (13.3,15.2), (13.3,12), (16,12), (17,12),
-                                      (17.5,12.9), (20.5,12.9), (20.5,14), (20.5,16.2)]),
+        ('Laboratories to Registry', [(-.5,15.3), (4,15.5), (8.7,15.5), (11,15.5),
+                                      (13.3,15.5), (13.3,12), (16,12), (17,12),
+                                      (17.34,12.95), (20.2,12.95), (20.2,14), (20.2,16.2)]),
     ]
     return dict(spawn=feet(*site['start']), yaw=0, boxes=collision(site), links=[],
                 inspections=inspections(site),

@@ -82,7 +82,7 @@ def inspect_from(target, seen, solids):
     p = xz(target['at'])
     y = target['at']['y']
     radius = target['radius']
-    assert y > 0 and 0 < radius <= 2
+    assert y > 0 and 0 < radius <= 2.4
     reach = sqrt(radius*radius-(y-1)**2)
     nearby = [s for s in solids if s.clearance(p) <= reach]
     assert min(s.clearance(p) for s in nearby) < .12, target
@@ -111,6 +111,7 @@ def inspect_from(target, seen, solids):
 def door_solids(site, level):
     """Check every seam and build the colliders at full travel for the walk test."""
     seen, claimed, closed, opened = set(), set(), [], []
+    groups = []
     for action in level['actions']:
         assert 0 < len(action['label']) < 34 and 1.8 <= action['radius'] <= 2.4
         assert action['kind'] in ('door', 'drawer', 'lid') and action['parts']
@@ -118,6 +119,8 @@ def door_solids(site, level):
             i = action['inspection']
             assert action['kind']!='door' and 1<=i<=len(level['inspections']) and i not in claimed
             claimed.add(i)
+        if action['kind']=='door':
+            groups.append((action, len(closed)))
         for part in action['parts']:
             node = part['node']
             assert node not in seen and node[0].isalpha() and node.isalnum()
@@ -133,21 +136,51 @@ def door_solids(site, level):
             assert 0 <= leaf.bottom < .08 and leaf.top>2.18
             closed.append(leaf)
             pocket = Solid(dict(name=node,**part['box']))
-            pocket.x += part['slide']['x']
-            pocket.z += part['slide']['z']
+            if 'slide' in part:
+                pocket.x += part['slide']['x']
+                pocket.z += part['slide']['z']
+            else:
+                angle = radians(part['turn']['y'])
+                c,s = cos(angle),sin(angle)
+                x,z = xz(part['pivot'])
+                dx,dz = pocket.x-x,pocket.z-z
+                pocket.x,pocket.z = x+c*dx+s*dz,z-s*dx+c*dz
+                pocket.c,pocket.s = pocket.c*c-pocket.s*s,pocket.s*c+pocket.c*s
             opened.append(pocket)
     assert len(claimed)==42
     assert all(item['label']=='Coral display' for i,item in enumerate(level['inspections'],1)
                if i not in claimed)
-    assert len(opened) == 2*len(site['doors'])
-    for i, door in enumerate(site['doors']):
+    from museum_rooms import BAYS, SWING
+    assert len(groups)==len(site['doors'])==len(BAYS)
+    for i,(door,(action,start)) in enumerate(zip(site['doors'],groups),1):
         a, b = door['a'], door['b']
         span = dist(a,b)
-        # Verify the entire aperture, including the split between uneven leaves.
+        axis = int(a[0]==b[0])
+        centre, (width,head) = BAYS[i-1]
+        assert abs((a[axis]+b[axis])/2-centre)<.001 and abs(span-width)<.001
+        parts = action['parts']
+        assert len(parts)==(1 if i in SWING else 2)
+        assert action.get('autoClose',False)==(i in (1,3))
+        leaves = closed[start:start+len(parts)]
+        if len(parts)==2:
+            assert parts[0]['box']['size']==parts[1]['box']['size']
+            # The open leaf must fit completely behind the adjacent wall
+            # and its jamb. In particular, check the short pier at Receiving.
+            for end,pocket in zip(('a','b'),opened[start:start+2]):
+                wall, = [w for w in site['walls'] if w['kind']=='wall'
+                         and door[end] in (w['a'],w['b'])
+                         and w['a'][1-axis]==w['b'][1-axis]]
+                lo = wall['a'][axis]-(.0685 if end=='b' else 0)
+                hi = wall['b'][axis]+(.0685 if end=='a' else 0)
+                pos = (pocket.x,pocket.z)[axis]
+                assert lo+.01 < pos-pocket.w < pos+pocket.w < hi-.01,(i,pocket.name)
+        else:
+            assert parts[0]['turn']['y']==SWING[i]
+        assert all(abs(leaf.top+.011-head)<.001 for leaf in leaves)
         for step in range(51):
             p = [x+(y-x)*step/50 for x,y in zip(a,b)]
-            assert min(s.clearance(p) for s in closed[2*i:2*i+2]) < .08
-            if .07 < span*step/50 < span-.07:
+            assert min(s.clearance(p) for s in leaves) < .08
+            if .12 < span*step/50 < span-.12:
                 assert all(s.clearance(p) > 0 for s in opened), (i,p)
     return opened
 
@@ -209,17 +242,11 @@ def verify(site, level):
         assert span-.137 >= CLEAR*2
         centre = ((a[0]+b[0])/2, (a[1]+b[1])/2)
         normal = ((a[1]-b[1])/span, (b[0]-a[0])/span)
-        # Test a straight channel through the opening. At Receiving one crate
-        # sits off the centreline, so allow a lateral shift within the jambs.
-        def channel(offset):
-            x = centre[0] + offset*normal[1]
-            z = centre[1] - offset*normal[0]
-            a = (x-.6*normal[0], z-.6*normal[1])
-            b = (x+.6*normal[0], z+.6*normal[1])
-            return (index(a) in seen and index(b) in seen and
-                    all(s.crossing(a, b, CLEAR) is None for s in solids))
-
-        assert index(centre) in seen and any(channel(dx) for dx in (0, -.1, .1, -.2, .2)), door
+        # Walk the bay's actual centreline with the whole player capsule.
+        start,end = [tuple(v+sign*n*1.05 for v,n in zip(centre,normal)) for sign in (-1,1)]
+        assert all(index(p) in seen for p in (start,centre,end)), door
+        for box in solids:
+            assert box.crossing(start,end,CLEAR) is None, (door,box.name,box.x,box.z)
         connected.update(door['rooms'])
     assert connected == {r['id'] for r in site['rooms']}
 

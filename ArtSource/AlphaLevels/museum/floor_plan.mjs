@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
+import { strict as assert } from 'node:assert'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../../..')
@@ -32,8 +33,8 @@ const diamond = (x,y,r) =>
 
 add(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${ink}"/>`)
 text('VESPER', 44, 103, 78, gold, 'start', 'Georgia', 6)
-segment(391,42,391,114,line,3)
-text('on the Quay', 436, 101, 68, paper, 'start', 'Georgia')
+segment(430,42,430,114,line,3)
+text('on the Quay', 473, 101, 68, paper, 'start', 'Georgia')
 text('OPENING NIGHT', 2468, 72, 30, gold, 'end', 'Barlow ExtraBold', 3)
 text('Museum floor plan', 2468, 113, 30, pearl, 'end')
 segment(2518,38,2518,1814,line)
@@ -42,12 +43,27 @@ text('Span in metres',3062,79,25,pearl,'end')
 segment(2556,120,3062,120,line)
 add(`<image x="${left}" y="${top}" width="${(xmax-xmin)*unit}" height="${(ymax-ymin)*unit}" xlink:href="data:image/jpeg;base64,${plate}"/>`)
 
-// A short bar across each opening reads as a threshold rather than a filled wall.
-for (const door of survey.doors) {
+// Read powers and swing arcs from the delivered mechanisms.
+const doors = layout.actions.filter(a => a.kind === 'door')
+assert.equal(doors.length, survey.doors.length)
+for (const [i,door] of survey.doors.entries()) {
+  const action = doors[i]
+  const part = action.parts[0]
+  const center = key => action.parts.reduce((sum,p) => sum+p.box.center[key],0)/action.parts.length
+  assert.ok(Math.hypot(center('x')-(door.a[0]+door.b[0])/2,
+                       center('z')-(door.a[1]+door.b[1])/2)<.001)
   const [x,y] = project(door.a), [X,Y] = project(door.b)
   const dx = (X-x)*.14, dy = (Y-y)*.14
   segment(x+dx,y+dy,X-dx,Y-dy,ink,10)
-  segment(x+dx,y+dy,X-dx,Y-dy,paper,5)
+  segment(x+dx,y+dy,X-dx,Y-dy,action.autoClose ? blue : paper,5)
+  if (part.turn) {
+    const [px,py] = project([part.pivot.x,part.pivot.z])
+    const closed = Math.atan2((y+Y)/2-py,(x+X)/2-px)
+    const opened = closed+part.turn.y*Math.PI/180, r = part.box.size.x*unit
+    const tx = px+r*Math.cos(opened), ty = py+r*Math.sin(opened)
+    segment(px,py,tx,ty,paper,3)
+    add(`<path d="M ${px+r*Math.cos(closed)} ${py+r*Math.sin(closed)} A ${r} ${r} 0 0 ${part.turn.y>0 ? 1 : 0} ${tx} ${ty}" fill="none" stroke="${paper}" stroke-width="2"/>`)
+  }
 }
 
 for (const walk of layout.walks) {
@@ -59,11 +75,11 @@ for (const walk of layout.walks) {
 for (const item of layout.inspections) diamond(...project([item.at.x,item.at.z]),11)
 
 const labels = {
-  entry:[-2.68,-11.45],foyer:[-3.3,-7.91],cafe:[-11.8,-7.41],wc:[-18.5,-6],coat:[-17.56,-8.48],
+  entry:[-2.68,-11.45],foyer:[-3.3,-7.91],cafe:[-11.8,-7.41],wc:[-18.5,-6],coat:[-18.19,-8.48],
   shop:[10.81,-7.8],clock:[-2.18,6.79],fish:[-18.17,4.16],coral:[-26.96,.27],
-  prints:[-13.15,7.61],time:[10.91,.05],atlas:[10.32,7.59],moth:[18.04,7.59],orchid:[20.65,-7.94],
-  walk:[2.68,11.5],dock:[-19.72,14.1],prep:[-13.42,14.51],store:[-7.63,16.93],
-  bell:[2.3,17.92],lab:[9.79,14.24],staff:[12.18,13.57],office:[18.58,11.97],files:[17.54,16.08],
+  prints:[-13.15,7.61],time:[10.82,1.04],atlas:[10.32,7.59],moth:[18.04,7.59],orchid:[20.65,-7.94],
+  walk:[2.68,11.5],dock:[-19.39,13.47],prep:[-13.42,14.51],store:[-7.63,16.93],
+  bell:[2.3,17.92],lab:[9.79,14.24],staff:[12.18,13.57],office:[18.58,11.88],files:[17.85,16.08],
 }
 const group = [
   [0,6,'Public rooms',paper],
@@ -114,9 +130,11 @@ segment(42,1846,3062,1846,line)
 segment(50,1893,141,1893,jade,6)
 text('Checked walks',166,1903,30)
 segment(480,1893,540,1893,paper,6)
-text(`${survey.doors.length} open thresholds`,562,1903,30)
-diamond(970,1893,14)
-text(`${layout.inspections.length} inspectable fixtures`,1006,1903,30)
+text(`${doors.length} doorways`,562,1903,30)
+segment(850,1893,910,1893,blue,6)
+text(`${doors.filter(a=>a.autoClose).length} powered entrances`,935,1903,30)
+diamond(1335,1893,14)
+text(`${layout.inspections.length} fixture locations`,1371,1903,30)
 text('Quay   63.4 × 41.4 m',2007,1903,29,pearl)
 segment(2477,1893,2477+unit*10,1893,paper,5)
 for(const m of [0,5,10]) segment(2477+unit*m,1880,2477+unit*m,1906,paper,4)

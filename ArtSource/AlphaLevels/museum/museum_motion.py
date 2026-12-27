@@ -6,9 +6,11 @@ gets recesses, hardware, moving parts and the single exterior wordmark.
 """
 from collections import defaultdict
 from math import atan2, cos, degrees, dist, radians, sin
+from mathutils import Vector
 
 import bpy
 from museum_layout import DRAWERS, vec
+from museum_rooms import SWING
 
 BRASS, GOLD, INK, OAK = 'C7833E', 'FFBD55', '0E1823', '925B3F'
 TEAL, SEA, STEEL, GLASS = '164549', '237A77', '294956', '7CCADD'
@@ -25,6 +27,10 @@ def paint(code):
         mat = bpy.data.materials.new(name)
         rgb = [int(code[i:i+2], 16)/255 for i in (0, 2, 4)]
         mat.diffuse_color = tuple(c**2.2 for c in rgb) + (1,)
+        if mat.node_tree:
+            for shader in mat.node_tree.nodes:
+                if shader.type=='BSDF_PRINCIPLED':
+                    shader.inputs['Base Color'].default_value = mat.diffuse_color
     return mat
 
 
@@ -105,11 +111,10 @@ def fit_wall_joints(objects):
     straight seam, two different paints were fighting over the same 55–60 mm
     strip, particularly at the two-tone junction west of the lab window.
     """
-    from mathutils import Vector
     ends = defaultdict(list)
     for obj in objects:
-        allowance = {'Panelled dado': .06, 'Upper wall': .055, 'Lintel': .018}.get(base(obj))
-        if not allowance:
+        allowance = {'Panelled dado': .06, 'Upper wall': .055, 'Lintel': .018, 'Window head': 0}.get(base(obj))
+        if allowance is None:
             continue
         axis = obj.matrix_world.to_3x3().col[0].normalized()
         half = (obj.dimensions.x-allowance)/2
@@ -136,6 +141,7 @@ def quiet_signs(objects):
     cut = {'Enamel sign', 'Display board', 'Rental sign', 'Dock lane',
            'Quay mosaic', 'Enamel tide', 'Consignment slip', 'Gallery notice',
            'Service fascia', 'Colour card', 'Walk border', 'Works bay'}
+    sign, = [o for o in objects if base(o)=='Rental sign']
     keep = []
     for obj in objects:
         if obj.type == 'FONT':
@@ -149,8 +155,11 @@ def quiet_signs(objects):
             continue
         if base(obj)=='Compass rose' and obj.dimensions.x > 2 and obj.dimensions.z < .02:
             continue
-        if base(obj) == 'Drum' and dist(obj.location.xy, (4.84, -16.445)) < .62:
+        if base(obj) == 'Drum' and dist(obj.location.xy, sign.location.xy) < .62:
             continue
+        if base(obj) in ('Noticeboard','WallClock'):
+            # The office kits are now centred on solid south walls.
+            obj.location.y += .105-min((obj.matrix_world@Vector(v)).y for v in obj.bound_box)%1
         if base(obj) == 'Cube' and obj.active_material.name == 'Swatch_7CCADD':
             # Keep a narrow flat at the edge of each thin, beveled sheet.
             for mod in obj.modifiers:
@@ -206,25 +215,39 @@ class Museum:
             angle = degrees(atan2(b[1]-a[1], b[0]-a[0]))
             frame = Frame(x, y, angle)
             header, = [o for o in self.groups['Architrave'] if dist(o.location.xy, (x,y)) < .002]
+            lintel, = [o for o in self.groups['Lintel'] if dist(o.location.xy,(x,y))<.002]
+            assert abs(lintel.dimensions.x-dist(a,b))<.001,(i,lintel.dimensions.x,dist(a,b))
             head = header.location.z-header.dimensions.z/2
             roof = max(heights[r] for r in door['rooms'])
             self.level['boxes'].append(dict(name='Lintel', center=frame.at(0,0,(head+roof)/2),
                                             size=vec(dist(a,b), roof-head, header.dimensions.y),
                                             yaw=-angle))
-            # Stagger the meeting stile at Receiving. The two adjacent doors
-            # share a short pier, with a longer pocket beyond the outer leaf.
-            seam = -.15 if i == 22 else 0
+            assert abs(head-door['head']) < .001
             rooms = set(door['rooms'])
             freight = 'dock' in rooms
             staff = rooms & {'walk','prep','store','lab','office','files','staff','bell'}
-            private = rooms & {'coat','wc','files','store'}
+            private = i in SWING or 'store' in rooms
             color = STEEL if freight else TEAL if staff else '4A2524' if private else '142E4B'
-            label = ('Loading doors' if freight else 'Museum doors' if len(rooms)==1
-                     else 'Sliding doors' if private else 'Staff doors' if staff else 'Gallery doors')
-            action = self.action(label, 'door', frame.at(seam, 0, 1.08))
-            for side, suffix in ((-1, 'L'), (1, 'R')):
-                width = dist(a,b)/2-.076-side*seam
-                mid = seam+side*(.004+width/2)
+            powered = i in (1,3)
+            label = ('Loading doors' if freight else 'Museum doors' if powered
+                     else 'Office door' if i in (18,38,39) else 'Restroom door' if i==24
+                     else 'Cloakroom door' if i==23 else 'Staff doors' if staff else 'Gallery doors')
+            hinged = i in SWING
+            hinge = -1 if i==38 else 1
+            width = dist(a,b)-.152 if hinged else dist(a,b)/2-.076
+            latch = -hinge*(width/2-.114) if hinged else 0
+            action = self.action(label, 'door', frame.at(latch, 0, 1.08))
+            if powered:
+                action['autoClose'] = True
+                motor = Joinery(frame)
+                for face in (-1,1):
+                    motor.board(STEEL,0,face*.198,head+.051,5.55,.081,.116)
+                    motor.board(INK,0,face*.252,head+.049,.286,.051,.083)
+                    motor.board(SEA,0,face*.282,head+.046,.127,.012,.027)
+                self.objects.append(motor.build('Entrance drive'))
+            leaves = ((hinge,'L'),) if hinged else ((-1,'L'),(1,'R'))
+            for side, suffix in leaves:
+                mid = 0 if hinged else side*(.004+width/2)
                 height = head-.055
                 centre = .044+height/2
                 part = Joinery(frame)
@@ -250,14 +273,22 @@ class Museum:
                     board(BRASS, mid, 0, top-.135, .021, .035, .25)
                 for face in (-1, 1):
                     board(BRASS, mid, face*.039, .153, width-.024, .012, .14)
-                    handle = seam+side*(st/2+.005)
+                    if hinged:
+                        board(BRASS, latch, face*.042, 1.08, .064, .021, .151)
+                        board(BRASS, latch, face*.058, 1.08, .032, .059, .035)
+                        board(GOLD, latch+hinge*.052, face*.082, 1.08, .145, .027, .027)
+                        for h in (.28,1.15,head-.28):
+                            board(BRASS, side*(width/2-.015), face*.038,h,.031,.015,.114)
+                        continue
+                    handle = side*(st/2+.005)
                     for h in (.92,1.24):
                         board(BRASS, handle, face*.051, h, .035, .046, .035)
                     board(GOLD, handle, face*.08, 1.08, .027, .031, .365)
                 name = f'Portal{i}{suffix}'
                 box = dict(center=frame.at(mid,0,centre), size=vec(width,height,.08),yaw=-angle)
-                self.part(action, name, [part.build(name+'Joinery')], box=box,
-                          **frame.slide(side*(width+.021), 0))
+                motion = (frame.hinge(hinge*width/2,0,0,SWING[i]) if hinged
+                          else frame.slide(side*(width+.021), 0))
+                self.part(action, name, [part.build(name+'Joinery')], box=box, **motion)
 
     def fittings(self, frame, *names, w=2, d=2):
         return [o for n in names for o in self.groups[n]
@@ -408,22 +439,29 @@ class Museum:
             self.part(action,'CashDrawer',[till.build('Till tray')], **frame.slide(0,-.326))
 
     def travel_case(self, frame, i):
-        # The original flight case has a vertical front door beneath its fixed lid.
-        case, panel = sorted(self.groups['Travel case'], key=lambda o: -o.dimensions.y)
-        self.removed.add(case)
+        # The wall-backed case has a fixed top and two short outward doors.
+        self.removed.update(self.groups['Travel case'])
         body = Joinery(frame)
         body.shell(INK, 0,.023,1.1,.994,.025,1.58,.078)
+        body.board(STEEL, 0,0,.04,1.14,1.057,.08)
+        body.board(BRASS, 0,-.525,.086,1.13,.014,.024)
         for z in (.54, 1.04):
             body.board(STEEL, 0,.023,z,.952,.893,.056)
             body.board('792434', 0,.023,z+.034,.91,.855,.018)
         self.objects.append(body.build('Fitted travel case'))
-        catch = Joinery(frame)
-        catch.pull(.264,-.545,1.144,.217)
-        for z in (.33, 1.28):
-            catch.board(BRASS, -.446, -.544, z, .055,.024,.15)
-        action = self.action('Travel case','lid',frame.at(.264,-.595,1.144),i)
-        self.part(action,'TravelDoor',[panel,catch.build('Travel case fittings')],
-                  **frame.hinge(-.471,-.545,0,87))
+        action = self.action('Travel case','lid',frame.at(0,-.59,1.144),i)
+        action['radius'] = 2.2
+        for side, name in ((-1,'TravelDoor'),(1,'TravelRight')):
+            leaf = Joinery(frame)
+            leaf.board(STEEL,side*.237,-.51,.79,.466,.071,1.382)
+            leaf.board(TEAL,side*.237,-.549,.79,.385,.011,1.28)
+            for z in (.33,1.28):
+                leaf.board(BRASS,side*.448,-.55,z,.055,.024,.15)
+            for z in (1.064,1.224):
+                leaf.board(BRASS,side*.052,-.57,z,.029,.05,.029)
+            leaf.board(GOLD,side*.052,-.596,1.144,.026,.027,.19)
+            self.part(action,name,[leaf.build('Travel case door')],
+                      **frame.hinge(side*.471,-.545,0,-side*89))
 
     def key_cabinet(self, frame, i):
         # Recess the original pegboard behind paired, glazed, brass-framed doors.
@@ -474,18 +512,11 @@ class Museum:
             extension = max(0, f['d']/2-.265)
             if extension:
                 tray.board(color, x, y-.235-extension/2, z-.034, w-.056, extension+.004, .268)
-            reserve = f['x']==-13 and x < -1.5
-            if not reserve:
-                tray.pull(x,y-.237-extension,z-.098,.171)
+            tray.pull(x,y-.237-extension,z-.098,.171)
             pair = [t for t in tags if abs(frame.local(t)[0]-x)<.01 and abs(t.location.z-z)<.05]
             assert len(pair)==2
             for tag in pair:
                 tag.location.y -= frame.c*extension
-            # The west end of the preparation rack sits behind a packing crate.
-            # Keep those sleeves fixed so that a tray can never cut through it.
-            if reserve:
-                self.objects.append(tray.build('Reserve archive box'))
-                continue
             action = self.action('Archive tray','drawer',frame.at(x,y-.28-extension,z-.098),
                                  i if j==3 else None)
             self.part(action,f'Archive{i}P{j}',[tray.build('Archive tray'),*pair],
@@ -497,6 +528,11 @@ class Museum:
         # separate original game meshes already include pulls, bottoms and rails.
         import bmesh
         desk, = self.fittings(frame,'Desk')
+        # Square the swivel chair to the desk so the archive trays behind it
+        # still have a full standing aisle with all the cabinets open.
+        chair, = self.fittings(frame,'SwivelChair')
+        chair.rotation_euler.z = radians(180)
+        chair.location.xy = frame.x+.18, frame.y+.31
         mesh = desk.data.copy()
         desk.data = mesh
         bm = bmesh.new()
@@ -578,6 +614,7 @@ class Museum:
 
 def assemble(survey, level, objects):
     fit_wall_joints(objects)
+    bpy.context.view_layer.update()
     museum = Museum(objects, level)
     museum.doors(survey)
     museum.storage(survey)
