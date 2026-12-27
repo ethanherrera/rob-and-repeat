@@ -1,10 +1,12 @@
 """Offline route, support and inspection checks on the published airport layout."""
+from bisect import bisect_right
 from collections import deque
 from math import ceil, cos, dist, floor, hypot, radians, sin, tan
 from pathlib import Path
 import json
 
 from cay import FLOORS, passages
+import pier
 
 ROOT = Path(__file__).resolve().parents[3]
 DEST = ROOT / 'Assets/AlphaLevels/airport'
@@ -20,14 +22,22 @@ def xyz(v):
 def bounds(box):
     x, h, z = xyz(box['center'])
     w, t, d = xyz(box['size'])
-    assert w > 0 and t > 0 and d > 0 and not box.get('roll') and not box.get('yaw')
+    assert w > 0 and t > 0 and d > 0 and not box.get('yaw')
+    if box.get('roll'):
+        # The landing runs east-west. Project the upper face of the
+        # physical slab, independently of the coordinates in the mesh.
+        a = radians(box['roll'])
+        assert not box.get('pitch') and 0 < a < radians(40)
+        x -= t/2*sin(a)
+        h += t/2*cos(a)
+        return x-w/2*cos(a), z-d/2, x+w/2*cos(a), z+d/2, h-w/2*sin(a), tan(a), 0
     if box.get('pitch'):
         a = radians(-box['pitch'])
         assert 0 < a < radians(40)
         z -= t/2*sin(a)
         h += t/2*cos(a)
-        return x-w/2, z-d/2*cos(a), x+w/2, z+d/2*cos(a), h-d/2*sin(a), tan(a)
-    return x-w/2, z-d/2, x+w/2, z+d/2, h+t/2, 0
+        return x-w/2, z-d/2*cos(a), x+w/2, z+d/2*cos(a), h-d/2*sin(a), 0, tan(a)
+    return x-w/2, z-d/2, x+w/2, z+d/2, h+t/2, 0, 0
 
 
 def open_panel(part):
@@ -115,6 +125,52 @@ def check_private_rooms(actions, cells):
     print('No bypass around closed washroom, changing room or archive.')
 
 
+def check_waterfront(layout, reached):
+    """Probe the actual perimeter boxes, including jumps over the old low kerbs."""
+    guards, highest = [], 0
+    for box in layout['boxes']:
+        x0, z0, x1, z1, top, _, _ = bounds(box)
+        if box['name'] in ('Sea wall', 'Promenade kerb', 'Pier side', 'Pier end'):
+            guards.append((x0, z0, x1, z1, top-box['size']['y'], top))
+        else:
+            highest = max(highest, top)
+    assert guards and all(bottom < -.242 and top > highest+1.2+STEP
+                          for *_, bottom, top in guards), 'Jumpable or suspended water guard'
+
+    # Partition at the actual edges of each guard and support. Flood the open
+    # rectangles, even those narrower than a player, to catch a missing return,
+    # an uncovered strip or a corner leak along the entire jump height.
+    shore = [bounds(b) for b in layout['boxes']
+             if b['name'] in ('Island', 'Pier approach', 'Cedar pier')]
+
+    def cuts(axis):
+        values = {round(rect[k], 5) for rect in guards+shore for k in (axis, axis+2)}
+        return [min(values)-1, *sorted(values), max(values)+1]
+
+    xs, zs = cuts(0), cuts(1)
+    start = bisect_right(xs, layout['spawn']['x'])-1, bisect_right(zs, layout['spawn']['z'])-1
+    stack, visited = [start], set()
+    while stack:
+        i, j = stack.pop()
+        if (i, j) in visited:
+            continue
+        visited.add((i, j))
+        assert 0 <= i < len(xs)-1 and 0 <= j < len(zs)-1, 'Open sea boundary'
+        x, z = (xs[i]+xs[i+1])/2, (zs[j]+zs[j+1])/2
+        if any(x0 < x < x1 and z0 < z < z1 for x0, z0, x1, z1, *_ in guards):
+            continue
+        assert any(x0-.00001 <= x <= x1+.00001 and z0 <= z <= z1
+                   for x0, z0, x1, z1, *_ in shore), ('Uncovered waterfront', x, z)
+        stack.extend(((i-1, j), (i+1, j), (i, j-1), (i, j+1)))
+
+    # The whole turning area and both lanes must be connected to spawn.
+    # Verify this separately from the centerline routes.
+    for i in range(ceil(-35.96*GRID), floor(-30*GRID)+1):
+        for j in range(ceil((24.688-.87)*GRID), floor((24.688+.87)*GRID)+1):
+            assert (i, j) in reached, ('Pier return blocked', i/GRID, j/GRID)
+    print(f'{len(guards)} water guards enclose supported ground through full jump height.')
+
+
 def check(layout):
     check_fit(layout)
     floors = {f[0] for f in FLOORS}
@@ -141,7 +197,7 @@ def check(layout):
                 box = part['box']
                 assert box['size']['y'] > 1.8
                 x, y, z = xyz(a['at'])
-                x1, z1, x2, z2, h, _ = bounds(box)
+                x1, z1, x2, z2, h, _, _ = bounds(box)
                 assert x1-.05 <= x <= x2+.05 and z1-.05 <= z <= z2+.05, node
                 assert h-box['size']['y'] < y < h, node
                 opened.append(open_panel(part))
@@ -149,16 +205,16 @@ def check(layout):
     print(len(actions), 'controls,', len(nodes), 'moving pieces,', len(opened), 'door leaves.')
     for box in layout['boxes'] + opened:
         name = box['name']
-        x1, z1, x2, z2, h, slope = bounds(box)
-        if name in floors or name in decks or slope:
-            surface.append((x1, z1, x2, z2, h, slope))
+        x1, z1, x2, z2, h, sx, sz = bounds(box)
+        if name in floors or name in decks or sx or sz:
+            surface.append((x1, z1, x2, z2, h, sx, sz))
         else:
             obstacles.append((x1, z1, x2, z2, h-box['size']['y'], h, name))
-    assert len(surface) == len(floors) + 4
+    assert len(surface) == len(floors) + 4 + len(pier.PLANES)
     assert not layout['links']
 
     def elevation(x, z):
-        return max((h+(z-z1)*slope for x1, z1, x2, z2, h, slope in surface
+        return max((h+(x-x1)*sx+(z-z1)*sz for x1, z1, x2, z2, h, sx, sz in surface
                     if x1-.0001 <= x <= x2+.0001 and z1-.0001 <= z <= z2+.0001), default=None)
 
     def pose(point, name, exact=True):
@@ -204,10 +260,10 @@ def check(layout):
     # Flood the support planes outward from the actual spawn. A single floor
     # height per cell is enough here: the low fuselage has no underpass.
     cells = {}
-    for x1, z1, x2, z2, h, slope in surface:
+    for x1, z1, x2, z2, h, sx, sz in surface:
         for j in range(ceil(z1*GRID), floor(z2*GRID)+1):
-            y = h + (j/GRID-z1)*slope
             for i in range(ceil(x1*GRID), floor(x2*GRID)+1):
+                y = h + (i/GRID-x1)*sx + (j/GRID-z1)*sz
                 cells[i, j] = max(y, cells.get((i, j), -1))
     r = CLEARANCE
     for x1, z1, x2, z2, low, high, name in obstacles:
@@ -238,8 +294,11 @@ def check(layout):
         for p in route['points']:
             assert cell(p) in reached, (route['name'], p)
 
-    # Low sea walls and the striped promenade kerbs must close the whole rim.
-    assert all(-31.90 < i/GRID < 75.30 and -17 < j/GRID < 35.53 for i, j in reached)
+    check_waterfront(layout, reached)
+    # Only the guarded west landing extends past the original island rim.
+    assert all((-31.90 < i/GRID < 75.30 and -17 < j/GRID < 35.53) or
+               (pier.TIP < i/GRID <= -31.9 and abs(j/GRID-pier.AXIS) < pier.HALF_OPENING)
+               for i, j in reached)
     # Include the less prominent rooms and the two cleared service doors.
     for x, z in [(-26.4, 28), (-22.7, 28), (-25.25, 16.65), (-25.25, 16),
                  (-16.05, 28), (-3.85, 27), (58.45, 10), (58.45, 11.5),
@@ -330,7 +389,8 @@ def check_scene(layout, authored, moving):
     assert len([f for f in bpy.data.fonts if 'Barlow' in f.name and f.packed_file]) == 2
     graph = bpy.context.evaluated_depsgraph_get()
     surfaces = [bounds(b) for b in layout['boxes']
-                if b['name'] in {f[0] for f in FLOORS} or b['name'].endswith((' deck', ' boarding steps'))]
+                if b['name'] in {f[0] for f in FLOORS} or b['name'].endswith((' deck', ' boarding steps'))
+                or b['name'] == 'Cedar pier']
     routes = [(w['name'], [xyz(p) for p in w['points']]) for w in layout['walks']]
     north, east = passages(layout)
     for openings, dx, dz in ((north, 0, 1), (east, 1, 0)):
@@ -342,7 +402,7 @@ def check_scene(layout, authored, moving):
             n = ceil(dist(a, b)/.065)
             for i in range(n+1):
                 x, _, z = [p+(q-p)*i/n for p, q in zip(a, b)]
-                h = max(y+(z-z1)*slope for x1, z1, x2, z2, y, slope in surfaces
+                h = max(y+(x-x1)*sx+(z-z1)*sz for x1, z1, x2, z2, y, sx, sz in surfaces
                         if x1-.0001 <= x <= x2+.0001 and z1-.0001 <= z <= z2+.0001)
                 # Start above the visible steps. Sample the standing centre
                 # and the four sides, allowing for the rounded capsule crown.
@@ -355,6 +415,45 @@ def check_scene(layout, authored, moving):
                         contacts.add((name, obj.name))
     assert not contacts, sorted(contacts)
     print(f'{count} body and headroom samples clear against the editable meshes.')
+
+
+def check_pier_fbx(layout):
+    """Compare the published FBX with the physical faces, independently of the source scene."""
+    import bpy
+    from mathutils import Vector
+
+    # Run last in the background check. The in-memory fitted scene must not
+    # mask missing mesh on re-import. No source files are saved here.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    assert 'FINISHED' in bpy.ops.wm.fbx_import(filepath=str(DEST/'World.fbx'))
+    bpy.context.view_layer.update()
+    scene = bpy.context.scene
+    graph = bpy.context.evaluated_depsgraph_get()
+    assert all(part['node'] in scene.objects for a in layout['actions'] for part in a['parts'])
+    support = [bounds(b) for b in layout['boxes'] if b['name'] in ('Pier approach', 'Cedar pier')]
+
+    def probe(x, z, expected=None):
+        # The common exporter bakes a half-turn for the Unity importer.
+        hit, pt, normal, _, _, _ = scene.ray_cast(
+            graph, Vector((-x, -z, 3)), Vector((0, 0, -1)), distance=5)
+        assert hit and normal.z > .9, ('Missing deck', x, z)
+        if expected is None:
+            expected = max((y+(x-x0)*sx for x0, z0, x1, z1, y, sx, _ in support
+                            if x0 <= x <= x1 and z0 <= z <= z1), default=None)
+        assert expected is not None and abs(pt.z-expected) < .001, (x, z, pt.z, expected)
+
+    # Both edges and centre of each original 239 mm plank at five lateral
+    # stations. The 17 mm expansion joints have continuous collision.
+    for i in range(14):
+        for dx in (-.11, 0, .11):
+            for dz in (-1.21, -.6, 0, .6, 1.21):
+                probe(-32.903-i*.256+dx, 24.688+dz)
+    for x in (-32.76, -32.32, -32.1, -31.88, -31.5):
+        for dz in (-1.32, 0, 1.32):
+            probe(x, 24.688+dz)
+    for z in (23.308, 26.068):
+        probe(-32.1, z, .503)
+    print('FBX readback passed all 14 planks, promenade joint and both sides of the wall cut.')
 
 
 if __name__ == '__main__':

@@ -2,6 +2,8 @@
 
 from math import atan2, cos, degrees, hypot, sin
 
+import pier
+
 JETS = (('Sunfish', 36.8, 8.0), ('Skimmer', 39.32, 23.18))
 DECK = 1.465
 APRON = .02
@@ -28,6 +30,7 @@ FLOORS = [
     ('Archive runner', 67.27, 6.15, 70.73, 10.74, .113),
     ('West shower', -27.72, 26.97, -25.10, 29.7, .22),
     ('East shower', -23.97, 26.97, -21.35, 29.7, .22),
+    pier.PROMENADE,
 ]
 
 
@@ -84,10 +87,7 @@ def collisions(footprints):
 
     for name, x1, z1, x2, z2, h in FLOORS:
         box(name, (x1+x2)/2, (z1+z2)/2, x2-x1, z2-z1, h, -.28 if name == 'Island' else 0)
-    for z in (-17.2, 35.73):
-        box('Promenade kerb', 21.8, z, 107.92, .42, .658)
-    for x in (-32.1, 75.5):
-        box('Sea wall', x, 9.24, .41, 53.3, .51)
+    pier.boundaries(box, boxes, vec)
 
     # The 2D aircraft caps fill the whole tailplane. Refit these in 3D instead.
     replace = {'Sunfish nose', 'Sunfish tail deck', 'Sunfish tail', 'Skimmer nose',
@@ -298,5 +298,6 @@ def layout(footprints):
         walk(name+' boarding', (sx, z-4.4), (sx, z+STAIR_START, APRON),
              (sx, z+STAIR_END, DECK), (sx, z, DECK),
              (x+.12, z, DECK), (x-2.11, z, DECK))
+    pier.routes(view, walk)
     return dict(spawn=feet(*start), yaw=0, boxes=collisions(footprints), links=[],
                 inspections=inspections(), views=views, walks=walks)

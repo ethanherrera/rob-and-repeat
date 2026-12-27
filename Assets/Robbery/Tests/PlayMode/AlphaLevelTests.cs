@@ -217,6 +217,33 @@ namespace RobAndRepeat.Tests
             level.ResetMechanisms();
         }
 
+        static void CheckPier(Robbery game,CharacterController body)
+        {
+            // The old seawall blocked the walk but a jump put us through the boards.
+            // Cross the wall joint, land on the pier and stay on deck at the mooring.
+            foreach (int hz in new[] {60,120})
+            foreach (float lane in new[] {-.7f,0,.7f})
+            {
+                game.PlaceVisitor(new Vector3(-30.45f,.06f,24.688f+lane),-90);
+                Physics.SyncTransforms();
+                var motion=new PlayerMotion();
+                void Cross(Vector3 direction,int frames,int jump)
+                {
+                    for (int n=0;n<frames;n++)
+                    {
+                        motion.Move(body,direction*PlayerMotion.WalkSpeed,n==jump,1f/hz,game,false,false);
+                        Assert.Greater(body.transform.position.y,-.34f,"Fell through pier");
+                    }
+                }
+                Cross(Vector3.left,hz*2,hz/4);
+                Assert.Less(body.transform.position.x,-35.55f,"Could not reach the launch");
+                Cross(Vector3.left,hz,0);
+                Assert.Greater(body.transform.position.x,-36.36f,"Jumped beyond the pier");
+                Cross(Vector3.right,hz*2,-1);
+                Assert.Greater(body.transform.position.x,-30.7f,"Blocked on the way back to land");
+            }
+        }
+
         static void CheckTravelCase(Robbery game,CharacterController body,Camera camera)
         {
             var level=game.Visiting;
@@ -600,7 +627,11 @@ namespace RobAndRepeat.Tests
                 Assert.IsNull(Object.FindAnyObjectByType<DroppedItem>());
                 Assert.IsNull(Object.FindAnyObjectByType<CashierReactions>());
                 Assert.IsNull(RaidFacts.Active);
-                if (map.id=="airport") CheckTerminalEntrance(game,body);
+                if (map.id=="airport")
+                {
+                    CheckTerminalEntrance(game,body);
+                    CheckPier(game,body);
+                }
                 if (map.id=="museum") CheckTravelCase(game,body,camera);
                 bool sweep=System.Environment.GetEnvironmentVariable("RR_WALK_MOTION")=="1";
                 int n=0;

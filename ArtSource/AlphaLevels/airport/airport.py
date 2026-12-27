@@ -154,8 +154,10 @@ def fit(scene, layout):
     from environment import clean, clear_sweeps, overhead
     from fittings import Kit
     from storage import install
+    from pier import fit_mesh
 
     clean(scene)
+    fit_mesh(scene)
     kit = Kit(scene, layout)
     clear_sweeps(kit)
     overhead(kit)
@@ -180,10 +182,11 @@ def main():
     print('Kitefin Cay', len(objects), 'models', len(layout['boxes']), 'boxes',
           len(layout['inspections']), 'inspections', len(layout['walks']), 'walks', flush=True)
     if 'check' in args:
-        from check import DEST, check, check_scene
+        from check import DEST, check, check_pier_fbx, check_scene
         published = json.loads((DEST/'Layout.json').read_text())
         check(published)
         check_scene(published, layout, moving)
+        check_pier_fbx(published)
         return
     from alpha_export import export
     export('airport', objects, layout, moving=moving)

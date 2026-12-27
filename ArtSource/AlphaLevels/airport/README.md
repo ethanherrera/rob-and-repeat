@@ -13,7 +13,23 @@ Pomelo Cargo and open the archive door.
 The two jets have separate furnished cabins. Walk up and back down the south
 stairs. Both use continuous slopes under the original seven treads and a
 1.465 m deck. There are no teleports. The perimeter follows the Studio
-promenade. The offshore strip, boat and distant islands remain scenery.
+promenade. The offshore strip and distant islands remain scenery.
+
+## West pier
+
+[ROB-124](https://linear.app/rob-and-repeat/issue/ROB-124/prevent-falling-through-kitefin-cay-docks-on-the-way-to-the-boats)
+opens a 2.7 m passage in the west seawall. From the galley, leave through
+the pier door, bear right onto the promenade, then turn west toward Finch.
+Walk to the last planks and turn back. Finch stays moored across the water.
+Its canopy leaves only 1.42 m of standing room.
+
+`pier.py` fits the original 14 planks and two sloping collision boxes at
+export time. The centreline is Z 24.688 m. The promenade is 0.0365 m high.
+The first board starts at X −32.7835 m and Y 0.083 m. At the stone shelf
+edge the two slopes meet at X −35.335 m and Y 0.006 m. The water end is at
+X −36.3505 m and Y −0.242 m. The approach overlaps the first board by 4 cm.
+Perimeter collision extends from below the waterline to above jump height,
+including both sides of the pier, its tip and the two seawall returns.
 
 ## Source and scope
 
@@ -81,16 +97,25 @@ python3 -B "$src/check.py"
 airport_blender -P "$src/airport.py" -- check
 ```
 
-The first check tests supports and clearance along 17 walks, spawn and
-15 view poses. A 10 cm grid checks connectivity from spawn through all
+The first check tests supports and clearance along 20 walks, spawn and
+16 view poses. A 10 cm grid checks connectivity from spawn through all
 32 marked passages with 75 cm clear width. It checks the open centre of
 each door, both approaches, all 97 controls and the 66 inspection targets.
 Door boxes rotate or slide into the open pose. Check both landing areas,
 panel symmetry, the length of each pocket and the backs of eight locker
 banks. Flood the three private rooms again with their doors closed to
 detect a walkable path through a gap in the wall.
-The Blender check also verifies that the saved layout matches the source
-and probes visible body and head clearance along routes and through doors.
+The waterfront check tests the full perimeter at the edges of the exported
+boxes and checks both lanes and the turning space against the connected grid.
+`Pier to mooring` and `Pier return` follow the centreline. `Pier door to dock`
+walks out and back on different sides through the galley door.
+
+The Blender check verifies that the saved layout matches the source and
+probes body and head clearance along routes and through doors. It then
+reimports the FBX in an empty background scene, compares all 14 planks and
+the promenade to their collision heights within 1 mm, and checks the wall
+on both sides of the opening. For a local eye-height render, use the
+`Cedar pier` view with the render command below.
 The lead verifies real controller movement, focus selection and map switching
 in isolated Unity Play Mode.
 
