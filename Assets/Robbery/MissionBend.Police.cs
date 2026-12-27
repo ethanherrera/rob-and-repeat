@@ -210,7 +210,10 @@ namespace RobAndRepeat
                 // An upstairs report may project into an isolated room. Keep
                 // the report in place and let backup approach from the street.
                 if (i==40 && VenueRoot && float.IsNegativeInfinity(score)) Routes.Focus(venueApproach);
-                if (!Routes.Candidate(approaches,VenueRoot ? 8 : 40,VenueRoot ? 36 : i<50 ? 55 : 75,out var p) || !Street(p) ||
+                // A long exposed platform may have no hidden approach in
+                // the first 36 walking metres. Expand the search as in town.
+                float far=VenueRoot ? (i<40 ? 36 : 75) : (i<50 ? 55 : 75);
+                if (!Routes.Candidate(approaches,VenueRoot ? 8 : 40,far,out var p) || !Street(p) ||
                     (p-StreetLead).sqrMagnitude<clearance*clearance ||
                     (p-CityPoint(transform.position)).sqrMagnitude<clearance*clearance || !Hidden(p)) continue;
                 bool occupied=false;
