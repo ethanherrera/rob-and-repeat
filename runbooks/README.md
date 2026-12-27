@@ -1,5 +1,6 @@
 # Project runbooks
 
+- [Pull requests](pull-requests.md) covers summaries, matched gameplay captures and review.
 - [Unity regression checks](unity-tests.md) covers changes to gameplay, input, scenes and imported assets.
 - [Combat baseline](combat-baseline.md) compares Heat 3 weapon pressure with an experimental squad rule.
 

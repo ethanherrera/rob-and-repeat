@@ -32,6 +32,19 @@ Unity Input System. Keep one project for macOS and Windows.
 - Never commit license files, tokens, signing material or local environment
   settings. Keep credentials out of the Unity project and player builds.
 
+## Pull requests
+
+Use a focused branch from current `main` and a pull request for every change.
+Do not push directly to `main` or merge without Ethan's explicit approval.
+Open a draft using the [PR template](.github/pull_request_template.md), even
+when creating the PR from the CLI. Follow the [review steps](runbooks/pull-requests.md).
+
+Lead with the outcome. Explain what went wrong, why it happened, what changed
+and which players, maps or inputs are affected. Link the Linear issue. Give
+repeatable checks, actual results, save impact and any remaining risks. Keep
+the description and evidence current as the diff changes. For documentation
+alone, describe how you verified the change and omit gameplay screenshots.
+
 ## Track work in Linear
 
 Use the [Rob and Repeat project](https://linear.app/rob-and-repeat/project/rob-and-repeat-c8b24a0cb9da)
@@ -54,6 +67,19 @@ Never put game work in Tuno.
   and linked follow-ups. Include the issue link in the handoff. If Linear is
   unavailable, disclose the gap, keep a temporary note and backfill it when
   access returns.
+
+## Gameplay PR evidence
+
+Every PR that changes gameplay must include **Before** and **After**
+screenshots in the PR description for each affected behavior. Capture the
+same scenario in Unity Play Mode or a running build on the base revision
+and the proposed revision. Match the camera, resolution and timing as
+closely as possible. Caption each pair with the action and visible result.
+
+Include reproduction steps and test results alongside the screenshots.
+For timing, input or audio changes, add a recording or test evidence that
+demonstrates what the screenshots cannot show. Keep the PR in draft until
+both screenshots are visible to reviewers.
 
 ## Keep shared behavior in sync
 
