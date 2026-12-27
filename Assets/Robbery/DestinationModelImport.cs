@@ -5,19 +5,90 @@ using UnityEngine;
 
 namespace RobAndRepeat
 {
-    // The two CompactDuffle exports batch both handles, the fabric and the
-    // brass pull into one rigid part. Rig the existing triangles on import so
-    // neither whole level needs a CPU-readable mesh in the player.
-    sealed class DuffleImport : AssetPostprocessor
+    // Split moving pieces out of the generated level batches at import time.
+    // The player never needs a CPU-readable copy of the whole map.
+    sealed class DestinationModelImport : AssetPostprocessor
     {
         void OnPostprocessModel(GameObject root)
         {
             if (!assetPath.StartsWith("Assets/Resources/AlphaLevels/") || !assetPath.EndsWith("/World.fbx")) return;
+            foreach(var renderer in root.GetComponentsInChildren<MeshRenderer>())
+            {
+                var materials=renderer.sharedMaterials;
+                for(int i=0;i<materials.Length;i++)
+                    if(materials[i].name=="Swatch_7CCADD") SplitWindows(renderer,i,materials[i]);
+            }
             foreach (string node in new[]{"DuffleFlap","CanvasFlap"})
             {
                 var flap=root.transform.Find(node);
                 if (flap) Rig(flap);
             }
+        }
+
+        // A swatch batch can span an entire facade. Weld identical positions
+        // for connectivity only, preserving the original normals and UV seams.
+        void SplitWindows(MeshRenderer renderer,int slot,Material glass)
+        {
+            var mesh=renderer.GetComponent<MeshFilter>().sharedMesh;
+            var positions=mesh.vertices;
+            var triangles=mesh.GetTriangles(slot);
+            var groups=new Dictionary<Vector3,int>();
+            var parent=new int[positions.Length];
+            int Root(int i)
+            {
+                while(parent[i]!=i) i=parent[i];
+                return i;
+            }
+            foreach(int i in triangles)
+            {
+                if (!groups.TryGetValue(positions[i],out var previous)) groups[positions[i]]=previous=i;
+                parent[i]=previous;
+            }
+            for (int i=0;i<triangles.Length;i+=3)
+            {
+                int a=Root(triangles[i]);
+                parent[Root(triangles[i+1])]=a;
+                parent[Root(triangles[i+2])]=a;
+            }
+            var islands=new Dictionary<int,List<int>>();
+            foreach(int i in triangles)
+            {
+                int key=Root(i);
+                if (!islands.TryGetValue(key,out var part)) islands.Add(key,part=new List<int>());
+                part.Add(i);
+            }
+
+            var frame=renderer.transform.parent.worldToLocalMatrix*renderer.transform.localToWorldMatrix;
+            var retained=new List<int>();
+            var normals=mesh.normals;
+            var uv=mesh.uv;
+            int count=0;
+            foreach(var indices in islands.Values)
+            {
+                var bounds=new Bounds(frame.MultiplyPoint3x4(positions[indices[0]]),Vector3.zero);
+                foreach(int i in indices) bounds.Encapsulate(frame.MultiplyPoint3x4(positions[i]));
+                var size=bounds.size;
+                // Display hoods have their own alarm and break as a unit.
+                // Small decorative glass, horizontal rails and cups stay put.
+                if (size.y<.35f || Mathf.Max(size.x,size.z)<.24f || renderer.name.StartsWith("Glass"))
+                {
+                    retained.AddRange(indices);
+                    continue;
+                }
+                var points=indices.ConvertAll(i=>positions[i]);
+                var panel=new Mesh {name="Pane"+count};
+                panel.SetVertices(points);
+                panel.SetNormals(indices.ConvertAll(i=>normals[i]));
+                panel.SetUVs(0,indices.ConvertAll(i=>uv[i]));
+                for (int i=0;i<indices.Count;i++) indices[i]=i;
+                panel.SetTriangles(indices,0);
+                context.AddObjectToAsset(renderer.name+"_Window_"+count++,panel);
+                var pane=new GameObject(GlassPane.WindowName);
+                pane.transform.SetParent(renderer.transform,false);
+                pane.AddComponent<MeshFilter>().sharedMesh=panel;
+                pane.AddComponent<MeshRenderer>().sharedMaterial=glass;
+            }
+            if (count>0) mesh.SetTriangles(retained,slot,false);
         }
 
         void Rig(Transform flap)

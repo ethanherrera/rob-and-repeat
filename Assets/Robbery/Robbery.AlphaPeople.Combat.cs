@@ -118,7 +118,8 @@ namespace RobAndRepeat
             if (strike==StrikeKind.Bash) return false;
             bool shot=strike==StrikeKind.Bullet;
             float range=shot ? Mathf.Infinity : Store.MeleeReach;
-            if (Physics.SphereCast(aim,AlphaSightRadius,out var world,range,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            if (shot && store) range=store.FirstSurface(aim,strike,out _,out _,out _);
+            else if (Physics.SphereCast(aim,AlphaSightRadius,out var world,range,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                 range=world.distance;
             Transform part=null;
             AlphaActor victim=null;
@@ -134,6 +135,7 @@ namespace RobAndRepeat
             var source=player.transform.position;
             if (victim!=null)
             {
+                if (shot && store) store.ShatterAlong(aim,range);
                 var rig=victim.Rig;
                 bool rear=ActorHealth.FromBehind(victim.Facing,aim.origin-victim.Pivot.position);
                 HitAlphaActor(victim,strike,Store.Region(part,rig.Head,rig.Limbs),aim.GetPoint(range),aim.direction,rear);

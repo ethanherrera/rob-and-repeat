@@ -8,6 +8,42 @@ namespace RobAndRepeat
         Material storefrontGlass;
         readonly System.Collections.Generic.List<BoxCollider> windowWalls=new();
 
+        internal void GlazeDestination(Transform world)
+        {
+            // Doors carry their apertures with them. A window spanning several
+            // wall segments can cross more than one solid, as in San Rosario.
+            var walls=world.GetComponentsInChildren<BoxCollider>();
+            foreach (var pane in world.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (pane.name!=GlassPane.WindowName) continue;
+                var leaf=pane.transform.parent.parent;
+                var bounds=pane.bounds;
+                bool narrowX=bounds.size.x<bounds.size.z;
+                bool bound=false;
+                foreach (var wall in walls)
+                {
+                    if (!bounds.Intersects(wall.bounds) || wall.isTrigger) continue;
+                    if (leaf!=world && wall.transform.parent!=leaf) continue;
+                    var size=wall.bounds.size;
+                    if ((size.x<size.z)!=narrowX || size.y<.34f || Mathf.Min(size.x,size.z)>.65f) continue;
+                    GlassPane.Attach(this,wall,pane);
+                    // A pier touching an edge does not cover the open span.
+                    var span=wall.bounds;
+                    int across=narrowX ? 2 : 0;
+                    bound|=span.min[across]<=bounds.min[across] && span.max[across]>=bounds.max[across] &&
+                        span.min.y<=bounds.min.y && span.max.y>=bounds.max.y;
+                }
+                // Freestanding panes in otherwise open frames need a shot
+                // surface without introducing a new player movement barrier.
+                if (bound) continue;
+                var glass=pane.gameObject.AddComponent<BoxCollider>();
+                glass.center=pane.localBounds.center;
+                glass.size=pane.localBounds.size;
+                glass.isTrigger=true;
+                GlassPane.Attach(this,glass,pane);
+            }
+        }
+
         void GlazeStorefront()
         {
             if (Royale)

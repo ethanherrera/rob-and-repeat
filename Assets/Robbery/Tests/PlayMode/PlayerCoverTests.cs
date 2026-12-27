@@ -140,7 +140,7 @@ namespace RobAndRepeat.Tests
                     Assert.AreEqual(job==GameSession.Job.Corner ? 3 : job==GameSession.Job.Market ? 6 : 15,tested);
                     if (job==GameSession.Job.Royale)
                     {
-                        var panes=(System.Collections.Generic.HashSet<Collider>)typeof(Store).GetField("panes",Private).GetValue(shop);
+                        var panes=shop.DisplayPanes;
                         Assert.IsNotEmpty(panes);
                         foreach (var pane in panes) Assert.Less(pane.bounds.max.y,1.46f,pane.name);
                     }

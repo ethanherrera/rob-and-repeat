@@ -18,19 +18,19 @@
     {"name":"Prints guard","guard":true,"staff":false,"credential":"","yaw":180.0,"route":[{"x":12.76,"y":0.03,"z":15.62},{"x":12.76,"y":0.03,"z":11.42},{"x":14.93,"y":0.03,"z":11.42},{"x":14.93,"y":0.03,"z":15.45}]}
   ],
   "caches": [
-    {"action":40,"requires":"reserve_cutters","alarm":true,"pool":["Pearls","Emerald"],"rest":{"x":-3.63,"y":1.075,"z":0.7}},
+    {"action":40,"requires":"","alarm":true,"glass":true,"pool":["Pearls","Emerald"],"rest":{"x":-3.63,"y":1.075,"z":0.7}},
     {"action":41,"requires":"","alarm":false,"pool":["batteries"],"rest":{"x":-3.503,"y":0.456,"z":0.641}},
-    {"action":42,"requires":"reserve_cutters","alarm":true,"pool":["Solitaire","Ruby"],"rest":{"x":3.63,"y":1.075,"z":0.7}},
+    {"action":42,"requires":"","alarm":true,"glass":true,"pool":["Solitaire","Ruby"],"rest":{"x":3.63,"y":1.075,"z":0.7}},
     {"action":43,"requires":"","alarm":false,"pool":["batteries"],"rest":{"x":3.503,"y":0.456,"z":0.641}},
-    {"action":44,"requires":"","alarm":false,"pool":["Bangle","Ruby"],"rest":{"x":11.22,"y":1.075,"z":-0.62}},
+    {"action":44,"requires":"","alarm":true,"glass":true,"pool":["Bangle","Ruby"],"rest":{"x":11.22,"y":1.075,"z":-0.62}},
     {"action":45,"requires":"","alarm":false,"pool":["batteries"],"rest":{"x":11.093,"y":0.456,"z":-0.679}},
-    {"action":46,"requires":"","alarm":false,"pool":["Royale"],"rest":{"x":8.11,"y":1.075,"z":1.95}},
+    {"action":46,"requires":"","alarm":true,"glass":true,"pool":["Royale"],"rest":{"x":8.11,"y":1.075,"z":1.95}},
     {"action":47,"requires":"","alarm":false,"pool":["batteries"],"rest":{"x":8.237,"y":0.456,"z":1.891}},
-    {"action":48,"requires":"","alarm":false,"pool":["Bangle","Ruby"],"rest":{"x":14.9,"y":1.075,"z":-1.42}},
+    {"action":48,"requires":"","alarm":true,"glass":true,"pool":["Bangle","Ruby"],"rest":{"x":14.9,"y":1.075,"z":-1.42}},
     {"action":49,"requires":"","alarm":false,"pool":["batteries"],"rest":{"x":15.027,"y":0.456,"z":-1.479}},
-    {"action":50,"requires":"","alarm":false,"pool":["Ruby","Bangle"],"rest":{"x":18.1,"y":1.075,"z":-6.06}},
+    {"action":50,"requires":"","alarm":true,"glass":true,"pool":["Ruby","Bangle"],"rest":{"x":18.1,"y":1.075,"z":-6.06}},
     {"action":51,"requires":"","alarm":false,"pool":["batteries"],"rest":{"x":17.973,"y":0.456,"z":-6.119}},
-    {"action":52,"requires":"","alarm":false,"pool":["Emerald","Ruby"],"rest":{"x":21.0,"y":1.075,"z":-6.06}},
+    {"action":52,"requires":"","alarm":true,"glass":true,"pool":["Emerald","Ruby"],"rest":{"x":21.0,"y":1.075,"z":-6.06}},
     {"action":53,"requires":"","alarm":false,"pool":["batteries"],"rest":{"x":20.873,"y":0.456,"z":-6.119}},
     {"action":54,"requires":"","alarm":false,"pool":["cash_100"],"rest":{"x":4.51,"y":0.6171,"z":-16.8973}},
     {"action":55,"requires":"","alarm":false,"pool":["batteries"],"rest":{"x":4.51,"y":0.2941,"z":-16.8973}},
@@ -168,7 +168,7 @@
     {"action":187,"requires":"","alarm":false,"pool":["lighter","cash_50","Ruby"],"rest":{"x":21.407,"y":0.3365,"z":10.775}},
     {"action":188,"requires":"staff_keycard","alarm":true,"pool":["Pearls","Solitaire"],"rest":{"x":21.604,"y":0.3625,"z":15.82}},
     {"action":189,"requires":"","alarm":false,"pool":["batteries","board"],"rest":{"x":-22.82,"y":0.815,"z":16.28},"packingHeight":0.7},
-    {"action":190,"requires":"reserve_cutters","alarm":true,"pool":["Emerald"],"rest":{"x":-21.12,"y":0.815,"z":16.28},"packingHeight":0.7},
+    {"action":190,"requires":"","alarm":true,"pool":["Emerald"],"rest":{"x":-21.12,"y":0.815,"z":16.28},"packingHeight":0.7},
     {"action":191,"requires":"","alarm":false,"pool":["batteries","energy"],"rest":{"x":-28.65,"y":0.815,"z":11.14},"packingHeight":0.7},
     {"action":192,"requires":"","alarm":false,"pool":["batteries"],"rest":{"x":-22.23,"y":0.815,"z":10.8},"packingHeight":0.7},
     {"action":193,"requires":"","alarm":false,"pool":["board"],"rest":{"x":-19.42,"y":0.815,"z":16.28},"packingHeight":0.7},
@@ -179,10 +179,10 @@
     {"action":198,"requires":"","alarm":false,"pool":["batteries","energy"],"rest":{"x":-26.8,"y":0.815,"z":16.09},"packingHeight":0.7}
   ],
   "gates": [
-    {"action":10,"requires":"staff_keycard","alarm":false},
+    {"action":20,"requires":"staff_keycard","alarm":false},
     {"action":11,"requires":"staff_keycard","alarm":false},
     {"action":12,"requires":"staff_keycard","alarm":false},
-    {"action":19,"requires":"staff_keycard","alarm":true},
+    {"action":21,"requires":"staff_keycard","alarm":true},
     {"action":14,"requires":"staff_key","alarm":false},
     {"action":24,"requires":"staff_key","alarm":false}
   ],
@@ -200,7 +200,7 @@
   ],
   "exits": [
     {"name":"South ferry","at":{"x":1.65,"y":0.03,"z":-18.05}},
-    {"name":"West launch","at":{"x":-30.9,"y":0.03,"z":18.6}, "arrivalYaw": 130}
+    {"name":"West launch","at":{"x":-30.9,"y":0.03,"z":18.6}, "arrivalYaw": 126.47}
   ],
   "landmarks": [
     {"name":"Ticket hall","at":{"x":0,"y":0.03,"z":-7.8}},

@@ -160,7 +160,7 @@ namespace RobAndRepeat
                     SpatialSound.PlayAt(Cue.SecurityBypass,hit.point);
                     return OfficeTarget.None;
                 }
-                if (panes.Contains(hit.collider))
+                if (panes.ContainsKey(hit.collider))
                 {
                     if (dangerPressed) BreakGlass(hit,ray.direction);
                     return OfficeTarget.Glass;

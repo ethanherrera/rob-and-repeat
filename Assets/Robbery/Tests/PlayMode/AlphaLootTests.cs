@@ -210,7 +210,19 @@ namespace RobAndRepeat.Tests
                     Assert.True(ids.Add(item.uuid),where);
                     Assert.True(item.IsCash || item.IsTool || item.IsJewelry,where);
                     value+=item.Worth;
-                    Assert.IsNull(stock.Model,where);
+                    bool display=((AlphaJob.Cache)stock.Gate).glass;
+                    Assert.AreNotEqual(ItemDefinition.Cutters,stock.Gate.requires,where);
+                    if (display)
+                    {
+                        Assert.True(stock.Model,where);
+                        var center=action.parts[0].Solid.bounds.center;
+                        game.PlaceVisitor(new Vector3(center.x,.03f,center.z-.9f),0);
+                        game.transform.LookAt(center);
+                        Physics.SyncTransforms();
+                        game.TickAlphaLoot(action,false,true);
+                        Assert.True(action.Open,where);
+                    }
+                    else Assert.IsNull(stock.Model,where);
                     Press(action);
                     Assert.True(action.Open,where);
                     FinishMotion(action);
@@ -239,7 +251,7 @@ namespace RobAndRepeat.Tests
                     Assert.AreSame(item,stock.Container.Grid.ItemAt(0),where);
                     CloseAlphaStorage(game,action);
                     Assert.AreSame(item,stock.Item,where);
-                    Assert.False(action.Open,where);
+                    Assert.AreEqual(display,action.Open,where);
                 }
                 Assert.AreEqual(game.LiveJob.caches.Length,storage,level);
                 Assert.AreEqual(value,game.AlphaPotential,level);
@@ -403,7 +415,7 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator CloseLidSpendsKitOnceAndFullPackPreservesPrize()
+        public IEnumerator StorageLeavesCuttersAloneAndFullPackPreservesPrize()
         {
             Enter(Ship);
             var pack=game.AlphaBag;
@@ -429,9 +441,7 @@ namespace RobAndRepeat.Tests
             Assert.True(box.Open);
             FinishMotion(box);
             Assert.True(game.AlphaAlerted);
-            Assert.AreEqual(-1,pockets.SmallestStack(ItemDefinition.Cutters));
-            Assert.True(game.AlphaHas(ItemDefinition.Cutters));
-            Assert.True(game.SpendAlphaCutters(),"Panel and storage use one kit per visit");
+            Assert.AreEqual(1,pockets.UnitsOf(ItemDefinition.Cutters));
             while (pack.Used<pack.Width*pack.Height)
                 Assert.True(pack.PlaceIntact(ItemInstance.Create("module")));
             Assert.False(TransferAlphaStorage(game,box));

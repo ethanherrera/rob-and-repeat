@@ -133,7 +133,14 @@ namespace RobAndRepeat.Tests
         {
             var action=Fixture(node);
             Approach(node,feet);
-            Tick(press:true);
+            if (game.AlphaContents(action)?.Gate is AlphaJob.Cache {glass:true})
+            {
+                Tick(press:true);
+                Assert.False(action.Open,node);
+                Assert.AreEqual("Smash glass",Hint);
+                Tick(search:true);
+            }
+            else Tick(press:true);
             Assert.True(action.Open,node+" "+Hint);
             game.Visiting.Advance(.6f,body);
             Assert.False(action.Moving,node);
@@ -161,6 +168,7 @@ namespace RobAndRepeat.Tests
             game.transform.LookAt(stock.Model);
             if (frame!=0) Capture(frame);
             game.transform.LookAt(action.at);
+            if (stock.Gate is AlphaJob.Cache {glass:true}) Tick(press:true);
             OpenAlphaStorage(game,action);
             var stash=Read<StashScreen>("stash");
             Assert.True(stash.Open,node);

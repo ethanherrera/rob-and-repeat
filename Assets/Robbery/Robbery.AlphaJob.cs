@@ -37,6 +37,7 @@ namespace RobAndRepeat
 
         void StartMapSystems()
         {
+            if (store) store.GlazeDestination(AlphaRoot);
             StartAlphaLoot();
             StartAlphaPeople();
             StartAlphaPockets();
@@ -182,7 +183,7 @@ namespace RobAndRepeat
             }
             if(alphaFocus!=reading) reading=null;
             var mechanism=alphaFocus as AlphaLevel.Mechanism;
-            TickAlphaLoot(mechanism,pressed);
+            TickAlphaLoot(mechanism,pressed,hostile);
             if(occupied || mechanism!=null) return;
             if(alphaFocus==null)
             {

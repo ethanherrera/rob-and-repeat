@@ -23,7 +23,7 @@
     {"action": 9, "pool": ["Ruby"], "requires": "", "alarm": false, "rest": {"x": 19.3389, "y": 0.228, "z": -5.35}},
     {"action": 10, "pool": ["cash_50", "batteries"], "requires": "", "alarm": false, "rest": {"x": 17.46, "y": 1.471, "z": -4.6829}},
     {"action": 11, "pool": ["board"], "requires": "", "alarm": false, "rest": {"x": 15.5, "y": 1.471, "z": -6.0171}},
-    {"action": 13, "pool": ["GoldBar"], "requires": "reserve_cutters", "alarm": true, "rest": {"x": 19.3389, "y": 0.228, "z": 3.25}},
+    {"action": 13, "pool": ["GoldBar"], "requires": "", "alarm": true, "rest": {"x": 19.3389, "y": 0.228, "z": 3.25}},
     {"action": 14, "pool": ["Pearls", "Bangle"], "requires": "", "alarm": false, "rest": {"x": 17.46, "y": 1.471, "z": 3.9171}},
     {"action": 15, "pool": ["Emerald", "Solitaire"], "requires": "", "alarm": false, "rest": {"x": 15.5, "y": 1.471, "z": 2.5829}},
     {"action": 17, "pool": ["Emerald", "Solitaire"], "requires": "", "alarm": false, "rest": {"x": 8.0189, "y": 5.428, "z": -2.25}},

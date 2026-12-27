@@ -165,7 +165,15 @@ namespace RobAndRepeat
         }
         internal int JewelrySeed { get; private set; }
         readonly Dictionary<Collider,Tray> trays=new();
-        readonly HashSet<Collider> panes=new();
+        readonly Dictionary<Collider,(Renderer surface,System.Action<Vector3,bool> opened)> panes=new();
+
+        internal IEnumerable<Collider> DisplayPanes => panes.Keys;
+        internal const string SmashPrompt="Smash glass";
+        internal void RegisterDisplay(BoxCollider glass,Renderer surface,System.Action<Vector3,bool> opened=null)
+        {
+            panes.Add(glass,(surface,opened));
+            GlassPane.Attach(this,glass,surface,true);
+        }
         internal Tray TargetTray { get; private set; }
 
         void BuildShowroom(Transform showroom)
@@ -196,8 +204,7 @@ namespace RobAndRepeat
                         var glass=part.gameObject.AddComponent<BoxCollider>();
                         // Cover the brass seams too. An intact case must have no usable sightline.
                         glass.size*=1.06f;
-                        panes.Add(glass);
-                        GlassPane.Attach(this,glass,part.GetComponent<Renderer>(),true);
+                        RegisterDisplay(glass,part.GetComponent<Renderer>());
                     }
                     if (!part.name.StartsWith("Loot")) continue;
                     int index=part.name[4]-'0';
@@ -255,17 +262,18 @@ namespace RobAndRepeat
         }
 
         Mesh shard;
-        bool BreakGlass(RaycastHit hit,Vector3 direction)
+        internal bool BreakGlass(RaycastHit hit,Vector3 direction)
         {
-            if (!panes.Remove(hit.collider)) return false;
-            if (!glassDisabled && !glassReported)
-            {
-                glassReported=true;
-                SoundAlarm(hit.point);
-            }
-            var surface=hit.collider.GetComponent<Renderer>();
-            surface.gameObject.SetActive(false);
-            ScatterGlass(surface,hit.point,direction);
+            if (!panes.Remove(hit.collider,out var pane)) return false;
+            // The first live contact reports the circuit. Each broken pane
+            // still makes noise and exposes its own contents.
+            bool contact=!glassDisabled && !glassReported;
+            if (contact) glassReported=true;
+            if (pane.opened!=null) pane.opened(hit.point,contact);
+            else if (contact) SoundAlarm(hit.point);
+            hit.collider.enabled=false;
+            pane.surface.gameObject.SetActive(false);
+            ScatterGlass(pane.surface,hit.point,direction);
             return true;
         }
 

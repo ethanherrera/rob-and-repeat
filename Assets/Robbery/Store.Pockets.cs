@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace RobAndRepeat
 {
-    internal enum ContainerAccess { PublicStock, Restricted, Delivery, MonitoredStock }
+    internal enum ContainerAccess { PublicStock, Restricted, Delivery, MonitoredStock, PrivateStorage }
 
     internal interface ISearchContainer
     {
@@ -23,7 +23,7 @@ namespace RobAndRepeat
         internal CashierRagdoll Body;
         public string Title { get; }
         public ContainerAccess Access { get; }
-        public bool IllegalSearch => Access==ContainerAccess.Restricted;
+        public bool IllegalSearch => Access is ContainerAccess.Restricted or ContainerAccess.PrivateStorage;
         public bool IllegalTake => Access is ContainerAccess.Restricted or ContainerAccess.MonitoredStock;
         // Warn before opening monitored stock. Only a transfer constitutes theft.
         public bool WarnOnSearch => IllegalSearch || (IllegalTake && Grid.Count>0);

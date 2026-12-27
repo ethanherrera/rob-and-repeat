@@ -157,7 +157,122 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator WatchedTransfersNeedACompletedCallOnEveryMap()
+        public IEnumerator WindowsBreakAtTheHitAndKeepTheirFramesOnEveryMap()
+        {
+            foreach(var map in AlphaLevel.Maps)
+            {
+                GameSession.Reattach(GameSaveData.NewCareer());
+                GameSession.Selected=map.job;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Arrive();
+                var host=game.GetComponent<Store>();
+                Physics.SyncTransforms();
+                int windows=0,passages=0;
+                bool hitFrame=false;
+                var panes=System.Array.FindAll(game.AlphaRoot.GetComponentsInChildren<MeshRenderer>(),
+                    surface=>surface.name==GlassPane.WindowName);
+                foreach(var pane in panes)
+                {
+                    var b=pane.bounds;
+                    var normal=b.size.x<b.size.z ? Vector3.right : Vector3.forward;
+                    var ray=new Ray(b.center-normal*.32f,normal);
+                    bool found=false;
+                    foreach(var hit in Physics.RaycastAll(ray,.64f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))
+                    {
+                        int index=0;
+                        while(GlassPane.Next(hit,ref index,out var panel))
+                        {
+                            if (panel.Surface!=pane) continue;
+                            found=true;
+                            if (hit.collider.isTrigger) continue;
+                            passages++;
+                            // The solid strip just above or below a glazed opening
+                            // should stop the same shot that crosses its middle.
+                            if (hitFrame) continue;
+                            foreach (int side in new[]{-1,1})
+                            {
+                                var frame=new Ray(ray.origin+Vector3.up*(side*(b.extents.y+.055f)),normal);
+                                if (!hit.collider.Raycast(frame,out var edge,.64f) || GlassPane.Passes(edge,out _)) continue;
+                                host.FirstSurface(frame,StrikeKind.Bullet,out bool stopped,out _,out var impact);
+                                Assert.True(stopped && impact.distance<=edge.distance+.001f,map.id+" frame");
+                                hitFrame=true;
+                                break;
+                            }
+                        }
+                    }
+                    Assert.True(found,"No aperture "+map.id+" "+pane.transform.parent.name+" "+b);
+                    if (!pane.enabled) continue; // a previous shot went through both layers
+                    var stop=host.FirstSurface(ray,StrikeKind.Bullet,out _,out _,out _);
+                    if (stop<.5f) continue;
+                    if (windows==0)
+                    {
+                        host.Strike(ray,StrikeKind.Bullet,out _);
+                        Assert.Greater(host.FirstSurface(ray,StrikeKind.Bullet,out _,out _,out _),.48f,map.id);
+                    }
+                    else host.ShatterAlong(ray,.5f);
+                    Assert.False(pane.enabled,map.id+" fired "+b);
+                    Assert.True(pane.transform.parent.gameObject.activeInHierarchy);
+                    windows++;
+                }
+                Debug.Log("GLAZING "+map.id+" windows "+panes.Length+" shots "+windows);
+                Assert.Greater(windows,0,map.id);
+                Assert.Greater(passages,0,map.id);
+                Assert.True(hitFrame,map.id+" solid frame");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RealExhibitsUseRoyaleGlassAndReportOnlyLiveContacts()
+        {
+            foreach(bool bypass in new[]{false,true})
+            {
+                GameSession.Reattach(GameSaveData.NewCareer());
+                GameSession.Selected=GameSession.Job.Museum;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var game=Arrive();
+                var host=game.GetComponent<Store>();
+                if(bypass)
+                {
+                    Assert.True(game.AlphaBag.Receive(ItemInstance.Create(ItemDefinition.Cutters)));
+                    var panel=game.LiveJob.panels[0].at;
+                    var eye=new Vector3(-25.35f,1.65f,12);
+                    Assert.True(game.AlphaPanel(new Ray(eye,panel-eye),true));
+                    Assert.True(game.AlphaBypassed);
+                }
+                int count=0;
+                foreach(var a in game.Visiting.actions)
+                {
+                    if (game.AlphaContents(a)?.Gate is not AlphaJob.Cache {glass:true}) continue;
+                    var stock=game.AlphaContents(a);
+                    var item=stock.Item;
+                    var center=a.parts[0].Solid.bounds.center;
+                    game.PlaceVisitor(new Vector3(center.x,.03f,center.z-.91f),0);
+                    game.transform.LookAt(center);
+                    Physics.SyncTransforms();
+                    var ray=new Ray(game.transform.position,game.transform.forward);
+                    Assert.True(stock.Model && a.Cover.enabled,a.label);
+                    game.TickAlphaLoot(a,true);
+                    Assert.False(a.Open);
+                    if (count==0) AlphaLevelTests.Capture(game.GetComponent<Camera>(),"intact",warm:true);
+                    if (count%3==0) game.TickAlphaLoot(a,false,true);
+                    else host.Strike(ray,count%3==1 ? StrikeKind.Bullet : StrikeKind.Swing,out _);
+                    Assert.True(a.Open && !a.parts[0].Solid.enabled && !a.Cover.gameObject.activeSelf,a.parts[0].node);
+                    if (count==0) AlphaLevelTests.Capture(game.GetComponent<Camera>(),"shattered");
+                    Assert.AreEqual(bypass ? Crime.None : Crime.Robbery,host.Dispatch.Heat);
+                    game.TickAlphaLoot(a,true);
+                    CloseAlphaStorage(game,a);
+                    Assert.True(a.Open);
+                    Assert.AreSame(item,stock.Item);
+                    count++;
+                }
+                Assert.AreEqual(7,count);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ObservedAccessStartsTheCallBeforeTransferOnEveryMap()
         {
             foreach(var map in AlphaLevel.Maps)
             {
@@ -172,8 +287,12 @@ namespace RobAndRepeat.Tests
                 item.Reset(true);
                 game.TickAlphaLoot(item,true);
                 OpenAlphaStorage(game,item);
-                Assert.False(actor.Rig.Call.Pending,map.id+" browsing");
+                Assert.True(actor.Rig.Call.Pending,map.id+" opening");
+                var stock=game.AlphaContents(item);
+                Assert.True(stock.Container.IllegalSearch);
+                Assert.False(stock.Container.IllegalTake);
                 Assert.True(TransferAlphaStorage(game,item));
+                Assert.True(stock.WarnOnSearch,map.id+" private even when empty");
                 Assert.AreEqual(Crime.None,host.Dispatch.Heat,map.id+" immediate");
                 Assert.True(actor.Rig.Dialing,map.id);
                 host.AdvanceVenue(1f);
@@ -469,7 +588,7 @@ namespace RobAndRepeat.Tests
                     Assert.Greater(cop.Body.bounds.size.sqrMagnitude,0,map.id);
                     deployed++;
                 }
-                Assert.That(deployed,Is.InRange(1,MissionBend.Strength(Crime.Robbery)),map.id);
+                Assert.That(deployed,Is.InRange(1,MissionBend.Strength(Crime.Robbery)),map.id+" "+game.LiveJob.Arrival.name+" "+game.transform.position);
                 var witness=Observer(game,false);
                 game.AlphaReport(TestFloor,witness:witness,crime:Crime.Assault);
                 Assert.AreEqual(Crime.Robbery,host.Dispatch.Heat);

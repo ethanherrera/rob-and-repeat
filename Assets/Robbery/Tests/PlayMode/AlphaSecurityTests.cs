@@ -67,7 +67,7 @@ namespace RobAndRepeat.Tests
                 var action=game.Visiting.actions[gate.action];
                 string expected=action.parts[0].node switch
                 {
-                    "Portal11L" or "Portal12L" or "Portal13L" or "Portal20L"=>ItemDefinition.StaffCard,
+                    "Portal21L" or "Portal12L" or "Portal13L" or "Portal22L"=>ItemDefinition.StaffCard,
                     "Portal15L" or "Portal25L"=>ItemDefinition.StaffKey,
                     _=>null
                 };
@@ -75,6 +75,21 @@ namespace RobAndRepeat.Tests
                 Assert.False(action.Open);
             }
             Assert.AreEqual(6,game.LiveJob.gates.Length);
+        }
+
+        [TestCase(1234,"Portal1L","Portal3L")]
+        [TestCase(1235,"Portal20L","Portal11L")]
+        public void BothMuseumLandingsReachTheGalleryWithoutCredentials(int seed,string outside,string inside)
+        {
+            game.EnterAlphaJob(Museum,seed);
+            foreach(string node in new[]{outside,inside,"Portal21L","Portal22L"})
+            {
+                var door=System.Array.Find(game.Visiting.actions,a=>a.parts[0].node==node);
+                Assert.NotNull(door,node);
+                if (!door.Open) game.TickAlphaLoot(door,true);
+                Assert.AreEqual(node==outside || node==inside,door.Open,node);
+                door.Reset(door.Open);
+            }
         }
 
         [Test]
@@ -311,7 +326,7 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator OneCutterKitWorksAtBothTheMeridianCaseAndThePanelInEitherOrder()
+        public IEnumerator OnlyThePanelConsumesCuttersAndItCannotRecallBrokenGlass()
         {
             foreach(bool panelFirst in new[]{false,true})
             {
@@ -324,10 +339,12 @@ namespace RobAndRepeat.Tests
                 Physics.SyncTransforms();
                 Assert.AreSame(exhibit,game.Visiting.Focus(feet,game.transform));
                 game.TickAlphaLoot(exhibit,true);
+                Assert.False(exhibit.Open);
+                game.TickAlphaLoot(exhibit,false,true);
                 Assert.True(exhibit.Open);
                 Assert.AreEqual(!panelFirst,game.AlphaAlerted,"Only a live contact should report");
-                Assert.AreEqual(-1,game.AlphaBag.SmallestStack(ItemDefinition.Cutters));
-                Assert.True(game.AlphaHas(ItemDefinition.Cutters),"The kit stays active for this visit");
+                Assert.AreEqual(panelFirst?0:1,game.AlphaBag.UnitsOf(ItemDefinition.Cutters));
+                Assert.False(exhibit.parts[0].Solid.enabled);
                 if (!panelFirst) Assert.True(game.AlphaPanel(WestPanel(),true));
                 Assert.True(game.AlphaBypassed);
                 Assert.AreEqual(!panelFirst,game.AlphaAlerted,"Cutting power cannot recall a report");

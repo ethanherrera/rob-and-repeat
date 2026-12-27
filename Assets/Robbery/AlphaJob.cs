@@ -23,7 +23,7 @@ namespace RobAndRepeat
             public string requires;
             public bool alarm;
         }
-        [Serializable] internal sealed class Cache : Gate { public string[] pool; public Vector3 rest; public float packingHeight; }
+        [Serializable] internal sealed class Cache : Gate { public string[] pool; public bool glass; public Vector3 rest; public float packingHeight; }
         [Serializable] internal sealed class Camera
         {
             public string name;
@@ -96,6 +96,8 @@ namespace RobAndRepeat
             foreach(var cache in caches)
             {
                 Check(cache,false);
+                Require(cache.requires!=ItemDefinition.Cutters,"cutters are for security equipment, not storage");
+                Require(!cache.glass || cache.alarm && string.IsNullOrEmpty(cache.requires),"invalid display circuit");
                 Require(cache.pool?.Length>0,"empty pool "+cache.action);
                 foreach(var item in cache.pool)
                     Require(!string.IsNullOrEmpty(item) &&

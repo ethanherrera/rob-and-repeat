@@ -66,15 +66,19 @@ namespace RobAndRepeat
         void SurfaceImpact(RaycastHit hit) => BulletImpacts.Hit(gameObject,hit,null);
 
         // Aim probes never break glass. Resolve the nearest actor or cover first.
-        void ShatterAlong(Ray ray,float stop)
+        internal void ShatterAlong(Ray ray,float stop)
         {
             int count=Physics.RaycastNonAlloc(ray,obstacles,stop,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide);
             for (int i=0;i<count;i++)
             {
                 var hit=obstacles[i];
-                if (!GlassPane.Passes(hit,out var pane) || !pane.Surface.enabled) continue;
-                if (pane.Display) pane.Owner.BreakGlass(hit,ray.direction);
-                else pane.Owner.ScatterGlass(pane.Surface,hit.point,ray.direction);
+                int index=0;
+                while (GlassPane.Next(hit,ref index,out var pane))
+                {
+                    if (!pane.Surface.enabled) continue;
+                    if (pane.Display) pane.Owner.BreakGlass(hit,ray.direction);
+                    else pane.Owner.ScatterGlass(pane.Surface,hit.point,ray.direction);
+                }
             }
         }
 

@@ -16,18 +16,20 @@ namespace RobAndRepeat
             Vector3 pullStart;
             int foldSide;
             internal BoxCollider Solid { get; private set; }
+            internal Renderer Surface { get; private set; }
 
             internal void Bind(Transform world, bool passage,int fold=0)
             {
                 var mesh=world.Find(node);
                 if (!mesh) throw new InvalidOperationException("Missing moving part "+node);
+                Surface=mesh.GetComponent<Renderer>();
                 mount=new GameObject(node+" hinge").transform;
                 mount.SetParent(world,false);
                 mount.position=pivot;
                 if (box==null || box.size==Vector3.zero)
                 {
                     if (passage) throw new InvalidOperationException("Missing door collision "+node);
-                    var bounds=mesh.GetComponent<Renderer>().bounds;
+                    var bounds=Surface.bounds;
                     box=new Box {center=bounds.center,size=Vector3.Max(bounds.size,Vector3.one*.012f)};
                 }
                 foldSide=fold;
@@ -164,6 +166,17 @@ namespace RobAndRepeat
                 foreach (var part in parts)
                     if (part.OccupiesDoorway(body)) return true;
                 return false;
+            }
+
+            internal Renderer Cover => parts[0].Surface;
+
+            internal void BreakCover()
+            {
+                // A smashed display has no remaining lid to animate or reclose.
+                open=true;
+                progress=1;
+                parts[0].Solid.enabled=false;
+                Cover.gameObject.SetActive(false);
             }
 
             internal bool Toggle(CharacterController body)

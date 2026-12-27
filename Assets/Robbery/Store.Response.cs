@@ -87,7 +87,7 @@ namespace RobAndRepeat
             }
             SecuritySound(sound,point,radius);
             bool gun=sound is SoundEvent.Gunshot or SoundEvent.CopGunshot;
-            foreach(var w in Witnesses)
+            foreach(var w in sound==SoundEvent.Glass ? Reporters : Witnesses)
             {
                 if (w.Gone || w.Health.Incapacitated || w.BeingTied) continue;
                 if (gun)
@@ -106,7 +106,8 @@ namespace RobAndRepeat
                 {
                     if (sound==SoundEvent.Glass)
                     {
-                        w.Alarm();
+                        if (Venue) WitnessOffense(w,Crime.Robbery,point);
+                        else w.Alarm();
                         w.NoticeDisturbance(point);
                     }
                     else if (sound!=SoundEvent.Impact || !w.Call.Panicked) w.LookTowardSound(point);

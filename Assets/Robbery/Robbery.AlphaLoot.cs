@@ -26,7 +26,7 @@ namespace RobAndRepeat
                 var title=label.ToUpperInvariant();
                 int split=title.Length>13 ? title.LastIndexOf(' ') : -1;
                 Container=new Pockets(split<0 ? location : title.Substring(0,split),
-                    title.Substring(split+1),ContainerAccess.MonitoredStock);
+                    title.Substring(split+1),ContainerAccess.PrivateStorage);
                 if (!Container.Grid.Receive(item))
                     throw new System.InvalidOperationException(label+" cannot hold "+item.definitionId);
                 SearchPrompt="Search "+label;
@@ -70,7 +70,9 @@ namespace RobAndRepeat
                 alphaStock.Add(action,stock);
                 facts?.TagPockets(stock.Container.Grid,store);
                 AlphaPotential+=item.Worth;
-                if (action.Open) ShowAlphaItem(action,stock);
+                if (action.Open || cache.glass) ShowAlphaItem(action,stock);
+                if (cache.glass && store)
+                    store.RegisterDisplay(action.parts[0].Solid,action.Cover,(point,contact)=>OpenDisplay(action,point,contact));
             }
         }
 
@@ -88,17 +90,38 @@ namespace RobAndRepeat
             alphaOpening=alphaBrowsing=null;
         }
 
-        internal void TickAlphaLoot(AlphaLevel.Mechanism action,bool pressed)
+        void OpenDisplay(AlphaLevel.Mechanism action,Vector3 point,bool contact)
+        {
+            action.BreakCover();
+            alphaStock[action].Released=true;
+            AlphaReport(point,alarm:contact);
+        }
+
+        internal void TickAlphaLoot(AlphaLevel.Mechanism action,bool pressed,bool hostile=false)
         {
             CheckAlphaClosures();
             if (alphaBrowsing!=null || AdvanceAlphaStorage()) return;
             if (action==null || action.Moving) return;
 
             var stock=AlphaContents(action);
+            if (stock?.Gate is AlphaJob.Cache {glass:true} && !action.Open)
+            {
+                AlphaHint(Store.SmashPrompt,"F",true);
+                if (!hostile) return;
+                if (!Physics.Raycast(transform.position,transform.forward,out var hit,2f,
+                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) || !action.Owns(hit.collider)) return;
+                if (store) store.BreakGlass(hit,transform.forward);
+                else OpenDisplay(action,hit.point,true); // isolated fixture without an encounter
+                return;
+            }
             if (action.Open && stock?.Container!=null)
             {
                 AlphaHint(stock.SearchPrompt,danger:stock.WarnOnSearch);
-                if (pressed) BrowseAlphaStorage(action,stock);
+                if (pressed)
+                {
+                    AlphaReport(player.transform.position);
+                    BrowseAlphaStorage(action,stock);
+                }
                 return;
             }
 
@@ -121,8 +144,8 @@ namespace RobAndRepeat
             }
             stock.Released=true;
             if (stock.Item!=null) ShowAlphaItem(action,stock);
-            if (alarm || restricted && stock.Container==null)
-                AlphaReport(action.at,alarm:alarm);
+            if (alarm || restricted || stock.Container?.IllegalSearch==true)
+                AlphaReport(alarm ? action.at : player.transform.position,alarm:alarm);
             if (stock.Container!=null) alphaOpening=action;
         }
 
@@ -142,21 +165,18 @@ namespace RobAndRepeat
         void BrowseAlphaStorage(AlphaLevel.Mechanism action,AlphaStock stock)
         {
             alphaBrowsing=action;
-            OpenSearch(stock.Container,()=>
-            {
-                // The same grid and UUID survive browsing, failed moves and re-entry.
-                // StashScreen calls this once on close only when stock left the grid.
-                warning=0;
-                RemoveAlphaItem(stock);
-                AlphaReport(player.transform.position);
-            });
+            // Opening the fixture is the offense. Moving stock is not a second one.
+            OpenSearch(stock.Container);
         }
 
         void CloseAlphaStorage()
         {
             var action=alphaBrowsing;
             alphaBrowsing=null;
-            if (action!=null && action.Open && alphaStock[action].Released && action.Toggle(player))
+            if (action==null || !action.Open) return;
+            var stock=alphaStock[action];
+            if (stock.Item==null) RemoveAlphaItem(stock);
+            if (stock.Released && stock.Gate is not AlphaJob.Cache {glass:true} && action.Toggle(player))
                 alphaClosing.Add(action);
         }
     }

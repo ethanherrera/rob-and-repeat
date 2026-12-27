@@ -515,7 +515,7 @@ namespace RobAndRepeat
             }
             if (office==Store.OfficeTarget.Glass)
             {
-                controls.Prompt(y,"Smash glass",danger:true);
+                controls.Prompt(y,Store.SmashPrompt,danger:true);
                 return;
             }
             if (office==Store.OfficeTarget.Jewelry)
