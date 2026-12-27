@@ -125,6 +125,19 @@ def save_source(site, destination=SOURCE):
                                       relative_remap=False)=={'FINISHED'}
 
 
+def clear_cafe_entrance(objects):
+    """Move the café lightbox and its four shades together onto solid wall."""
+    from mathutils import Matrix
+    names = {'Café lights', 'Frosted shade', 'Frosted shade.001',
+             'Frosted shade.002', 'Frosted shade.003'}
+    parts = [obj for obj in objects if obj.name in names]
+    assert len(parts) == len(names), 'Check the café lightbox against the entrance'
+    move = Matrix.Translation((-3.29, 0, 0))
+    for obj in parts:
+        obj.matrix_world = move @ obj.matrix_world
+    bpy.context.view_layer.update()
+
+
 def geometry():
     """Keep linked fixture kits editable on disk. Realize nested parts only in memory."""
     cutaway(False)
@@ -149,6 +162,7 @@ def geometry():
             key = (obj.data.name, tuple(round(q, 5) for row in obj.matrix_world for q in row))
         unique[key] = obj
     objects = list(unique.values())
+    clear_cafe_entrance(objects)
     # The imported jewelry pedestal uses plain hex names. Preserve its glass swatch.
     glass = bpy.data.materials['7CCADD']
     glass.name = 'Swatch_7CCADD'

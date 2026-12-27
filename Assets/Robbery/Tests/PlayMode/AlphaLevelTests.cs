@@ -547,6 +547,20 @@ namespace RobAndRepeat.Tests
                     var panel=a.parts[0].box;
                     var normal=Quaternion.Euler(panel.pitch,panel.yaw,panel.roll)*
                         (panel.size.x<panel.size.z ? Vector3.right : Vector3.forward);
+                    if (map.id=="museum" && !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("RR_WALK_PROOF")))
+                    {
+                        foreach(int d in new[]{1,-1})
+                        {
+                            camera.transform.position=a.at+normal*(1.7f*d)+Vector3.up*.53f;
+                            camera.transform.LookAt(a.at+Vector3.up*.22f);
+                            var name="door-"+a.parts[0].node+"-"+(d==1 ? "a":"b");
+                            Capture(camera,name);
+                            a.Reset(true);
+                            Capture(camera,name+"-open");
+                            a.Reset(false);
+                            Physics.SyncTransforms();
+                        }
+                    }
                     if (!Reachable(level,a,eye,side:normal) || !Reachable(level,a,eye,side:-normal))
                         problems.Add(id+" unreachable from one side");
                 }
