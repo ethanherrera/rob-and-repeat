@@ -292,7 +292,7 @@ namespace RobAndRepeat
             return true;
         }
 
-        static bool NearestPart(MeshRenderer[] parts, Ray aim, ref float distance, out Transform closest)
+        internal static bool NearestPart(MeshRenderer[] parts, Ray aim, ref float distance, out Transform closest)
         {
             closest = null;
             foreach (var part in parts)

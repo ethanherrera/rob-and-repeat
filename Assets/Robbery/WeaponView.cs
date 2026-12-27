@@ -61,6 +61,9 @@ namespace RobAndRepeat
         float stride, sway;
         internal float GroundSpeed { get; set; }
 
+        GameSaveData initialLoadout;
+        internal void UseLoadout(GameSaveData data) => initialLoadout=data;
+
         void OnEnable()
         {
             if (!dryFire) dryFire=SpatialSound.Attach(gameObject,Cue.PistolDryFire);
@@ -76,7 +79,8 @@ namespace RobAndRepeat
                     Destroy(child.gameObject);
                 }
                 ReleaseMaterials();
-                Loadout = WeaponLoadout.Load(GameSession.Current);
+                Loadout = WeaponLoadout.Load(initialLoadout??GameSession.Current);
+                initialLoadout=null;
                 selected = WeaponType.Fists;
                 BuildModels();
                 modelVersion = CurrentModel;

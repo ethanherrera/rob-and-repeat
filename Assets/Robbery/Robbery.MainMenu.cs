@@ -16,7 +16,11 @@ namespace RobAndRepeat
         static readonly MenuChoice[] JobChoices = {MenuChoice.Resume,MenuChoice.Missions,MenuChoice.Options,MenuChoice.Controls,MenuChoice.Abandon};
         static readonly MenuChoice[] SettingsChoices={MenuChoice.Settings,MenuChoice.Graphics,MenuChoice.Back};
         bool settingsMenu;
-        MenuChoice[] PauseChoices => settingsMenu ? SettingsChoices : garage ? GarageChoices : JobChoices;
+        MenuChoice[] PauseChoices => settingsMenu ? SettingsChoices :
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            AlphaLive ? AlphaChoices :
+#endif
+            garage ? GarageChoices : JobChoices;
 
         void SetSettingsMenu(bool open)
         {
@@ -224,7 +228,7 @@ namespace RobAndRepeat
                 }
                 return;
             }
-            if (!titleScreen && !settingsMenu && !district && ((key.f1Key.wasPressedThisFrame || Pad.L3) || MenuClick(TipsToggle,mouse)))
+            if (!titleScreen && !settingsMenu && !district && (store || garage) && ((key.f1Key.wasPressedThisFrame || Pad.L3) || MenuClick(TipsToggle,mouse)))
             {
                 career.tutorialEnabled=!career.tutorialEnabled;
                 if (!career.tutorialEnabled) currentTip=Lesson.None;
@@ -345,9 +349,9 @@ namespace RobAndRepeat
             var choices=PauseChoices;
             float top=PauseTop;
             Card(-300,top,600,-2*top);
-            float width=garage?100:162;
+            float width=garage?100:Mathf.Max(162,JobTitle.Length*12);
             Panel(-262,top+34,width,34,Yellow,4);
-            Text(-262,top+34,width,34,garage?"GARAGE":GameSession.JobName,17,Dark,TextAnchor.MiddleCenter,heavy);
+            Text(-262,top+34,width,34,garage?"GARAGE":JobTitle,17,Dark,TextAnchor.MiddleCenter,heavy);
             Text(-262,top+77,524,76,settingsMenu?"SETTINGS":"PAUSED",62,Paper,Left,headline);
             for(int i=0;i<choices.Length;i++)
             {
@@ -355,7 +359,7 @@ namespace RobAndRepeat
                 controls.Button(ChoiceArea(i),choices[i] is MenuChoice.Resume or MenuChoice.Back?"ESC":null,MenuLabel(choices[i]),menuIndex==i?selected:Slate,
                     false,light:menuIndex==i,center:true);
             }
-            if (!settingsMenu && !district) controls.Button(TipsToggle,"F1",career.tutorialEnabled?"Skip tutorial":"Enable tips",Slate,
+            if (!settingsMenu && !district && (store || garage)) controls.Button(TipsToggle,"F1",career.tutorialEnabled?"Skip tutorial":"Enable tips",Slate,
                 TipsToggle.Contains(menuPointer),center:true);
             if (!confirmingLeave) return;
             Panel(-Screen.width/UiScale,-Screen.height/UiScale,2*Screen.width/UiScale,2*Screen.height/UiScale,new Color(.02f,.06f,.07f,.88f));
@@ -367,6 +371,10 @@ namespace RobAndRepeat
             Card(-300,-143,600,286);
             GUI.DrawTexture(new Rect(-262,-108,74,9),stripes);
             Text(-262,-93,532,72,AbandonSelected?"ABANDON ROBBERY?":titleScreen?"QUIT GAME?":"RETURN TO MAIN MENU?",55,Paper,Left,headline);
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if(AlphaLive) Text(-262,-15,524,40,"Leave this haul and return to Alpha Levels?",22,Paper,Left);
+            else
+#endif
             if (AbandonSelected)
             {
                 Text(-262,-23,524,30,"You’ll lose your backpack contents and loaded magazine.",19,Paper,Left);

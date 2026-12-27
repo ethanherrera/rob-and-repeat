@@ -1,0 +1,114 @@
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+using UnityEngine;
+
+namespace RobAndRepeat
+{
+    public sealed partial class Robbery
+    {
+        const float AlphaRearReach=1.45f, AlphaSearchReach=2f;
+        AlphaActor alphaBashTarget;
+
+        void StartAlphaPockets()
+        {
+            // A visit owns one grid per person, including after they fall.
+            // Keep this stream independent of the cache rolls.
+            var random=new System.Random(alphaSeed ^ 0x4B43);
+            foreach(var actor in alphaPeople)
+            {
+                var spec=actor.Spec;
+                var inventory=new Pockets(spec.name);
+                // AlphaJob validates that two distinct public staff carry these.
+                if(!string.IsNullOrEmpty(spec.credential))
+                {
+                    var access=ItemInstance.Create(spec.credential);
+                    access.AlphaLabel=CredentialLabel(actor,spec.credential);
+                    if(!inventory.Grid.Receive(access)) throw new System.InvalidOperationException(spec.name);
+                }
+                inventory.Give(random.Next(2)==0 ? ItemDefinition.Change : ItemDefinition.Cash);
+                if(!spec.guard && random.Next(4)==0) inventory.Give(ItemDefinition.Lockpick);
+                actor.Inventory=inventory;
+            }
+            alphaBashTarget=null;
+            weapons.Impact+=AlphaPocketImpact;
+        }
+
+        void StopAlphaPockets()
+        {
+            if(weapons)
+            {
+                weapons.Impact-=AlphaPocketImpact;
+                if(weapons.Bashing) weapons.InterruptAttack();
+            }
+            alphaBashTarget=null;
+        }
+
+        static bool AlphaRear(AlphaActor actor,Vector3 eyes) =>
+            !actor.Down && !actor.Alert && ActorHealth.FromBehind(actor.Facing,eyes-actor.Pivot.position);
+
+        // Both issuing an order and recognizing a weapon use the horizontal
+        // reach of Store.CanThreatenAt, in addition to aim and line of sight.
+        static bool AlphaThreatInReach(WeaponType weapon,Vector3 offset)
+        {
+            offset.y=0;
+            return weapon==WeaponType.Pistol || weapon==WeaponType.Knife &&
+                offset.sqrMagnitude<=Store.KnifeThreatRange*Store.KnifeThreatRange;
+        }
+
+        void AlphaPocketImpact(StrikeKind strike)
+        {
+            if(strike!=StrikeKind.Bash) return;
+            var actor=alphaBashTarget;
+            alphaBashTarget=null;
+            // Keep the original target through wind-up. Turning away or moving
+            // behind cover must never redirect a bash to another actor.
+            if(actor==null || !AlphaLive || !hasFocus || mode!=ScreenMode.Playing || !actor.Pivot) return;
+            var ray=new Ray(transform.position,transform.forward);
+            if(AlphaRear(actor,ray.origin) && AlphaTarget(ray,AlphaRearReach)==actor) AlphaKnockout(actor);
+        }
+
+        internal bool TickAlphaPockets(Ray ray,float dt,bool pressed,bool held,bool hostile,bool grab,bool grabbing)
+        {
+            if(!AlphaLive || !hasFocus || mode!=ScreenMode.Playing || !weapons) return false;
+            if(weapons.Bashing)
+            {
+                if(alphaBashTarget!=null) AlphaHold(alphaBashTarget);
+                return true;
+            }
+            alphaBashTarget=null;
+            var weapon=weapons.ThreatWeapon;
+            float range=weapon==WeaponType.Fists ? AlphaSearchReach : Store.InteractionRange;
+            var actor=AlphaTarget(ray,range,out float distance);
+            if(actor==null) return false;
+            bool rear=distance<=AlphaRearReach && AlphaRear(actor,ray.origin);
+            if(actor.Down || rear)
+            {
+                if(distance>AlphaSearchReach) return false;
+                if(!weapons.HandsFree) return true;
+                AlphaHold(actor);
+                AlphaHint(rear ? "Pickpocket" : "Loot","F",true);
+                if(rear)
+                {
+                    AlphaSecondHint("Knock out","G");
+                    if(grab && weapons.BeginBash())
+                    {
+                        alphaBashTarget=actor;
+                        return true;
+                    }
+                }
+                if(hostile)
+                {
+                    if(actor.Inventory.IllegalSearch)
+                        AlphaReport(player.transform.position,rear ? "Pickpocket" : "Body search");
+                    AlphaSearch(actor.Inventory);
+                }
+                return true;
+            }
+            if(!AlphaThreatInReach(weapon,actor.Pivot.position-player.transform.position)) return false;
+            if(!weapons.HandsFree) return true;
+            AlphaHint("Threaten","F",true);
+            if(hostile) AlphaThreaten(actor);
+            return true;
+        }
+    }
+}
+#endif

@@ -303,7 +303,7 @@ namespace RobAndRepeat
             Text(176,-285,284,28,"C A R R I E D   V A L U E",15,Muted,Right,heavy);
             Text(124,-261,336,66,Money(CarriedValue),52,Mint,Right,headline);
             Text(-87,-263,177,70,"POCKETS",44,Paper,Left,headline);
-            Text(-84,-36,164,52,"Kept after death\nor arrest",18,Mint,Left);
+            if (stash==null || stash.ShowPocketRetention) Text(-84,-36,164,52,"Kept after death\nor arrest",18,Mint,Left);
             var grid=SelectedGrid;
             int hover=dragging<0 && weaponDrag==0 && GridUnder(BagPointer)==grid ? HoveredStack() : -1;
             if (hover>=0 && pendingDiscard<0) selectedItem=hover;
@@ -490,6 +490,11 @@ namespace RobAndRepeat
             if (item.IsAccess)
             {
                 Text(118,-109,318,56,item.AccessName.ToUpperInvariant(),32,Paper,Left,headline);
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+                if(item.AlphaLabel!=null)
+                    Text(118,-60,318,44,item.definitionId==ItemDefinition.StaffKey ? "Key" : "Keycard",21,Mint,Left,heavy);
+                else
+#endif
                 Text(118,-60,318,44,item.MissionItem?"Escape with this item":item.definitionId==ItemDefinition.StaffKey ? "Unlocks staff doors" : "Opens keycard safes",21,Mint,Left,heavy);
                 Text(118,-12,318,44,"This job only",19,Muted,Left);
                 ItemActions(index);

@@ -1,0 +1,342 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace RobAndRepeat.Tests
+{
+    public sealed class AlphaLootTests : AlphaVisitTests
+    {
+        Robbery game;
+        CharacterController body;
+        static int Ship => System.Array.FindIndex(AlphaLevel.Maps,m=>m.id=="ship");
+
+        [UnitySetUp]
+        public IEnumerator FromTitle()
+        {
+            if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Use isolated Play Mode.");
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            game=Object.FindAnyObjectByType<Robbery>();
+            Assert.NotNull(game);
+        }
+
+        [TearDown]
+        public void Leave()
+        {
+            if (game && game.Visiting!=null) game.LeaveAlphaLevel();
+        }
+
+        void Enter(int index,int seed=1234)
+        {
+            game.EnterAlphaJob(index,seed);
+            Assert.NotNull(game.LiveJob);
+            body=game.GetComponentInParent<CharacterController>();
+            Assert.NotNull(body);
+        }
+
+        AlphaLevel.Mechanism Fixture(string node) =>
+            System.Array.Find(game.Visiting.actions,a=>a.parts[0].node==node);
+
+        void Press(AlphaLevel.Mechanism action) => game.TickAlphaLoot(action,.016f,true,true);
+        void FinishMotion(AlphaLevel.Mechanism action)
+        {
+            action.Advance(1,body);
+            Physics.SyncTransforms();
+            Assert.False(action.Moving,action.label);
+            game.TickAlphaLoot(action,.016f,false,false);
+        }
+
+        void Hold(AlphaLevel.Mechanism action)
+        {
+            Press(action);
+            for (int i=0;i<8;i++) game.TickAlphaLoot(action,.1f,false,true);
+        }
+
+        void CheckStockView(AlphaLevel.Mechanism action,Vector3 feet,string file)
+        {
+            game.PlaceVisitor(feet,90);
+            game.transform.LookAt(game.AlphaContents(action).Model);
+            Physics.SyncTransforms();
+            Assert.AreSame(action,game.Visiting.Focus(body.transform.position,game.transform),file);
+            AlphaLevelTests.Capture(game.GetComponent<Camera>(),"live-ship-"+file);
+        }
+
+        [UnityTest]
+        public IEnumerator EveryCacheRollsOneRealItemAndRevealsItOnItsOwnMechanism()
+        {
+            var ids=new HashSet<string>();
+            for (int map=0;map<AlphaLevel.Maps.Length;map++)
+            {
+                Enter(map);
+                string level=game.LiveJob.id;
+                var pack=game.AlphaBag;
+                Assert.True(pack.Receive(ItemInstance.Create(ItemDefinition.StaffKey)));
+                Assert.True(pack.Receive(ItemInstance.Create(ItemDefinition.StaffCard)));
+                int value=0,storage=0;
+                foreach (var action in game.Visiting.actions)
+                {
+                    if (action.Door) continue;
+                    storage++;
+                    string where=level+" "+action.parts[0].node;
+                    var stock=game.AlphaContents(action);
+                    Assert.NotNull(stock,where);
+                    var item=stock.Item;
+                    CollectionAssert.Contains(((AlphaJob.Cache)stock.Gate).pool,item.definitionId,where);
+                    Assert.True(ids.Add(item.uuid),where);
+                    Assert.True(item.IsCash || item.IsTool || item.IsJewelry,where);
+                    value+=item.Worth;
+                    Assert.IsNull(stock.Model,where);
+                    // This checks stock geometry even when the job uses a timed
+                    // opening. The matching route tests earn those releases.
+                    stock.Released=true;
+                    Press(action);
+                    Assert.True(action.Open,where);
+                    FinishMotion(action);
+                    Assert.True(stock.Model && stock.Model.gameObject.activeInHierarchy,where);
+                    Assert.IsNull(stock.Model.GetComponentInChildren<Collider>(),where);
+                    var meshes=stock.Model.GetComponentsInChildren<MeshRenderer>();
+                    Assert.IsNotEmpty(meshes,where);
+                    var bounds=meshes[0].bounds;
+                    foreach (var mesh in meshes) bounds.Encapsulate(mesh.bounds);
+                    Assert.That(bounds.size.magnitude,Is.InRange(.025f,.285f),where);
+                    Assert.LessOrEqual(bounds.size.y,.081f,where);
+                    Assert.LessOrEqual(Mathf.Max(bounds.size.x,bounds.size.z),.191f,where);
+                    var floor=((AlphaJob.Cache)stock.Gate).rest;
+                    Assert.AreNotEqual(Vector3.zero,floor,where);
+                    if (action.kind=="drawer") floor+=action.parts[0].slide;
+                    var bottom=new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
+                    Assert.Less(Vector3.Distance(bottom,floor),.005f,where);
+                    Assert.Less(Vector3.Distance(bounds.center,stock.Model.position),.01f,where);
+                    if (action.kind=="drawer")
+                        Assert.True(stock.Model.IsChildOf(action.parts[0].Solid.transform),where);
+                    Assert.AreSame(item,stock.Item);
+                }
+                Assert.AreEqual(game.LiveJob.caches.Length,storage,level);
+                Assert.AreEqual(value,game.AlphaPotential,level);
+                Assert.Greater(value,0,level);
+                game.LeaveAlphaLevel();
+                Assert.Zero(game.AlphaPotential);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator VisitSeedRepeatsDefinitionsWithNewIdentitiesAndNewSeedChangesRolls()
+        {
+            var first=new List<string>();
+            var ids=new HashSet<string>();
+            foreach (int seed in new[]{1234,1234,5678})
+            {
+                Enter(Ship,seed);
+                var current=new List<string>();
+                foreach (var spec in game.LiveJob.caches)
+                {
+                    var item=game.AlphaContents(game.Visiting.actions[spec.action]).Item;
+                    Assert.True(ids.Add(item.uuid));
+                    current.Add(item.definitionId);
+                }
+                if (first.Count==0) first=current;
+                else if (seed==1234) CollectionAssert.AreEqual(first,current);
+                else CollectionAssert.AreNotEqual(first,current);
+                Assert.False(game.AlphaContents(Fixture("D9Left")).Released);
+                Assert.True(game.SpendAlphaCutters());
+                Assert.AreEqual(-1,game.AlphaBag.SmallestStack(ItemDefinition.Cutters));
+                game.LeaveAlphaLevel();
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StarterDrawerNeedsFreshHoldAndNeverDuplicatesOrRerolls()
+        {
+            Enter(Ship);
+            var hatch=Fixture("A1Left");
+            game.PlaceVisitor(new Vector3(-17.74f,.03f,-2.25f),90);
+            Press(hatch);
+            FinishMotion(hatch);
+            var drawer=Fixture("A1Tray1");
+            game.PlaceVisitor(new Vector3(-15.62f,.185f,-2.25f),90);
+            game.transform.LookAt(drawer.at);
+            Physics.SyncTransforms();
+            Assert.AreSame(drawer,game.Visiting.Focus(body.transform.position,game.transform));
+            var stock=game.AlphaContents(drawer);
+            var cash=stock.Item;
+            Assert.AreEqual(100,cash.Cash);
+            int before=game.AlphaBag.LootValue;
+            Press(drawer);
+            Assert.AreSame(Cue.RegisterOpen.Clip(),drawer.Sound.clip);
+            drawer.Advance(1,body);
+            game.TickAlphaLoot(drawer,1,false,true);
+            Assert.AreSame(cash,stock.Item,"Continued opening press");
+            CheckStockView(drawer,new Vector3(-15.75f,.185f,-2.07f),"A1");
+            Press(drawer);
+            game.TickAlphaLoot(drawer,.5f,false,true);
+            game.TickAlphaLoot(null,.016f,false,false);
+            game.TickAlphaLoot(drawer,1,false,true);
+            Assert.AreSame(cash,stock.Item,"Lost focus");
+            Press(drawer);
+            game.TickAlphaLoot(drawer,.5f,false,true);
+            game.TickAlphaLoot(drawer,.016f,false,false);
+            Assert.True(drawer.Open,"Interrupted hold must not close the drawer");
+            Assert.AreSame(cash,stock.Item);
+            Press(drawer);
+            game.TickAlphaLoot(drawer,.016f,false,false);
+            FinishMotion(drawer);
+            Assert.False(drawer.Open);
+            Assert.False(stock.Model.gameObject.activeSelf);
+            Press(drawer);
+            FinishMotion(drawer);
+            Assert.True(stock.Model.gameObject.activeSelf);
+            Assert.AreSame(cash,stock.Item);
+            Hold(drawer);
+            Assert.IsNull(stock.Item);
+            Assert.IsNull(stock.Model);
+            Assert.AreEqual(before+100,game.AlphaBag.LootValue);
+            Press(drawer);
+            FinishMotion(drawer);
+            Press(drawer);
+            FinishMotion(drawer);
+            Assert.True(drawer.Open);
+            Assert.IsNull(stock.Item);
+            Assert.AreEqual(before+100,game.AlphaBag.LootValue);
+            yield break;
+        }
+
+        [UnityTest]
+        public IEnumerator BothCredentialsReleaseOnlyTheirGatesAndAllowTheReturnTrip()
+        {
+            Enter(Ship);
+            var pack=game.AlphaBag;
+            var key=AlphaShipTests.Transfer(game,3,ItemDefinition.StaffKey);
+            var bonded=Fixture("D9Left");
+            game.PlaceVisitor(new Vector3(12.1f,.03f,3.25f),90);
+            Press(bonded);
+            Assert.False(bonded.Open);
+            Assert.False(game.AlphaAlerted);
+            Assert.False(game.AlphaContents(bonded).Released);
+            AlphaShipTests.Transfer(game,3,"records");
+            Press(bonded);
+            Assert.False(bonded.Open,"An ordinary staff key does not match the manifest");
+            var numbered=AlphaShipTests.Transfer(game,1,ItemDefinition.StaffKey);
+            Press(bonded);
+            Assert.True(bonded.Open);
+            Assert.True(game.AlphaAlerted);
+            Assert.AreEqual(bonded.at,game.AlphaLastReport);
+            FinishMotion(bonded);
+            Assert.True(game.HoldingAlphaToken(numbered));
+            for (int i=pack.Count-1;i>=0;i--)
+                if (pack.ItemAt(i)==numbered || pack.ItemAt(i).definitionId=="records") pack.Discard(i);
+            Assert.False(game.HoldingAlphaToken(numbered));
+            game.PlaceVisitor(new Vector3(14.68f,.185f,3.25f),-90);
+            Press(bonded);
+            FinishMotion(bonded);
+            Assert.False(bonded.Open);
+            Press(bonded);
+            Assert.True(bonded.Open,"Losing the matched key must not strand the player");
+            var cold=Fixture("H2Left");
+            game.PlaceVisitor(new Vector3(-7.36f,-3.17f,5.31f),90);
+            Press(cold);
+            Assert.False(cold.Open,"An ordinary key cannot cut a reefer seal");
+            var transit=Fixture("U3Left");
+            game.PlaceVisitor(new Vector3(1,5.27f,-2.25f),90);
+            Press(transit);
+            Assert.True(transit.Open);
+            Assert.AreSame(key,pack.ItemAt(pack.SmallestStack(ItemDefinition.StaffKey)));
+            yield break;
+        }
+
+        [UnityTest]
+        public IEnumerator DeckPanelSharesOneKitWithTheBondedPrizeButCannotReplaceTheManifestOrKey()
+        {
+            Enter(Ship);
+            var pack=game.AlphaBag;
+            var panel=game.LiveJob.panels[0].at;
+            game.PlaceVisitor(new Vector3(-25.2f,.03f,-6.75f),0);
+            Physics.SyncTransforms();
+            var eye=game.transform.position;
+            Assert.True(game.AlphaPanel(new Ray(eye,panel-eye),true),"Reachable from the stern walk");
+            Assert.True(game.AlphaBypassed);
+            Assert.AreEqual(-1,pack.SmallestStack(ItemDefinition.Cutters));
+            game.TickAlphaSecurity(5);
+            var door=Fixture("D9Left");
+            game.PlaceVisitor(new Vector3(12.1f,.03f,3.25f),90);
+            game.transform.LookAt(door.at);
+            Physics.SyncTransforms();
+            Assert.AreSame(door,game.Visiting.Focus(body.transform.position,game.transform));
+            Press(door);
+            Assert.False(door.Open,"Cutting power does not replace the manifest");
+            AlphaShipTests.Transfer(game,3,"records");
+            Press(door);
+            Assert.False(door.Open,"The numbered key is still required");
+            AlphaShipTests.Transfer(game,1,ItemDefinition.StaffKey);
+            Press(door);
+            FinishMotion(door);
+            Assert.True(door.Open);
+            Assert.False(game.AlphaAlerted);
+            var lid=Fixture("D9Lid");
+            var feet=new Vector3(18.459f,.185f,3.25f);
+            game.PlaceVisitor(feet,90);
+            game.transform.LookAt(lid.at);
+            Physics.SyncTransforms();
+            Assert.AreSame(lid,game.Visiting.Focus(feet,game.transform));
+            Press(lid);
+            FinishMotion(lid);
+            Assert.True(lid.Open);
+            Assert.False(game.AlphaAlerted,"The bypass covers both door and prize sensor");
+            CheckStockView(lid,feet,"D9");
+            int value=pack.LootValue;
+            int prize=game.AlphaContents(lid).Item.Worth;
+            Hold(lid);
+            Assert.AreEqual(value+prize,pack.LootValue);
+            Assert.Greater(prize,100);
+            Assert.AreEqual(-1,pack.SmallestStack(ItemDefinition.Cutters));
+            yield break;
+        }
+
+        [UnityTest]
+        public IEnumerator BlockedLidAndFullPackPreserveKitAndPrizeUntilSuccess()
+        {
+            Enter(Ship);
+            var pack=game.AlphaBag;
+            var pockets=(Backpack)typeof(Robbery).GetField("pockets",BindingFlags.Instance|BindingFlags.NonPublic)
+                .GetValue(game);
+            Assert.True(pack.QuickTransfer(pack.SmallestStack(ItemDefinition.Cutters),pockets));
+            var box=Fixture("D9Lid");
+            var stock=game.AlphaContents(box);
+            var prize=stock.Item;
+            var part=box.parts[0];
+            game.PlaceVisitor(part.box.center-Vector3.up*.8f,0);
+            Press(box);
+            Assert.False(box.Open);
+            Assert.False(game.AlphaAlerted);
+            Assert.False(stock.Released);
+            Assert.GreaterOrEqual(pockets.SmallestStack(ItemDefinition.Cutters),0);
+            game.PlaceVisitor(new Vector3(17.86061f,.185f,3.25f),90);
+            Press(box);
+            Assert.True(box.Open);
+            FinishMotion(box);
+            Assert.True(game.AlphaAlerted);
+            Assert.AreEqual(-1,pockets.SmallestStack(ItemDefinition.Cutters));
+            Assert.True(game.AlphaHas(ItemDefinition.Cutters));
+            Assert.True(game.SpendAlphaCutters(),"Panel and storage use one kit per visit");
+            while (pack.Used<pack.Width*pack.Height)
+                Assert.True(pack.PlaceIntact(ItemInstance.Create("module")));
+            Hold(box);
+            Assert.AreSame(prize,stock.Item);
+            Assert.True(stock.Model.gameObject.activeSelf);
+            Assert.AreEqual("No space in inventory",typeof(Robbery)
+                .GetField("message",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(game));
+            pack.Discard(pack.SmallestStack("module"));
+            Hold(box);
+            Assert.IsNull(stock.Item);
+            Assert.AreSame(prize,pack.ItemAt(pack.SmallestStack("GoldBar")));
+            yield break;
+        }
+    }
+}
+#endif

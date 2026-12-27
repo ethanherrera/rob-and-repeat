@@ -32,7 +32,7 @@ namespace RobAndRepeat
         }
 
         PlayerMotion motion;
-        readonly PlayerStamina stamina = new();
+        PlayerStamina stamina = new();
         bool sprinting, crouched;
         Backpack bag = new();
         Backpack pockets=Backpack.Protected();
@@ -49,7 +49,21 @@ namespace RobAndRepeat
         int JobHaul => CarriedValue - startingCash;
         AudioSource bustedPolice;
         JobOutcome outcome;
-        int PotentialLoot => district ? district.PotentialLoot : store.PotentialLoot;
+        int PotentialLoot =>
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            AlphaLive ? AlphaPotential :
+#endif
+            district ? district.PotentialLoot : store.PotentialLoot;
+        string JobTitle =>
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            AlphaLive ? AlphaLevel.Maps[alphaSelection].title :
+#endif
+            GameSession.JobName;
+        bool InJob => store
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            || AlphaLive
+#endif
+            ;
         JobGrade ResultGrade => new(JobHaul,PotentialLoot,outcome);
         DroppedItem pickup;
         string inventoryNotice;
@@ -220,6 +234,14 @@ namespace RobAndRepeat
 
         void SetMode(ScreenMode next)
         {
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive && next!=ScreenMode.Playing)
+            {
+                TickAlphaLoot(null,0,false,false);
+                alphaHintText=alphaSecondary=null;
+                alphaExitRequested=false;
+            }
+#endif
             Pad.Barrier();
             sortTap.Cancel();
             padGrid.Reset();
@@ -280,6 +302,9 @@ namespace RobAndRepeat
         void OnApplicationFocus(bool active)
         {
             if (!active) { Pad.Barrier(); padGrid.Reset(); ResetBodyAction(); SetPickTurning(false); }
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (!active && AlphaLive) TickAlphaLoot(null,0,false,false);
+#endif
             hasFocus = active;
             SyncHeartbeat();
             if (!active) StopJewelry();
@@ -462,6 +487,9 @@ namespace RobAndRepeat
                 if (stamina.Exhausted) sprinting = false;
             }
             UpdateEye();
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive && mode==ScreenMode.Playing && hasFocus) AdvanceAlphaJob(Time.deltaTime);
+#endif
             if (store && mode == ScreenMode.Playing && hasFocus)
             {
                 AdvanceEncounter(Time.deltaTime);
@@ -511,7 +539,7 @@ namespace RobAndRepeat
             }
             if(key==null || mouse==null)return;
 #if UNITY_EDITOR || DEBUG
-            if (!titleScreen && (Application.isEditor || Debug.isDebugBuild) && ConsoleInput(key)) return;
+            if (!titleScreen && (garage || store) && (Application.isEditor || Debug.isDebugBuild) && ConsoleInput(key)) return;
 #endif
 #if UNITY_EDITOR
             if (store && key.f3Key.wasPressedThisFrame) showTactics=!showTactics;
@@ -620,8 +648,15 @@ namespace RobAndRepeat
                 UpdateSaveGame(key,mouse);
                 return;
             }
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive && mode==ScreenMode.Map) { UpdateAlphaMap(key,mouse); return; }
+#endif
             if (mode == ScreenMode.Map) { UpdateMap(key, mouse); return; }
-            if (district && mode == ScreenMode.Playing && (key.mKey.wasPressedThisFrame || Pad.Map))
+            if ((district
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+                || AlphaLive
+#endif
+                ) && mode == ScreenMode.Playing && (key.mKey.wasPressedThisFrame || Pad.Map))
             {
                 SetMode(ScreenMode.Map);
                 return;
@@ -733,9 +768,14 @@ namespace RobAndRepeat
             else
             {
                 waitForInteractRelease &= key.eKey.isPressed || Pad.InteractHeld && !Pad.Interact;
-                TickActions(Time.deltaTime,(key.eKey.wasPressedThisFrame || Pad.Interact) && !waitForInteractRelease,
-                    (key.eKey.isPressed || Pad.InteractHeld) && !waitForInteractRelease,key.fKey.wasPressedThisFrame || Pad.Hostile,
-                    key.gKey.wasPressedThisFrame || Pad.Left,key.gKey.isPressed || Pad.LeftHeld);
+                bool pressed=(key.eKey.wasPressedThisFrame || Pad.Interact) && !waitForInteractRelease;
+                bool held=(key.eKey.isPressed || Pad.InteractHeld) && !waitForInteractRelease;
+                bool hostile=key.fKey.wasPressedThisFrame || Pad.Hostile;
+                bool grab=key.gKey.wasPressedThisFrame || Pad.Left, grabbing=key.gKey.isPressed || Pad.LeftHeld;
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+                if(AlphaLive) { TickAlphaJob(Time.deltaTime,pressed,held,hostile,grab,grabbing); return; }
+#endif
+                TickActions(Time.deltaTime,pressed,held,hostile,grab,grabbing);
             }
         }
 
@@ -798,6 +838,9 @@ namespace RobAndRepeat
                 recoilVelocity=0;
                 ApplyAim();
             }
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive && AlphaStrike(aim,strike)) return;
+#endif
             if (!store)
             {
                 if (strike == StrikeKind.Bullet)
@@ -970,6 +1013,9 @@ namespace RobAndRepeat
 
         internal void EndJob(JobOutcome result)
         {
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive) { FinishAlphaJob(result); return; }
+#endif
             if (!store || mode==ScreenMode.Results || travel.Loading) return;
             if (district && result==JobOutcome.Escaped && store.ExitBlocked) return;
             outcome=result;
@@ -1006,6 +1052,9 @@ namespace RobAndRepeat
         void LeaveResults()
         {
             if (bustedPolice) bustedPolice.Stop();
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive) { LeaveAlphaLevel(); return; }
+#endif
             travel.Begin(true);
         }
 
@@ -1013,6 +1062,9 @@ namespace RobAndRepeat
         {
             if (store) return store.Drop(player,item);
             var model = DroppedItem.GarageModel(item);
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive) return model && DroppedItem.TryDrop(player,item,model,AlphaRoot);
+#endif
             return model && DroppedItem.TryDrop(player,item,model);
         }
 

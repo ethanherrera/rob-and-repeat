@@ -137,7 +137,7 @@ namespace RobAndRepeat
         void OnGUI()
         {
             float scale=UiScale;
-            if (scale<=0 || (!titleScreen && !store && !garage && !district) || backdrop.Capturing) return;
+            if (scale<=0 || (!titleScreen && !InJob && !garage && !district) || backdrop.Capturing) return;
             if (label==null || controls==null) LoadStyle();
             var previous=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.width*.5f,Screen.height*.5f,0),
@@ -177,7 +177,7 @@ namespace RobAndRepeat
                     DrawVitals(halfW,halfH);
                     DrawTutorial(halfW,halfH);
                     if (CrosshairVisible) InteractionUI.Crosshair();
-                    if (!garage || garagePrompt == null && !pickup) travel.DrawArrival(garage != null,halfW,halfH);
+                    if (store || (garage && garagePrompt == null && !pickup)) travel.DrawArrival(garage != null,halfW,halfH);
                 }
             }
             else
@@ -194,6 +194,9 @@ namespace RobAndRepeat
                     DrawToast(-ToastWidth/2,-302);
                 }
                 else if (mode==ScreenMode.Backpack) DrawInventory();
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+                else if (AlphaLive && mode==ScreenMode.Map) DrawAlphaMap();
+#endif
                 else if (mode==ScreenMode.Map) DrawMap();
                 else if (mode==ScreenMode.Pause) DrawPause();
                 else if (mode==ScreenMode.SaveGame) DrawSaveGame();
@@ -239,6 +242,15 @@ namespace RobAndRepeat
                 DrawTimer(36-halfH);
                 DrawCompass(new Vector2(112-halfW,110-halfH));
             }
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive)
+            {
+                DrawTimer(36-halfH);
+                DrawAlphaCompass(halfW,halfH);
+                DrawAlphaPeople(halfW,halfH);
+                DrawAlphaSecurity(halfW,halfH);
+            }
+#endif
             DrawBagHud(halfW-40,36-halfH);
             if (store)
             {
@@ -413,6 +425,9 @@ namespace RobAndRepeat
 
         void DrawPrompt(float y)
         {
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive && !pickup && warning<=0) { DrawAlphaAction(y); return; }
+#endif
             if (dragBody)
             {
                 controls.Prompt(y,"Release to let go",true,"G");

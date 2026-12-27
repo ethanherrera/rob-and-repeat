@@ -148,6 +148,7 @@ namespace RobAndRepeat
         }
         bool Inspectable => Inspect!=null && SelectedControls is ItemInstance { IsJewelBag:true };
         internal Backpack PlayerPockets;
+        internal bool ShowPocketRetention { get; set; }=true;
         Backpack ProtectedGrid=>PlayerPockets??inventory.Pockets;
         Backpack source;
         Backpack Other => source == inventory.pack ? inventory.stash : inventory.pack;
@@ -522,7 +523,7 @@ namespace RobAndRepeat
             if (bag.IsProtected)
             {
                 Text(new Rect(x,-330,135,68),"POCKETS",34,Paper,headline);
-                Text(new Rect(x,-126,130,82),"Kept after\ndeath or arrest",17,Mint,body);
+                if (ShowPocketRetention) Text(new Rect(x,-126,130,82),"Kept after\ndeath or arrest",17,Mint,body);
             }
             else
             {

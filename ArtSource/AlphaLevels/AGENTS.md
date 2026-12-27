@@ -1,5 +1,9 @@
-# Walkable Studio levels
-These interactive tours run outside the career. No people, NPC logic, police, pickup items, inventories, saves or credentials. Preserve approved architecture and recognizable physical containers and lootable fixtures. Doors, drawers and lids move during a visit and reset on restart. Keep all worthwhile spaces accessible. Don't add player or graphics code per map. Use the common player, physics and inspection service. No secrets or new packages.
+# Alpha levels
+The separate Alpha build shares each FBX and Layout between an empty walkthrough and a playable security job. Keep all people, pickup items, credentials and alarms out of the walkthrough and the exported geometry. Neither mode has police, Heat or career writes.
+
+Job.json owns cast, routes, gate indices, alarms, exits and stock. Match every action to the original Layout node and check the moving tray or lid against the measured rest point. Use the existing inventory catalog, shared prompts and person rigs. Keep opportunities available together, preserve an ungated exit and test the intended source of each credential. After changing a route, run the isolated job tests and refresh its development map with actual player-height captures. Keep proposals separate. See [the build and checks](../../runbooks/alpha-levels.md).
+
+ Preserve approved architecture and recognizable physical containers and lootable fixtures. Doors, drawers and lids move during a visit and reset on restart. Keep all worthwhile spaces accessible. Don't add player or graphics code per map. Use the common player, physics and inspection service. No secrets or new packages.
 
 Read [the world lettering guide](../AGENTS.md#in-world-signs-and-lettering) first. An annotated map is reviewer information. Never bake it onto the floor or attach a label to each room. Keep physical identification at believable size and inspect the final player height views.
 

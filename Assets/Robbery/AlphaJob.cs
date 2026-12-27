@@ -1,0 +1,101 @@
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace RobAndRepeat
+{
+    // These records refer to the action order in the frozen, sibling Layout.json.
+    // The mutable world, population and loot belong to a single visit.
+    [Serializable]
+    internal sealed class AlphaJob
+    {
+#pragma warning disable CS0649
+        [Serializable] internal sealed class Person
+        {
+            public string name,credential;
+            public bool guard,staff;
+            public float yaw;
+            public Vector3[] route;
+        }
+        [Serializable] internal class Gate
+        {
+            public int action;
+            public string requires;
+            public bool alarm;
+        }
+        [Serializable] internal sealed class Cache : Gate { public string[] pool; public Vector3 rest; public float packingHeight; }
+        [Serializable] internal sealed class Camera
+        {
+            public string name;
+            public Vector3 at,aim;
+            public float range,angle;
+        }
+        [Serializable] internal sealed class Point
+        {
+            public string name;
+            public Vector3 at;
+        }
+        public string id;
+        public Person[] people;
+        public Cache[] caches;
+        public Gate[] gates;
+        public Camera[] cameras;
+        public Point[] panels,exits,landmarks;
+#pragma warning restore CS0649
+
+        internal static AlphaJob Read(AlphaLevel.Map map,AlphaLevel layout)
+        {
+            var asset=map.Asset<TextAsset>("Job.json");
+            if (!asset) throw new InvalidOperationException("Missing alpha job "+map.id);
+            var job=JsonUtility.FromJson<AlphaJob>(asset.text);
+            if (job?.id!=map.id) throw new InvalidOperationException("Wrong alpha job "+map.id);
+            job.Validate(layout);
+            return job;
+        }
+
+        void Validate(AlphaLevel layout)
+        {
+            void Require(bool ok,string why)
+            {
+                if (!ok) throw new InvalidOperationException(id+" job — "+why);
+            }
+            Require(exits?.Length>=2 && landmarks?.Length>0 && cameras?.Length>0 &&
+                panels?.Length>0 && people?.Length>0 && gates!=null && caches!=null,"incomplete data");
+            int cards=0, keys=0, guards=0;
+            foreach(var person in people)
+            {
+                Require(person.route?.Length>0,person.name+" has no route");
+                if(person.guard) guards++;
+                if(string.IsNullOrEmpty(person.credential)) continue;
+                Require(person.staff && !person.guard,"public staff must hold credentials");
+                if (person.credential==ItemDefinition.StaffKey) keys++;
+                else if(person.credential==ItemDefinition.StaffCard) cards++;
+                else Require(false,"unknown credential");
+            }
+            Require(keys==1 && cards==1 && guards>0,"check staff credentials and guards");
+            var configured=new HashSet<int>();
+            void Check(Gate gate,bool door)
+            {
+                int i=gate.action;
+                Require((uint)i<layout.actions.Length && configured.Add(i) &&
+                    layout.actions[i].Door==door,"invalid action "+i);
+                Require(string.IsNullOrEmpty(gate.requires) ||
+                    gate.requires is ItemDefinition.StaffKey or ItemDefinition.StaffCard or ItemDefinition.Cutters,
+                    "bad requirement "+i);
+            }
+            foreach(var gate in gates) Check(gate,true);
+            foreach(var cache in caches)
+            {
+                Check(cache,false);
+                Require(cache.pool?.Length>0,"empty pool "+cache.action);
+                foreach(var item in cache.pool)
+                    Require(!string.IsNullOrEmpty(item) && item is not (ItemDefinition.StaffKey or ItemDefinition.StaffCard),
+                        "bad loot "+cache.action);
+            }
+            for(int i=0;i<layout.actions.Length;i++)
+                Require(layout.actions[i].Door || configured.Contains(i),"missing cache "+i);
+        }
+    }
+}
+#endif

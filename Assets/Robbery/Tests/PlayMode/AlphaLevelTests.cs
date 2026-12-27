@@ -12,9 +12,18 @@ using UnityEngine.TestTools;
 
 namespace RobAndRepeat.Tests
 {
-    public sealed class AlphaLevelTests : DesktopInputTests
+    // Scene loading and actor animation consume the shared Unity generator.
+    // Do not change the random sequence seen by the next non-alpha fixture.
+    public abstract class AlphaVisitTests : DesktopInputTests
     {
-        static void Capture(Camera camera,string file,bool sweep=false)
+        UnityEngine.Random.State entering;
+        [OneTimeSetUp] public void RememberVisitRandom() => entering=UnityEngine.Random.state;
+        [OneTimeTearDown] public void RestoreVisitRandom() => UnityEngine.Random.state=entering;
+    }
+
+    public sealed class AlphaLevelTests : AlphaVisitTests
+    {
+        internal static void Capture(Camera camera,string file,bool sweep=false,bool warm=false)
         {
             var directory=System.Environment.GetEnvironmentVariable("RR_WALK_PROOF");
             if (string.IsNullOrEmpty(directory)) return;
@@ -37,7 +46,7 @@ namespace RobAndRepeat.Tests
                     RenderTexture.active=active;
                 }
                 // Warm the first render before comparing the identical view on the GPU.
-                if (sweep) ReadFrame();
+                if (sweep || warm) ReadFrame();
                 ReadFrame();
                 File.WriteAllBytes(Path.Combine(directory,file+".jpg"),frame.EncodeToJPG(90));
                 if (!sweep) return;
@@ -369,7 +378,7 @@ namespace RobAndRepeat.Tests
         }
 
         // Probe from legal standing positions using the same sight and selection rules as E.
-        static bool Reachable(AlphaLevel level, AlphaLevel.Point point, Transform eye, CharacterController body=null, Vector3 side=default)
+        internal static bool Reachable(AlphaLevel level, AlphaLevel.Point point, Transform eye, CharacterController body=null, Vector3 side=default)
         {
             // Try a comfortable 1.06 m reach before standing right against a fixture.
             for (int ring=0;ring<5;ring++)
@@ -561,7 +570,10 @@ namespace RobAndRepeat.Tests
                 Field("menuPointer").SetValue(game,new Vector2(-460,-96));
                 Tick(pointer:new MouseState().WithButton(MouseButton.Left));
                 Assert.IsNull(Read("alphaWorld"));
+                // Cancel the pending pointer click. Space opens the original unpopulated tour.
+                Field("menuPointer").SetValue(game,Vector2.zero);
                 Tick();
+                Press(Key.Space);
                 var level=(AlphaLevel)Read("alpha");
                 Assert.IsNotNull(level);
                 var player=game.GetComponentInParent<CharacterController>();
@@ -601,7 +613,7 @@ namespace RobAndRepeat.Tests
                 Press(Key.Escape);
                 Assert.IsNull(Read("alphaWorld"));
                 Button(GamepadButton.DpadDown);
-                Button(GamepadButton.South);
+                Button(GamepadButton.North);
                 var hotel=(AlphaLevel)Read("alpha");
                 Assert.AreEqual("hotel",AlphaLevel.Maps[(int)Read("alphaSelection")].id);
                 Assert.IsNotEmpty(hotel.links);

@@ -9,6 +9,7 @@ namespace RobAndRepeat.Tests
     public class SecurityTests
     {
         GameSession.Job previous;
+        Random.State previousRandom;
         Store shop;
         CharacterController player;
         [UnitySetUp]
@@ -17,20 +18,21 @@ namespace RobAndRepeat.Tests
             if (Application.productName!="RobAndRepeatRegression") Assert.Ignore("Isolated Play Mode only");
             previous=GameSession.Selected;
             GameSession.Selected=GameSession.Job.Royale;
-            // Repeat the same browsing delays for the timed backroom route.
-            var random=Random.state;
-            try
-            {
-                Random.InitState(176);
-                yield return SceneManager.LoadSceneAsync("Prototype");
-                yield return null;
-            }
-            finally { Random.state=random; }
+            // Browsing delays are also rolled during Step, after the scene loads.
+            previousRandom=Random.state;
+            Random.InitState(176);
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
             shop=Object.FindAnyObjectByType<Store>();
             player=shop.GetComponentInParent<CharacterController>();
             Physics.SyncTransforms();
         }
-        [TearDown] public void Restore() => GameSession.Selected=previous;
+        [TearDown] public void Restore()
+        {
+            if (Application.productName!="RobAndRepeatRegression") return;
+            Random.state=previousRandom;
+            GameSession.Selected=previous;
+        }
         void Step(WeaponType weapon=WeaponType.Fists)
         {
             const float dt=.05f;

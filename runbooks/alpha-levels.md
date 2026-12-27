@@ -1,6 +1,6 @@
-# Walk the alpha maps
+# Play the alpha maps
 
-This local Mac preview opens directly on Alpha Levels. It uses the game's title scene, movement, input, materials, footsteps and prompts. Tours have no NPCs, weapons, pickups or inventory transfers. They do not start a job or read or write a career. Returning to the regular main menu restores the normal game, including its usual slot access.
+This local Mac preview opens directly on Alpha Levels. It uses the game's title scene, movement, input, materials, footsteps and prompts. Enter starts a private security job. Space opens an empty walkthrough. Neither reads or writes a career. Returning to the regular main menu restores the normal game, including its usual slot access.
 
 ## Build and launch
 
@@ -17,11 +17,25 @@ make alpha-levels
 open -n "$PWD/Builds/AlphaLevels/Rob and Repeat.app"
 ```
 
-Only the temporary project created by this target moves the five FBXs, layouts and previews from Assets/AlphaLevels into Resources and enables RR_ALPHA_LEVELS. The build uses a distinct app identifier. Regular builds omit the selector, data and walkthrough code. In the Editor, open the main menu in Play Mode and select Alpha Levels. Never copy this preview over the installed game or publish it as a release.
+Only the temporary project created by this target moves the five FBXs, layouts, job files and previews from Assets/AlphaLevels into Resources and enables RR_ALPHA_LEVELS. The build uses a distinct app identifier. Regular builds omit the selector, data and walkthrough code. In the Editor, open the main menu in Play Mode and select Alpha Levels. Never copy this preview over the installed game or publish it as a release.
 
 ## Check each revision
 
-Choose a map with the mouse or arrows and Enter. Walk with WASD, look with the mouse, toggle sprint with Shift, crouch with C and jump with Space. Aim at a door, drawer or lid and press E to open or close it. Powered passenger entrances, train gangways, lifts and the museum vestibule close after two clear seconds. Step back into the threshold during closing to check that they reopen. Try the same wait at a manual door, cabinet and lid. Each should stay as placed. Step out of the way if a panel would hit you. A few fixed displays and open fixtures still offer a description. Look away to dismiss it. Use E at a lift button, ladder or roof hatch. R resets the moving parts and returns to the entrance. Esc returns to the picker. On a pad, use the sticks, west face button to interact, north face button to restart and Menu to leave.
+Open the [route sheets beside the floor plans](../ArtSource/FloorPlans/AlphaRoutes.md) to compare the same landmarks and stock. Each row can be followed without switching modes.
+
+Click a map or select it with arrows and press Enter. Look for the compass, timer and pack. M opens the map. Use Q and E or the shoulder buttons to change floors. Walk up behind a staff member, press F to search and move the key or card to the pack. Check the source label when comparing credentials. A specialist pass must not open an ordinary staff door. Tab opens the backpack. Press E to open storage, then hold E to take a piece. Tap E to close. Try losing focus during the hold and opening a full pack. Use E at either exit and verify the receipt. Return to the picker after escaping, dying or abandoning. The next visit must start clean.
+
+All the opportunities on a map share one visit. Confirm each reward remains available after taking another, and that missed handoffs repeat. Check a witnessed theft and then an unseen one. A linked alarm can summon local guards. Bypassing it does not silence eyewitnesses. The district dispatcher and Heat bar must stay absent. Check the ordinary starter route with no special keys.
+
+- At Sundog, match the tally clerk’s records with the cargo guard’s key at D9. Catch the bow crew’s call before cutting H2. Present the gangway guard’s pass at the bridge with empty hands.
+- At Maravelle, use the porter’s card on the penthouse lift, take reception’s key to 101 and follow the suite attendant to the safe.
+- At Vesper, take the ticket clerk’s card and the conservator’s key to Collections, time the sealed crate with the porter and try the café key at the shop till.
+- At Kitefin Cay, try the lounge, Sunfish and the archive. The two exits are on the curb and the pier.
+- At Copperlark, use the porter’s key for Blue 7, the conductor’s card for payroll and the Bellwick steps for an early return.
+
+## Check the empty walkthrough
+
+Highlight a map and press Space or the north face button. Walk with WASD, look with the mouse, toggle sprint with Shift, crouch with C and jump with Space. Aim at a door, drawer or lid and press E to open or close it. Powered passenger entrances, train gangways, lifts and the museum vestibule close after two clear seconds. Step back into the threshold during closing to check that they reopen. Try the same wait at a manual door, cabinet and lid. Each should stay as placed. Step out of the way if a panel would hit you. A few fixed displays and open fixtures still offer a description. Look away to dismiss it. Use E at a lift button, ladder or roof hatch. R resets the moving parts and returns to the entrance. Esc returns to the picker. On a pad, use the sticks, west face button to interact, north face button to restart and Menu to leave.
 
 - At Kitefin Cay, open the luggage. Use the hinged crew and freight doors from each side. Check the pier entrance with the washroom shut. Board both aircraft and jump under the cabin ceiling.
 - At Maravelle, try the lift buttons, open the guest rooms, pull out a bottom drawer, then walk up and down all three stair flights. Check book spines from the library seating and the screen at the shower in 103.

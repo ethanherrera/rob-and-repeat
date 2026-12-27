@@ -5,7 +5,7 @@
 
 - [Civilian replays](civilian-replays.md) checks shop reactions, reporting and escape across seeds.
 
-- [Walk the alpha maps](alpha-levels.md) covers the isolated, exploration-only Unity build and its checks.
+- [Play the alpha maps](alpha-levels.md) covers the separate security jobs, empty walkthroughs and Mac verification.
 
 - [Private Mac alpha](mac-alpha.md) covers Developer ID signing, notarization, packaging, uploading, verifying and rolling back a restricted itch.io build.
 

@@ -7,6 +7,7 @@ namespace RobAndRepeat
 {
     public sealed partial class Robbery
     {
+        static readonly MenuChoice[] AlphaChoices={MenuChoice.Resume,MenuChoice.Options,MenuChoice.Controls,MenuChoice.Abandon};
         bool alphaPicker;
         int alphaSelection, alphaPreviewIndex=-1;
         Texture2D alphaPreview;
@@ -49,9 +50,11 @@ namespace RobAndRepeat
                 Rect rect=AlphaRow(i);
                 if (!Pad.Active && rect.Contains(menuPointer) && mouse.delta.ReadValue()!=Vector2.zero)
                     alphaSelection=i;
-                if (!MenuClick(rect,mouse) && !(alphaSelection==i && Enter(key))) continue;
+                bool tour=alphaSelection==i && (key.spaceKey.wasPressedThisFrame || Pad.Triangle);
+                if (!tour && !MenuClick(rect,mouse) && !(alphaSelection==i && Enter(key))) continue;
                 if (menuClick) menuClick.Play();
-                EnterAlphaLevel(i);
+                if(tour) EnterAlphaLevel(i);
+                else EnterAlphaJob(i,UnityEngine.Random.Range(1,int.MaxValue));
                 return;
             }
         }
@@ -62,7 +65,7 @@ namespace RobAndRepeat
             GUI.DrawTexture(new Rect(-641,-325,92,15),stripes);
             Text(-530,-338,400,40,"ROB & REPEAT",21,Paper,Left,heavy);
             Text(-648,-299,890,104,"ALPHA LEVELS",88,Yellow,Left,headline);
-            Text(-640,-204,1080,42,"Explore without loot or NPCs.",24,Paper,Left);
+            Text(-640,-204,1080,42,"Take what you can and extract. Alpha jobs don’t affect your career.",24,Paper,Left);
             for (int i=0;i<AlphaLevel.Maps.Length;i++)
             {
                 bool current=alphaSelection==i;
@@ -71,6 +74,7 @@ namespace RobAndRepeat
                 Text(rect.x+22,rect.y,290,rect.height,AlphaLevel.Maps[i].label,31,current?Dark:Paper,Left,heavy);
                 if (current) controls.Key(rect.xMax-90,rect.center.y,"ENTER",true);
             }
+            Hint(323,-174,Pad.Active?"NORTH":"SPACE","Walkthrough",size:18);
             controls.Button(AlphaBack,"ESC","Main menu",Chip,AlphaBack.Contains(menuPointer));
             var selected=AlphaLevel.Maps[alphaSelection];
             if (alphaPreviewIndex!=alphaSelection)
@@ -141,6 +145,7 @@ namespace RobAndRepeat
         internal void LeaveAlphaLevel()
         {
             if (!alphaWorld) return;
+            if (AlphaLive) StopAlphaJob();
             if (shopMusic) shopMusic.UnPause();
             view.nearClipPlane=priorNear;
             view.farClipPlane=priorFar;
@@ -205,13 +210,7 @@ namespace RobAndRepeat
             Panel(-w+24,-h+24,362,52,Chip,7);
             Hint(-w+39,-h+50,Pad.Active?"PAUSE":"ESC","Levels",size:18);
             Hint(-w+224,-h+50,Pad.Active?"NORTH":"R","Restart",size:18);
-            if (reading!=null)
-            {
-                Card(-530,h-145,1060,116);
-                Text(-501,h-139,760,50,reading.label,31,Yellow,Left,headline);
-                Text(-501,h-86,1005,44,reading.detail,21,Paper,Left);
-                Hint(390,h-114,"E","Close",size:19);
-            }
+            if (reading!=null) DrawInspection(h);
             else if (alphaFocus is AlphaLevel.Mechanism action)
             {
                 if (action.NeedsSpace) Text(-330,h-110,660,54,"Step clear and try again",24,Paper,TextAnchor.MiddleCenter);
@@ -219,6 +218,14 @@ namespace RobAndRepeat
             }
             else if (alphaFocus!=null)
                 controls.Prompt(h-83,alphaFocus.Travel ? alphaFocus.label : "Inspect "+alphaFocus.label);
+        }
+
+        void DrawInspection(float h)
+        {
+            Card(-530,h-145,1060,116);
+            Text(-501,h-139,760,50,reading.label,31,Yellow,Left,headline);
+            Text(-501,h-86,1005,44,reading.detail,21,Paper,Left);
+            Hint(390,h-114,"E","Close",size:19);
         }
     }
 }
