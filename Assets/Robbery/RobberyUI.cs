@@ -423,28 +423,30 @@ namespace RobAndRepeat
             Text(gem+36,y,right-18-(gem+36),BalanceHeight,Money(jewels),BalanceFontSize,Yellow,Right,headline);
         }
 
+        void DrawBodyOptions(float y,string action,string other)
+        {
+            if (other==null) { controls.Prompt(y,action,true,"G"); return; }
+            Panel(-210,y-36,420,72,Chip,9);
+            Hint(-187,y,"G",action,true,22);
+            Panel(0,y-16,1,32,Slate);
+            Hint(22,y,"F",other,true,22);
+        }
+
         void DrawPrompt(float y)
         {
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-            if (AlphaLive && !pickup && warning<=0) { DrawAlphaAction(y); return; }
-#endif
             if (dragBody)
             {
                 controls.Prompt(y,"Release to let go",true,"G");
                 return;
             }
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive && !pickup && warning<=0) { DrawAlphaAction(y); return; }
+#endif
             if ((canBash && tieTarget==null) || canDrag)
             {
                 string action=canDrag ? "Hold to drag" : "Knock out";
                 string other=pocketTarget!=null ? (stealing ? "Pickpocket" : "Loot") : canThreaten ? "Threaten" : null;
-                if (other==null) controls.Prompt(y,action,true,"G");
-                else
-                {
-                    Panel(-210,y-36,420,72,Chip,9);
-                    Hint(-187,y,"G",action,true,22);
-                    Panel(0,y-16,1,32,Slate);
-                    Hint(22,y,"F",other,true,22);
-                }
+                DrawBodyOptions(y,action,other);
                 return;
             }
             if (warning>0)

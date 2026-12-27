@@ -105,12 +105,21 @@ namespace RobAndRepeat.Tests
                 Assert.IsTrue(grid.QuickTransfer(grid.SmallestStack(id),game.AlphaBag));
             }
             Transfer(ItemDefinition.StaffCard);
-            game.TickAlphaLoot(safe,.01f,true,true);
+            game.TickAlphaLoot(safe,true);
             Assert.IsFalse(safe.Open,"A card alone cannot open the suite safe");
             Transfer(ItemDefinition.StaffKey);
-            game.TickAlphaLoot(safe,.01f,true,true);
+            game.TickAlphaLoot(safe,true);
             Assert.IsTrue(safe.Open);
             Assert.IsTrue(game.AlphaAlerted,"The safe should trip active security");
+            var watch=contents.Item;
+            OpenAlphaStorage(game,safe);
+            CloseAlphaStorage(game,safe);
+            Assert.False(safe.Open);
+            Assert.AreSame(watch,contents.Item);
+            game.TickAlphaLoot(safe,true);
+            Assert.True(TransferAlphaStorage(game,safe));
+            Assert.True(game.HoldingAlphaToken(watch));
+            Assert.IsNull(contents.Item);
         }
     }
 }

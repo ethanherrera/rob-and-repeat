@@ -17,8 +17,14 @@ namespace RobAndRepeat
         }
     }
 
-    public sealed partial class Robbery
+    public sealed partial class Robbery : IImpactWorld
     {
+        Transform IImpactWorld.EffectsRoot => AlphaRoot;
+        Transform IImpactWorld.View => transform;
+        CharacterController IImpactWorld.Player => player;
+        bool IImpactWorld.ActorCollider(Collider body) => body.transform.IsChildOf(alphaRoster);
+        float IImpactWorld.FloorLift(Vector3 point) => .012f;
+
         MaterialPropertyBlock alphaImpactTint;
 
         static void Holster(AlphaActor actor)
@@ -114,6 +120,7 @@ namespace RobAndRepeat
             AlphaActor victim=null;
             foreach (var actor in alphaPeople)
             {
+                if (shot && actor.Rig.Health.Dead) continue;
                 if (!Store.NearestPart(actor.Rig.Parts,aim,ref range,out var hit)) continue;
                 part=hit;
                 victim=actor;
@@ -146,36 +153,19 @@ namespace RobAndRepeat
         void HitAlphaActor(AlphaActor actor,StrikeKind strike,HitZone zone,Vector3 point,Vector3 direction,bool rear)
         {
             var rig=actor.Rig;
-            if (rig.Health.Dead)
-            {
-                SpatialSound.PlayAt(CombatSounds.Impact(strike,Contact.Flesh),point);
-                return;
-            }
-            rig.Health.Apply(strike,rear,zone);
-            rig.InterruptFight();
+            bool standing=!actor.Inventory.Body;
+            bool anchor=rig.CarriesCredential;
+            if (!rig.ReceiveHit(this,strike,rear,zone,point,direction,ref alphaImpactTint,anchor)) return;
             if (actor.Reload) actor.Reload.Stop();
-            CombatSounds.Hit(rig.Actor.Voice,strike,point,rig.Health.Dead);
-            if (alphaImpactTint==null)
-            {
-                alphaImpactTint=new MaterialPropertyBlock();
-                alphaImpactTint.SetColor("_BaseColor",new Color(1,.055f,.035f));
-                alphaImpactTint.SetColor("_EmissionColor",new Color(.62f,.012f,.006f));
-            }
-            foreach (var part in rig.Parts) part.SetPropertyBlock(alphaImpactTint);
-            rig.Flash=.12f;
             if (!rig.Health.Incapacitated)
             {
                 IdentifyPlayer(actor,player.transform.position);
                 return;
             }
-            if (actor.Inventory.Body) return;
-            rig.Body.enabled=false;
+            if (!standing) return;
             actor.Searching=actor.Fear=0;
             rig.Vision.ResetSight();
-            var body=actor.Pivot.gameObject.AddComponent<CashierRagdoll>();
-            actor.Inventory.Body=body;
-            body.Fall(rig,player,rig.CarriesCredential ? Vector3.zero : direction*1.6f);
-            if (rig.CarriesCredential)
+            if (anchor)
             {
                 // A body near stairs or a doorway must retain its searchable
                 // chest on the public side until the last credential leaves.

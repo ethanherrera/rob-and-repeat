@@ -10,12 +10,10 @@ namespace RobAndRepeat
         sealed class MuseumShift
         {
             internal AlphaActor Porter,Guard,Tourist,Registrar,Clockmaker;
-            internal ItemInstance TicketCard,CaseKey,CafeKey,Stub,ShopPrint;
+            internal ItemInstance TicketCard,CaseKey,CafeKey,VisitorCard,ShopParcel;
             internal bool Scanned,Loading;
             internal float Changeover;
-            internal bool OnTour,Studied,Requested,Winding,Serviced;
-            internal Vector3 TourStart;
-            internal Transform Dropped;
+            internal bool OnTour,Studied,Delivered,Winding,Serviced;
             internal float ClockWindow;
         }
 
@@ -23,32 +21,27 @@ namespace RobAndRepeat
 
         void StartMuseumRoutes()
         {
-            AlphaActor Person(string name) => alphaPeople.Find(a=>a.Spec.name==name);
-            var tourist=Person("Visiting parent");
+            var tourist=RouteActor("Visiting parent");
             var shop=System.Array.Find(alpha.actions,a=>a.parts[0].node=="Archive16P0");
             museum=new MuseumShift
             {
-                Porter=Person("Freight porter"), Guard=Person("Shop guard"),
-                Tourist=tourist, Registrar=Person("Registrar"), Clockmaker=Person("Clockmaker"),
-                TicketCard=AlphaToken(Person("Ticket clerk"),ItemDefinition.StaffCard),
-                CafeKey=AlphaToken(Person("Café attendant"),ItemDefinition.StaffKey),
-                CaseKey=AddAlphaToken(Person("Conservator"),ItemDefinition.StaffKey,"Conservator key"),
-                Stub=AddAlphaToken(tourist,ItemDefinition.StaffCard,"Cloakroom stub"),
-                ShopPrint=AlphaContents(shop).Item
+                Porter=RouteActor("Freight porter"), Guard=RouteActor("Shop guard"),
+                Tourist=tourist, Registrar=RouteActor("Registrar"), Clockmaker=RouteActor("Clockmaker"),
+                TicketCard=AlphaToken(RouteActor("Ticket clerk"),ItemDefinition.StaffCard),
+                CafeKey=AlphaToken(RouteActor("Café attendant"),ItemDefinition.StaffKey),
+                CaseKey=AddAlphaToken(RouteActor("Conservator"),ItemDefinition.StaffKey),
+                VisitorCard=AddAlphaToken(tourist,ItemDefinition.StaffCard),
+                ShopParcel=AlphaContents(shop).Item
             };
             StartMuseumBell();
         }
 
         void StopMuseumRoutes()
         {
-            // Any unclaimed stub is a child of the outgoing level.
             if (museumBell) museumBell.Stop();
             museumBell=null;
             museum=null;
         }
-
-        static bool MuseumWorking(AlphaActor actor) =>
-            !actor.Down && !actor.Alert && actor.Fear<=0 && !actor.Rig.Actor.Recovering;
 
         internal void TickMuseumRoutes(float dt)
         {
@@ -59,7 +52,7 @@ namespace RobAndRepeat
             m.Changeover=Mathf.Max(0,m.Changeover-dt);
             float dock=(m.Porter.Pivot.position-m.Porter.Spec.route[0]).sqrMagnitude;
             if (dock>4) m.Loading=false;
-            if (!MuseumWorking(m.Porter)) m.Changeover=0;
+            if (!m.Porter.OnDuty) m.Changeover=0;
             else if (!m.Loading && dock<.49f)
             {
                 m.Loading=true;
@@ -80,16 +73,15 @@ namespace RobAndRepeat
             switch (action.parts[0].node)
             {
                 case "Portal15L":
-                    // Collections also accepts the clerk's card. The ordinary
-                    // café key still works here and at the west staff door.
+                    // This entrance accepts both public credentials.
                     if (HoldingAlphaToken(m.TicketCard)) need=ItemDefinition.StaffCard;
-                    else if (!AlphaHas(need)) return MuseumDeny("Get the ticket card or café key");
+                    else if (!AlphaHas(need)) return MuseumDeny("Needs a staff keycard or staff key");
                     break;
                 case "TravelDoor":
                     if (!m.Scanned && !HoldingAlphaToken(m.TicketCard))
-                        return MuseumDeny("Get the ticket clerk’s card");
+                        return MuseumDeny("Get the staff keycard from the ticket clerk");
                     if (!HoldingAlphaToken(m.CaseKey))
-                        return MuseumDeny("Get the conservator’s key");
+                        return MuseumDeny("Get the staff key from the conservator");
                     need=null;
                     AlphaHint("Unlock the travel case");
                     break;
@@ -103,10 +95,10 @@ namespace RobAndRepeat
                     break;
                 case "Crate39":
                     if (m.Changeover<=0) return MuseumDeny("Wait for the porter at loading");
-                    AlphaHint("Cut the Moth crate seal");
+                    AlphaHint("Cut the crate seal");
                     break;
                 case "Tray15P0":
-                    if (!HoldingAlphaToken(m.CafeKey)) return MuseumDeny("Get the café attendant’s key");
+                    if (!HoldingAlphaToken(m.CafeKey)) return MuseumDeny("Get the staff key from the café attendant");
                     // Watch the working side above the counter. Its opaque
                     // drawer front should not conceal a hand reaching over it.
                     if (m.Guard.Sees(action.at+Vector3.up*.52f,player))
@@ -132,10 +124,7 @@ namespace RobAndRepeat
                     SpatialSound.PlayAt(ItemSounds.Resolve(ItemDefinition.StaffKey,ItemAction.Use),action.at);
                     break;
                 case "Locker18P0":
-                    LeaveMuseumToken(m.Stub,action.at);
-                    break;
-                case "Tray20P0":
-                    if (LeaveMuseumToken(m.ShopPrint,action.at)) Notify("Shop copy left in the drawer");
+                    SpatialSound.PlayAt(ItemSounds.Resolve(ItemDefinition.StaffCard,ItemAction.Use),action.at);
                     break;
                 case "Glass9":
                     m.Serviced=true;
@@ -145,25 +134,8 @@ namespace RobAndRepeat
 
         void MuseumTook(AlphaLevel.Mechanism action,ItemInstance item)
         {
-            switch (action.parts[0].node)
-            {
-                case "Crate39": Notify("Moth emerald"); break;
-                case "Locker18P0": Notify("Bangle from the coat"); break;
-                case "Archive16P0": Notify("Compass copy for the Chart Room"); break;
-                case "Tray20P0":
-                    // Leave the actual shop parcel on the moving tray after the
-                    // original changes hands. It has no second pickup path.
-                    var stock=AlphaContents(action);
-                    if (museum.Requested && !stock.Packing)
-                    {
-                        var copy=new AlphaStock(stock.Gate,museum.ShopPrint);
-                        ShowAlphaItem(action,copy);
-                        stock.Packing=copy.Model;
-                    }
-                    Notify("Original compass print");
-                    break;
-                case "Glass9": Notify("Gold movement"); break;
-            }
+            if (item==museum.ShopParcel && !museum.Delivered && HoldingAlphaToken(item))
+                Notify(museum.Studied ? "Bring the sealed parcel to the registrar" : "Find the compass in the Print Gallery");
         }
     }
 }

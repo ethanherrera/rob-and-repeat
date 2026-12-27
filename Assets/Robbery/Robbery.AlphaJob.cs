@@ -12,9 +12,8 @@ namespace RobAndRepeat
         internal AlphaJob LiveJob => alphaJob;
         internal Backpack AlphaBag => bag;
         internal Transform AlphaRoot => alphaWorld ? alphaWorld.transform : null;
-        string alphaHintText,alphaBinding,alphaSecondary,alphaOtherKey;
+        string alphaHintText,alphaBinding,alphaSecondary;
         bool alphaDanger,alphaEnabled,alphaExitRequested;
-        float alphaProgress;
         int alphaSecuredGoods;
 
         // The title owns this world. No garage, global session, slot, mission or dispatcher.
@@ -74,6 +73,7 @@ namespace RobAndRepeat
 
         void StopAlphaJob()
         {
+            stash?.Close();
             alphaRoutes?.Stop();
             alphaRoutes=null;
             StopAlphaMap();
@@ -81,7 +81,6 @@ namespace RobAndRepeat
             StopAlphaPockets();
             StopAlphaPeople();
             StopAlphaLoot();
-            stash?.Close();
             stash=null;
             medicine?.Cancel();
             medicine=null;
@@ -120,25 +119,12 @@ namespace RobAndRepeat
             Pad.Barrier();
         }
 
-        void AlphaSearch(ISearchContainer container)
-        {
-            stash.ShowPockets(bag,container,()=>AlphaReport(player.transform.position,"Theft"));
-            SetMode(ScreenMode.Stash);
-        }
-
-        void AlphaHint(string text,string binding="E",bool danger=false,float progress=0f,bool enabled=true)
+        void AlphaHint(string text,string binding="E",bool danger=false,bool enabled=true)
         {
             alphaHintText=text;
             alphaBinding=binding;
             alphaDanger=danger;
-            alphaProgress=progress;
             alphaEnabled=enabled;
-        }
-
-        void AlphaSecondHint(string text,string binding)
-        {
-            alphaSecondary=text;
-            alphaOtherKey=binding;
         }
 
         bool NearAlphaExit(out AlphaJob.Point exit)
@@ -158,19 +144,21 @@ namespace RobAndRepeat
             return false;
         }
 
-        void TickAlphaJob(float dt,bool pressed,bool held,bool hostile,bool grab,bool grabbing)
+        internal void TickAlphaJob(float dt,bool pressed,bool hostile,bool grab,bool grabbing)
         {
             robberySeconds+=dt;
             warning-=dt;
             alphaHintText=alphaSecondary=null;
             alphaFocus=null;
+            canDrag=canBash=false;
             pickup=null;
             alpha.Advance(dt,player);
             if(player.transform.position.y<resetBelow) PlaceVisitor(alpha.spawn,alpha.yaw);
             var ray=new Ray(transform.position,transform.forward);
             alphaRoutes?.Tick(dt);
-            bool occupied=alphaRoutes!=null && !weapons.Bashing && alphaRoutes.Interact(ray,pressed);
-            if(!occupied) occupied=TickAlphaPockets(ray,dt,pressed,held,hostile,grab,grabbing);
+            if (alphaOpening!=null) { TickAlphaLoot(null,false); return; }
+            bool occupied=!dragBody && alphaRoutes!=null && !weapons.Bashing && alphaRoutes.Interact(ray,pressed);
+            if(!occupied) occupied=TickAlphaPockets(ray,hostile,grab,grabbing);
             if(!occupied) occupied=AlphaPanel(ray,pressed);
             if(!occupied && Physics.Raycast(ray,out var hit,2.2f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
                 && hit.collider.TryGetComponent(out pickup))
@@ -188,7 +176,7 @@ namespace RobAndRepeat
             }
             if(alphaFocus!=reading) reading=null;
             var mechanism=alphaFocus as AlphaLevel.Mechanism;
-            TickAlphaLoot(mechanism,dt,pressed,held);
+            TickAlphaLoot(mechanism,pressed);
             if(occupied || mechanism!=null) return;
             if(alphaFocus==null)
             {
@@ -243,15 +231,8 @@ namespace RobAndRepeat
                 return;
             }
             if (alphaHintText==null) return;
-            if (alphaSecondary!=null)
-            {
-                Panel(-210,y-36,420,72,Chip,9);
-                Hint(-187,y,alphaBinding,alphaHintText,alphaDanger,21);
-                Panel(0,y-16,1,32,Slate);
-                Hint(22,y,alphaOtherKey,alphaSecondary,true,21);
-            }
+            if (alphaSecondary!=null) DrawBodyOptions(y,alphaSecondary,alphaHintText);
             else controls.Prompt(y,alphaHintText,alphaDanger,alphaBinding,alphaEnabled);
-            if(alphaProgress>0) Panel(-105,y+30,210*Mathf.Clamp01(alphaProgress),6,Mint,3);
         }
     }
 }

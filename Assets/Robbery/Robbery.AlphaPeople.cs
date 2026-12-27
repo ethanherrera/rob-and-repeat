@@ -15,6 +15,7 @@ namespace RobAndRepeat
             internal Transform Pivot => Rig.Pivot;
             internal Collider Body => Rig.Body;
             internal Vector3 Facing => -Pivot.forward;
+            internal bool OnDuty => !Down && !Alert && Fear<=0 && !Rig.Actor.Recovering;
             internal bool Down => Rig.Health.Incapacitated || Sheltering;
             internal bool Alert => Rig.Vision.Confirmed || Searching>0;
             internal Pockets Inventory
@@ -69,6 +70,30 @@ namespace RobAndRepeat
                 walking=moving;
                 Rig.Actor.ShopWalk(moving);
                 if (!moving) steps.ResetStride();
+            }
+
+            // Called after the Animator, including both sides of the idle blend.
+            // Walk inherits Panic's raised hands. The shoes move 60 cm apart at
+            // full stride, so their signed lead fades with the actual footwork.
+            internal void PosePatrol()
+            {
+                if (Down || Fear>0 || Rig.Actor.Recovering || Rig.Actor.IsPanicked ||
+                    Rig.Fighting || (Rig.HeldProp && Rig.HeldProp.gameObject.activeSelf)) return;
+
+                var limbs=Rig.Limbs;
+                var lead=Vector3.Dot(limbs[2].position-limbs[8].position,Facing);
+                Rig.PoseCalmArms(Mathf.Clamp(lead/.60f,-1f,1f)*.083f);
+
+                // Fingers run along local -Z. Let the wrist hang between the
+                // forearm and vertical with the two palms facing the thighs.
+                Hang(limbs[4],limbs[5],Pivot.right);
+                Hang(limbs[10],limbs[11],-Pivot.right);
+            }
+
+            static void Hang(Transform elbow,Transform hand,Vector3 inward)
+            {
+                var up=Vector3.up+(elbow.position-hand.position).normalized;
+                hand.rotation=Quaternion.LookRotation(up,inward);
             }
 
             // A lead can change which way a guard walks, never grant a shortcut

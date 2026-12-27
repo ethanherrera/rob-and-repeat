@@ -65,14 +65,14 @@ namespace RobAndRepeat.Tests
             Look(feet,action.at);
             Assert.AreSame(action,game.Visiting.Focus(body.transform.position,game.transform),action.label);
             Frame(frame+"-closed");
-            game.TickAlphaLoot(action,.02f,true,true);
+            game.TickAlphaLoot(action,true);
             Assert.True(action.Open,action.label);
             action.Advance(.65f,body);
             Physics.SyncTransforms();
             Assert.False(action.Moving,action.label);
-            game.TickAlphaLoot(action,.02f,false,false);
             if (action.Door)
             {
+                game.TickAlphaLoot(action,false);
                 Look(feet,action.at+Vector3.up*.34f);
                 Frame(frame);
                 return;
@@ -84,9 +84,9 @@ namespace RobAndRepeat.Tests
             Look(feet+Vector3.right*.31f,stock.Model.position+Vector3.up*.055f);
             Frame(frame+"-side");
             Look(feet,action.at);
-            game.TickAlphaLoot(action,.02f,true,true);
-            game.TickAlphaLoot(action,1,false,true);
+            Assert.True(TransferAlphaStorage(game,action),action.label);
             Assert.IsNull(stock.Item,action.label);
+            Assert.False(action.Open || action.Moving,action.label);
         }
 
         [Test]

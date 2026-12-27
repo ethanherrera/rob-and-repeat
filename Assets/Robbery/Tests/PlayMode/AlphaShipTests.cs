@@ -11,7 +11,6 @@ namespace RobAndRepeat.Tests
     public sealed class AlphaShipTests : AlphaVisitTests
     {
         const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
-        readonly MethodInfo jobTick=typeof(Robbery).GetMethod("TickAlphaJob",Private);
         static T Read<T>(object owner,string name) => (T)owner.GetType().GetField(name,Private).GetValue(owner);
         Robbery game;
         CharacterController body;
@@ -56,10 +55,10 @@ namespace RobAndRepeat.Tests
         }
 
         // Run the live interaction priority, including the actual rear search,
-        // target ray, E press, door sweep and hold. Station changes use the same
+        // target ray, E press and physical opening. Station changes use the same
         // feet as the separate walking suite rather than simulating a play time.
-        void Tick(bool press=false,bool hold=false,bool search=false,float dt=.02f) =>
-            jobTick.Invoke(game,new object[]{dt,press,press||hold,search,false,false});
+        void Tick(bool press=false,bool search=false) =>
+            game.TickAlphaJob(.02f,press,search,false,false);
 
         void Aim(Vector3 feet,Vector3 at)
         {
@@ -87,6 +86,8 @@ namespace RobAndRepeat.Tests
             Assert.True(stash.Open,actor.Spec.name);
             Assert.AreSame(actor.Inventory.Grid,Read<Backpack>(stash,"source"));
             var item=Transfer(game,index,id);
+            Assert.AreEqual(actor.Spec.name,item.AlphaOwner);
+            Assert.AreEqual(id==ItemDefinition.StaffCard ? "Staff keycard" : "Staff key",item.AccessName);
             stash.Close();
             typeof(Robbery).GetMethod("FinishStash",Private).Invoke(game,null);
             return item;
@@ -103,7 +104,7 @@ namespace RobAndRepeat.Tests
             game.Visiting.Advance(.8f,body);
             Physics.SyncTransforms();
             Assert.False(action.Moving,node);
-            Tick();
+            if (action.Door) Tick();
         }
 
         void Take(string node,Vector3 feet,string id,string frame)
@@ -117,25 +118,31 @@ namespace RobAndRepeat.Tests
             game.transform.LookAt(stock.Model);
             Frame(frame);
             game.transform.LookAt(action.at);
-            Tick(press:true);
-            Tick(hold:true,dt:.25f);
-            Tick(hold:true);
-            Assert.Greater(Read<float>(game,"alphaProgress"),0,node);
-            game.transform.LookAt(game.transform.position+Vector3.up);
-            Tick(hold:true);
-            game.transform.LookAt(action.at);
-            Tick(hold:true,dt:1);
-            Assert.AreSame(item,stock.Item,"Broken focus should cancel "+id);
-            Tick();
-            Tick(press:true);
-            for(int i=0;i<9;i++) Tick(hold:true,dt:.1f);
-            Tick();
+
+            // The first E opens the store grid. Looking inside must leave the
+            // physical item and its identity intact if the player closes it.
+            OpenAlphaStorage(game,action);
+            var stash=Read<StashScreen>(game,"stash");
+            Assert.True(stash.Open,node);
+            var grid=Read<Backpack>(stash,"source");
+            Assert.AreEqual(1,grid.Count,node);
+            Assert.AreSame(item,grid.ItemAt(0),node);
+            Assert.AreEqual(0,game.AlphaBag.UnitsOf(id));
+            CloseAlphaStorage(game,action);
+            Assert.False(stash.Open,node);
+            Assert.False(action.Open,node);
+            Assert.AreSame(item,stock.Item,node);
+
+            Open(node,feet);
+            Assert.True(TransferAlphaStorage(game,action),node);
+            Assert.False(stash.Open,node);
+            Assert.False(action.Open,node);
             Assert.IsNull(stock.Item,node+" "+Read<string>(game,"alphaHintText"));
             Assert.AreSame(item,game.AlphaBag.ItemAt(game.AlphaBag.SmallestStack(id)),id);
         }
 
         [Test]
-        public void OneVisitEarnsBullionParcelAndWatchFromTheThreeRealSources()
+        public void OneVisitTransfersTheGoldBarSealedParcelAndRoyaleWatchThroughStorage()
         {
             var panel=game.LiveJob.panels[0].at;
             Aim(new Vector3(-25.2f,.03f,-6.75f),panel);
@@ -143,10 +150,13 @@ namespace RobAndRepeat.Tests
             Assert.True(game.AlphaBypassed);
             Face(3,"a1");
             Tick(press:true);
-            Assert.AreEqual("I keep the manifest",Read<string>(game,"toastDetail"));
-            Search(3,"records");
+            Assert.AreEqual("STAFF KEYCARD",Read<string>(game,"toastTitle"));
+            Assert.AreEqual(game.alphaPeople[3].Spec.name,Read<string>(game,"toastDetail"));
+            var clerkCard=Search(3,ItemDefinition.StaffCard);
             Face(1,"a2");
-            Assert.AreEqual("No. 09 key",Search(1,ItemDefinition.StaffKey).AccessName);
+            Search(1,ItemDefinition.StaffKey);
+            Assert.AreEqual("STAFF KEY",Read<string>(game,"toastTitle"));
+            Assert.AreEqual(game.alphaPeople[1].Spec.name,Read<string>(game,"toastDetail"));
             Open("D9Left",new Vector3(12.1f,.03f,3.25f));
             Take("D9Lid",new Vector3(18.459f,.185f,3.25f),"GoldBar","a3");
 
@@ -158,10 +168,11 @@ namespace RobAndRepeat.Tests
             Take("ProduceBin",new Vector3(-4.1f,-3.015f,5.46f),"parcel","b3");
 
             Face(0,"c1");
-            Assert.AreEqual("Bridge pass",Search(0,ItemDefinition.StaffCard).AccessName);
+            var gangwayCard=Search(0,ItemDefinition.StaffCard);
+            Assert.AreNotEqual(clerkCard.uuid,gangwayCard.uuid);
             game.TickAlphaSecurity(5);
             Open("BridgeLeft",new Vector3(-22.86f,5.45f,3.2f),"c2");
-            Assert.AreEqual("PASS ACCEPTED",Read<string>(game,"toastTitle"));
+            Assert.AreEqual("ROYALE WATCH",Read<string>(game,"toastTitle"));
             Take("HelmUpper",new Vector3(-27.45f,5.45f,-2.87f),"Royale","c3");
             foreach (var id in new[]{"GoldBar","parcel","Royale"})
                 Assert.AreEqual(1,game.AlphaBag.UnitsOf(id),id);
@@ -171,71 +182,71 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void MissedCallBlockedSealAndExpiredWindowCanAllBeRetried()
+        public void MissedCallBlockedDoorsAndExpiredWindowCanAllBeRetried()
         {
-            var seal=Fixture("H2Left");
+            var cold=Fixture("H2Left");
             var pack=game.AlphaBag;
             game.TickShipRoutes(10);
             Face(4);
             Tick(press:true);
             StringAssert.StartsWith("Next radio call",Read<string>(game,"alphaHintText"));
-            game.TickAlphaLoot(seal,.02f,true,true);
-            Assert.False(seal.Open);
+            game.TickAlphaLoot(cold,true);
+            Assert.False(cold.Open);
             game.TickShipRoutes(14);
             Tick(press:true);
             game.TickShipRoutes(61);
-            game.TickAlphaLoot(seal,.02f,true,true);
-            Assert.False(seal.Open);
-            Assert.False(game.AlphaContents(seal).Released);
+            game.TickAlphaLoot(cold,true);
+            Assert.False(cold.Open);
+            Assert.False(game.AlphaContents(cold).Released);
             game.TickShipRoutes(11);
             Face(4);
             Tick(press:true);
             game.PlaceVisitor(new Vector3(-6.28f,-3.17f,4.55f),90);
-            game.TickAlphaLoot(seal,.02f,true,true);
-            Assert.True(seal.NeedsSpace);
-            Assert.False(seal.Open);
+            game.TickAlphaLoot(cold,true);
+            Assert.True(cold.NeedsSpace);
+            Assert.False(cold.Open);
             Assert.AreEqual(1,pack.UnitsOf(ItemDefinition.Cutters));
             Open("H2Left",new Vector3(-7.36f,-3.17f,5.31f));
-            Assert.True(game.AlphaContents(seal).Released);
+            Assert.True(game.AlphaContents(cold).Released);
             Assert.AreEqual(0,pack.UnitsOf(ItemDefinition.Cutters));
             game.TickShipRoutes(75);
-            game.TickAlphaLoot(seal,.02f,true,true);
-            seal.Advance(.8f,body);
-            Assert.False(seal.Open);
-            game.TickAlphaLoot(seal,.02f,true,true);
-            Assert.True(seal.Open,"A cut seal cannot strand someone");
+            game.TickAlphaLoot(cold,true);
+            cold.Advance(.8f,body);
+            Assert.False(cold.Open);
+            game.TickAlphaLoot(cold,true);
+            Assert.True(cold.Open,"Released H2 doors must allow reentry");
         }
 
         [Test]
         public void SpecialTokensNeverReplaceStaffAccessAndDispatchResetsOnReentry()
         {
-            var numbered=Transfer(game,1,ItemDefinition.StaffKey);
-            var pass=Transfer(game,0,ItemDefinition.StaffCard);
+            var bondedKey=Transfer(game,1,ItemDefinition.StaffKey);
+            var gangwayCard=Transfer(game,0,ItemDefinition.StaffCard);
             Assert.False(game.AlphaHas(ItemDefinition.StaffKey));
             Assert.False(game.AlphaHas(ItemDefinition.StaffCard));
             var u3=Fixture("U3Left");
             game.PlaceVisitor(new Vector3(1,5.27f,-2.25f),90);
-            game.TickAlphaLoot(u3,.02f,true,true);
+            game.TickAlphaLoot(u3,true);
             Assert.False(u3.Open);
             Transfer(game,4,ItemDefinition.StaffCard);
             Open("U3Left",new Vector3(1,5.27f,-2.25f));
-            Assert.True(game.AlphaBag.Receive(ItemInstance.Create("records")));
-            game.TickAlphaLoot(Fixture("D9Left"),.02f,true,true);
-            Assert.False(Fixture("D9Left").Open,"Unrelated records are not the manifest");
+            game.TickAlphaLoot(Fixture("D9Left"),true);
+            Assert.False(Fixture("D9Left").Open,"Neither the gangway watch nor the bow deckhand can authorize D9");
             Face(4);
             Tick(press:true);
             game.LeaveAlphaLevel();
             Enter();
-            Assert.False(game.HoldingAlphaToken(numbered));
-            Assert.False(game.HoldingAlphaToken(pass));
+            Assert.False(game.HoldingAlphaToken(bondedKey));
+            Assert.False(game.HoldingAlphaToken(gangwayCard));
             Transfer(game,4,ItemDefinition.StaffCard);
-            game.TickAlphaLoot(Fixture("BridgeLeft"),.02f,true,true);
-            Assert.False(Fixture("BridgeLeft").Open,"The deckhand's card is not a bridge pass");
-            game.TickAlphaLoot(Fixture("H2Left"),.02f,true,true);
+            Transfer(game,3,ItemDefinition.StaffCard);
+            game.TickAlphaLoot(Fixture("BridgeLeft"),true);
+            Assert.False(Fixture("BridgeLeft").Open,"Only the gangway watch’s staff keycard opens the bridge");
+            game.TickAlphaLoot(Fixture("H2Left"),true);
             Assert.False(Fixture("H2Left").Open,"The last visit's call ended");
             Transfer(game,0,ItemDefinition.StaffCard);
             game.AlphaReport(game.transform.position,"Alarm",true);
-            game.TickAlphaLoot(Fixture("BridgeLeft"),.02f,true,true);
+            game.TickAlphaLoot(Fixture("BridgeLeft"),true);
             Assert.False(Fixture("BridgeLeft").Open);
             game.TickAlphaSecurity(5);
             Open("BridgeLeft",new Vector3(-22.86f,5.45f,3.2f));

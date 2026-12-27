@@ -388,8 +388,6 @@ namespace RobAndRepeat
                 p.y=Mathf.Max(MapArea.yMin+18,p.y-(alphaChosen<0?11:26));
                 MapIcon(7,p,38);
             }
-            Panel(487,-245,30,30,Chip,15);
-            Text(487,-245,30,30,"N",14,Paper,TextAnchor.MiddleCenter,heavy);
             if (alphaChart.Count>1)
             {
                 void FloorKey(Rect rect,string binding)
@@ -401,24 +399,7 @@ namespace RobAndRepeat
                 FloorKey(AlphaHigher,Pad.Active?"RB":"E");
                 Text(-494,126,128,35,"Change floor",15,Muted);
             }
-            void HintRow(float y,string binding,string action,Color color)
-            {
-                if (Pad.Active) controls.Keycap(new Rect(-532,y+3,34,25),binding,Paper,Dark,15);
-                else Text(-532,y,44,32,binding,14,Paper,Left,heavy);
-                Text(-486,y,150,32,action,15,color,Left);
-            }
-            if (Pad.Active)
-            {
-                var matrix=GUI.matrix;
-                GUI.matrix=matrix*Matrix4x4.Translate(menuPointer);
-                InteractionUI.Crosshair();
-                GUI.matrix=matrix;
-                Hint(-225,314,"D-pad","Landmarks",false,18);
-                Hint(55,314,"R3","Center on player",false,18);
-            }
-            HintRow(163,"LMB","Set waypoint",Muted);
-            HintRow(195,Pad.Active?"NORTH":"RMB","Clear waypoint",Muted);
-            HintRow(227,Pad.Active?"ESC":"M","Close",CloseMapArea.Contains(menuPointer)?Yellow:Muted);
+            DrawMapControls();
         }
 
         int alphaMetres=-1;
@@ -450,17 +431,7 @@ namespace RobAndRepeat
             var turn=Quaternion.Euler(0,0,-yaw);
             Vector2 Rotate(Vector2 v) => turn*v;
             const float zoom=5;
-            Panel(center.x-74,center.y-74,148,148,Chip,74);
-            var matrix=GUI.matrix;
-            TurnMap(-yaw,center);
-            GUI.DrawTexture(new Rect(center.x-70,center.y-70,140,140),alphaChart.Radar(floor,here,140/zoom),
-                ScaleMode.StretchToFill,true,0,Color.white,0,70);
-            for (int i=0;i<3;i++)
-            {
-                TurnMap(90,center);
-                Panel(center.x-1,center.y-71,2,6,Paper);
-            }
-            GUI.matrix=matrix;
+            DrawRadarFace(center,yaw,alphaChart.Radar(floor,here,140/zoom));
             for (int i=0;i<alphaChart.places.Length;i++)
             {
                 var at=alphaChart.places[i].at;
@@ -470,16 +441,7 @@ namespace RobAndRepeat
             }
             if (pinned && to==floor && delta.magnitude*zoom<55)
                 MapIcon(7,center+Rotate(delta*zoom)+Vector2.down*7,24);
-            MapIcon(6,center,27);
-            var bearing=delta.normalized;
-            var north=center+Rotate(Vector2.down)*(bearing.y<-.96f?54:70);
-            Panel(north.x-9,north.y-9,18,18,Chip,9);
-            Text(north.x-9,north.y-9,18,18,"N",12,Paper,TextAnchor.MiddleCenter,heavy);
-            if (delta.sqrMagnitude>1)
-            {
-                var direction=Rotate(bearing);
-                MapIcon(8,center+direction*69,40,Vector2.SignedAngle(Vector2.down,direction));
-            }
+            DrawCompassHeading(center,turn,delta.sqrMagnitude>1 ? delta.normalized : Vector2.zero);
             Panel(center.x-92,197-h,184,55,Chip,8);
             Text(center.x-90,199-h,180,24,target<0?"Waypoint":alphaChart.places[target].name,16,
                 pinned?Yellow:Mint,TextAnchor.MiddleCenter,heavy);

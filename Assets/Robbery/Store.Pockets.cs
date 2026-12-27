@@ -149,8 +149,7 @@ namespace RobAndRepeat
                 for(int i=0;i<pocketTarget.Grid.Count;i++) facts.lifted.Add(pocketTarget.Grid.ItemAt(i).uuid);
             store.NoticeTheft(ray.origin);
             facts?.TagPockets(pocketTarget.Grid,store.AtBank ? district : store);
-            stash.ShowPockets(bag,pocketTarget);
-            SetMode(ScreenMode.Stash);
+            OpenSearch(pocketTarget);
             return true;
         }
     }

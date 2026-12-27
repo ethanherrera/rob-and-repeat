@@ -150,6 +150,7 @@ namespace RobAndRepeat
                         if (sees || actor.Fear>0) continue;
                     }
                 }
+                actor.PosePatrol();
                 if (seenWeapon && !rig.Vision.Confirmed)
                 {
                     actor.Walk(false);
@@ -211,9 +212,7 @@ namespace RobAndRepeat
                     DrawBearing(point+direction*49,direction,actor.Sheltering ? Mint : vision.Confirmed ? Orange : Paper);
                 if (sleeping)
                 {
-                    Panel(point.x-25,point.y-22,50,44,Ink,18);
-                    Text(point.x-20,point.y-15,26,32,"Z",24,Paper,TextAnchor.MiddleCenter,heavy);
-                    Text(point.x+2,point.y-22,20,27,"z",18,Paper,TextAnchor.MiddleCenter,heavy);
+                    DrawSleepMarker(point.x,point.y);
                     continue;
                 }
                 bool alert=vision.Confirmed;

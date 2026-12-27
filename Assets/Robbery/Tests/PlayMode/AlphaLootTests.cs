@@ -42,19 +42,13 @@ namespace RobAndRepeat.Tests
         AlphaLevel.Mechanism Fixture(string node) =>
             System.Array.Find(game.Visiting.actions,a=>a.parts[0].node==node);
 
-        void Press(AlphaLevel.Mechanism action) => game.TickAlphaLoot(action,.016f,true,true);
+        void Press(AlphaLevel.Mechanism action) => game.TickAlphaLoot(action,true);
         void FinishMotion(AlphaLevel.Mechanism action)
         {
             action.Advance(1,body);
             Physics.SyncTransforms();
             Assert.False(action.Moving,action.label);
-            game.TickAlphaLoot(action,.016f,false,false);
-        }
-
-        void Hold(AlphaLevel.Mechanism action)
-        {
-            Press(action);
-            for (int i=0;i<8;i++) game.TickAlphaLoot(action,.1f,false,true);
+            game.TickAlphaLoot(action,false);
         }
 
         void CheckStockView(AlphaLevel.Mechanism action,Vector3 feet,string file)
@@ -64,6 +58,29 @@ namespace RobAndRepeat.Tests
             Physics.SyncTransforms();
             Assert.AreSame(action,game.Visiting.Focus(body.transform.position,game.transform),file);
             AlphaLevelTests.Capture(game.GetComponent<Camera>(),"live-ship-"+file);
+        }
+
+        [Test]
+        public void RejectsAmbiguousStaffAndEveryUnknownLootCandidateBeforeRolling()
+        {
+            Enter(0);
+            var job=game.LiveJob;
+            var crew=job.people;
+            var name=crew[1].name;
+            crew[1].name=crew[0].name;
+            StringAssert.Contains("duplicate role",Assert.Throws<System.InvalidOperationException>(
+                ()=>job.Validate(game.Visiting)).Message);
+            crew[1].name=name;
+            var cache=job.caches[0];
+            var pool=cache.pool;
+            foreach (var id in new[]{"unknown_loot",ItemDefinition.StaffCard,ItemDefinition.StaffKey})
+            {
+                cache.pool=new[]{pool[0],id};
+                StringAssert.Contains("bad loot",Assert.Throws<System.InvalidOperationException>(
+                    ()=>job.Validate(game.Visiting)).Message);
+            }
+            cache.pool=pool;
+            job.Validate(game.Visiting);
         }
 
         [UnityTest]
@@ -115,6 +132,14 @@ namespace RobAndRepeat.Tests
                     if (action.kind=="drawer")
                         Assert.True(stock.Model.IsChildOf(action.parts[0].Solid.transform),where);
                     Assert.AreSame(item,stock.Item);
+                    OpenAlphaStorage(game,action);
+                    var header=stock.Container.Owner+" "+stock.Container.Title;
+                    StringAssert.EndsWith(action.label.ToUpperInvariant(),header,where);
+                    Assert.LessOrEqual(stock.Container.Title.Length,13,where);
+                    Assert.AreSame(item,stock.Container.Grid.ItemAt(0),where);
+                    CloseAlphaStorage(game,action);
+                    Assert.AreSame(item,stock.Item,where);
+                    Assert.False(action.Open,where);
                 }
                 Assert.AreEqual(game.LiveJob.caches.Length,storage,level);
                 Assert.AreEqual(value,game.AlphaPotential,level);
@@ -152,7 +177,7 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator StarterDrawerNeedsFreshHoldAndNeverDuplicatesOrRerolls()
+        public IEnumerator StarterDrawerOpensOneInventoryAndNeverDuplicatesOrRerolls()
         {
             Enter(Ship);
             var hatch=Fixture("A1Left");
@@ -171,38 +196,28 @@ namespace RobAndRepeat.Tests
             Press(drawer);
             Assert.AreSame(Cue.RegisterOpen.Clip(),drawer.Sound.clip);
             drawer.Advance(1,body);
-            game.TickAlphaLoot(drawer,1,false,true);
+            game.TickAlphaLoot(drawer,false);
             Assert.AreSame(cash,stock.Item,"Continued opening press");
             CheckStockView(drawer,new Vector3(-15.75f,.185f,-2.07f),"A1");
-            Press(drawer);
-            game.TickAlphaLoot(drawer,.5f,false,true);
-            game.TickAlphaLoot(null,.016f,false,false);
-            game.TickAlphaLoot(drawer,1,false,true);
-            Assert.AreSame(cash,stock.Item,"Lost focus");
-            Press(drawer);
-            game.TickAlphaLoot(drawer,.5f,false,true);
-            game.TickAlphaLoot(drawer,.016f,false,false);
-            Assert.True(drawer.Open,"Interrupted hold must not close the drawer");
-            Assert.AreSame(cash,stock.Item);
-            Press(drawer);
-            game.TickAlphaLoot(drawer,.016f,false,false);
-            FinishMotion(drawer);
+            OpenAlphaStorage(game,drawer);
+            game.TickAlphaLoot(drawer,true);
+            Assert.AreSame(cash,stock.Item,"Holding E must never take");
+            Assert.AreEqual(before,game.AlphaBag.LootValue);
+            CloseAlphaStorage(game,drawer);
             Assert.False(drawer.Open);
             Assert.False(stock.Model.gameObject.activeSelf);
             Press(drawer);
             FinishMotion(drawer);
             Assert.True(stock.Model.gameObject.activeSelf);
             Assert.AreSame(cash,stock.Item);
-            Hold(drawer);
+            Assert.True(TransferAlphaStorage(game,drawer));
             Assert.IsNull(stock.Item);
             Assert.IsNull(stock.Model);
             Assert.AreEqual(before+100,game.AlphaBag.LootValue);
             Press(drawer);
-            FinishMotion(drawer);
-            Press(drawer);
-            FinishMotion(drawer);
-            Assert.True(drawer.Open);
-            Assert.IsNull(stock.Item);
+            OpenAlphaStorage(game,drawer);
+            Assert.Zero(stock.Container.Grid.Count);
+            Assert.False(TransferAlphaStorage(game,drawer));
             Assert.AreEqual(before+100,game.AlphaBag.LootValue);
             yield break;
         }
@@ -219,9 +234,9 @@ namespace RobAndRepeat.Tests
             Assert.False(bonded.Open);
             Assert.False(game.AlphaAlerted);
             Assert.False(game.AlphaContents(bonded).Released);
-            AlphaShipTests.Transfer(game,3,"records");
+            var card=AlphaShipTests.Transfer(game,3,ItemDefinition.StaffCard);
             Press(bonded);
-            Assert.False(bonded.Open,"An ordinary staff key does not match the manifest");
+            Assert.False(bonded.Open,"An ordinary staff key does not match the clerk card");
             var numbered=AlphaShipTests.Transfer(game,1,ItemDefinition.StaffKey);
             Press(bonded);
             Assert.True(bonded.Open);
@@ -230,7 +245,7 @@ namespace RobAndRepeat.Tests
             FinishMotion(bonded);
             Assert.True(game.HoldingAlphaToken(numbered));
             for (int i=pack.Count-1;i>=0;i--)
-                if (pack.ItemAt(i)==numbered || pack.ItemAt(i).definitionId=="records") pack.Discard(i);
+                if (pack.ItemAt(i)==numbered || pack.ItemAt(i)==card) pack.Discard(i);
             Assert.False(game.HoldingAlphaToken(numbered));
             game.PlaceVisitor(new Vector3(14.68f,.185f,3.25f),-90);
             Press(bonded);
@@ -251,7 +266,7 @@ namespace RobAndRepeat.Tests
         }
 
         [UnityTest]
-        public IEnumerator DeckPanelSharesOneKitWithTheBondedPrizeButCannotReplaceTheManifestOrKey()
+        public IEnumerator DeckPanelSharesOneKitWithTheBondedPrizeButCannotReplaceTheCardOrKey()
         {
             Enter(Ship);
             var pack=game.AlphaBag;
@@ -269,10 +284,10 @@ namespace RobAndRepeat.Tests
             Physics.SyncTransforms();
             Assert.AreSame(door,game.Visiting.Focus(body.transform.position,game.transform));
             Press(door);
-            Assert.False(door.Open,"Cutting power does not replace the manifest");
-            AlphaShipTests.Transfer(game,3,"records");
+            Assert.False(door.Open,"Cutting power does not replace the clerk card");
+            AlphaShipTests.Transfer(game,3,ItemDefinition.StaffCard);
             Press(door);
-            Assert.False(door.Open,"The numbered key is still required");
+            Assert.False(door.Open,"The watch guard’s key is still required");
             AlphaShipTests.Transfer(game,1,ItemDefinition.StaffKey);
             Press(door);
             FinishMotion(door);
@@ -291,7 +306,7 @@ namespace RobAndRepeat.Tests
             CheckStockView(lid,feet,"D9");
             int value=pack.LootValue;
             int prize=game.AlphaContents(lid).Item.Worth;
-            Hold(lid);
+            Assert.True(TransferAlphaStorage(game,lid));
             Assert.AreEqual(value+prize,pack.LootValue);
             Assert.Greater(prize,100);
             Assert.AreEqual(-1,pack.SmallestStack(ItemDefinition.Cutters));
@@ -326,13 +341,12 @@ namespace RobAndRepeat.Tests
             Assert.True(game.SpendAlphaCutters(),"Panel and storage use one kit per visit");
             while (pack.Used<pack.Width*pack.Height)
                 Assert.True(pack.PlaceIntact(ItemInstance.Create("module")));
-            Hold(box);
+            Assert.False(TransferAlphaStorage(game,box));
             Assert.AreSame(prize,stock.Item);
-            Assert.True(stock.Model.gameObject.activeSelf);
-            Assert.AreEqual("No space in inventory",typeof(Robbery)
-                .GetField("message",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(game));
+            Assert.False(box.Open);
             pack.Discard(pack.SmallestStack("module"));
-            Hold(box);
+            Press(box);
+            Assert.True(TransferAlphaStorage(game,box));
             Assert.IsNull(stock.Item);
             Assert.AreSame(prize,pack.ItemAt(pack.SmallestStack("GoldBar")));
             yield break;

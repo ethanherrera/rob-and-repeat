@@ -21,28 +21,23 @@ namespace RobAndRepeat
         }
 
         HotelRoutes hotel;
-        AlphaActor HotelPerson(string name) => alphaPeople.Find(actor=>actor.Spec.name==name);
-
         void StartHotelRoutes()
         {
             if (alphaJob?.id!="hotel") return;
             hotel=new HotelRoutes {
-                PorterCard=AlphaToken(HotelPerson("Porter"),ItemDefinition.StaffCard),
-                ReceptionKey=AlphaToken(HotelPerson("Receptionist"),ItemDefinition.StaffKey),
-                Attendant=HotelPerson("Suite attendant"),
-                Guard=HotelPerson("Lobby guard"),
-                Swimmer=HotelPerson("Swimmer"),
-                Claim=AddAlphaToken(HotelPerson("Arriving guest"),ItemDefinition.StaffCard,"Luggage claim"),
-                HouseKey=AddAlphaToken(HotelPerson("Housekeeper"),ItemDefinition.StaffKey,"Housekeeping key")
+                PorterCard=AlphaToken(RouteActor("Porter"),ItemDefinition.StaffCard),
+                ReceptionKey=AlphaToken(RouteActor("Receptionist"),ItemDefinition.StaffKey),
+                Attendant=RouteActor("Suite attendant"),
+                Guard=RouteActor("Lobby guard"),
+                Swimmer=RouteActor("Swimmer"),
+                GuestCard=AddAlphaToken(RouteActor("Arriving guest"),ItemDefinition.StaffCard),
+                HouseKey=AddAlphaToken(RouteActor("Housekeeper"),ItemDefinition.StaffKey)
             };
             StartHotelSecondShift();
-            hotel.RoomCard=AddAlphaToken(hotel.Swimmer,ItemDefinition.StaffCard,"Room 102 card");
+            hotel.SwimmerCard=AddAlphaToken(hotel.Swimmer,ItemDefinition.StaffCard);
         }
 
         void StopHotelRoutes() => hotel=null;
-
-        static bool HotelOnDuty(AlphaActor person) =>
-            !person.Down && !person.Alert && person.Fear<=0 && !person.Rig.Actor.Recovering;
 
         void TickHotelRoutes(float dt)
         {
@@ -63,7 +58,7 @@ namespace RobAndRepeat
             var safe=alpha.actions[HotelSafe];
             var contents=AlphaContents(safe);
             var p=actor.Pivot.position;
-            bool working=HotelOnDuty(actor);
+            bool working=actor.OnDuty;
             bool atDoor=Mathf.Abs(p.x-5.99f)<1.28f && Mathf.Abs(p.z-4.27f)<.45f;
             bool inPantry=p.x>6.8f && p.z>4.85f;
             bool atSafe=(p-new Vector3(1.76f,7.23f,2.38f)).sqrMagnitude<.18f;
@@ -91,7 +86,6 @@ namespace RobAndRepeat
                 else if (done && !safe.Moving && safe.Toggle(player))
                 {
                     hotel.StaffSafe=false;
-                    if (alphaTaking==safe) CancelAlphaTake();
                     if (contents.Item!=null) alphaClosing.Add(safe);
                 }
             }
@@ -115,17 +109,19 @@ namespace RobAndRepeat
                 return true;
             }
             if (action==a[HotelVanity] || action==a[HotelNightstand] ||
-                action==a[HotelHibiscus] && HoldingAlphaToken(hotel.RoomCard))
-                return HotelRoomAccess(action,ref need);
-            if (action==a[HotelCase] && HotelLegalTake(action)) AlphaHint("Open claimed suitcase");
+                action==a[HotelHibiscus] && HoldingAlphaToken(hotel.SwimmerCard))
+                return HotelRoomAccess(action,pressed,ref need);
+            if (action==a[HotelCase] && HotelLegalTake(action)) AlphaHint("Open suitcase");
             if (need==ItemDefinition.StaffCard && !HoldingAlphaToken(hotel.PorterCard))
             {
-                AlphaHint(action==a[HotelDressing] ? "Wait for the attendant" : "Needs the porter’s card",enabled:false);
+                AlphaHint(action==a[HotelDressing] ? "Wait for the attendant" : "Needs staff keycard",enabled:false);
+                if (pressed) Notify("The porter has the staff keycard");
                 return false;
             }
             if (need==ItemDefinition.StaffKey && !HoldingAlphaToken(hotel.ReceptionKey))
             {
-                AlphaHint(action==a[HotelSafe] ? "Key or wait for staff" : "Needs reception’s key",enabled:false);
+                AlphaHint(action==a[HotelSafe] ? "Staff key or wait for staff" : "Needs staff key",enabled:false);
+                if (pressed) Notify("The receptionist has the staff key");
                 return false;
             }
             return true;
@@ -140,8 +136,8 @@ namespace RobAndRepeat
             {
                 if (!HoldingAlphaToken(hotel.PorterCard))
                 {
-                    AlphaHint("Penthouse needs porter’s card",enabled:false);
-                    if (pressed) Notify("Use the service stairs");
+                    AlphaHint("Needs staff keycard",enabled:false);
+                    if (pressed) Notify("Find the porter or use the stairs");
                     return true;
                 }
                 AlphaHint("Swipe for penthouse");
@@ -153,7 +149,7 @@ namespace RobAndRepeat
                 return true;
             }
             if (!hasFocus || !weapons.HandsFree || weapons.Bashing) return false;
-            if (p.y<2 && (p-hotel.Guard.Pivot.position).sqrMagnitude<6 && ShowHotelClaim(ray,pressed))
+            if (p.y<2 && (p-hotel.Guard.Pivot.position).sqrMagnitude<6 && ShowHotelKeycard(ray,pressed))
                 return true;
             return HotelLounger(ray,pressed) || HotelSecondShift(ray,pressed);
         }
@@ -166,15 +162,15 @@ namespace RobAndRepeat
             if (action==a[HotelPalm]) Notify("Check the trunk");
             if (action==a[HotelDressing]) hotel.StaffDoor=false;
             if (action==a[HotelVanity] || action==a[HotelNightstand] ||
-                action==a[HotelHibiscus] && HoldingAlphaToken(hotel.RoomCard))
+                action==a[HotelHibiscus] && HoldingAlphaToken(hotel.SwimmerCard))
                 SpatialSound.PlayAt(action==a[HotelVanity] ? Cue.LockpickSuccess : Cue.KeycardAccess,action.at);
         }
 
         void HotelTook(Mechanism action,ItemInstance item)
         {
             if (hotel==null) return;
-            if (action==alpha.actions[HotelCase]) hotel.ClaimTime=0;
-            if (action==alpha.actions[HotelSafe] && hotel.StaffSafe) Notify("Royale taken");
+            if (action==alpha.actions[HotelCase]) hotel.ClearanceTime=0;
+            if (action==alpha.actions[HotelSafe] && hotel.StaffSafe) Notify(item.UnitName+" taken");
         }
     }
 }

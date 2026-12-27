@@ -75,7 +75,9 @@ namespace RobAndRepeat.Tests
                         var item=grid.ItemAt(j);
                         Assert.True(identifiers.Add(item.uuid),level);
                         if (!item.UnlocksLocation) continue;
-                        Assert.IsNotEmpty(item.AlphaLabel,person.Spec.name);
+                        Assert.AreEqual(person.Spec.name,item.AlphaOwner,level);
+                        Assert.AreEqual(item.definitionId==ItemDefinition.StaffKey ? "Staff key" : "Staff keycard",
+                            item.AccessName,person.Spec.name);
                         if (!item.AlphaRestricted) Assert.AreEqual(person.Spec.credential,item.definitionId);
                         else
                         {
@@ -147,8 +149,7 @@ namespace RobAndRepeat.Tests
         }
 
         bool Tick(bool hostile=false,bool grab=false) =>
-            game.TickAlphaPockets(new Ray(game.transform.position,game.transform.forward),.02f,
-                false,false,hostile,grab,grab);
+            game.TickAlphaPockets(new Ray(game.transform.position,game.transform.forward),hostile,grab,grab);
 
         [UnityTest]
         public IEnumerator FrontDistanceAndCoverBlockTheftThenRearOpensTheOriginalGrid()
@@ -283,24 +284,35 @@ namespace RobAndRepeat.Tests
                 Assert.AreSame(action,level.Focus(feet,game.transform));
             }
             Approach(archive,new Vector3(69,.08f,4.2f));
-            game.TickAlphaLoot(archive,.02f,true,true);
+            game.TickAlphaLoot(archive,true);
             Assert.False(archive.Open);
             TakeCredential(clerk);
-            game.TickAlphaLoot(archive,.02f,true,true);
+            game.TickAlphaLoot(archive,true);
             Assert.True(archive.Open);
             level.Advance(.6f,player);
             Approach(chest,new Vector3(69.25f,.143f,8.478f));
-            game.TickAlphaLoot(chest,.02f,true,true);
+            game.TickAlphaLoot(chest,true);
             Assert.False(chest.Open,"The archive card should not open the inner chest");
+            Assert.False(stash.Open);
             TakeCredential(server);
-            game.TickAlphaLoot(chest,.02f,true,true);
+            game.TickAlphaLoot(chest,true);
             Assert.True(chest.Open);
-            level.Advance(.5f,player);
             var stock=game.AlphaContents(chest);
             var prize=stock.Item;
             Assert.AreEqual("GoldBar",prize.definitionId);
-            game.TickAlphaLoot(chest,.02f,true,true);
-            for(int i=0;i<50 && stock.Item!=null;i++) game.TickAlphaLoot(chest,.02f,false,true);
+            OpenAlphaStorage(game,chest);
+            Assert.True(stash.Open);
+            var source=Read<Backpack>(stash,"source");
+            Assert.AreSame(prize,source.ItemAt(0));
+            Assert.AreEqual(-1,IndexOf(game.AlphaBag,prize.definitionId));
+            CloseAlphaStorage(game,chest);
+            Assert.False(stash.Open || chest.Open || chest.Moving);
+            Assert.AreSame(prize,stock.Item);
+            Approach(chest,new Vector3(69.25f,.143f,8.478f));
+            game.TickAlphaLoot(chest,true);
+            Assert.True(chest.Open);
+            Assert.True(TransferAlphaStorage(game,chest));
+            Assert.False(stash.Open || chest.Open || chest.Moving);
             Assert.IsNull(stock.Item);
             Assert.AreSame(prize,game.AlphaBag.ItemAt(IndexOf(game.AlphaBag,prize.definitionId)));
         }
@@ -355,11 +367,26 @@ namespace RobAndRepeat.Tests
             Assert.AreSame(original,clerk.Inventory);
             Assert.True(original.Body);
             Physics.SyncTransforms();
+            Assert.IsNull(game.AlphaRoot.GetComponent<BloodEffects>(),"Nonlethal bash");
             game.transform.LookAt(original.Body.Center);
+            Assert.True(Tick(grab:true));
+            Assert.IsNull(Read<CashierRagdoll>(game,"dragBody"),"Keep the card reachable");
             Assert.True(Tick(hostile:true));
             Assert.True(stash.Open);
             Assert.AreSame(original.Grid,Read<Backpack>(stash,"source"));
-            Assert.GreaterOrEqual(IndexOf(original.Grid,ItemDefinition.StaffCard),0);
+            int slot=IndexOf(original.Grid,ItemDefinition.StaffCard);
+            Assert.GreaterOrEqual(slot,0);
+            Assert.True(original.Grid.QuickTransfer(slot,game.AlphaBag));
+            stash.Close();
+            typeof(Robbery).GetMethod("FinishStash",Private).Invoke(game,null);
+            game.TickAlphaPeople(.02f);
+            Assert.False(clerk.Anchor);
+            Assert.True(Tick());
+            Assert.AreEqual("Hold to drag",Read<string>(game,"alphaSecondary"));
+            Assert.True(Tick(grab:true));
+            Assert.AreSame(original.Body,Read<CashierRagdoll>(game,"dragBody"));
+            Assert.True(Tick());
+            Assert.IsNull(Read<CashierRagdoll>(game,"dragBody"));
         }
 
         [Test]

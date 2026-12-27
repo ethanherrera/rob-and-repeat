@@ -240,9 +240,14 @@ namespace RobAndRepeat
                 else if (route!=null && !Call.Panicked && (!counterDuty || wait<=0))
                 {
                     float swing=wait<=0 && !watching ? Mathf.Sin(Time.time*7.54f)*.083f : .012f*Mathf.Sin(Time.time*2+temperament*5);
-                    rightArm.Pose(Pivot,face,null,0,swing,inspect);
-                    leftArm.Pose(Pivot,face,null,0,-swing);
+                    PoseCalmArms(swing,inspect);
                 }
+            }
+
+            internal void PoseCalmArms(float swing,float inspection=0)
+            {
+                rightArm.Pose(Pivot,face,null,0,swing,inspection);
+                leftArm.Pose(Pivot,face,null,0,-swing);
             }
 
             internal bool Sees(Vector3 point,Collider subject=null)

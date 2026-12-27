@@ -21,6 +21,14 @@ namespace RobAndRepeat
         }
         VisitRoutes alphaRoutes;
 
+        // Resolve once at visit start. Crew order is not part of the access rules.
+        AlphaActor RouteActor(string role)
+        {
+            foreach (var actor in alphaPeople)
+                if (actor.Spec.name==role) return actor;
+            throw new InvalidOperationException(alphaJob.id+" missing actor "+role);
+        }
+
         void StartAlphaRoutes()
         {
             alphaRoutes=alphaJob.id switch
@@ -53,21 +61,18 @@ namespace RobAndRepeat
             throw new InvalidOperationException(actor.Spec.name+" missing "+id);
         }
 
-        internal static ItemInstance AddAlphaToken(AlphaActor actor,string id,string label=null)
+        internal static ItemInstance AddAlphaToken(AlphaActor actor,string id)
         {
             var item=ItemInstance.Create(id);
             if(item.UnlocksLocation)
             {
                 item.AlphaRestricted=true;
-                item.AlphaLabel=label ?? CredentialLabel(actor,id);
+                item.AlphaOwner=actor.Spec.name;
             }
             if(!actor.Inventory.Grid.Receive(item))
                 throw new InvalidOperationException(actor.Spec.name+" has no room for "+id);
             return item;
         }
-
-        static string CredentialLabel(AlphaActor actor,string id) =>
-            actor.Spec.name+(id==ItemDefinition.StaffCard ? " card" : " key");
 
         internal bool HoldingAlphaToken(ItemInstance item) => item!=null &&
             (CarriesToken(bag,item.uuid) || CarriesToken(pockets,item.uuid));

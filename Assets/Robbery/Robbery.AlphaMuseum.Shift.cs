@@ -12,66 +12,35 @@ namespace RobAndRepeat
 
         static int MuseumSlot(Backpack grid,ItemInstance item)
         {
-            // Stubs and sealed parcels are single, non-stackable items.
             for (int i=0;i<grid.Count;i++)
                 if (grid.ItemAt(i).uuid==item.uuid) return i;
             return -1;
         }
 
-        bool LeaveMuseumToken(ItemInstance item,Vector3 at)
+        // A deliberate handoff precedes drawer access. Browsing the drawer or
+        // closing its store grid cannot consume a parcel or duplicate a model.
+        void DeliverMuseumParcel()
         {
+            var m=museum;
             var source=bag;
-            int index=MuseumSlot(source,item);
-            if (index<0) { source=pockets; index=MuseumSlot(source,item); }
-            if (index<0) return false;
+            int index=MuseumSlot(source,m.ShopParcel);
+            if (index<0) { source=pockets; index=MuseumSlot(source,m.ShopParcel); }
+            if (index<0 || !m.Registrar.Inventory.Grid.Receive(source.ItemAt(index))) return;
             source.Discard(index);
-            SpatialSound.PlayAt(Cue.PaperDocument,at);
-            return true;
-        }
-
-        // This belongs to the visitor, not the player's discarded gear.
-        // An unclaimed check must never trigger the lost gear prompt at exit.
-        Transform PlaceMuseumStub(ItemInstance item,Vector3 floor)
-        {
-            var card=Instantiate(Resources.Load<GameObject>(item.AccessModel),AlphaRoot,false).transform;
-            card.name=item.AccessName;
-            alphaItemPaints.AddRange(Store.ApplyPaints(card));
-            var meshes=card.GetComponentsInChildren<MeshRenderer>();
-            var bounds=meshes[0].bounds;
-            foreach (var mesh in meshes) bounds.Encapsulate(mesh.bounds);
-            card.position+=floor+Vector3.up*(bounds.extents.y+.003f)-bounds.center;
-            return card;
+            m.Delivered=true;
+            SpatialSound.PlayAt(ItemSounds.Resolve(m.ShopParcel.definitionId,ItemAction.Move),
+                m.Registrar.Pivot.position+Vector3.up);
+            Notify("Check the Chart Room drawer");
         }
 
         void TickMuseumShift(float dt)
         {
             var m=museum;
-            if (m.OnTour)
-            {
-                var guest=m.Tourist;
-                int index=MuseumSlot(guest.Inventory.Grid,m.Stub);
-                if (index<0 || !MuseumWorking(guest)) m.OnTour=false;
-                else if ((guest.Pivot.position-m.TourStart).sqrMagnitude>1)
-                {
-                    // Leave the visitor's own claim check where they stood.
-                    // A rear search can already have removed it from this grid.
-                    m.OnTour=false;
-                    if (Physics.Raycast(m.TourStart+Vector3.up*.25f,Vector3.down,out var floor,.6f,
-                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                    {
-                        m.Dropped=PlaceMuseumStub(m.Stub,floor.point);
-                        guest.Inventory.Grid.Discard(index);
-                        SpatialSound.PlayAt(Cue.PaperDocument,floor.point);
-                        if ((player.transform.position-floor.point).sqrMagnitude<25) Notify("A cloakroom stub fell");
-                    }
-                }
-            }
-
             if (m.Serviced) return;
             m.ClockWindow=Mathf.Max(0,m.ClockWindow-dt);
             var maker=m.Clockmaker;
             float distance=(maker.Pivot.position-maker.Spec.route[0]).sqrMagnitude;
-            if (!MuseumWorking(maker))
+            if (!maker.OnDuty)
             {
                 m.Winding=false;
                 m.ClockWindow=0;
@@ -116,66 +85,43 @@ namespace RobAndRepeat
         {
             var m=museum;
             if (m==null || !weapons.Unarmed || !weapons.HandsFree) return false;
-            if (m.Dropped && m.Dropped.gameObject.activeSelf &&
-                MuseumInAim(ray,m.Dropped.position+Vector3.up*.04f,.18f))
-            {
-                AlphaHint("Pick up the cloakroom stub");
-                if (pressed)
-                {
-                    if (!bag.Receive(m.Stub)) Notify("No space in inventory");
-                    else
-                    {
-                        PlayItem(ItemSounds.Resolve(m.Stub.definitionId,ItemAction.Collect),m.Dropped.position);
-                        m.Dropped.gameObject.SetActive(false);
-                        Destroy(m.Dropped.gameObject);
-                        m.Dropped=null;
-                        Notify("Claim the coat in the cloakroom");
-                    }
-                }
-                return true;
-            }
-
             if (!m.Studied && (MuseumInAim(ray,MuseumPrint,.53f) || MuseumInAim(ray,MuseumChart,.53f)))
             {
-                AlphaHint("Study the compass print");
+                AlphaHint("Study the compass rose");
                 if (pressed)
                 {
                     m.Studied=true;
-                    Notify("Ask the registrar for the original");
+                    Notify("Bring the shop’s sealed parcel to the registrar");
                 }
                 return true;
             }
 
             // Front-facing requests are optional. Leave the rear F/G actions,
             // incapacitated bodies and all armed interactions with AlphaPockets.
-            bool nearTour=!m.OnTour && !m.Dropped && (m.Tourist.Pivot.position-ray.origin).sqrMagnitude<12;
-            bool nearDesk=!m.Requested && (m.Registrar.Pivot.position-ray.origin).sqrMagnitude<12;
+            bool nearTour=!m.OnTour && (m.Tourist.Pivot.position-ray.origin).sqrMagnitude<12;
+            bool nearDesk=!m.Delivered && (m.Registrar.Pivot.position-ray.origin).sqrMagnitude<12;
             if (!nearTour && !nearDesk) return false;
             var actor=AlphaTarget(ray,AlphaSearchReach);
-            if (actor==null || !MuseumWorking(actor) || AlphaRear(actor,ray.origin)) return false;
-            if (nearTour && actor==m.Tourist && MuseumSlot(actor.Inventory.Grid,m.Stub)>=0)
+            if (actor==null || !actor.OnDuty || AlphaRear(actor,ray.origin)) return false;
+            if (nearTour && actor==m.Tourist && MuseumSlot(actor.Inventory.Grid,m.VisitorCard)>=0)
             {
                 AlphaHint("Join the Belljaw tour");
                 if (pressed)
                 {
-                    m.TourStart=actor.Pivot.position;
                     m.OnTour=true;
                     actor.Pause=0;
-                    Notify("Follow the visitor");
+                    Notify("Follow the visiting parent");
                 }
                 return true;
             }
             if (!nearDesk || actor!=m.Registrar) return false;
-            if (!m.Studied) AlphaHint("Find the compass print",enabled:false);
+            if (!m.Studied) AlphaHint("Find the compass rose",enabled:false);
+            else if (!HoldingAlphaToken(m.ShopParcel))
+                AlphaHint("Bring the sealed parcel from the shop",enabled:false);
             else
             {
-                AlphaHint("Request the original");
-                if (pressed)
-                {
-                    m.Requested=true;
-                    SpatialSound.PlayAt(Cue.PaperDocument,actor.Pivot.position+Vector3.up);
-                    Notify("Original in the Chart Room");
-                }
+                AlphaHint("Hand over the sealed parcel");
+                if (pressed) DeliverMuseumParcel();
             }
             return true;
         }
@@ -186,17 +132,17 @@ namespace RobAndRepeat
             switch (action.parts[0].node)
             {
                 case "Locker18P0":
-                    if (!HoldingAlphaToken(m.Stub)) return MuseumDeny("Find the Belljaw visitor’s stub");
-                    AlphaHint("Claim the coat");
+                    if (!HoldingAlphaToken(m.VisitorCard))
+                        return MuseumDeny("Get the staff keycard from the visiting parent");
+                    AlphaHint("Unlock the cloakroom locker");
                     break;
                 case "Archive16P0":
-                    AlphaHint("Open the shop print drawer");
+                    AlphaHint("Open the shop tray");
                     break;
                 case "Tray20P0":
-                    if (!m.Studied) return MuseumDeny("Find the compass print");
-                    if (!m.Requested) return MuseumDeny("Ask the registrar for the original");
-                    if (!HoldingAlphaToken(m.ShopPrint)) return MuseumDeny("Get a copy from the shop");
-                    AlphaHint("Swap in the shop copy");
+                    if (!m.Studied) return MuseumDeny("Find the compass rose");
+                    if (!m.Delivered) return MuseumDeny("Deliver the sealed parcel to the registrar");
+                    AlphaHint("Open the Chart Room drawer");
                     break;
                 case "Glass9":
                     if (m.ClockWindow<=0) return MuseumDeny("Wait for the Eclipse chime");

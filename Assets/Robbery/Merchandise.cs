@@ -136,8 +136,7 @@ namespace RobAndRepeat
                 if(aimedStock.IllegalSearch) NoticeStockTheft();
                 facts?.TagPockets(aimedStock.Grid,store);
                 PlayItem(Cue.OpenContainer);
-                stash.ShowPockets(bag,aimedStock,NoticeStockTheft);
-                SetMode(ScreenMode.Stash);
+                OpenSearch(aimedStock,NoticeStockTheft);
             }
             return true;
         }

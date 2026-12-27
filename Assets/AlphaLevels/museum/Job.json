@@ -66,7 +66,7 @@
     {"action":88,"requires":"","alarm":false,"pool":["Ruby","lighter"],"rest":{"x":-20.312,"y":0.3365,"z":-7.75}},
     {"action":89,"requires":"","alarm":false,"pool":["lighter","batteries"],"rest":{"x":-18.4325,"y":0.3232,"z":-4.6213}},
     {"action":90,"requires":"","alarm":false,"pool":["lighter","batteries"],"rest":{"x":-17.8675,"y":0.3232,"z":-4.6213}},
-    {"action":91,"requires":"","alarm":false,"pool":["parcel"],"rest":{"x":9.52,"y":0.6171,"z":9.1527}},
+    {"action":91,"requires":"","alarm":false,"pool":["Solitaire"],"rest":{"x":9.52,"y":0.6171,"z":9.1527}},
     {"action":92,"requires":"","alarm":false,"pool":["batteries","board"],"rest":{"x":9.52,"y":0.2941,"z":9.0327}},
     {"action":93,"requires":"","alarm":false,"pool":["batteries","board"],"rest":{"x":8.8467,"y":0.6171,"z":9.0327}},
     {"action":94,"requires":"","alarm":false,"pool":["batteries","board"],"rest":{"x":8.8467,"y":0.2941,"z":9.0327}},

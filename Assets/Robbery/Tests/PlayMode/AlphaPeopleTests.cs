@@ -45,6 +45,87 @@ namespace RobAndRepeat.Tests
         Robbery.AlphaActor Guard() => game.alphaPeople.Find(a=>a.Spec.guard);
         Robbery.AlphaActor Carrier() => game.alphaPeople.Find(a=>a.Spec.credential==ItemDefinition.StaffCard);
 
+        static float ShoeLead(Robbery.AlphaActor person)
+        {
+            var limbs=person.Rig.Limbs;
+            return Vector3.Dot(limbs[2].position-limbs[8].position,person.Facing);
+        }
+
+        static void CheckArms(Robbery.AlphaActor person)
+        {
+            var limbs=person.Rig.Limbs;
+            var left=limbs[5].position-limbs[3].position;
+            var right=limbs[11].position-limbs[9].position;
+            string name=person.Spec.name;
+            Assert.Less(Mathf.Max(left.y,right.y),-.39f,name+" raised wrist");
+            Assert.Greater(Mathf.Min(limbs[5].forward.y,limbs[11].forward.y),.83f,name+" fingers");
+            float lead=ShoeLead(person);
+            float swing=Vector3.Dot(right-left,person.Facing);
+            if (Mathf.Abs(lead)>.22f)
+                Assert.Greater(Mathf.Sign(lead)*swing,.07f,name+" arm should follow the opposite shoe");
+            if (Mathf.Abs(lead)<.03f) Assert.Less(Mathf.Abs(swing),.04f,name+" stopped");
+        }
+
+        void SideView(Robbery.AlphaActor guard,string level)
+        {
+            // Same evaluated stride, camera and lighting on either side of
+            // the arm correction. Run the existing calm face pass for both.
+            foreach (var person in game.alphaPeople) person.Rig.Actor.SendMessage("LateUpdate");
+            var camera=game.GetComponent<Camera>();
+            var feet=guard.Pivot.position;
+            var side=level=="hotel" ? Vector3.right : Vector3.back;
+            var position=feet+side*2.18f;
+            var aim=Quaternion.LookRotation(feet+.96f*Vector3.up-position-1.62f*Vector3.up).eulerAngles;
+            game.PlaceVisitor(position,aim.y,aim.x);
+            Physics.SyncTransforms();
+            AlphaLevelTests.Capture(camera,"walk-"+level+"-before",warm:true);
+            foreach (var person in game.alphaPeople) person.PosePatrol();
+            AlphaLevelTests.Capture(camera,"walk-"+level+"-after",warm:true);
+        }
+
+        [UnityTest]
+        public IEnumerator CalmPatrolArmsFollowShoesOnEveryMap()
+        {
+            const float dt=1f/30;
+            for (int map=0;map<AlphaLevel.Maps.Length;map++)
+            {
+                game.EnterAlphaJob(map,1234);
+                var level=game.LiveJob.id;
+                var guard=Guard();
+                var animators=game.alphaPeople.ConvertAll(p=>p.Rig.Actor.GetComponent<Animator>());
+                foreach (var animator in animators) animator.Update(0);
+                foreach (var person in game.alphaPeople) person.Pause=0;
+                game.TickAlphaPeople(dt);
+                bool left=false,right=false;
+                bool proof=level=="hotel" || level=="train";
+                for (int frame=0;frame<29;frame++)
+                {
+                    foreach (var animator in animators) animator.Update(dt);
+                    float lead=ShoeLead(guard);
+                    left|=lead>.34f;
+                    right|=lead<-.34f;
+                    if (proof && frame>=6 && Mathf.Abs(lead)>.43f)
+                    {
+                        SideView(guard,level);
+                        proof=false;
+                    }
+                    game.TickAlphaPeople(dt);
+                    foreach (var person in game.alphaPeople) CheckArms(person);
+                }
+                Assert.True(left && right && !proof,level+" needs both sides of a walk cycle");
+                game.AlphaHold(guard);
+                for (int frame=0;frame<9;frame++)
+                {
+                    foreach (var animator in animators) animator.Update(dt);
+                    game.TickAlphaPeople(dt);
+                    CheckArms(guard);
+                }
+                Assert.Less(Mathf.Abs(ShoeLead(guard)),.06f,level+" idle");
+                game.LeaveAlphaLevel();
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator EachLevelPatrolsAndAClearGuardCanDamageThePlayer()
         {
@@ -145,6 +226,72 @@ namespace RobAndRepeat.Tests
             Assert.True(game.AlphaAlerted);
             Assert.AreEqual(origin,person.Pivot.position);
             Assert.True(person.Rig.CarriesCredential);
+        }
+
+        [UnityTest]
+        public IEnumerator ImpactSettingsAndSearchableBodiesOnEveryMap()
+        {
+            var original=DisplaySettings.Gore;
+            try
+            {
+                foreach (int level in new[]{2,1,0})
+                foreach (var map in AlphaLevel.Maps)
+                {
+                    DisplaySettings.Change(4,level-DisplaySettings.Gore);
+                    game.EnterAlphaJob(System.Array.FindIndex(AlphaLevel.Maps,m=>m.id==map.id),1234);
+                    var carrier=Carrier();
+                    var root=game.AlphaRoot;
+                    var head=carrier.Rig.Head.GetComponent<MeshRenderer>().bounds.center;
+                    var ray=new Ray(head-carrier.Facing*.34f,carrier.Facing);
+                    Assert.True(game.AlphaStrike(ray,StrikeKind.Bullet),map.id);
+                    Assert.True(carrier.Rig.Health.Dead,map.id);
+                    var body=carrier.Inventory.Body;
+                    Assert.True(body && carrier.Anchor && carrier.Rig.CarriesCredential,map.id);
+                    var fx=root.GetComponent<BloodEffects>();
+                    Assert.AreEqual(level>0,fx!=null,map.id+" blood");
+                    Assert.AreEqual(level==2,body.BurstOrigin.HasValue,map.id+" separation");
+                    Assert.AreEqual(level==2,body.GetComponent<HeadSections>()!=null,map.id);
+                    Assert.IsNull(RaidFacts.Active);
+                    yield return null;
+                    if (level>0)
+                    {
+                        var stains=root.Find("Blood stains").GetComponent<MeshFilter>();
+                        Assert.Greater(stains.sharedMesh.vertexCount,0,map.id);
+                    }
+                    game.LeaveAlphaLevel();
+                    yield return null;
+                    Assert.False(root || fx || body,map.id+" cleanup");
+                }
+            }
+            finally { DisplaySettings.Change(4,original-DisplaySettings.Gore); }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void HotelGuardUsesStoreLimbThreshold(int level)
+        {
+            var original=DisplaySettings.Gore;
+            try
+            {
+                DisplaySettings.Change(4,level-original);
+                game.EnterAlphaJob(System.Array.FindIndex(AlphaLevel.Maps,m=>m.id=="hotel"),1234);
+                var actor=Guard();
+                var rig=actor.Rig;
+                var arm=rig.Limbs[3].GetComponent<MeshRenderer>();
+                var inward=(rig.Limbs[9].position-rig.Limbs[3].position).normalized;
+                var ray=new Ray(arm.bounds.center-inward*.35f,inward);
+                Assert.True(game.AlphaStrike(ray,StrikeKind.Bullet));
+                Assert.True(rig.Health.Disarmed);
+                Assert.True(arm.enabled);
+                Assert.True(game.AlphaStrike(ray,StrikeKind.Bullet));
+                Assert.AreEqual(ActorHealth.LimbThreshold,rig.Health.DamageAt(HitZone.LeftArm));
+                Assert.False(rig.Health.Incapacitated);
+                Assert.AreEqual(level!=2,arm.enabled);
+                Assert.AreEqual(level==2,game.AlphaRoot.Find("Loose LeftArm")!=null);
+                Assert.AreEqual(level>0,game.AlphaRoot.GetComponent<BloodEffects>()!=null);
+            }
+            finally { DisplaySettings.Change(4,original-DisplaySettings.Gore); }
         }
 
         [Test]

@@ -237,7 +237,7 @@ namespace RobAndRepeat
 #if UNITY_EDITOR || RR_ALPHA_LEVELS
             if (AlphaLive && next!=ScreenMode.Playing)
             {
-                TickAlphaLoot(null,0,false,false);
+                alphaOpening=null;
                 alphaHintText=alphaSecondary=null;
                 alphaExitRequested=false;
             }
@@ -303,7 +303,7 @@ namespace RobAndRepeat
         {
             if (!active) { Pad.Barrier(); padGrid.Reset(); ResetBodyAction(); SetPickTurning(false); }
 #if UNITY_EDITOR || RR_ALPHA_LEVELS
-            if (!active && AlphaLive) TickAlphaLoot(null,0,false,false);
+            if (!active && AlphaLive) alphaOpening=null;
 #endif
             hasFocus = active;
             SyncHeartbeat();
@@ -773,7 +773,7 @@ namespace RobAndRepeat
                 bool hostile=key.fKey.wasPressedThisFrame || Pad.Hostile;
                 bool grab=key.gKey.wasPressedThisFrame || Pad.Left, grabbing=key.gKey.isPressed || Pad.LeftHeld;
 #if UNITY_EDITOR || RR_ALPHA_LEVELS
-                if(AlphaLive) { TickAlphaJob(Time.deltaTime,pressed,held,hostile,grab,grabbing); return; }
+                if(AlphaLive) { TickAlphaJob(Time.deltaTime,pressed,hostile,grab,grabbing); return; }
 #endif
                 TickActions(Time.deltaTime,pressed,held,hostile,grab,grabbing);
             }
@@ -788,8 +788,19 @@ namespace RobAndRepeat
             if (attacked && store && !weapons.HasGunEquipped) store.ReactToAttack(false, WeaponPosition);
         }
 
+        // Pockets, shelf stock, display cases and Alpha fixtures all enter
+        // the same inventory, with the scene supplying its transfer consequences.
+        void OpenSearch(ISearchContainer container,System.Action onTake=null)
+        {
+            stash.ShowPockets(bag,container,onTake);
+            SetMode(ScreenMode.Stash);
+        }
+
         void FinishStash()
         {
+#if UNITY_EDITOR || RR_ALPHA_LEVELS
+            if (AlphaLive) CloseAlphaStorage();
+#endif
             waitForInteractRelease=true;
             if(returnToRewards)
             {
@@ -1139,9 +1150,9 @@ namespace RobAndRepeat
             {
                 if(pressed && tray.Next!=null)
                 {
-                    stash.ShowPockets(bag,tray.Open(store,facts));
+                    var contents=tray.Open(store,facts);
                     PlayItem(Cue.OpenContainer);
-                    SetMode(ScreenMode.Stash);
+                    OpenSearch(contents);
                 }
                 return;
             }

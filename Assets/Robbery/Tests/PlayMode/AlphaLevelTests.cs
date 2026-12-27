@@ -16,6 +16,48 @@ namespace RobAndRepeat.Tests
     // Do not change the random sequence seen by the next non-alpha fixture.
     public abstract class AlphaVisitTests : DesktopInputTests
     {
+        const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
+        static readonly FieldInfo Storage=typeof(Robbery).GetField("stash",Private);
+        static readonly FieldInfo Container=typeof(StashScreen).GetField("container",Private);
+        static readonly MethodInfo Move=typeof(StashScreen).GetMethod("Quick",Private);
+        static readonly MethodInfo Finish=typeof(Robbery).GetMethod("FinishStash",Private);
+
+        // Begin with an accepted E press. Exercise the same search, quick move
+        // and close handlers as a player, without waiting for visual frames.
+        internal static void OpenAlphaStorage(Robbery game,AlphaLevel.Mechanism action)
+        {
+            Assert.True(action.Open,action.label);
+            var stash=(StashScreen)Storage.GetValue(game);
+            if (!stash.Open)
+            {
+                action.Advance(.6f,game.GetComponentInParent<CharacterController>());
+                Physics.SyncTransforms();
+                game.TickAlphaLoot(action,false);
+            }
+            Assert.True(stash.Open,action.label);
+            Assert.AreSame(game.AlphaContents(action).Container,Container.GetValue(stash),action.label);
+        }
+
+        internal static bool TransferAlphaStorage(Robbery game,AlphaLevel.Mechanism action)
+        {
+            OpenAlphaStorage(game,action);
+            var stock=game.AlphaContents(action);
+            var before=stock.Item;
+            Move.Invoke(Storage.GetValue(game),null);
+            CloseAlphaStorage(game,action);
+            return before!=null && stock.Item==null;
+        }
+
+        internal static void CloseAlphaStorage(Robbery game,AlphaLevel.Mechanism action)
+        {
+            OpenAlphaStorage(game,action);
+            ((StashScreen)Storage.GetValue(game)).Close();
+            Finish.Invoke(game,null);
+            action.Advance(.6f,game.GetComponentInParent<CharacterController>());
+            Physics.SyncTransforms();
+            game.TickAlphaLoot(null,false);
+        }
+
         UnityEngine.Random.State entering;
         [OneTimeSetUp] public void RememberVisitRandom() => entering=UnityEngine.Random.state;
         [OneTimeTearDown] public void RestoreVisitRandom() => UnityEngine.Random.state=entering;

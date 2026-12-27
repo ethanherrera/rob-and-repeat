@@ -11,7 +11,6 @@ namespace RobAndRepeat.Tests
     public sealed class AlphaMuseumTests : AlphaVisitTests
     {
         const BindingFlags Hidden=BindingFlags.NonPublic|BindingFlags.Instance;
-        readonly MethodInfo Use=typeof(Robbery).GetMethod("TickAlphaJob",Hidden);
         readonly MethodInfo Advance=typeof(Robbery).GetMethod("AdvanceAlphaJob",Hidden);
         readonly MethodInfo Close=typeof(Robbery).GetMethod("FinishStash",Hidden);
         readonly Vector3 Latch=Floor(-7.48f,16.5f), Till=Floor(10.97f,-6.14f),
@@ -67,8 +66,8 @@ namespace RobAndRepeat.Tests
 
         // Exercise the same focus ordering as normal play. Travel between
         // stations is by placement. Staff still traverse their real routes.
-        void Tick(bool press=false,bool hold=false,bool search=false,float dt=.02f) =>
-            Use.Invoke(game,new object[]{dt,press,press||hold,search,false,false});
+        void Tick(bool press=false,bool search=false,float dt=.02f) =>
+            game.TickAlphaJob(dt,press,search,false,false);
 
         void WaitUntil(System.Func<bool> ready,string what)
         {
@@ -108,6 +107,8 @@ namespace RobAndRepeat.Tests
         {
             var person=Person(name);
             var token=Robbery.AlphaToken(person,id);
+            Assert.AreEqual(name,token.AlphaOwner);
+            Assert.AreEqual(id==ItemDefinition.StaffCard ? "Staff keycard" : "Staff key",token.AccessName);
             Aim(person.Pivot.position-person.Facing*1.05f,person.Body.bounds.center);
             Tick();
             Assert.AreEqual("Pickpocket",Hint,name);
@@ -149,7 +150,8 @@ namespace RobAndRepeat.Tests
             Assert.True(action.Open,node+" "+Hint);
             game.Visiting.Advance(.6f,body);
             Assert.False(action.Moving,node);
-            Tick();
+            if (action.Door) Tick();
+            else Assert.False(Read<StashScreen>("stash").Open,"Capture before browsing");
         }
 
         ItemInstance Take(string node,Vector3 feet,string id,int frame)
@@ -172,22 +174,16 @@ namespace RobAndRepeat.Tests
             game.transform.LookAt(stock.Model);
             if (frame!=0) Capture(frame);
             game.transform.LookAt(action.at);
-            Tick(press:true);
-            Tick(hold:true,dt:.21f);
-            Tick(hold:true);
-            Assert.Greater(Read<float>("alphaProgress"),0,node);
-            game.transform.forward=Vector3.back;
-            if (Vector3.Dot((action.at-game.transform.position).normalized,Vector3.back)>.5f)
-                game.transform.forward=Vector3.forward;
-            Tick(hold:true);
-            game.transform.LookAt(action.at);
-            Tick(hold:true,dt:.85f);
-            Assert.AreSame(item,stock.Item,node+" released loot across lost focus");
-            Tick();
-            Tick(press:true);
-            for (int i=0;i<10;i++) Tick(hold:true,dt:.1f);
-            Tick();
-            Assert.IsNull(stock.Item,node+" "+Hint);
+            OpenAlphaStorage(game,action);
+            var stash=Read<StashScreen>("stash");
+            Assert.True(stash.Open,node);
+            Assert.AreSame(stock.Container.Grid,typeof(StashScreen).GetField("source",Hidden).GetValue(stash));
+            Assert.AreSame(item,stock.Container.Grid.ItemAt(0));
+            Assert.AreEqual(before,game.AlphaBag.LootValue,node+" granted loot on open");
+            Assert.True(TransferAlphaStorage(game,action),node);
+            Assert.False(stash.Open,node);
+            Assert.IsNull(stock.Item,node);
+            Assert.Zero(stock.Container.Grid.Count,node);
             // A duffle stores each cash UUID separately from its own identity.
             bool received=game.HoldingAlphaToken(item);
             for (int i=0;!received && i<game.AlphaBag.Count;i++)
@@ -228,6 +224,7 @@ namespace RobAndRepeat.Tests
             var key=Search("Conservator",ItemDefinition.StaffKey);
             Assert.AreNotEqual(cafe.uuid,key.uuid);
             var watch=Take("TravelDoor",Latch,"Royale",3);
+            Assert.AreEqual("Royale watch",watch.UnitName);
 
             Approach("Tray15P0",Till);
             WaitUntil(()=>Hint=="Unlock the shop till" && !game.AlphaWitnessed(Till),"Guard looking away");
@@ -239,9 +236,10 @@ namespace RobAndRepeat.Tests
             Aim(Floor(-20.3f,13.42f),porter.Pivot.position+Vector3.up*1.21f);
             Capture(4);
             Approach("Crate39",Crate);
-            WaitUntil(()=>Hint=="Cut the Moth crate seal","Moth seal");
+            WaitUntil(()=>Hint=="Cut the crate seal","Moth seal");
             Capture(5);
             var emerald=Take("Crate39",Crate,"Emerald",6);
+            Assert.AreEqual("Emerald pendant",emerald.UnitName);
             Assert.True(game.HoldingAlphaToken(card) && game.HoldingAlphaToken(key) && game.HoldingAlphaToken(cafe));
             Assert.AreEqual(watch.Worth+emerald.Worth+till.Worth,game.AlphaBag.LootValue);
             Assert.AreEqual(0,game.AlphaBag.UnitsOf(ItemDefinition.Cutters));
@@ -260,77 +258,107 @@ namespace RobAndRepeat.Tests
             game.TickMuseumRoutes(10);
             Denied("Crate39",Crate,"porter");
             Assert.AreEqual(1,pack.UnitsOf(ItemDefinition.Cutters));
-            WaitUntil(()=>Hint=="Cut the Moth crate seal","Second loading handoff");
+            WaitUntil(()=>Hint=="Cut the crate seal","Second loading handoff");
             Open("Crate39",Crate);
             Assert.True(game.AlphaAlerted,"Live crate contact");
             Assert.AreEqual(0,pack.UnitsOf(ItemDefinition.Cutters));
             Assert.True(game.AlphaHas(ItemDefinition.Cutters));
+            var crate=Fixture("Crate39");
+            var stock=game.AlphaContents(crate);
+            var emerald=stock.Item;
+            CloseAlphaStorage(game,crate);
+            Assert.AreSame(emerald,stock.Item);
+            Assert.False(crate.Open);
+            game.TickMuseumRoutes(10);
+            Assert.AreSame(emerald,Take("Crate39",Crate,"Emerald",0),"A cut seal stays released");
         }
 
         [Test]
-        public void BelljawVisitorDropsOneRecoverableStubForOneCoat()
+        public void BelljawVisitorCarriesAStaffKeycardAndTheLockerSurvivesAFullPack()
         {
-            Denied("Locker18P0",Locker,"stub");
+            Denied("Locker18P0",Locker,"visiting parent");
             var visitor=Person("Visiting parent");
-            var stub=Robbery.AlphaToken(visitor,ItemDefinition.StaffCard);
+            var card=Robbery.AlphaToken(visitor,ItemDefinition.StaffCard);
             Aim(visitor.Pivot.position-visitor.Facing,visitor.Body.bounds.center);
             Assert.False(game.TryMuseumRoute(new Ray(game.transform.position,game.transform.forward),true),
                 "Never obscure the rear search");
             game.PlaceVisitor(Floor(-20.25f,-3.28f),34,-14);
             Capture(10);
-            Face("Visiting parent",0);
+            Face("Visiting parent",11);
             Tick(press:true);
             Assert.AreEqual("Join the Belljaw tour",Hint);
             var spot=visitor.Pivot.position;
-            Assert.IsNull(game.AlphaRoot.Find("Cloakroom stub"));
             Aim(spot-Vector3.forward*.82f,spot);
-            WaitUntil(()=>Hint=="Pick up the cloakroom stub","Dropped claim check");
-            Assert.Greater((visitor.Pivot.position-spot).sqrMagnitude,.9f);
-            Assert.AreEqual(-1,visitor.Inventory.Grid.SmallestStack(ItemDefinition.StaffCard));
-            Capture(11);
+            WaitUntil(()=>(visitor.Pivot.position-spot).sqrMagnitude>1,"Tour moving");
+            Assert.AreSame(card,Search("Visiting parent",ItemDefinition.StaffCard));
+            Assert.False(game.AlphaHas(ItemDefinition.StaffCard),"One locker does not grant staff access");
+            Denied("Portal12L",Floor(-4.5f,8.85f),"staff keycard");
+
+            var locker=Fixture("Locker18P0");
+            var prize=game.AlphaContents(locker).Item;
             int used=game.AlphaBag.Count;
-            while (game.AlphaBag.Receive(ItemInstance.Create("Bangle"))) {}
-            Tick(press:true);
-            Assert.False(game.HoldingAlphaToken(stub));
-            Assert.True(game.AlphaRoot.Find("Cloakroom stub").gameObject.activeSelf);
+            while (game.AlphaBag.Receive(ItemInstance.Create("parcel"))) {}
+            Open("Locker18P0",Locker);
+            Assert.False(TransferAlphaStorage(game,locker),"Full bag");
+            Assert.AreSame(prize,game.AlphaContents(locker).Item);
             while (game.AlphaBag.Count>used) game.AlphaBag.Discard(game.AlphaBag.Count-1);
-            Tick(press:true);
-            Assert.True(game.HoldingAlphaToken(stub));
-            Assert.False(game.AlphaHas(ItemDefinition.StaffCard),"A claim check cannot open staff doors");
-            Take("Locker18P0",Locker,"Bangle",12);
-            Assert.False(game.HoldingAlphaToken(stub));
+            Assert.AreSame(prize,Take("Locker18P0",Locker,"Bangle",12));
+            Assert.AreEqual("Gold bangle",prize.UnitName);
+            Assert.True(game.HoldingAlphaToken(card));
+            Open("Locker18P0",Locker);
+            OpenAlphaStorage(game,locker);
+            Assert.Zero(game.AlphaContents(locker).Container.Grid.Count,"No refill on reopening");
+            CloseAlphaStorage(game,locker);
             Extract(0);
         }
 
         [Test]
-        public void RegistrarNeedsThePrintAndOnlyTheShopParcelCanReplaceIt()
+        public void RegistrarAcceptsTheShopParcelAndReleasesTheDiamondRingInTheChartRoom()
         {
             IsolatePanels();
-            Denied("Tray20P0",Charts,"compass print");
+            Denied("Tray20P0",Charts,"compass rose");
             var registrar=Person("Registrar");
             var front=Floor(18.97f,16.55f);
-            Aim(front,registrar.Body.bounds.center+Vector3.up*.36f);
-            Tick(press:true);
-            Assert.AreEqual("Find the compass print",Hint);
+            void Ask()
+            {
+                Aim(front,registrar.Body.bounds.center+Vector3.up*.36f);
+                Tick(press:true);
+            }
+            Ask();
+            Assert.AreEqual("Find the compass rose",Hint);
             game.PlaceVisitor(Floor(-7.9f,8),-90,3);
             Capture(13);
             Aim(Floor(-22,8),new Vector3(-23.78f,1.91f,8));
             Tick(press:true);
-            Assert.AreEqual("Study the compass print",Hint);
+            Assert.AreEqual("Study the compass rose",Hint);
             Denied("Tray20P0",Charts,"registrar");
-            Aim(front,registrar.Body.bounds.center+Vector3.up*.36f);
-            Capture(14);
-            Tick(press:true);
-            Assert.AreEqual("Request the original",Hint);
             var spare=ItemInstance.Create("parcel");
             Assert.True(game.AlphaBag.Receive(spare));
-            Denied("Tray20P0",Charts,"shop");
+            Ask();
+            Assert.AreEqual("Bring the sealed parcel from the shop",Hint);
+            Assert.True(game.HoldingAlphaToken(spare));
+            Denied("Tray20P0",Charts,"registrar");
+
             var shop=Take("Archive16P0",Floor(10.495f,-8.51f),"parcel",19);
-            var original=Take("Tray20P0",Charts,"parcel",15);
-            Assert.AreNotEqual(shop.uuid,original.uuid);
+            Assert.AreEqual("Sealed parcel",shop.UnitName);
+            Denied("Tray20P0",Charts,"registrar");
+            Ask();
+            Capture(14);
+            Assert.AreEqual("Hand over the sealed parcel",Hint);
+            Assert.AreSame(shop,Robbery.AlphaToken(registrar,"parcel"));
             Assert.False(game.HoldingAlphaToken(shop));
             Assert.True(game.HoldingAlphaToken(spare));
-            Assert.True(game.AlphaContents(Fixture("Tray20P0")).Packing);
+            var drawer=Fixture("Tray20P0");
+            var separate=game.AlphaContents(drawer).Item;
+            Open("Tray20P0",Charts);
+            CloseAlphaStorage(game,drawer);
+            Assert.AreSame(separate,game.AlphaContents(drawer).Item);
+            Assert.AreSame(shop,Robbery.AlphaToken(registrar,"parcel"));
+            Assert.AreSame(separate,Take("Tray20P0",Charts,"Solitaire",15));
+            Assert.AreEqual("Diamond ring",separate.UnitName);
+            Assert.AreNotEqual(shop.uuid,separate.uuid);
+            Assert.True(game.HoldingAlphaToken(spare));
+            Assert.AreEqual(1,registrar.Inventory.Grid.UnitsOf("parcel"));
             Extract(0);
         }
 
@@ -352,7 +380,7 @@ namespace RobAndRepeat.Tests
             WaitUntil(()=>Hint=="Wait for the Eclipse chime","Clock closing");
             Denied("Glass9",Clock,"chime");
             WaitUntil(()=>Hint=="Open the clockmaker’s case","Clockmaker's next round");
-            Take("Glass9",Clock,"Royale",18);
+            Assert.AreEqual("Royale watch",Take("Glass9",Clock,"Royale",18).UnitName);
             var old=Robbery.AlphaToken(Person("Conservator"),ItemDefinition.StaffKey);
             game.EndJob(JobOutcome.Abandoned);
             Assert.IsNull(Read<object>("museum"));
@@ -364,8 +392,8 @@ namespace RobAndRepeat.Tests
             Denied("Glass9",Clock,"chime");
             Denied("TravelDoor",Latch,"ticket clerk");
             Denied("Tray15P0",Till,"café");
-            Denied("Locker18P0",Locker,"stub");
-            Denied("Tray20P0",Charts,"compass print");
+            Denied("Locker18P0",Locker,"visiting parent");
+            Denied("Tray20P0",Charts,"compass rose");
         }
     }
 }

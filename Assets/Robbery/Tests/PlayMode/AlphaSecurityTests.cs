@@ -89,12 +89,11 @@ namespace RobAndRepeat.Tests
             Assert.AreSame(hire,game.Visiting.Focus(feet,game.transform));
             Assert.AreEqual(ItemDefinition.Cash,game.AlphaContents(hire).Item.definitionId);
             var initial=game.AlphaBag.Value;
-            game.TickAlphaLoot(hire,.02f,true,true);
+            game.TickAlphaLoot(hire,true);
             Assert.True(hire.Open);
             game.Visiting.Advance(.5f,game.transform.parent.GetComponent<CharacterController>());
             Assert.False(hire.Moving);
-            game.TickAlphaLoot(hire,.02f,true,true);
-            game.TickAlphaLoot(hire,1,false,true);
+            Assert.True(TransferAlphaStorage(game,hire));
             Assert.AreEqual(initial+100,game.AlphaBag.Value);
             Assert.IsNull(game.AlphaContents(hire).Item);
             Assert.False(game.AlphaAlerted);
@@ -195,7 +194,7 @@ namespace RobAndRepeat.Tests
                 var latch=System.Array.Find(game.Visiting.actions,a=>a.parts[0].node=="TravelDoor");
                 Assert.AreEqual("Royale",game.AlphaContents(latch).Item.definitionId);
                 Assert.AreSame(latch,game.Visiting.Focus(game.transform.parent.position,game.transform));
-                game.TickAlphaLoot(latch,.02f,true,true);
+                game.TickAlphaLoot(latch,true);
                 Assert.False(latch.Open,"Panel does not release the case lock");
                 Assert.False(game.AlphaAlerted,"A failed attempt is not an armed opening");
                 var ticket=game.alphaPeople.Find(a=>a.Spec.credential==ItemDefinition.StaffCard).Inventory.Grid;
@@ -203,7 +202,7 @@ namespace RobAndRepeat.Tests
                 var holder=game.alphaPeople.Find(a=>a.Spec.name=="Conservator");
                 var source=holder.Inventory.Grid;
                 Assert.True(source.QuickTransfer(source.SmallestStack(ItemDefinition.StaffKey),game.AlphaBag));
-                game.TickAlphaLoot(latch,.02f,true,true);
+                game.TickAlphaLoot(latch,true);
                 Assert.True(latch.Open);
                 Assert.AreEqual(!offline,game.AlphaAlerted);
                 var guard=game.alphaPeople.Find(a=>a.Spec.name=="Collections guard");
@@ -252,7 +251,7 @@ namespace RobAndRepeat.Tests
                 var closed=part.Solid.bounds;
                 // Route tests exercise the seal. Here all ten lids must clear the stock.
                 game.AlphaContents(crate).Released=true;
-                game.TickAlphaLoot(crate,.02f,true,true);
+                game.TickAlphaLoot(crate,true);
                 crate.Advance(.5f,body);
                 Assert.True(crate.Open && !crate.Moving,part.node);
                 Physics.SyncTransforms();
@@ -284,6 +283,7 @@ namespace RobAndRepeat.Tests
                     Vector3.Dot(item.center-box.center,inward),-inner);
                 float sight=Mathf.Lerp(eye.y,item.center.y,t);
                 Assert.Greater(sight,1.232f,$"{part.node} rim blocks {eye:F3} to {item.center:F3}");
+                CloseAlphaStorage(game,crate);
                 checkedCrates++;
             }
             Assert.AreEqual(10,checkedCrates);
@@ -338,7 +338,7 @@ namespace RobAndRepeat.Tests
                 game.transform.LookAt(exhibit.at);
                 Physics.SyncTransforms();
                 Assert.AreSame(exhibit,game.Visiting.Focus(feet,game.transform));
-                game.TickAlphaLoot(exhibit,.02f,true,true);
+                game.TickAlphaLoot(exhibit,true);
                 Assert.True(exhibit.Open);
                 Assert.AreEqual(!panelFirst,game.AlphaAlerted,"Only a live contact should report");
                 Assert.AreEqual(-1,game.AlphaBag.SmallestStack(ItemDefinition.Cutters));

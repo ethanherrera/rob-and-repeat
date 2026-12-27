@@ -11,8 +11,10 @@ namespace RobAndRepeat
         sealed partial class HotelRoutes
         {
             internal AlphaActor Reader,Pool,Keeper,Clerk;
-            internal ItemInstance Emerald,Jewels,Deposit;
-            internal bool Traced,Read,Stowed,WaitForWash,CheckWarned,Watched,AtLift;
+            internal ItemInstance Emerald,Deposit,TowelChoice;
+            internal Pockets Book,Laundry;
+            internal string TowelHint;
+            internal bool Traced,Read,WaitForWash,CheckWarned,Watched,AtLift;
             internal int Stairs;
             internal HotelBundle Towels;
             internal HotelCash Cash;
@@ -29,11 +31,14 @@ namespace RobAndRepeat
 
         void StartHotelSecondShift()
         {
-            hotel.Reader=HotelPerson("Library guest");
-            hotel.Pool=HotelPerson("Pool attendant");
-            hotel.Clerk=HotelPerson("Receptionist");
-            hotel.Keeper=HotelPerson("Housekeeper");
+            hotel.Reader=RouteActor("Library guest");
+            hotel.Pool=RouteActor("Pool attendant");
+            hotel.Clerk=RouteActor("Receptionist");
+            hotel.Keeper=RouteActor("Housekeeper");
             hotel.Emerald=AddAlphaToken(hotel.Reader,"Emerald");
+            string location=AlphaLevel.Maps[alphaSelection].title;
+            hotel.Book=new Pockets(location,"HOLLOW BOOK",ContainerAccess.MonitoredStock);
+            hotel.Laundry=new Pockets(location,"LAUNDRY SORTER",ContainerAccess.MonitoredStock);
             var grid=hotel.Pool.Inventory.Grid;
             for (int i=0;i<grid.Count;i++)
                 if (grid.IsCash(i)) { hotel.Deposit=grid.ItemAt(i); break; }
@@ -60,7 +65,7 @@ namespace RobAndRepeat
         // threats keep priority even while the person is carrying something.
         bool HotelWatch(Ray ray,AlphaActor person)
         {
-            if (!HotelOnDuty(person) || weapons.ThreatWeapon!=WeaponType.Fists ||
+            if (!person.OnDuty || weapons.ThreatWeapon!=WeaponType.Fists ||
                 (person.Pivot.position-player.transform.position).sqrMagnitude>25) return false;
             return AlphaTarget(ray,4.5f,out var distance)==person &&
                    (distance>AlphaRearReach || !AlphaRear(person,ray.origin));
@@ -110,21 +115,25 @@ namespace RobAndRepeat
         {
             var reader=hotel.Reader;
             if (hotel.Emerald==null) return;
-            if (hotel.Stowed)
+            if (hotel.Book.Grid.Count>0)
             {
                 hotel.BookTime-=dt;
                 if (hotel.BookTime<=0 && reader.Inventory.Grid.Receive(hotel.Emerald))
                 {
                     HotelHide(ref hotel.JewelModel);
-                    hotel.Stowed=false;
+                    hotel.Book.Grid.Discard(0);
                 }
                 return;
             }
             var at=reader.Pivot.position;
-            if (!hotel.Read || !HotelOnDuty(reader) || at.x>-10 || at.z>4.72f || reader.Facing.z>0) return;
+            if (!hotel.Read || !reader.OnDuty || at.x>-10 || at.z>4.72f || reader.Facing.z>0) return;
             // The same emerald can be stolen from the reader or the book, never both.
             if (!HotelRemove(reader,hotel.Emerald)) { hotel.Emerald=null; return; }
-            hotel.Stowed=true;
+            if (!hotel.Book.Grid.PlaceIntact(hotel.Emerald))
+            {
+                reader.Inventory.Grid.Receive(hotel.Emerald);
+                return;
+            }
             hotel.BookTime=17;
             reader.Pause=1.1f;
             reader.Face(HotelSpine,1);
@@ -161,27 +170,26 @@ namespace RobAndRepeat
                 return true;
             }
             if (!hotel.Read || !HotelAim(ray,HotelSpine,"P Lacquered bookcase.008",.45f)) return false;
-            if (!hotel.Stowed) { AlphaHint("Wait for the reader",enabled:false); return true; }
-            if (!hotel.JewelModel)
+            if (hotel.Book.Grid.Count==0) { AlphaHint("Wait for the reader",enabled:false); return true; }
+            AlphaHint("Open hollow book",danger:true);
+            if (pressed)
             {
-                AlphaHint("Open hollow book",danger:true);
-                if (pressed)
-                {
-                    SpatialSound.PlayAt(Cue.PaperDocument,HotelSpine);
+                SpatialSound.PlayAt(Cue.PaperDocument,HotelSpine);
+                if (!hotel.JewelModel)
                     hotel.JewelModel=HotelShow(hotel.Emerald,new Vector3(-10.96f,8.228f,3.8f),.105f);
-                }
-            }
-            else
-            {
-                AlphaHint("Take emerald",danger:true);
-                if (pressed && TakeHotelObject(hotel.Emerald,HotelSpine))
-                {
-                    HotelHide(ref hotel.JewelModel);
-                    hotel.Emerald=null;
-                    hotel.Stowed=false;
-                }
+                OpenSearch(hotel.Book,HotelBookTaken);
             }
             return true;
+        }
+
+        // Monitored stock reports a transfer once, when the real stash closes.
+        // Browsing, a full bag or backing out leaves the original object in place.
+        void HotelBookTaken()
+        {
+            if (hotel==null) return;
+            HotelHide(ref hotel.JewelModel);
+            hotel.Emerald=null;
+            AlphaReport(player.transform.position,"Theft");
         }
 
         static int HotelJewel(Backpack grid)
@@ -194,23 +202,29 @@ namespace RobAndRepeat
         bool HotelTowelPress(Ray ray,bool pressed)
         {
             if (!HotelAim(ray,HotelPress,"R Linen press.007",.58f)) return false;
-            if (hotel.Jewels!=null)
+            if (hotel.Laundry.Grid.Count>0)
             {
                 AlphaHint(hotel.Towels==HotelBundle.Press ? "Waiting for collection" : "Check the laundry sorter",enabled:false);
                 return true;
             }
             int index=HotelJewel(bag);
             if (index<0) return false; // Preserve the ordinary towel press inspection.
-            if (!HotelOnDuty(hotel.Pool) || !HotelOnDuty(hotel.Keeper))
+            if (!hotel.Pool.OnDuty || !hotel.Keeper.OnDuty)
             {
                 AlphaHint("Towel service paused",enabled:false);
                 return true;
             }
             var item=bag.ItemAt(index);
-            AlphaHint(item.IsJewelBag ? "Hide jewelry bag in towels" : "Hide a jewel in towels",danger:true);
+            if (hotel.TowelChoice!=item)
+            {
+                hotel.TowelChoice=item;
+                hotel.TowelHint="Hide "+(item.IsJewelBag ? item.Bag.title : item.UnitName)+" in towels";
+            }
+            AlphaHint(hotel.TowelHint,danger:true);
             if (pressed)
             {
-                hotel.Jewels=item;
+                if (!hotel.Laundry.Grid.PlaceIntact(item)) { Notify("No space in the sorter"); return true; }
+                hotel.TowelChoice=null;
                 bag.Discard(index);
                 hotel.Towels=HotelBundle.Press;
                 SpatialSound.PlayAt(Cue.ClothRustle,HotelPress);
@@ -225,7 +239,7 @@ namespace RobAndRepeat
             var staff=hotel.Pool;
             var p=staff.Pivot.position;
             var feet=player.transform.position;
-            bool working=HotelOnDuty(staff);
+            bool working=staff.OnDuty;
             bool atLift=Mathf.Abs(p.x+4.5f)<1.25f && Mathf.Abs(p.z-9.5f)<.6f;
             if (working && atLift && !hotel.AtLift)
             {
@@ -280,7 +294,7 @@ namespace RobAndRepeat
                 case HotelBundle.Laundry:
                     var keeper=hotel.Keeper;
                     if (keeper.Pivot.position.z>4) hotel.WaitForWash=false;
-                    if (!hotel.WaitForWash && HotelOnDuty(keeper) && keeper.Pivot.position.z<3)
+                    if (!hotel.WaitForWash && keeper.OnDuty && keeper.Pivot.position.z<3)
                     {
                         hotel.Towels=HotelBundle.Ready;
                         hotel.LoadTime=24;
@@ -300,22 +314,26 @@ namespace RobAndRepeat
 
         bool HotelLaundry(Ray ray,bool pressed)
         {
-            if (hotel.Jewels==null || !HotelAim(ray,HotelSorter,"1 Linen sorter.001",.58f)) return false;
+            if (hotel.Laundry.Grid.Count==0 || !HotelAim(ray,HotelSorter,"1 Linen sorter.001",.58f)) return false;
             if (hotel.Towels!=HotelBundle.Ready)
             {
                 AlphaHint("Wait for the towels",enabled:false);
                 return true;
             }
-            AlphaHint("Retrieve hidden jewelry",danger:true);
+            AlphaHint("Search laundry sorter",danger:true);
             if (pressed)
             {
-                if (!bag.PlaceIntact(hotel.Jewels)) { Notify("No space in inventory"); return true; }
-                hotel.Jewels=null;
-                hotel.Towels=HotelBundle.None;
-                SpatialSound.PlayAt(Cue.ClothRustle,HotelSorter);
-                AlphaReport(player.transform.position,"Theft");
+                PlayItem(Cue.OpenContainer);
+                OpenSearch(hotel.Laundry,HotelLaundryTaken);
             }
             return true;
+        }
+
+        void HotelLaundryTaken()
+        {
+            if (hotel==null) return;
+            if (hotel.Laundry.Grid.Count==0) hotel.Towels=HotelBundle.None;
+            AlphaReport(player.transform.position,"Theft");
         }
 
         void CarryHotelDeposit(AlphaActor courier)
@@ -345,7 +363,7 @@ namespace RobAndRepeat
         {
             HotelHide(ref hotel.CashModel);
             if (hotel.Cash!=HotelCash.Courier) hotel.Pool.Inventory.Grid.Receive(hotel.Deposit);
-            if (hotel.Watched) Notify("Missed the deposit");
+            if (hotel.Watched) Notify("Missed the cash run");
             hotel.Watched=false;
             hotel.Cash=HotelCash.Bar;
         }
@@ -368,14 +386,14 @@ namespace RobAndRepeat
             switch (hotel.Cash)
             {
                 case HotelCash.Bar:
-                    if (pool.Pivot.position.x<9.25f || !HotelOnDuty(pool)) return;
+                    if (pool.Pivot.position.x<9.25f || !pool.OnDuty) return;
                     if (!CarriesToken(pool.Inventory.Grid,hotel.Deposit.uuid)) { hotel.Deposit=null; return; }
                     hotel.Cash=HotelCash.Courier;
                     CarryHotelDeposit(pool);
                     if (feet.y>10 && feet.x>4) Notify("Pool takings bound for reception");
                     break;
                 case HotelCash.Courier:
-                    if (!HotelOnDuty(pool) || !CarriesToken(pool.Inventory.Grid,hotel.Deposit.uuid))
+                    if (!pool.OnDuty || !CarriesToken(pool.Inventory.Grid,hotel.Deposit.uuid))
                     {
                         ReturnHotelDeposit();
                         return;
@@ -394,7 +412,7 @@ namespace RobAndRepeat
                     hotel.DepositTime-=dt;
                     if (hotel.DepositTime>0) return;
                     if (hotel.Stairs!=7 || feet.y>1.25f || feet.x>-5.5f ||
-                        !HotelOnDuty(guard) || !HotelOnDuty(hotel.Clerk))
+                        !guard.OnDuty || !hotel.Clerk.OnDuty)
                     {
                         ReturnHotelDeposit();
                         return;
@@ -411,7 +429,7 @@ namespace RobAndRepeat
                     break;
                 case HotelCash.Guard:
                     hotel.DepositTime-=dt;
-                    if (!HotelOnDuty(guard) || !HotelOnDuty(hotel.Clerk) || hotel.DepositTime<=0)
+                    if (!guard.OnDuty || !hotel.Clerk.OnDuty || hotel.DepositTime<=0)
                     {
                         ReturnHotelDeposit();
                         return;
@@ -437,7 +455,7 @@ namespace RobAndRepeat
         bool HotelNightCash(Ray ray,bool pressed)
         {
             if (hotel.Cash!=HotelCash.Counter || !HotelAim(ray,HotelCounter,"G Concierge desk",.32f)) return false;
-            AlphaHint("Take night deposit",danger:true);
+            AlphaHint("Take cash",danger:true);
             if (pressed && TakeHotelObject(hotel.Deposit,HotelCounter))
             {
                 HotelHide(ref hotel.CashModel);

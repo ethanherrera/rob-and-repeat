@@ -213,12 +213,32 @@ namespace RobAndRepeat.Tests
                         game.Visiting.Advance(.65f,game.GetComponentInParent<CharacterController>());
                         Physics.SyncTransforms();
                         AlphaLevelTests.Capture(camera,"live-"+map.id+"-take",warm:true);
-                        for(int i=0;i<12;i++) Tick(Key.E);
-                        Press(Key.Tab);
-                        Assert.Zero(game.AlphaBag.LootValue,"interrupted hold");
-                        Press(Key.Tab);
-                        for(int i=0;i<60;i++) Tick(Key.E);
                         Tick();
+                        Mode("Stash");
+                        var original=stock.Item;
+                        Press(Key.Escape);
+                        Mode("Playing");
+                        Assert.Zero(game.AlphaBag.LootValue,"Browsing must not take");
+                        Assert.AreSame(original,stock.Item);
+                        game.Visiting.Advance(.65f,game.GetComponentInParent<CharacterController>());
+                        Physics.SyncTransforms();
+                        Tick();
+                        Press(Key.E);
+                        game.Visiting.Advance(.65f,game.GetComponentInParent<CharacterController>());
+                        Tick();
+                        Mode("Stash");
+                        var stash=(StashScreen)Read("stash");
+                        var grid=stock.Container.Grid;
+                        var cell=StashScreen.Slot(grid,grid[0]).center;
+                        foreach(var state in new[]{new MouseState().WithButton(MouseButton.Left),new MouseState()})
+                        {
+                            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.LeftShift));
+                            InputSystem.QueueStateEvent(mouse,state);
+                            InputSystem.Update();
+                            stash.Tick(keyboard,mouse,cell);
+                        }
+                        Press(Key.Escape);
+                        Mode("Playing");
                         Assert.AreEqual(amount,game.AlphaBag.Value,map.id+" "+action.label+" "+Read("alphaHintText"));
                         Assert.Null(stock.Item);
                     }

@@ -46,14 +46,9 @@ namespace RobAndRepeat
         internal string AccessModel => MissionItem ? definitionId : definitionId==ItemDefinition.StaffKey ? "StaffKey" : "StaffKeycard";
 #if UNITY_EDITOR || RR_ALPHA_LEVELS
         [NonSerialized] internal bool AlphaRestricted;
-        [NonSerialized] internal string AlphaLabel;
+        [NonSerialized] internal string AlphaOwner;
 #endif
-        internal string AccessName =>
-#if UNITY_EDITOR || RR_ALPHA_LEVELS
-            AlphaLabel ??
-#endif
-            DefaultAccessName;
-        string DefaultAccessName => MissionItem ? (definitionId=="red_ledger"?"Red ledger":"Royale crown") : definitionId==ItemDefinition.StaffKey ? "Staff key" : "Staff keycard";
+        internal string AccessName => MissionItem ? (definitionId=="red_ledger"?"Red ledger":"Royale crown") : definitionId==ItemDefinition.StaffKey ? "Staff key" : "Staff keycard";
         public bool IsMagazine => definitionId == ItemDefinition.Magazine;
         public bool IsBullet => definitionId == ItemDefinition.Bullet;
         public bool IsAmmo => IsMagazine || IsBullet;

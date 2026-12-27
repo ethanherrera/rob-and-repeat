@@ -21,7 +21,7 @@ namespace RobAndRepeat
                 if(!string.IsNullOrEmpty(spec.credential))
                 {
                     var access=ItemInstance.Create(spec.credential);
-                    access.AlphaLabel=CredentialLabel(actor,spec.credential);
+                    access.AlphaOwner=spec.name;
                     if(!inventory.Grid.Receive(access)) throw new System.InvalidOperationException(spec.name);
                 }
                 inventory.Give(random.Next(2)==0 ? ItemDefinition.Change : ItemDefinition.Cash);
@@ -66,9 +66,10 @@ namespace RobAndRepeat
             if(AlphaRear(actor,ray.origin) && AlphaTarget(ray,AlphaRearReach)==actor) AlphaKnockout(actor);
         }
 
-        internal bool TickAlphaPockets(Ray ray,float dt,bool pressed,bool held,bool hostile,bool grab,bool grabbing)
+        internal bool TickAlphaPockets(Ray ray,bool hostile,bool grab,bool grabbing)
         {
             if(!AlphaLive || !hasFocus || mode!=ScreenMode.Playing || !weapons) return false;
+            if(dragBody) return BodyAction(ray,default,null,grab,grabbing);
             if(weapons.Bashing)
             {
                 if(alphaBashTarget!=null) AlphaHold(alphaBashTarget);
@@ -88,18 +89,24 @@ namespace RobAndRepeat
                 AlphaHint(rear ? "Pickpocket" : "Loot","F",true);
                 if(rear)
                 {
-                    AlphaSecondHint("Knock out","G");
+                    alphaSecondary="Knock out";
                     if(grab && weapons.BeginBash())
                     {
                         alphaBashTarget=actor;
                         return true;
                     }
                 }
+                // Keep a carrier reachable until its last location key is removed.
+                if(actor.Inventory.Body && !actor.Anchor)
+                {
+                    if(BodyAction(ray,default,actor.Inventory,grab,grabbing)) return true;
+                    if(canDrag) alphaSecondary="Hold to drag";
+                }
                 if(hostile)
                 {
                     if(actor.Inventory.IllegalSearch)
                         AlphaReport(player.transform.position,rear ? "Pickpocket" : "Body search");
-                    AlphaSearch(actor.Inventory);
+                    OpenSearch(actor.Inventory);
                 }
                 return true;
             }

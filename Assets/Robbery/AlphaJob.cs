@@ -56,7 +56,7 @@ namespace RobAndRepeat
             return job;
         }
 
-        void Validate(AlphaLevel layout)
+        internal void Validate(AlphaLevel layout)
         {
             void Require(bool ok,string why)
             {
@@ -64,9 +64,12 @@ namespace RobAndRepeat
             }
             Require(exits?.Length>=2 && landmarks?.Length>0 && cameras?.Length>0 &&
                 panels?.Length>0 && people?.Length>0 && gates!=null && caches!=null,"incomplete data");
+            var roles=new HashSet<string>();
             int cards=0, keys=0, guards=0;
             foreach(var person in people)
             {
+                Require(!string.IsNullOrWhiteSpace(person.name) && roles.Add(person.name),
+                    "missing or duplicate role "+person.name);
                 Require(person.route?.Length>0,person.name+" has no route");
                 if(person.guard) guards++;
                 if(string.IsNullOrEmpty(person.credential)) continue;
@@ -92,8 +95,10 @@ namespace RobAndRepeat
                 Check(cache,false);
                 Require(cache.pool?.Length>0,"empty pool "+cache.action);
                 foreach(var item in cache.pool)
-                    Require(!string.IsNullOrEmpty(item) && item is not (ItemDefinition.StaffKey or ItemDefinition.StaffCard),
-                        "bad loot "+cache.action);
+                    Require(!string.IsNullOrEmpty(item) &&
+                        (item is ItemDefinition.Cash or ItemDefinition.Change ||
+                         ItemDefinition.IsTool(item) || Jewelry.Price(item)>0),
+                        "bad loot "+item+" at "+cache.action);
             }
             for(int i=0;i<layout.actions.Length;i++)
                 Require(layout.actions[i].Door || configured.Contains(i),"missing cache "+i);

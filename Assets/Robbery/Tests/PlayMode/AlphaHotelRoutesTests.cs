@@ -15,7 +15,6 @@ namespace RobAndRepeat.Tests
         Robbery game;
         CharacterController body;
         Random.State random;
-        System.Action<float,bool,bool,bool,bool,bool> tick;
         System.Action<float> routes;
         T Read<T>(string field) => (T)typeof(Robbery).GetField(field,Private).GetValue(game);
         T Hook<T>(string name) where T:System.Delegate =>
@@ -32,7 +31,6 @@ namespace RobAndRepeat.Tests
             yield return SceneManager.LoadSceneAsync("MainMenu");
             yield return null;
             game=Object.FindAnyObjectByType<Robbery>();
-            tick=Hook<System.Action<float,bool,bool,bool,bool,bool>>("TickAlphaJob");
             routes=Hook<System.Action<float>>("TickHotelRoutes");
             Visit();
         }
@@ -65,7 +63,7 @@ namespace RobAndRepeat.Tests
 
         void Shot(int number)
         {
-            if (number>0) AlphaLevelTests.Capture(game.GetComponent<Camera>(),"route-hotel-"+number.ToString("00"));
+            if (number>0) AlphaLevelTests.Capture(game.GetComponent<Camera>(),"route-hotel-"+number.ToString("00"),warm:true);
         }
 
         void Focus(int index,Vector3 feet)
@@ -74,7 +72,7 @@ namespace RobAndRepeat.Tests
             Assert.AreSame(A(index),game.Visiting.Focus(feet,game.transform),A(index).label);
         }
 
-        void Press() => tick(.016f,true,true,false,false,false);
+        void Press() => game.TickAlphaJob(.016f,true,false,false,false);
 
         void Open(int index,Vector3 feet,int shot=0)
         {
@@ -101,9 +99,14 @@ namespace RobAndRepeat.Tests
             Shot(shot);
             int value=game.AlphaBag.LootValue;
             int worth=item.Worth;
-            Press();
-            for (int n=0;n<8;n++) tick(.1f,false,true,false,false,false);
-            Assert.Null(stock.Item,A(index).label+" / "+Read<string>("alphaHintText"));
+            // A staff-opened safe is searchable with E. All other fixtures
+            // already received their single press in Open.
+            if (!stock.Released) Press();
+            OpenAlphaStorage(game,A(index));
+            Assert.AreSame(item,stock.Item,"Opening a grid cannot transfer stock");
+            Assert.True(TransferAlphaStorage(game,A(index)),A(index).label);
+            Assert.Null(stock.Item,A(index).label);
+            Assert.False(Read<StashScreen>("stash").Open);
             Assert.AreEqual(value+worth,game.AlphaBag.LootValue);
             return item;
         }
@@ -112,7 +115,7 @@ namespace RobAndRepeat.Tests
         {
             var actor=Person(name);
             Look(actor.Pivot.position-actor.Facing*1.14f,actor.Pivot.position+Vector3.up*1.1f);
-            tick(.016f,false,false,false,false,false);
+            game.TickAlphaJob(.016f,false,false,false,false);
             Assert.AreEqual("Pickpocket",Read<string>("alphaHintText"),name);
             Assert.AreEqual("Knock out",Read<string>("alphaSecondary"),name);
             if (shot==1 || shot==4 || shot==14)
@@ -128,6 +131,8 @@ namespace RobAndRepeat.Tests
             int index=grid.SmallestStack(id);
             Assert.GreaterOrEqual(index,0,name);
             var item=grid.ItemAt(index);
+            Assert.AreEqual(id==ItemDefinition.StaffCard ? "Staff keycard" : "Staff key",item.AccessName);
+            Assert.AreEqual(name,item.AlphaOwner);
             Assert.True(Read<InventoryActions>("inventoryActions").Quick(grid,index,game.AlphaBag));
             Assert.Less(grid.SmallestStack(id),0,name);
             return item;
@@ -143,7 +148,7 @@ namespace RobAndRepeat.Tests
                 routes(.05f);
                 person.Patrol(.05f,1.4f);
                 Physics.SyncTransforms();
-                game.TickAlphaLoot(null,.05f,false,false);
+                game.TickAlphaLoot(null,false);
             }
             Assert.True(condition(),step+" at "+person.Pivot.position);
         }
@@ -154,7 +159,7 @@ namespace RobAndRepeat.Tests
             Pocket("Porter",ItemDefinition.StaffCard,1);
             var lift=System.Array.Find(game.Visiting.links,p=>p.label=="Lift to Penthouse" && p.at.y<2);
             Look(new Vector3(-4.5f,.03f,13.53f),lift.at);
-            tick(.016f,false,false,false,false,false);
+            game.TickAlphaJob(.016f,false,false,false,false);
             Assert.AreEqual("Swipe for penthouse",Read<string>("alphaHintText"));
             Shot(2);
             Press();
@@ -166,7 +171,7 @@ namespace RobAndRepeat.Tests
             var palm=new Vector3(-7.48f,3.63f,8.03f);
             Focus(2,palm);
             Press();
-            Assert.False(A(2).Open,"A porter card is not the room key");
+            Assert.False(A(2).Open,"The porter’s staff keycard cannot unlock 101");
             Pocket("Receptionist",ItemDefinition.StaffKey,4);
             Open(2,palm,5);
             Open(22,new Vector3(-9.73f,3.63f,3.44f));
@@ -192,7 +197,7 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
-        public void MissedSafeRoundClosesCancelsPartialTakeAndRepeatsWithoutKeys()
+        public void BrowsingTheSafeWithoutTakingPreservesTheNextRound()
         {
             var staff=Person("Suite attendant");
             Focus(19,new Vector3(.97f,7.23f,2.73f));
@@ -200,8 +205,11 @@ namespace RobAndRepeat.Tests
             Until(staff,()=>A(19).Open && !A(19).Moving,"First round");
             Assert.False(game.AlphaAlerted);
             Press();
-            tick(.25f,false,true,false,false,false);
+            OpenAlphaStorage(game,A(19));
+            CloseAlphaStorage(game,A(19));
             Assert.AreSame(item,Stock(19).Item);
+            Assert.True(A(19).Open,"Only the attendant can close an unreleased safe");
+            Assert.False(game.AlphaAlerted);
             Until(staff,()=>!A(19).Open && !A(19).Moving,"Close safe");
             Assert.False(Stock(19).Model.gameObject.activeSelf);
             Assert.False(Stock(19).Released);
@@ -209,8 +217,8 @@ namespace RobAndRepeat.Tests
             Assert.False(A(19).Open);
             Until(staff,()=>!A(11).Open,"Close dressing door");
             Until(staff,()=>A(19).Open && !A(19).Moving && staff.Pivot.position.z>3.65f,"Next round");
-            tick(.9f,false,true,false,false,false);
-            Assert.AreSame(item,Stock(19).Item,"A held button cannot roll into the next round");
+            Assert.AreSame(item,Stock(19).Item);
+            Assert.False(Read<StashScreen>("stash").Open);
             Assert.AreSame(item,Take(19,"Royale",0));
         }
 
@@ -225,22 +233,22 @@ namespace RobAndRepeat.Tests
                 if (link.label=="Lift to Penthouse")
                 {
                     Assert.That(body.transform.position.y,Is.EqualTo(feet.y).Within(.04f));
-                    Assert.AreEqual("Penthouse needs porter’s card",Read<string>("alphaHintText"));
+                    Assert.AreEqual("Needs staff keycard",Read<string>("alphaHintText"));
                 }
                 else Assert.That(body.transform.position.y,Is.EqualTo(link.to.y).Within(.04f),link.label);
             }
         }
 
         [Test]
-        public void ClaimIsOptionalAndMustStillBeHeldWhenTakingTheCase()
+        public void OnlyTheGuestsStaffKeycardClearsTheSuitcaseWithTheGuard()
         {
             var guard=Person("Lobby guard");
-            var claim=Pocket("Arriving guest",ItemDefinition.StaffCard,10);
+            var guestCard=Pocket("Arriving guest",ItemDefinition.StaffCard,10);
             Assert.False(game.AlphaHas(ItemDefinition.StaffCard));
             Look(guard.Pivot.position+guard.Facing*1.52f,guard.Pivot.position+Vector3.up*1.27f);
             Shot(11);
             Press();
-            Assert.AreEqual("Show luggage claim",Read<string>("alphaHintText"));
+            Assert.AreEqual("Show staff keycard",Read<string>("alphaHintText"));
             var legal=Hook<System.Func<Mechanism,bool>>("HotelLegalTake");
             Assert.True(legal(A(37)));
             Assert.False(legal(A(38)));
@@ -251,7 +259,7 @@ namespace RobAndRepeat.Tests
             int slot=game.AlphaBag.SmallestStack(ItemDefinition.StaffCard);
             game.AlphaBag.Discard(slot);
             Assert.False(legal(A(37)));
-            Assert.True(game.AlphaBag.Receive(claim));
+            Assert.True(game.AlphaBag.Receive(guestCard));
             Open(37,new Vector3(-4.05f,.03f,7.41f));
             Assert.True(legal(A(37)));
             Take(37,ItemDefinition.Cash,12);
@@ -301,9 +309,10 @@ namespace RobAndRepeat.Tests
             Look(new Vector3(3.25f,10.83f,6.61f),new Vector3(4.14f,11.271f,5.83f));
             var display=System.Array.Find(game.AlphaRoot.GetComponentsInChildren<DroppedItem>(),d=>d.Content==card);
             Assert.NotNull(display);
-            Assert.True(display.ShelfStock,"An untouched room card must not trigger a dropped-item warning.");
-            Shot(17);
-            Press();
+            Assert.True(display.ShelfStock,"An untouched staff keycard must not trigger a dropped-item warning.");
+            Assert.AreEqual("Staff keycard",card.AccessName);
+            Assert.AreEqual("Swimmer",card.AlphaOwner);
+            Interact("Take staff keycard",17);
             Assert.True(game.HoldingAlphaToken(card),Read<string>("alphaHintText"));
             Assert.False(game.AlphaHas(ItemDefinition.StaffCard));
             Press();
@@ -318,10 +327,30 @@ namespace RobAndRepeat.Tests
 
         void Interact(string prompt,int shot=0)
         {
-            tick(.016f,false,false,false,false,false);
+            game.TickAlphaJob(.016f,false,false,false,false);
             Assert.AreEqual(prompt,Read<string>("alphaHintText"),body.transform.position.ToString());
             Shot(shot);
             Press();
+        }
+
+        // A hollow book and the laundry sorter have no moving FBX leaf.
+        // Exercise the actual store grid, inventory action and close callback.
+        bool RouteStorage(ItemInstance item,string title,bool transfer)
+        {
+            var screen=Read<StashScreen>("stash");
+            Assert.True(screen.Open,title);
+            var container=(ISearchContainer)typeof(StashScreen).GetField("container",Private).GetValue(screen);
+            Assert.AreEqual(title,container.Title);
+            Assert.AreEqual(ContainerAccess.MonitoredStock,container.Access);
+            var source=container.Grid;
+            Assert.AreEqual(1,source.Count);
+            Assert.AreSame(item,source.ItemAt(0));
+            if (transfer) typeof(StashScreen).GetMethod("Quick",Private).Invoke(screen,null);
+            bool moved=source.Count==0;
+            screen.Close();
+            Hook<System.Action>("FinishStash")();
+            if (!moved) Assert.AreSame(item,source.ItemAt(0));
+            return moved;
         }
 
         [Test]
@@ -342,7 +371,11 @@ namespace RobAndRepeat.Tests
             Until(reader,()=>reader.Inventory.Grid.SmallestStack("Emerald")<0,"Stash in book");
             Until(reader,()=>reader.Pivot.position.z>5.3f,"Reader leaves shelf");
             Interact("Open hollow book");
-            Interact("Take emerald",21);
+            Shot(21);
+            Assert.False(game.HoldingAlphaToken(emerald));
+            Assert.False(RouteStorage(emerald,"HOLLOW BOOK",false));
+            Interact("Open hollow book");
+            Assert.True(RouteStorage(emerald,"HOLLOW BOOK",true));
             Assert.True(game.HoldingAlphaToken(emerald));
             Press();
             Assert.AreEqual(1,game.AlphaBag.UnitsOf("Emerald"));
@@ -358,7 +391,7 @@ namespace RobAndRepeat.Tests
             Until(staff,()=>staff.Pivot.position.z<10.4f,"Pool attendant leaves press");
             Look(new Vector3(-10.45f,10.83f,13.37f),new Vector3(-10.45f,11.92f,14.59f));
             int total=game.AlphaBag.LootValue;
-            Interact("Hide a jewel in towels",22);
+            Interact("Hide Ruby earrings in towels",22);
             Assert.False(game.HoldingAlphaToken(jewel));
             Assert.AreEqual(total-jewel.Worth,game.AlphaBag.LootValue);
             Look(new Vector3(8.47f,3.63f,5.25f),new Vector3(7.32f,4.6f,5.21f));
@@ -366,8 +399,9 @@ namespace RobAndRepeat.Tests
             Until(staff,()=>staff.Pivot.position.z>13.77f,"Towel pickup",100);
             Until(staff,()=>staff.Pivot.position.x> -5.72f,"Towels reach lift",45);
             Look(new Vector3(-4.59f,10.83f,11.91f),staff.Pivot.position+Vector3.up*1.3f);
-            Shot(23);
             routes(.1f);
+            Physics.SyncTransforms();
+            Shot(23);
             Assert.False(game.AlphaAlerted,"No jewel in the checked bag");
             routes(6.1f);
             Look(new Vector3(8.47f,3.63f,5.25f),new Vector3(7.32f,4.6f,5.21f));
@@ -378,10 +412,12 @@ namespace RobAndRepeat.Tests
             Until(keeper,()=>keeper.Pivot.position.z<2.8f,"Ready again");
             int count=game.AlphaBag.Count;
             while (game.AlphaBag.PlaceIntact(ItemInstance.Create(ItemDefinition.StaffKey))) { }
-            Interact("Retrieve hidden jewelry");
+            Interact("Search laundry sorter");
+            Assert.False(RouteStorage(jewel,"LAUNDRY SORTER",true));
             Assert.False(game.HoldingAlphaToken(jewel));
             while (game.AlphaBag.Count>count) game.AlphaBag.Discard(game.AlphaBag.Count-1);
-            Interact("Retrieve hidden jewelry",24);
+            Interact("Search laundry sorter",24);
+            Assert.True(RouteStorage(jewel,"LAUNDRY SORTER",true));
             Assert.True(game.HoldingAlphaToken(jewel));
             Assert.AreEqual(total,game.AlphaBag.LootValue);
             Press();
@@ -428,7 +464,7 @@ namespace RobAndRepeat.Tests
             routes(14.05f);
             Until(guard,()=>guard.Pivot.position.x< -7.23f,"Security handoff");
             int before=game.AlphaBag.LootValue;
-            Interact("Take night deposit",27);
+            Interact("Take cash",27);
             Assert.AreEqual(before+value,game.AlphaBag.LootValue);
             Press();
             Assert.AreEqual(before+value,game.AlphaBag.LootValue);

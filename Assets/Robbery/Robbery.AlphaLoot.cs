@@ -11,24 +11,30 @@ namespace RobAndRepeat
         internal sealed class AlphaStock
         {
             internal readonly AlphaJob.Gate Gate;
-            internal readonly string TakePrompt;
-            internal ItemInstance Item;
+            internal readonly Pockets Container;
+            internal readonly string SearchPrompt;
+            internal ItemInstance Item => Container?.Grid.Count>0 ? Container.Grid.ItemAt(0) : null;
             internal Transform Model,Packing;
             internal bool Released;
 
-            internal AlphaStock(AlphaJob.Gate gate,ItemInstance item=null)
+            internal AlphaStock(AlphaJob.Gate gate) => Gate=gate;
+
+            internal AlphaStock(AlphaJob.Cache cache,ItemInstance item,string label,string location)
+                : this(cache)
             {
-                Gate=gate;
-                Item=item;
-                if (item==null) return;
-                string label=item.IsCash ? "cash" : (item.IsTool ? item.ToolName : item.UnitName).ToLowerInvariant();
-                TakePrompt="Hold to take "+label+" or tap to close";
+                // Long fixture names share the shop's existing caption and title lines.
+                var title=label.ToUpperInvariant();
+                int split=title.Length>13 ? title.LastIndexOf(' ') : -1;
+                Container=new Pockets(split<0 ? location : title.Substring(0,split),
+                    title.Substring(split+1),ContainerAccess.MonitoredStock);
+                if (!Container.Grid.Receive(item))
+                    throw new System.InvalidOperationException(label+" cannot hold "+item.definitionId);
+                SearchPrompt="Search "+label;
             }
         }
 
         readonly Dictionary<AlphaLevel.Mechanism,AlphaStock> alphaStock=new();
-        AlphaLevel.Mechanism alphaTaking;
-        float alphaTakeTime;
+        AlphaLevel.Mechanism alphaOpening,alphaBrowsing;
         bool alphaKitSpent;
         internal int AlphaPotential { get; private set; }
 
@@ -62,9 +68,7 @@ namespace RobAndRepeat
             {
                 var action=alpha.actions[cache.action];
                 var item=ItemInstance.Create(cache.pool[random.Next(cache.pool.Length)]);
-                if (!item.IsCash && !item.IsJewelry && !item.IsTool)
-                    throw new System.InvalidOperationException(alphaJob.id+" unknown cache item "+item.definitionId);
-                var stock=new AlphaStock(cache,item) { Released=action.Open };
+                var stock=new AlphaStock(cache,item,action.label,AlphaLevel.Maps[alphaSelection].title) { Released=action.Open };
                 alphaStock.Add(action,stock);
                 AlphaPotential+=item.Worth;
                 if (action.Open) ShowAlphaItem(action,stock);
@@ -82,13 +86,7 @@ namespace RobAndRepeat
             ClearAlphaModels();
             AlphaPotential=0;
             alphaKitSpent=false;
-            CancelAlphaTake();
-        }
-
-        void CancelAlphaTake()
-        {
-            alphaTaking=null;
-            alphaTakeTime=0;
+            alphaOpening=alphaBrowsing=null;
         }
 
         static string AlphaRequirement(string id) => id switch
@@ -98,10 +96,10 @@ namespace RobAndRepeat
             _ => "Needs reserve cutters"
         };
 
-        internal void TickAlphaLoot(AlphaLevel.Mechanism action,float dt,bool pressed,bool held)
+        internal void TickAlphaLoot(AlphaLevel.Mechanism action,bool pressed)
         {
             CheckAlphaClosures();
-            if (action!=alphaTaking || action==null || action.Moving || !action.Open) CancelAlphaTake();
+            if (alphaBrowsing!=null || AdvanceAlphaStorage()) return;
             if (action==null) return;
             if (action.Moving)
             {
@@ -110,9 +108,10 @@ namespace RobAndRepeat
             }
 
             var stock=AlphaContents(action);
-            if (action.Open && stock?.Item!=null)
+            if (action.Open && stock?.Container!=null)
             {
-                TakeAlphaItem(action,stock,dt,pressed,held);
+                AlphaHint(stock.SearchPrompt);
+                if (pressed) BrowseAlphaStorage(action,stock);
                 return;
             }
 
@@ -141,38 +140,45 @@ namespace RobAndRepeat
             alphaRoutes?.Opened(action,stock);
             if (stock.Item!=null) ShowAlphaItem(action,stock);
             if (alarm) AlphaReport(action.at,"Alarm",true);
+            if (stock.Container!=null) alphaOpening=action;
         }
 
-        void TakeAlphaItem(AlphaLevel.Mechanism action,AlphaStock stock,float dt,bool pressed,bool held)
+        // The first press opens the physical fixture. Finish its sweep before
+        // pausing the world, even if the moving lid crosses the focus ray.
+        bool AdvanceAlphaStorage()
         {
-            // A fresh press must start on this open container. Holding through
-            // an opening, crossing another drawer or returning from a menu cannot take.
-            if (pressed) { alphaTaking=action; alphaTakeTime=0; }
-            bool active=alphaTaking==action;
-            AlphaHint(action.NeedsSpace ? "Step back" : stock.TakePrompt,danger:true,
-                progress:active ? alphaTakeTime/LootDuration : 0);
-            if (!active) return;
-            if (!held)
-            {
-                if (alphaTakeTime<.18f && action.Toggle(player)) alphaClosing.Add(action);
-                CancelAlphaTake();
-                return;
-            }
-            if (!CashReady(ref alphaTakeTime,LootDuration,dt,pressed,held)) return;
-            CancelAlphaTake();
+            var action=alphaOpening;
+            if (action==null) return false;
+            if (action.Moving) return true;
+            alphaOpening=null;
+            if (!action.Open) return false;
+            BrowseAlphaStorage(action,alphaStock[action]);
+            return true;
+        }
+
+        void BrowseAlphaStorage(AlphaLevel.Mechanism action,AlphaStock stock)
+        {
+            alphaBrowsing=action;
             var item=stock.Item;
-            if (!bag.Receive(item))
+            OpenSearch(stock.Container,()=>
             {
-                Notify("No space in inventory");
-                return;
-            }
-            stock.Item=null;
-            warning=0;
-            RemoveAlphaItem(stock);
-            SpatialSound.PlayAt(ItemSounds.Resolve(item.definitionId,ItemAction.Collect),action.at);
-            bool legal=alphaRoutes?.Legal?.Invoke(action)==true;
-            alphaRoutes?.Took(action,item);
-            if (!legal) AlphaReport(player.transform.position,"Theft");
+                // The same grid and UUID survive browsing, failed moves and re-entry.
+                // StashScreen calls this once on close only when stock left the grid.
+                warning=0;
+                RemoveAlphaItem(stock);
+                bool legal=alphaRoutes?.Legal?.Invoke(action)==true;
+                alphaRoutes?.Took(action,item);
+                if (!legal) AlphaReport(player.transform.position,"Theft");
+            });
+        }
+
+        void CloseAlphaStorage()
+        {
+            var action=alphaBrowsing;
+            alphaBrowsing=null;
+            // Staff can temporarily open an unreleased safe. They own its close.
+            if (action!=null && action.Open && alphaStock[action].Released && action.Toggle(player))
+                alphaClosing.Add(action);
         }
     }
 }

@@ -85,13 +85,11 @@ namespace RobAndRepeat.Tests
             for (int i=0;i<600 && game.AlphaWitnessed(stand);i++) game.TickAlphaPeople(.05f);
             Assert.False(game.AlphaWitnessed(stand),"No unwatched opening in 30 seconds");
             int before=game.AlphaBag.Value;
-            game.TickAlphaLoot(parcel,.02f,true,true);
+            game.TickAlphaLoot(parcel,true);
             Assert.True(parcel.Open);
-            parcel.Advance(.5f,body);
-            Physics.SyncTransforms();
-            Assert.False(parcel.Moving);
-            game.TickAlphaLoot(parcel,.02f,true,true);
-            game.TickAlphaLoot(parcel,1,false,true);
+            Assert.True(TransferAlphaStorage(game,parcel),parcel.label);
+            Assert.IsNull(game.AlphaContents(parcel).Item);
+            Assert.False(parcel.Open || parcel.Moving);
             Assert.AreEqual(before+50,game.AlphaBag.Value);
             Assert.False(game.AlphaAlerted);
             var steps=System.Array.Find(level.walks,w=>w.name=="Dining station steps").points;

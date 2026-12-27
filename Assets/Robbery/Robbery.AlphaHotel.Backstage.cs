@@ -9,11 +9,11 @@ namespace RobAndRepeat
         sealed partial class HotelRoutes
         {
             internal AlphaActor Guard,Swimmer;
-            internal ItemInstance Claim,HouseKey,RoomCard;
+            internal ItemInstance GuestCard,HouseKey,SwimmerCard;
             internal DroppedItem PoolDisplay;
-            internal float ClaimTime;
+            internal float ClearanceTime;
             internal int LastCount;
-            internal bool ToldClaim,ToldHouse,ToldCard,ToldKey;
+            internal bool ToldGuest,ToldHouse,ToldCard,ToldKey;
         }
 
         // The card rests on the teal stripe of the lounger alongside the
@@ -22,10 +22,10 @@ namespace RobAndRepeat
 
         void TickHotelBackstage(float dt)
         {
-            if (hotel.ClaimTime>0)
+            if (hotel.ClearanceTime>0)
             {
-                hotel.ClaimTime-=dt;
-                if (!HotelOnDuty(hotel.Guard) || !HoldingAlphaToken(hotel.Claim)) hotel.ClaimTime=0;
+                hotel.ClearanceTime-=dt;
+                if (!hotel.Guard.OnDuty || !HoldingAlphaToken(hotel.GuestCard)) hotel.ClearanceTime=0;
             }
 
             // A count change is only a hint trigger. The locks always test the UUID.
@@ -33,11 +33,11 @@ namespace RobAndRepeat
             if (hotel.LastCount!=count)
             {
                 hotel.LastCount=count;
-                if (!hotel.ToldClaim && HoldingAlphaToken(hotel.Claim))
+                if (!hotel.ToldGuest && HoldingAlphaToken(hotel.GuestCard))
                 {
-                    hotel.ToldClaim=true;
+                    hotel.ToldGuest=true;
                     if (AlphaContents(alpha.actions[HotelCase]).Item!=null)
-                        Notify("Show the claim to the lobby guard");
+                        Notify("Show the lobby guard the staff keycard");
                 }
                 if (!hotel.ToldCard && HoldingAlphaToken(hotel.PorterCard))
                 {
@@ -47,65 +47,66 @@ namespace RobAndRepeat
                 if (!hotel.ToldKey && HoldingAlphaToken(hotel.ReceptionKey))
                 {
                     hotel.ToldKey=true;
-                    Notify("Reception key fits Room 101");
+                    Notify("Try the staff key in Room 101");
                 }
                 if (!hotel.ToldHouse && HoldingAlphaToken(hotel.HouseKey))
                 {
                     hotel.ToldHouse=true;
-                    Notify("Room 103 vanity key");
+                    Notify("Check the vanity in Room 103");
                 }
             }
 
             var swimmer=hotel.Swimmer;
-            if (!HotelOnDuty(swimmer) || Mathf.Abs(swimmer.Pivot.position.x-3.2f)>.4f ||
+            if (!swimmer.OnDuty || Mathf.Abs(swimmer.Pivot.position.x-3.2f)>.4f ||
                 Mathf.Abs(swimmer.Pivot.position.z-HotelLoungerPoint.z)>.35f) return;
             var grid=swimmer.Inventory.Grid;
             if (swimmer.Facing.z<-.5f && !hotel.PoolDisplay)
             {
-                // Move the real room card out of the same searchable pockets.
+                // Move the staff keycard out of the swimmer’s searchable pockets.
                 for (int i=0;i<grid.Count;i++)
-                    if (grid.ItemAt(i)==hotel.RoomCard)
+                    if (grid.ItemAt(i)==hotel.SwimmerCard)
                     {
                         grid.Discard(i);
-                        hotel.PoolDisplay=HotelDisplay(hotel.RoomCard,HotelLoungerPoint);
+                        hotel.PoolDisplay=HotelDisplay(hotel.SwimmerCard,HotelLoungerPoint);
                         break;
                     }
             }
-            else if (swimmer.Facing.z>.5f && hotel.PoolDisplay && grid.Receive(hotel.RoomCard))
+            else if (swimmer.Facing.z>.5f && hotel.PoolDisplay && grid.Receive(hotel.SwimmerCard))
                 HideHotelDisplay(ref hotel.PoolDisplay);
         }
 
-        bool ShowHotelClaim(Ray ray,bool pressed)
+        bool ShowHotelKeycard(Ray ray,bool pressed)
         {
             var guard=hotel.Guard;
-            if (!HotelOnDuty(guard) || !HoldingAlphaToken(hotel.Claim) || hotel.ClaimTime>0 ||
+            if (!guard.OnDuty || !HoldingAlphaToken(hotel.GuestCard) || hotel.ClearanceTime>0 ||
                 AlphaContents(alpha.actions[HotelCase]).Item==null ||
                 AlphaTarget(ray,AlphaSearchReach)!=guard || AlphaRear(guard,ray.origin) ||
                 weapons.ThreatWeapon!=WeaponType.Fists) return false;
-            AlphaHint("Show luggage claim");
+            AlphaHint("Show staff keycard");
             if (pressed)
             {
                 AlphaHold(guard);
                 guard.Face(ray.origin,1);
                 guard.Pause=1.5f;
-                hotel.ClaimTime=24;
-                SpatialSound.PlayAt(Cue.PaperDocument,guard.Pivot.position+Vector3.up);
+                hotel.ClearanceTime=24;
+                SpatialSound.PlayAt(ItemSounds.Resolve(hotel.GuestCard.definitionId,ItemAction.Use),guard.Pivot.position+Vector3.up);
                 Notify("Red suitcase cleared for pickup");
             }
             return true;
         }
 
         // The starter case stays available even if its owner or the guard is
-        // down. Only an active claim excuses the otherwise witnessed theft.
+        // down. Only the guard’s clearance covers the guest’s suitcase.
         bool HotelLegalTake(Mechanism action) => hotel!=null && action==alpha.actions[HotelCase] &&
-            hotel.ClaimTime>0 && HoldingAlphaToken(hotel.Claim) && HotelOnDuty(hotel.Guard);
+            hotel.ClearanceTime>0 && HoldingAlphaToken(hotel.GuestCard) && hotel.Guard.OnDuty;
 
-        bool HotelRoomAccess(Mechanism action,ref string need)
+        bool HotelRoomAccess(Mechanism action,bool pressed,ref string need)
         {
             bool vanity=action==alpha.actions[HotelVanity];
-            if (!HoldingAlphaToken(vanity ? hotel.HouseKey : hotel.RoomCard))
+            if (!HoldingAlphaToken(vanity ? hotel.HouseKey : hotel.SwimmerCard))
             {
-                AlphaHint(vanity ? "Needs housekeeping’s key" : "Needs the swimmer’s card",enabled:false);
+                AlphaHint(vanity ? "Needs staff key" : "Needs staff keycard",enabled:false);
+                if (pressed) Notify(vanity ? "Find the housekeeper" : "Check the swimmer’s lounger");
                 return false;
             }
             need=null;
@@ -148,12 +149,12 @@ namespace RobAndRepeat
         bool HotelLounger(Ray ray,bool pressed)
         {
             if (!hotel.PoolDisplay || !HotelAim(ray,HotelLoungerPoint,"R Lagoon chaise.001",.38f)) return false;
-            AlphaHint("Take Room 102 card",danger:true);
+            AlphaHint("Take staff keycard",danger:true);
             if (pressed)
             {
-                if (!bag.Receive(hotel.RoomCard)) { Notify("No space in inventory"); return true; }
+                if (!bag.Receive(hotel.SwimmerCard)) { Notify("No space in inventory"); return true; }
                 HideHotelDisplay(ref hotel.PoolDisplay);
-                SpatialSound.PlayAt(Cue.ItemPickup,HotelLoungerPoint);
+                SpatialSound.PlayAt(ItemSounds.Resolve(hotel.SwimmerCard.definitionId,ItemAction.Collect),HotelLoungerPoint);
                 AlphaReport(player.transform.position,"Theft");
                 Notify("Check the nightstand in 102");
             }
