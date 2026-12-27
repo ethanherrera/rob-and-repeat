@@ -255,7 +255,7 @@ namespace RobAndRepeat.Tests
             Assert.AreEqual(100,cash.Cash);
             int before=game.AlphaBag.LootValue;
             Press(drawer);
-            Assert.AreSame(Cue.RegisterOpen.Clip(),drawer.Sound.clip);
+            Assert.AreSame(Cue.OpenContainer.Clip(),drawer.Sound.clip);
             drawer.Advance(1,body);
             game.TickAlphaLoot(drawer,false);
             Assert.AreSame(cash,stock.Item,"Continued opening press");

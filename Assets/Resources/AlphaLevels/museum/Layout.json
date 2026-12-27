@@ -10829,7 +10829,8 @@
           }
         }
       ],
-      "inspection": 14
+      "inspection": 14,
+      "register": true
     },
     {
       "label": "Counter drawer",

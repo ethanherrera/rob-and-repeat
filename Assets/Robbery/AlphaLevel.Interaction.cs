@@ -81,7 +81,7 @@ namespace RobAndRepeat
         {
             public string kind;
             public int inspection;
-            public bool startOpen,autoClose;
+            public bool startOpen,autoClose,register;
             public Part[] parts;
             internal bool Door => kind=="door";
             internal bool Open => open;
@@ -153,7 +153,7 @@ namespace RobAndRepeat
                     source.transform.SetParent(root,false);
                     source.transform.position=at;
                     sound=SpatialSound.Attach(source,Door ? Cue.OfficeDoorOpen :
-                        kind=="drawer" ? Cue.RegisterOpen : Cue.OpenContainer);
+                        register ? Cue.RegisterOpen : Cue.OpenContainer);
                 }
                 Store.SetDoor(ref open,!open,sound);
                 return true;

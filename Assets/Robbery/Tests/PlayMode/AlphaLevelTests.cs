@@ -560,6 +560,9 @@ namespace RobAndRepeat.Tests
                 Assert.IsTrue(a.Open && a.Moving,id);
                 Assert.IsFalse(a.Toggle(body),id);
                 Assert.IsTrue(a.Sound && a.Sound.clip,id);
+                var expected=a.Door ? Cue.OfficeDoorOpen :
+                    a.parts[0].node=="CashDrawer" ? Cue.RegisterOpen : Cue.OpenContainer;
+                Assert.AreSame(expected.Clip(),a.Sound.clip,id);
                 Assert.AreEqual(1,a.Sound.spatialBlend,id);
                 var solid=a.parts[0].Solid;
                 var center=solid.bounds.center;
