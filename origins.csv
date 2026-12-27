@@ -1,0 +1,137 @@
+map,arrival,seed,route,slot,seconds,heat,x,y,z,exterior,connectedBothArrivals
+airport,Curbside car,168,initially shut,0,3.05,1,45.0,0.137,-11.5,True,True
+airport,Curbside car,168,initially shut,1,3.70,1,51.5,0.02,9.5,True,True
+airport,Curbside car,168,initially shut,2,8.50,3,-27.0,0.02,34.75,True,True
+airport,Curbside car,168,initially shut,3,9.75,3,-25.75,0.07,-5.0,True,True
+airport,Cedar pier,169,initially shut,0,3.05,1,-29.75,0.07,-12.75,True,True
+airport,Cedar pier,169,initially shut,1,3.70,1,-26.25,0.07,-8.5,True,True
+airport,Cedar pier,169,initially shut,2,8.50,3,-30.0,0.07,-6.75,True,True
+airport,Cedar pier,169,initially shut,3,9.75,3,-28.25,0.07,-2.5,True,True
+hotel,Main curb,168,initially shut,0,3.05,1,13.0,-0.14,-7.5,True,True
+hotel,Main curb,168,initially shut,1,3.70,1,11.75,-0.14,-3.5,True,True
+hotel,Main curb,168,initially shut,2,8.50,3,14.75,-0.14,17.0,True,True
+hotel,Main curb,168,initially shut,3,9.75,3,14.75,-0.14,7.25,True,True
+hotel,Service lane,169,initially shut,0,3.05,1,14.5,-0.14,-8.0,True,True
+hotel,Service lane,169,initially shut,1,3.70,1,15.0,-0.14,0.5,True,True
+hotel,Service lane,169,initially shut,2,8.50,3,-14.5,-0.14,-4.0,True,True
+hotel,Service lane,169,initially shut,3,9.75,3,-10.5,-0.14,-4.25,True,True
+museum,South ferry,168,initially shut,0,3.05,1,23.0,0.0,-12.25,True,True
+museum,South ferry,168,initially shut,1,3.70,1,26.5,0.0,-2.25,True,True
+museum,South ferry,168,initially shut,2,8.50,3,20.25,0.0,19.25,True,True
+museum,South ferry,168,initially shut,3,9.75,3,25.0,0.0,20.5,True,True
+museum,West launch,169,initially shut,0,3.05,1,23.0,0.0,17.75,True,True
+museum,West launch,169,initially shut,1,3.70,1,26.25,0.0,10.75,True,True
+museum,West launch,169,initially shut,2,8.50,3,5.25,0.0,19.0,True,True
+museum,West launch,169,initially shut,3,9.75,3,27.25,0.0,16.25,True,True
+ship,Quay gate,168,initially shut,0,3.05,1,29.0,0.0,-7.25,True,True
+ship,Quay gate,168,initially shut,1,3.70,1,26.75,0.0,-2.5,True,True
+ship,Quay gate,168,initially shut,2,8.50,3,-25.25,0.0,-8.5,True,True
+ship,Quay gate,168,initially shut,3,9.75,3,-16.25,-1.99,-26.25,True,True
+ship,Tender pickup,169,initially shut,0,3.05,1,34.75,0.0,1.25,True,True
+ship,Tender pickup,169,initially shut,1,3.70,1,33.5,0.0,-3.75,True,True
+ship,Tender pickup,169,initially shut,2,8.50,3,27.25,0.0,-4.5,True,True
+ship,Tender pickup,169,initially shut,3,9.75,3,20.75,0.0,5.25,True,True
+train,Bellwick steps,168,initially shut,0,3.05,1,33.5,0.01,-2.75,True,True
+train,Bellwick steps,168,initially shut,1,3.70,1,37.5,0.01,-4.5,True,True
+train,Bellwick steps,168,initially shut,2,8.50,3,28.75,0.01,-2.5,True,True
+train,Bellwick steps,168,initially shut,3,9.75,3,29.5,-0.232,-7.5,True,True
+train,Crown Pass steps,169,initially shut,0,3.05,1,33.0,0.01,-5.25,True,True
+train,Crown Pass steps,169,initially shut,1,3.70,1,41.75,0.01,-3.5,True,True
+train,Crown Pass steps,169,initially shut,2,8.50,3,28.5,0.01,-5.75,True,True
+train,Crown Pass steps,169,initially shut,3,9.75,3,37.0,0.01,-4.75,True,True
+airport,Curbside car,168,open,0,3.05,1,-28.5,0.07,-11.0,True,True
+airport,Curbside car,168,open,1,3.70,1,-20.5,0.07,-15.0,True,True
+airport,Curbside car,168,open,2,8.50,3,47.5,0.07,-3.25,True,True
+airport,Curbside car,168,open,3,9.75,3,50.0,0.02,5.5,True,True
+airport,Cedar pier,169,open,0,3.05,1,-31.5,0.02,-8.0,True,True
+airport,Cedar pier,169,open,1,3.70,1,-25.5,0.07,-15.0,True,True
+airport,Cedar pier,169,open,2,8.50,3,47.25,0.02,2.75,True,True
+airport,Cedar pier,169,open,3,9.75,3,49.75,0.02,3.5,True,True
+hotel,Main curb,168,open,0,3.05,1,14.75,-0.14,-3.0,True,True
+hotel,Main curb,168,open,1,3.70,1,13.5,-0.14,-6.5,True,True
+hotel,Main curb,168,open,2,8.50,3,13.75,-0.14,-4.75,True,True
+hotel,Main curb,168,open,3,9.75,3,14.0,-0.14,-8.0,True,True
+hotel,Service lane,169,open,0,3.05,1,11.0,-0.14,-7.0,True,True
+hotel,Service lane,169,open,1,3.70,1,13.25,-0.14,-4.75,True,True
+hotel,Service lane,169,open,2,8.50,3,15.0,-0.14,14.5,True,True
+hotel,Service lane,169,open,3,9.75,3,15.0,-0.14,-8.0,True,True
+museum,South ferry,168,open,0,3.05,1,23.0,0.0,-14.75,True,True
+museum,South ferry,168,open,1,3.70,1,25.25,0.0,-4.0,True,True
+museum,South ferry,168,open,2,8.50,3,22.25,0.0,-16.5,True,True
+museum,South ferry,168,open,3,9.75,3,20.75,0.0,-14.75,True,True
+museum,West launch,169,open,0,3.05,1,22.25,0.0,-10.75,True,True
+museum,West launch,169,open,1,3.70,1,19.5,0.0,-15.5,True,True
+museum,West launch,169,open,2,8.50,3,25.75,0.0,-6.5,True,True
+museum,West launch,169,open,3,9.75,3,27.25,0.0,-3.25,True,True
+ship,Quay gate,168,open,0,3.05,1,33.0,0.0,1.75,True,True
+ship,Quay gate,168,open,1,3.70,1,26.0,0.0,8.0,True,True
+ship,Quay gate,168,open,2,8.50,3,33.75,0.0,-1.0,True,True
+ship,Quay gate,168,open,3,9.75,3,31.75,0.0,4.75,True,True
+ship,Tender pickup,169,open,0,3.05,1,31.75,0.0,-5.0,True,True
+ship,Tender pickup,169,open,1,3.70,1,32.0,0.0,4.75,True,True
+ship,Tender pickup,169,open,2,8.50,3,31.75,0.0,-1.5,True,True
+ship,Tender pickup,169,open,3,9.75,3,32.75,0.0,1.75,True,True
+train,Bellwick steps,168,open,0,3.05,1,32.5,0.01,-3.0,True,True
+train,Bellwick steps,168,open,1,3.70,1,34.5,0.01,-4.5,True,True
+train,Bellwick steps,168,open,2,8.50,3,35.0,0.01,-4.0,True,True
+train,Bellwick steps,168,open,3,9.75,3,36.75,0.01,-2.5,True,True
+train,Crown Pass steps,169,open,0,3.05,1,29.0,0.01,-4.0,True,True
+train,Crown Pass steps,169,open,1,3.70,1,33.0,0.01,-2.75,True,True
+train,Crown Pass steps,169,open,2,8.50,3,33.0,0.01,-4.0,True,True
+train,Crown Pass steps,169,open,3,9.75,3,34.0,0.01,-4.5,True,True
+airport,Curbside car,168,detour or A1 reopen,0,3.05,1,-28.5,0.07,-11.0,True,True
+airport,Curbside car,168,detour or A1 reopen,1,3.70,1,-20.5,0.07,-15.0,True,True
+airport,Curbside car,168,detour or A1 reopen,2,8.50,3,51.25,0.02,3.75,True,True
+airport,Curbside car,168,detour or A1 reopen,3,9.75,3,53.25,0.02,2.0,True,True
+airport,Cedar pier,169,detour or A1 reopen,0,3.05,1,-31.5,0.02,-8.0,True,True
+airport,Cedar pier,169,detour or A1 reopen,1,3.70,1,-25.5,0.07,-15.0,True,True
+airport,Cedar pier,169,detour or A1 reopen,2,8.50,3,48.75,0.02,8.25,True,True
+airport,Cedar pier,169,detour or A1 reopen,3,9.75,3,51.5,0.02,11.5,True,True
+hotel,Main curb,168,detour or A1 reopen,0,3.05,1,14.75,-0.14,-3.0,True,True
+hotel,Main curb,168,detour or A1 reopen,1,3.70,1,13.5,-0.14,-6.5,True,True
+hotel,Main curb,168,detour or A1 reopen,2,8.50,3,15.0,-0.14,-4.25,True,True
+hotel,Main curb,168,detour or A1 reopen,3,9.75,3,15.0,-0.14,-6.0,True,True
+hotel,Service lane,169,detour or A1 reopen,0,3.05,1,11.0,-0.14,-7.0,True,True
+hotel,Service lane,169,detour or A1 reopen,1,3.70,1,13.25,-0.14,-4.75,True,True
+hotel,Service lane,169,detour or A1 reopen,2,8.50,3,-14.75,-0.14,12.5,True,True
+hotel,Service lane,169,detour or A1 reopen,3,9.75,3,-15.0,-0.14,13.0,True,True
+museum,South ferry,168,detour or A1 reopen,0,3.05,1,23.0,0.0,-14.75,True,True
+museum,South ferry,168,detour or A1 reopen,1,3.70,1,25.25,0.0,-4.0,True,True
+museum,South ferry,168,detour or A1 reopen,2,8.50,3,16.25,0.0,20.0,True,True
+museum,South ferry,168,detour or A1 reopen,3,9.75,3,16.0,0.0,20.75,True,True
+museum,West launch,169,detour or A1 reopen,0,3.05,1,22.25,0.0,-10.75,True,True
+museum,West launch,169,detour or A1 reopen,1,3.70,1,19.5,0.0,-15.5,True,True
+museum,West launch,169,detour or A1 reopen,2,8.50,3,14.75,0.0,20.0,True,True
+museum,West launch,169,detour or A1 reopen,3,9.75,3,-9.25,0.0,21.5,True,True
+ship,Quay gate,168,detour or A1 reopen,0,3.05,1,33.0,0.0,1.75,True,True
+ship,Quay gate,168,detour or A1 reopen,1,3.70,1,26.0,0.0,8.0,True,True
+ship,Quay gate,168,detour or A1 reopen,2,8.50,3,-15.25,-1.99,-25.5,True,True
+ship,Quay gate,168,detour or A1 reopen,3,9.75,3,27.25,0.0,-3.5,True,True
+ship,Tender pickup,169,detour or A1 reopen,0,3.05,1,31.75,0.0,-5.0,True,True
+ship,Tender pickup,169,detour or A1 reopen,1,3.70,1,32.0,0.0,4.75,True,True
+ship,Tender pickup,169,detour or A1 reopen,2,8.50,3,34.0,0.0,-1.0,True,True
+ship,Tender pickup,169,detour or A1 reopen,3,9.75,3,20.75,0.0,7.5,True,True
+train,Bellwick steps,168,detour or A1 reopen,0,3.05,1,32.5,0.01,-3.0,True,True
+train,Bellwick steps,168,detour or A1 reopen,1,3.70,1,34.5,0.01,-4.5,True,True
+train,Bellwick steps,168,detour or A1 reopen,2,8.50,3,35.5,0.01,-2.5,True,True
+train,Bellwick steps,168,detour or A1 reopen,3,9.75,3,32.5,0.01,-4.5,True,True
+train,Crown Pass steps,169,detour or A1 reopen,0,3.05,1,29.0,0.01,-4.0,True,True
+train,Crown Pass steps,169,detour or A1 reopen,1,3.70,1,33.0,0.01,-2.75,True,True
+train,Crown Pass steps,169,detour or A1 reopen,2,8.50,3,35.75,0.01,-2.5,True,True
+train,Crown Pass steps,169,detour or A1 reopen,3,9.75,3,33.0,0.01,-5.0,True,True
+airport,Curbside car,168,timed,0,3.05,1,45.0,0.137,-11.5,True,True
+airport,Curbside car,168,timed,1,3.70,1,51.5,0.02,9.5,True,True
+airport,Curbside car,168,timed,2,8.50,3,-27.0,0.02,34.75,True,True
+airport,Curbside car,168,timed,3,9.75,3,-31.25,0.02,1.0,True,True
+airport,Cedar pier,169,timed,0,3.05,1,-29.75,0.07,-12.75,True,True
+airport,Cedar pier,169,timed,1,3.70,1,-26.25,0.07,-8.5,True,True
+airport,Cedar pier,169,timed,2,8.50,3,-29.5,0.02,31.0,True,True
+airport,Cedar pier,169,timed,3,9.75,3,-30.0,0.07,-9.5,True,True
+hotel,Main curb,168,timed,0,3.05,1,13.0,-0.14,-7.5,True,True
+hotel,Main curb,168,timed,1,3.70,1,11.75,-0.14,-3.5,True,True
+hotel,Main curb,168,timed,2,8.50,3,14.75,-0.14,17.0,True,True
+hotel,Main curb,168,timed,3,9.75,3,13.75,-0.14,8.5,True,True
+hotel,Service lane,169,timed,0,3.05,1,14.5,-0.14,-8.0,True,True
+hotel,Service lane,169,timed,1,3.70,1,15.0,-0.14,0.5,True,True
+hotel,Service lane,169,timed,2,8.50,3,-14.5,-0.14,-4.0,True,True
+hotel,Service lane,169,timed,3,9.75,3,-13.0,-0.14,-8.0,True,True

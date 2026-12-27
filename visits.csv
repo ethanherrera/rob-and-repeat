@@ -1,0 +1,35 @@
+map,arrival,seed,route,firstPairSeconds,backupSeconds,exteriorStarts,maxHorizontalMetres,maxVerticalMetres,doorContacts,firstDoor,firstCrossSeconds,firstCrossSlot,firstCrossState
+airport,Curbside car,168,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.075,0,2,22.95,3,held or manual
+airport,Cedar pier,169,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.075,0,2,22.65,3,held or manual
+hotel,Main curb,168,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.14,0,17,14.30,1,held or manual
+hotel,Service lane,169,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.14,0,17,13.80,3,held or manual
+museum,South ferry,168,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,1,21.80,0,held or manual
+museum,West launch,169,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,1,30.65,1,held or manual
+ship,Quay gate,168,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.107,0,4,14.60,2,held or manual
+ship,Tender pickup,169,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.107,0,4,31.50,1,held or manual
+train,Bellwick steps,168,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.092,0,0,26.90,2,held or manual
+train,Crown Pass steps,169,initially shut,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,0,27.10,2,held or manual
+airport,Curbside car,168,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.075,0,2,12.30,0,held or manual
+airport,Cedar pier,169,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.075,0,2,12.25,0,held or manual
+hotel,Main curb,168,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.14,0,17,6.85,1,held or manual
+hotel,Service lane,169,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.14,0,17,6.40,0,held or manual
+museum,South ferry,168,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,1,9.95,0,held or manual
+museum,West launch,169,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,1,9.80,0,held or manual
+ship,Quay gate,168,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.107,0,4,15.70,1,held or manual
+ship,Tender pickup,169,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.107,0,4,15.50,0,held or manual
+train,Bellwick steps,168,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,0,14.70,0,held or manual
+train,Crown Pass steps,169,open,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,0,14.70,0,held or manual
+airport,Curbside car,168,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.075,0,21,16.85,0,held or manual
+airport,Cedar pier,169,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.075,0,21,16.65,0,held or manual
+hotel,Main curb,168,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.14,0,18,5.85,1,held or manual
+hotel,Service lane,169,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.14,0,18,5.80,1,held or manual
+museum,South ferry,168,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,19,22.00,2,held or manual
+museum,West launch,169,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,19,15.75,3,held or manual
+ship,Quay gate,168,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.107,0,4,22.70,2,held or manual
+ship,Tender pickup,169,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.107,0,4,30.35,0,held or manual
+train,Bellwick steps,168,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,2,10.65,0,held or manual
+train,Crown Pass steps,169,detour or A1 reopen,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.0,0,2,10.05,0,held or manual
+airport,Curbside car,168,timed,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.075,0,2,24.15,0,moving
+airport,Cedar pier,169,timed,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.075,0,2,21.45,1,open
+hotel,Main curb,168,timed,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.14,0,17,9.60,1,open
+hotel,Service lane,169,timed,3.05 / 3.70,8.50 / 9.75,4,0.2656,0.14,0,17,9.75,0,open
