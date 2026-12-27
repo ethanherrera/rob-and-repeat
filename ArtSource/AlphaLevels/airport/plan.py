@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from cay import NORTH_SOUTH, EAST_WEST
+from cay import passages
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -68,7 +68,7 @@ def start(u, v):
 
 
 rect(0, 0, W, HEADER)
-text(64, 47, 'ROB & REPEAT    /    ALPHA AIRPORT', 26, GOLD, 'start', 'letter-spacing="3.6"')
+text(64, 47, 'ROB & REPEAT    ALPHA AIRPORT', 26, GOLD, 'start', 'letter-spacing="3.6"')
 rect(61, 63, 304, 98, CORAL)
 text(71, 143, 'KITEFIN', 100, PAPER, 'start', 'font-family="Barlow Condensed ExtraBold" font-style="italic"')
 text(380, 143, 'CAY', 100, PAPER, 'start', 'font-family="Barlow Condensed ExtraBold" font-style="italic"')
@@ -77,11 +77,11 @@ text(677, 126, 'No NPCs or pickups', 27, MINT, 'start')
 start(1125, 94)
 text(1166, 104, 'Start', 32, PAPER, 'start')
 door(1389, 94, False, 1.24)
-text(1424, 104, 'Open passage', 32, PAPER, 'start')
+text(1424, 104, 'Passage', 32, PAPER, 'start')
 stair(1754, 94)
 text(1790, 104, 'Boarding steps', 32, PAPER, 'start')
 marker(2120, 94, 1.6)
-text(2156, 104, f"{len(LAYOUT['inspections'])} inspections", 32, PAPER, 'start')
+text(2156, 104, f"{len(LAYOUT['inspections'])} fixtures", 32, PAPER, 'start')
 for n in range(4):
     rect(2535+62.5*n, 99, 62.5, 12, PAPER if n%2 == 0 else MINT)
 for n, value in enumerate(['0', '5', '10 m']):
@@ -94,9 +94,10 @@ put(f'<path d="M2901 71 L2924 138 L2901 122 L2878 138 Z" fill="{PAPER}"/>'
 
 plate = b64encode((HERE/'.cutaway.png').read_bytes()).decode()
 put(f'<image x="0" y="{HEADER}" width="{W}" height="{H}" xlink:href="data:image/png;base64,{plate}"/>')
-for x, z in NORTH_SOUTH:
+north, east = passages(LAYOUT)
+for x, z in north:
     door(*xy(x, z))
-for x, z in EAST_WEST:
+for x, z in east:
     door(*xy(x, z), horizontal=True)
 for box in LAYOUT['boxes']:
     if box['name'].endswith('boarding steps'):

@@ -9,11 +9,18 @@ import bpy
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE))
+import airport
+import cay
 
 args = sys.argv[sys.argv.index('--')+1:]
 layout = json.loads((ROOT/'Assets/AlphaLevels/airport/Layout.json').read_text())
 scene = bpy.context.scene
 assert scene.name == 'Kitefin Cay'
+# Apply the exact walls, door hardware and furnishing transforms used by Unity.
+authored = cay.layout(json.loads(bpy.data.texts[airport.FOOTPRINTS].as_string()))
+airport.fit(scene, authored)
+assert authored == {k: v for k, v in layout.items() if k != 'palette'}
 scene.render.threads_mode = 'FIXED'
 scene.render.threads = 2
 scene.render.engine = 'CYCLES'

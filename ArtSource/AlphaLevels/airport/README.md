@@ -22,16 +22,20 @@ promenade. The offshore strip, boat and distant islands remain scenery.
   `Kitefin Cay footprints.json`. No linked Blender libraries are required.
 - [ROB-116](https://linear.app/rob-and-repeat/issue/ROB-116) adds the moving
   parts at export time. `airport.py` loads the local blend, runs `fit` in
-  memory and calls the common exporter. The editable scene and annotated
-  plan remain the original study references. Studio stays read-only.
+  memory and calls the common exporter. The editable scene stays intact.
+  The annotated plan uses the fitted export. Studio stays read-only.
 - `cay.py` defines the static footprints, inspection order and routes.
   Coordinates are east, north and up in metres. The JSON uses Unity X, Y
   and Z for east, up and north respectively.
 - `environment.py` removes study signage and loose props, adjusts fixture
   clearances and fits ceiling collision to the roof spans and jet cabins.
   The mounted flight display carries the only text.
-- `doors.py` fits 29 sliding room doors and the two curved aircraft hatches.
-  The three wide service bays remain open. `storage.py` builds empty cases,
+- [ROB-117](https://linear.app/rob-and-repeat/issue/ROB-117) fits the
+  thresholds to the aisles. The pier opens into the galley. Closing the
+  washroom door separates the showers. Both crew locker banks face the
+  open aisle, and the freight entrance clears the office return.
+- `doors.py` fits 18 hinged pairs, 11 sliding pairs and two curved aircraft
+  hatches. The three wide service bays stay open. `storage.py` builds empty cases,
   compartments and drawers for the original 66 inspection targets.
   `fittings.py` groups the moving meshes with their hardware and converts
   hinge axes, travel distances and leaf boxes to Unity coordinates.
@@ -75,11 +79,14 @@ python3 -B "$src/check.py"
 airport_blender -P "$src/airport.py" -- check
 ```
 
-The first check tests supports and clearance along 14 walks, spawn and
-10 view poses. A 10 cm grid checks connectivity from spawn through all
+The first check tests supports and clearance along 17 walks, spawn and
+15 view poses. A 10 cm grid checks connectivity from spawn through all
 32 marked passages with 75 cm clear width. It checks the open centre of
 each door, both approaches, all 97 controls and the 66 inspection targets.
-Door boxes are translated to their open positions for the route checks.
+Door boxes rotate or slide into the open pose. Check both landing areas,
+panel symmetry, the length of each pocket and the backs of eight locker
+banks. Flood the three private rooms again with their doors closed to
+detect a walkable path through a gap in the wall.
 The Blender check also verifies that the saved layout matches the source
 and probes visible body and head clearance along routes and through doors.
 The lead verifies real controller movement, focus selection and map switching

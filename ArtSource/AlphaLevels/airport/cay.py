@@ -30,13 +30,19 @@ FLOORS = [
     ('East shower', -23.97, 26.97, -21.35, 29.7, .22),
 ]
 
-# Clear crossing points at each opening in the annotated plan.
-NORTH_SOUTH = [(-21.105, 4), (-7.324, 4), (8, 4), (-24, 16), (-10.395, 16), (6.15, 16),
-             (-24.25, 25.391), (-3.83, 24.98), (-16, 30), (6.4, 30), (62, 30), (25.9, 16),
-             (39.41, 16), (59.1, 16), (58.37, 11), (66.315, -3), (69, 5.948)]
-EAST_WEST = [(-28, 9.635), (-28, 24.75), (-19.012, 23.1), (-14.6, 10.17),
-             (-9.292, 23.1), (1, 13.04), (1, 19.37), (15, 9.88), (30, 18.56),
-             (49, 18.78), (54, 4), (65, 3.95), (66.83, 20.77), (73, 4.26), (73, 21.52)]
+
+def passages(layout):
+    """Frame centres for both the plan and physical tests, plus three open bays."""
+    north = [(25.9, 16), (39.41, 16), (59.1, 16)]
+    east = []
+    for a in layout['actions']:
+        if a['kind'] != 'door' or len(a['parts']) != 2:
+            continue
+        size = a['parts'][0]['box']['size']
+        lane = north if size['x'] > size['z'] else east
+        lane.append((a['at']['x'], a['at']['z']))
+    return north, east
+
 
 # Only physical fixtures and scenery. Never use the raid's guest or gate blockers.
 EXCLUDE = {'Guest', 'Mail clerk', 'Mechanic', 'Tide gate'}
@@ -256,6 +262,12 @@ def layout(footprints):
     for name, x, z in JETS:
         view(name+' cabin', x+3.29, z-.06, -90, 6, DECK)
 
+    view('Crew entry', -11.45, 14.48, 0, 4)
+    view('Pier passage', -24.25, 21.14, -18, 5)
+    view('Pier lockers', 4.39, 19.53, -49, 6)
+    view('Freight entrance', 66.315, -6.86, 0, 3)
+    view('Freight exit', 58.17, 14.48, 180, 4)
+
     walk('Arrivals to club duffle', start, (8, 2), (8, 5.5), (8, 9.8), (11.2, 11.95))
     walk('Club to carousel', (8, 9.8), (6.15, 12.6), (6.15, 17.2), (6.15, 22.5), (7.23, 22.5))
     walk('Marigold case to hangar', (22.15, 25.42), (26.76, 25.42),
@@ -268,15 +280,19 @@ def layout(footprints):
          (31.2, 27), (33.4, 27.5))
     walk('Hangar nose service', (48.22, 18.78), (48.22, 22.1), (48.22, 24.37),
          (46.74, 24.97), (46.5, 26.26), (41.5, 26.26))
-    walk('Quay to freight aisle', (58.37, 14), (58.37, 11.4), (58.37, 9.76),
-         (58.37, 7.43), (58.37, 4))
+    walk('Quay to freight aisle', (58.17, 14), (58.17, 11.4), (58.17, 9.76),
+         (58.17, 7.43), (58.17, 4))
     walk('Freight to archive', (66.315, -6.62), (66.315, -.4), (66.315, 4.1),
          (69, 4.1), (69, 6.99), (69, 9.71))
     walk('Pomelo cargo entrance', (50.45, 4), (56, 4), (60.15, 4), (66.315, 4))
     walk('Salt and Citrus', (6.15, 13), (2.96, 13), (-2.5, 13), (-10.36, 13.11),
          (-12.96, 12.76), (-13.36, 10.17), (-16.52, 10.17), (-17.8, 13.5), (-21.25, 13.5))
-    walk('Crew house to pier', (-10.36, 13.11), (-10.85, 16.5), (-11.89, 17.43),
-         (-11.89, 23.1), (-16.25, 23.1), (-23.75, 23.1), (-26.92, 24.74), (-30, 24.74))
+    walk('Crew house to pier', (-10.36, 13.11), (-11.45, 14), (-11.45, 19),
+         (-11.45, 23.103), (-16.25, 23.103), (-23.75, 23.103), (-30, 23.103))
+    walk('Kitchen to showers', (-25.25, 13.65), (-25.25, 20),
+         (-24.54, 22.7), (-24.54, 26.48), (-24.54, 28))
+    walk('Bunks to promenade', (-16.06, 24), (-16.06, 31.5))
+    walk('Cargo office', (66.315, -5.6), (66.315, 3.95), (63.25, 3.95))
     for name, x, z in JETS:
         sx = x+STAIR_X
         walk(name+' boarding', (sx, z-4.4), (sx, z+STAIR_START, APRON),

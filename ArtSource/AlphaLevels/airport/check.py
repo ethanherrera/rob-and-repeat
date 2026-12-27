@@ -4,7 +4,7 @@ from math import ceil, cos, dist, floor, hypot, radians, sin, tan
 from pathlib import Path
 import json
 
-from cay import FLOORS, NORTH_SOUTH, EAST_WEST
+from cay import FLOORS, passages
 
 ROOT = Path(__file__).resolve().parents[3]
 DEST = ROOT / 'Assets/AlphaLevels/airport'
@@ -30,7 +30,93 @@ def bounds(box):
     return x-w/2, z-d/2, x+w/2, z+d/2, h+t/2, 0
 
 
+def open_panel(part):
+    """Transform the closed collider in Unity coordinates to its open pose."""
+    box = part['box']
+    if 'slide' in part:
+        return dict(box, name=part['node'],
+                    center={k: v+part['slide'][k] for k, v in box['center'].items()})
+    cx, cy, cz = xyz(box['center'])
+    sx, sy, sz = xyz(box['size'])
+    px, _, pz = xyz(part['pivot'])
+    assert abs(part['turn']['y']) == 90
+    direction = part['turn']['y']/90
+    return dict(name=part['node'], center=dict(x=px+direction*(cz-pz), y=cy, z=pz-direction*(cx-px)),
+                size=dict(x=sz, y=sy, z=sx))
+
+
+def check_fit(layout):
+    walls = [b for b in layout['boxes'] if b['name'] == 'Wall']
+    fixed = [b for b in layout['boxes'] if b['center']['y']+b['size']['y']/2 > .25
+             and b['center']['y']-b['size']['y']/2 < 2.534]
+    pairs = [a for a in layout['actions'] if a['kind'] == 'door' and len(a['parts']) == 2]
+    assert len(pairs) == 29
+    errors = []
+    for a in pairs:
+        p, q = a['parts']
+        x, z = ('x', 'z') if p['box']['size']['x'] > .2 else ('z', 'x')
+        mid, line = a['at'][x], a['at'][z]
+        half = p['box']['size'][x]
+        if abs(half-q['box']['size'][x]) > .002:
+            errors.append((a['label'], 'unequal panels'))
+        for b in fixed:
+            u = abs(b['center'][x]-mid)-b['size'][x]/2
+            v = abs(b['center'][z]-line)-b['size'][z]/2
+            # The whole doorway needs a landing, even when a diagonal
+            # waypoint can slip through one edge. Include the full swing.
+            depth = max(1.25, half+.08 if 'turn' in p else 0)
+            if u < half-.002 and v < depth:
+                errors.append((a['label'], 'landing', b['name'], round(u, 3), round(v, 3)))
+        for part in (p, q):
+            final = open_panel(part)
+            if 'slide' in part:
+                # A recessed leaf has to fit wholly in the adjacent run.
+                assert any(abs(b['center'][z]-line) < .002 and
+                           abs(b['center'][x]-final['center'][x])+final['size'][x]/2 <= b['size'][x]/2
+                           for b in walls), (a['label'], part['node'], 'short pocket')
+
+    banks = [b for b in fixed if b['name'] == 'Lockers']
+    assert len(banks) == 8
+    for b in banks:
+        c, size = b['center'], b['size']
+        x, z = ('x', 'z') if size['x'] > size['z'] else ('z', 'x')
+        # Require backing across the whole bank, not just a corner.
+        if not any(abs(c[x]-w['center'][x])+size[x]/2 <= w['size'][x]/2 and
+                   -.002 <= abs(c[z]-w['center'][z])-(size[z]+w['size'][z])/2 <= .03
+                   for w in walls):
+            errors.append(('locker away from wall', c))
+    assert not errors, errors
+    print(f'{len(pairs)} centered openings with clear landings, {len(banks)} wall-backed locker banks.')
+
+
+def check_private_rooms(actions, cells):
+    """The only entrance must actually close. Check the path around each wall end."""
+    for label in ('Washroom door', 'Changing room door', 'Archive door'):
+        door = next(a for a in actions if a['label'] == label)
+        assert len(door['parts']) == 2
+        panels = [bounds(p['box'])[:4] for p in door['parts']]
+        x, _, z = xyz(door['at'])
+        start = round(x*GRID), round((z+1.2)*GRID)
+        outside = round(x*GRID), round((z-1.2)*GRID)
+        assert start in cells and outside in cells, label
+        queue = deque([start])
+        seen = {start}
+        while queue:
+            i, j = queue.popleft()
+            for u, v in ((i-1, j), (i+1, j), (i, j-1), (i, j+1)):
+                if (u, v) in seen or (u, v) not in cells or abs(cells[i, j]-cells[u, v]) > STEP:
+                    continue
+                if any(x1-CLEARANCE < u/GRID < x2+CLEARANCE and
+                       z1-CLEARANCE < v/GRID < z2+CLEARANCE for x1, z1, x2, z2 in panels):
+                    continue
+                assert (u, v) != outside, (label, 'walkable bypass with the door closed')
+                seen.add((u, v))
+                queue.append((u, v))
+    print('No bypass around closed washroom, changing room or archive.')
+
+
 def check(layout):
+    check_fit(layout)
     floors = {f[0] for f in FLOORS}
     decks = {'Skimmer deck', 'Sunfish deck'}
     surface, obstacles = [], []
@@ -58,8 +144,7 @@ def check(layout):
                 x1, z1, x2, z2, h, _ = bounds(box)
                 assert x1-.05 <= x <= x2+.05 and z1-.05 <= z <= z2+.05, node
                 assert h-box['size']['y'] < y < h, node
-                shifted = {k: v+part['slide'][k] for k, v in box['center'].items()}
-                opened.append(dict(box, name=node, center=shifted))
+                opened.append(open_panel(part))
     assert sorted(replaced) == list(range(1, len(layout['inspections'])+1))
     print(len(actions), 'controls,', len(nodes), 'moving pieces,', len(opened), 'door leaves.')
     for box in layout['boxes'] + opened:
@@ -95,8 +180,7 @@ def check(layout):
     for action in actions:
         if action['kind'] != 'door':
             continue
-        # Authored walks may be off-centre. Check the union of the closed
-        # panels as well, even at entrances with an asymmetric pocket.
+        # Check the geometric centre independently of any authored walk.
         panels = [bounds(part['box']) for part in action['parts']]
         x = (min(b[0] for b in panels)+max(b[2] for b in panels))/2
         z = (min(b[1] for b in panels)+max(b[3] for b in panels))/2
@@ -138,6 +222,7 @@ def check(layout):
     def cell(point):
         return round(point['x']*GRID), round(point['z']*GRID)
 
+    check_private_rooms(actions, cells)
     start = cell(layout['spawn'])
     reached = {start}
     queue = deque(reached)
@@ -156,15 +241,16 @@ def check(layout):
     # Low sea walls and the striped promenade kerbs must close the whole rim.
     assert all(-31.90 < i/GRID < 75.30 and -17 < j/GRID < 35.53 for i, j in reached)
     # Include the less prominent rooms and the two cleared service doors.
-    for x, z in [(-26.4, 28), (-22.7, 28), (-24, 16.65), (-23.45, 16),
+    for x, z in [(-26.4, 28), (-22.7, 28), (-25.25, 16.65), (-25.25, 16),
                  (-16.05, 28), (-3.85, 27), (58.45, 10), (58.45, 11.5),
                  (62, 33), (74, 21.4), (42.42, 23.18), (39.90, 8)]:
         assert (round(x*GRID), round(z*GRID)) in reached, (x, z)
-    for openings, dx, dz in ((NORTH_SOUTH, 0, 1), (EAST_WEST, 1, 0)):
+    north, east = passages(layout)
+    for openings, dx, dz in ((north, 0, 1), (east, 1, 0)):
         for x, z in openings:
-            for step in range(-5, 6):
+            for step in range(-12, 13):
                 assert (round(x*GRID)+step*dx, round(z*GRID)+step*dz) in reached, (x, z, step)
-    print(f'{len(NORTH_SOUTH)+len(EAST_WEST)} open passages on the plan.')
+    print(f'{len(north)+len(east)} open passages on the plan.')
     print(f'{len(reached)} connected samples at {100//GRID} cm spacing.')
 
     # Like AlphaLevel.Focus, use chest range and eye visibility, allowing the
@@ -230,9 +316,15 @@ def check_scene(layout, authored, moving):
     for action in layout['actions']:
         if action['kind'] == 'door':
             for part in action['parts']:
-                dx, dh, dz = xyz(part['slide'])
+                if 'slide' in part:
+                    dx, dh, dz = xyz(part['slide'])
+                    transform = Matrix.Translation((dx, dz, dh))
+                else:
+                    x, h, z = xyz(part['pivot'])
+                    pivot = Matrix.Translation((x, z, h))
+                    transform = pivot @ Matrix.Rotation(radians(-part['turn']['y']), 4, 'Z') @ pivot.inverted()
                 for obj in moving[part['node']]:
-                    obj.matrix_world = Matrix.Translation((dx, dz, dh)) @ obj.matrix_world
+                    obj.matrix_world = transform @ obj.matrix_world
     bpy.context.view_layer.update()
     assert not bpy.data.libraries
     assert len([f for f in bpy.data.fonts if 'Barlow' in f.name and f.packed_file]) == 2
@@ -240,9 +332,10 @@ def check_scene(layout, authored, moving):
     surfaces = [bounds(b) for b in layout['boxes']
                 if b['name'] in {f[0] for f in FLOORS} or b['name'].endswith((' deck', ' boarding steps'))]
     routes = [(w['name'], [xyz(p) for p in w['points']]) for w in layout['walks']]
-    for openings, dx, dz in ((NORTH_SOUTH, 0, 1), (EAST_WEST, 1, 0)):
+    north, east = passages(layout)
+    for openings, dx, dz in ((north, 0, 1), (east, 1, 0)):
         for x, z in openings:
-            routes.append((f'Door {x} {z}', [(x+.5*dx*k, 0, z+.5*dz*k) for k in (-1, 1)]))
+            routes.append((f'Door {x} {z}', [(x+1.2*dx*k, 0, z+1.2*dz*k) for k in (-1, 1)]))
     count, contacts = 0, set()
     for name, points in routes:
         for a, b in zip(points, points[1:]):

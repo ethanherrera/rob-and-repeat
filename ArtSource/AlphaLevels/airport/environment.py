@@ -86,19 +86,18 @@ def clear_sweeps(kit):
             v['z'] = round(v['z']+dy, 5)
         return box
 
-    # The washroom partition originally met the centre of the pier doorway.
-    # Retain a 1.23 m return at its east end and leave a metre clear in front.
-    wall = next(o for o in kit.objects if o.name.startswith('Banded wall') and
-                abs(o.location.x+26.75) < .001 and abs(o.location.y-25.391) < .001)
-    assert wall.data.users == 1
-    for v in wall.data.vertices:
-        if v.co.x < 0:
-            v.co.x += 1.27
-    wall.data.update()
-    box = next(b for b in kit.boxes if b['name'] == 'Wall' and
-               b['center']['x'] == -26.75 and b['center']['z'] == 25.391)
-    box['center']['x'] += .635
-    box['size']['x'] = round(box['size']['x']-1.27, 5)
+    # Keep the shower partition intact. Move the pier entrance into the
+    # corridor instead. Fit the kitchen counter beside its new entrance.
+    galley = kit.objects['Crew kitchenette']
+    galley.location.xy = (-21.76, 16.94)
+    galley.scale.x = .71
+    counter = next(b for b in kit.boxes if b['name'] == 'Crew kitchenette')
+    counter['center'].update(x=-21.76, z=16.94)
+    counter['size']['x'] = round(counter['size']['x']*.71, 5)
+
+    # Leave the full apron doorway clear of the baggage train.
+    shift('Whistler • baggage dolly', 'Whistler baggage dolly', 0, .59, 32)
+    shift('Pipit • electric tug', 'Pipit tug', 0, .59)
 
     shift('Sail palm • 4', 'Palm tub', -.231, -3.96)
     shift('Annex planter.009', 'Planter', .756, -2.484)

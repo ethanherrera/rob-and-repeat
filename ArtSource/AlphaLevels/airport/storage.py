@@ -1,8 +1,10 @@
 """Empty, operable storage. Keep the study's fitted fronts, clasps and hardware."""
-from math import pi
+from math import atan2, pi
 
 import bmesh
+import bpy
 
+from cay import vec
 from fittings import (BLUE, CREAM, GOLD, INK, LAGOON, MINT, NIGHT, PAPER, PEARL, PINE,
                       PLUM, RED, SAND, STEEL, SUN, WALNUT, WOOD, Shape, frame, separate)
 
@@ -80,6 +82,29 @@ def cabin_chests(kit):
         kit.part(act, f'Trunk{idx}', lid, t, pivot=(-w/2-.015, 0, height), turn=(0, -76, 0))
 
 
+def seat_lockers(kit, ob, index):
+    # Wall centre line, unit vector into the room, station along the wall.
+    # Keep both bunk-room banks together beside the entrance.
+    wall, nx, ny, station = [
+        (30, 0, -1, 3.43), (1, 1, 0, 22.18),
+        (30, 0, -1, -7.388), (30, 0, -1, -4.692), (30, 0, -1, -1.968),
+        (16, 0, 1, -17.38), (16, 0, 1, -14.8), (73, -1, 0, 26.291)
+    ][index-13]
+    box, = [b for b in kit.boxes if b['name'] == 'Lockers'
+            and abs(b['center']['x']-ob.location.x) < .01
+            and abs(b['center']['z']-ob.location.y) < .01]
+    # 144 mm from the wall axis to its trim, 10 mm installation gap.
+    inset = .144+.010+.611/2
+    x = wall+nx*inset if nx else station
+    y = wall+ny*inset if ny else station
+    floor = .05
+    ob.location = (x, y, floor)
+    ob.rotation_euler.z = atan2(nx, -ny)
+    box['center'] = vec(x+.035*nx, y+.035*ny, floor+1.024)
+    box['size'] = vec(.681 if nx else 2.38, .681 if ny else 2.38, 2.048)
+    bpy.context.view_layer.update()
+
+
 def cupboards(kit):
     # The original bank of four vented doors has one inspection per bank.
     # Rotate all four together. Each leaf retains its real pull and vents.
@@ -96,6 +121,8 @@ def cupboards(kit):
             w, d, h, panel, skin = 2.38, .611, 2.048, .548, INK
             handle, front = (.109, -.378, .923), -.311
         ob = kit.objects[name]
+        if not galley:
+            seat_lockers(kit, ob, idx)
         t = ob.matrix_world.copy()
         panels = [Shape() for x in xs]
 
@@ -116,6 +143,8 @@ def cupboards(kit):
         body.box(0, .024, h*(.47 if galley else .736), w-.1, d-.105, .032, CREAM if galley else BLUE)
         ob.data = body.mesh(name)
         act = kit.action('Galley cabinet' if galley else 'Lockers', 'lid', t, handle, idx)
+        if not galley:
+            kit.stops[idx-1]['at'] = act['at']
         for i, (x, leaf) in enumerate(zip(xs, panels)):
             kit.part(act, f'Cabinet{idx}Leaf{i}', leaf, t,
                      pivot=(x+panel/2, front, 0), turn=(0, 0, 81))
@@ -204,7 +233,7 @@ def counters(kit):
             drawer.box(s*.211, front*(d/2+.036), center+.069, .044, .059, .061, INK)
         ob.data = base.mesh(name)
         act = kit.action(label, 'drawer', t, (0, front*(d/2+.105), center+.069), idx)
-        if idx == 4:
+        if idx in (4, 6):
             kit.stops[idx-1]['at'] = act['at']
         kit.part(act, f'Counter{idx}', drawer, t, slide=(0, front*min(.58, d*.6), 0))
 
