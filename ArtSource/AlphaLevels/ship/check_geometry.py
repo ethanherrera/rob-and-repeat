@@ -9,6 +9,7 @@ from collections import Counter
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
@@ -57,6 +58,55 @@ def read_world(root):
     world = np.concatenate(triangles)
     assert np.isfinite(world).all()
     return data,world,paints,owners
+
+
+def cargo_arcs(data,faces,owners):
+    """Sweep the imported leaves and their hardware against the real surroundings."""
+    low,high = faces.min(axis=1),faces.max(axis=1)
+    def tree(triangles):
+        points = triangles.reshape(-1,3).tolist()
+        return BVHTree.FromPolygons(points,np.arange(len(points)).reshape(-1,3).tolist(),
+                                    all_triangles=True)
+    count = 0
+    for a in data['actions']:
+        if not a['label'].endswith(' cargo doors'):
+            continue
+        for side,part in zip((-1,1),a['parts']):
+            node = part['node']
+            x,z,y = xyz(part['pivot'])
+            pivot = np.array([x,y,z])
+            front = a['at']['x']+.067
+            middle = a['at']['z']+.424
+            leaf = faces[owners[node]]-pivot
+            radius = np.linalg.norm(leaf[:,:,:2],axis=2).max()
+            extent = np.array([radius,radius,0])
+            limit = pivot + [0,0,leaf[:,:,2].max()] + extent
+            start = pivot + [0,0,leaf[:,:,2].min()] - extent
+            nearby = ((low<=limit)&(high>=start)).all(axis=1)
+            for other in a['parts']:
+                nearby[owners[other['node']]] = False
+            fixed = faces[nearby]
+            # Contact with the three hinge straps is required at every pose.
+            straps = []
+            for h in (.42,1.31,2.14):
+                delta = fixed-[front-.011,middle+side*1.09,z+h]
+                straps.append((abs(delta)<=[.0701,.0481,.0851]).all(axis=(1,2)))
+            assert all(mask.sum()==12 for mask in straps),node
+            hinge = np.logical_or.reduce(straps)
+            scene = tree(fixed-pivot)
+            # Only the flexible centre seal on the left leaf bridges the seam.
+            seal = (abs(abs(leaf[:,:,1]+y-middle)-.026)<.0001).all(axis=1)
+            assert seal.sum()==(12 if side<0 else 0),node
+            angle = part['turn']['y']
+            for t in np.linspace(0,angle,2*abs(angle)+1):
+                moving = leaf@np.asarray(Matrix.Rotation(-np.deg2rad(t),3,'Z')).T
+                assert (side*(moving[~seal,:,1]+y-middle)).min()>0,(node,'seam',t)
+                hits = [j for _,j in tree(moving).overlap(scene)]
+                assert all(mask[hits].any() for mask in straps),(node,'detached',t)
+                assert hinge[hits].all(),(node,'collision',t,fixed[hits][~hinge[hits]][0])
+                count += 1
+            assert moving[:,:,0].max()+x<front,(node,'not parked outside')
+    print(count,'cargo leaf poses clear of neighbouring geometry, all hinges seated.')
 
 
 def open_parts(data,faces,owners):
@@ -175,6 +225,8 @@ def main():
     print('Closed, 40 shells plus roof and wheelhouse')
     overlap = inspect(data,faces,paints,owners)
     if args.open:
+        if not args.report:
+            cargo_arcs(data,faces,owners)
         print('Open, including the hold slider beside H2')
         open_parts(data,faces,owners)
         overlap |= inspect(data,faces,paints,owners)

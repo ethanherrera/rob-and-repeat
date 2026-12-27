@@ -244,6 +244,46 @@ namespace RobAndRepeat.Tests
             }
         }
 
+        static void CheckContainerDoors(Robbery game,CharacterController body,Camera camera)
+        {
+            // Each Sundog container faces west. The three non-cargo sliders are separate.
+            var level=game.Visiting;
+            int pairs=0;
+            foreach (var door in level.actions)
+            {
+                if (!door.Door || door.parts[0].turn.y==0) continue;
+                string id=door.parts[0].node;
+                Assert.AreEqual(2,door.parts.Length,id);
+                Assert.False(door.autoClose,id);
+                var panel=door.parts[0].box;
+                var center=(panel.center+door.parts[1].box.center)*.5f;
+                foreach (bool outside in new[] {true,false})
+                {
+                    door.Reset(false);
+                    float offset=outside ? (id=="A1Left" ? -1.25f : -1.55f) : .9f;
+                    var feet=center+Vector3.right*offset-Vector3.up*(panel.size.y*.5f-.03f);
+                    game.PlaceVisitor(feet,outside ? 90 : -90);
+                    camera.transform.LookAt(door.at);
+                    Physics.SyncTransforms();
+                    Assert.AreSame(door,level.Focus(feet,camera.transform),id);
+                    Assert.True(door.Toggle(body),id);
+                    for (int n=0;n<30;n++)
+                    {
+                        level.Advance(1f/60,body);
+                        Physics.SyncTransforms();
+                        foreach (var part in door.parts)
+                            Assert.LessOrEqual(part.Solid.bounds.center.x,part.box.center.x+.001f,id);
+                    }
+                    Assert.True(door.Open && !door.Moving,id);
+                    foreach (var part in door.parts)
+                        Assert.Less(part.Solid.bounds.center.x,part.box.center.x-.24f,id);
+                    if (outside) Capture(camera,"ship-"+id);
+                }
+                pairs++;
+            }
+            Assert.AreEqual(5,pairs);
+        }
+
         static void CheckTravelCase(Robbery game,CharacterController body,Camera camera)
         {
             var level=game.Visiting;
@@ -632,6 +672,7 @@ namespace RobAndRepeat.Tests
                     CheckTerminalEntrance(game,body);
                     CheckPier(game,body);
                 }
+                if (map.id=="ship") CheckContainerDoors(game,body,camera);
                 if (map.id=="museum") CheckTravelCase(game,body,camera);
                 bool sweep=System.Environment.GetEnvironmentVariable("RR_WALK_MOTION")=="1";
                 int n=0;

@@ -93,6 +93,67 @@ def door_box(part, fraction):
     return Box(dict(b,center=dict(x=x,y=y,z=z),yaw=yaw,name=part['node']))
 
 
+def separation(a,b):
+    """Positive gap on a separating axis. Enclose pitched stairs in their bounds."""
+    def reach(box,u,v):
+        depth = box.d*box.c+box.h*abs(box.s)
+        return box.w*abs(u*box.u-v*box.v)+depth*abs(u*box.v+v*box.u)
+    gap = abs(a.y-b.y)-a.h-b.h*b.c-b.d*abs(b.s)
+    for box in (a,b):
+        for u,v in ((box.u,-box.v),(box.v,box.u)):
+            gap = max(gap,abs((a.x-b.x)*u+(a.z-b.z)*v)-reach(a,u,v)-reach(b,u,v))
+    return gap
+
+
+def cargo_sweeps(data,boxes):
+    """All pairs open toward -X, even when operated from inside the bay."""
+    cargo = [a for a in data['actions'] if a['label'].endswith(' cargo doors')]
+    assert {a['label'][:2] for a in cargo}=={'A1','C7','D9','H2','U3'}
+    for a in cargo:
+        code,parts = a['label'][:2],a['parts']
+        assert not a.get('autoClose') and not a.get('startOpen')
+        floor, = [b for b in boxes if b.name==code+' floor']
+        front = floor.x-floor.w
+        others = [b for b in boxes if b.name not in {part['node'] for part in parts}]
+        nearby = [b for b in others if separation(door_box(parts[0],0),b)<3]
+        # Use the actual two operating waypoints on the route into this bay.
+        route, = [w for w in data['walks'] if code in w['name']]
+        line = [xyz(p) for p in route['points'] if abs(p['z']-floor.z)<.001]
+        outside = max(p for p in line if p[0]<front-1.1)
+        inside = min(p for p in line if p[0]>front+.75)
+        for x,y,z in (outside,inside):
+            at = xyz(a['at'])
+            assert dist((x,y+1,z),at)<a['radius']
+            assert any(abs(h-y+.03)<.001 for b in others if (h:=b.surface(x,z)) is not None)
+            assert not any(b.obscures((x,y+1.62,z),at) for b in others),code
+        # At most 0.25 degrees per step. Bound the travel from the nearest
+        # sample to check the whole sweep, including the space between samples.
+        angle = parts[1]['turn']['y']
+        assert 0<angle<180 and parts[0]['turn']['y']==-angle
+        n = ceil(angle*4)
+        radius = max(hypot(abs(b.x-p['pivot']['x'])+b.w,abs(b.z-p['pivot']['z'])+b.d)
+                     for p in parts for b in [door_box(p,0)])
+        margin = radius*radians(angle)/(2*n)
+        for i in range(n+1):
+            pair = [door_box(p,i/n) for p in parts]
+            assert separation(*pair)>2*margin,(code,'leaves meet',i)
+            for b,p in zip(pair,parts):
+                assert not i or b.x<p['box']['center']['x'],(code,'inward',i)
+                assert all(separation(b,other)>margin for other in nearby),(code,'strike',i)
+                # Use the walker's full radius even at the corners of the
+                # expanded box used by Part.Blocked during an open or close.
+                for x,_,z in (outside,inside):
+                    dx,dz = b.horizontal(x,z)
+                    assert max(abs(dx)-b.w,abs(dz)-b.d)>RADIUS+margin,(code,'sweep',i)
+        width = min(2*(abs(b.z-floor.z)-b.w*abs(b.v)-b.d*abs(b.u)) for b in pair)
+        assert width>=.75,code
+        if code=='A1':
+            lane = min(separation(b,r) for b in pair for r in nearby if r.name=='Stair rail')
+            assert lane>=.75,(code,lane)
+            print(f'Aft stair lane {lane:.3f} m with A1 open.')
+        print(f'{code} outward {angle}°, opening {width:.3f} m, use from {outside} and {inside}.')
+
+
 def verify(data):
     actions = data['actions']
     doors = [a for a in actions if a['kind']=='door']
@@ -104,6 +165,7 @@ def verify(data):
     assert len(nodes)==len(set(nodes)) and all(n.isalnum() and n[0].isalpha() for n in nodes)
     boxes = [Box(b) for b in data['boxes']]
     boxes += [door_box(part,1) for a in doors for part in a['parts']]
+    cargo_sweeps(data,boxes)
 
     def footing(name, p, tolerance):
         x,y,z = p

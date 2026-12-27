@@ -30,11 +30,11 @@ onto empty interiors. The taped A1 parcel stack remains inspectable.
 - `fittings.py` refits the local master in memory on each export. It separates
   moving hardware from the linked meshes, builds hollow storage, adds the
   overhead liner, and passes closed parts and their pivots or slides to the
-  shared exporter. Cargo doors swing into the free space before the racks.
+  shared exporter. All ten cargo leaves swing out onto the approach.
   Only the transom name and four small freight plates keep lettering.
 - `cargo.py` trims the linked shell panels to the floor, posts and roof.
   It removes buried rib faces and roof details under matching full tiers,
-  fits the U3 rails and clears the inner grips when the doors swing inward.
+  fits the U3 rails and keeps the racks behind the entrance.
   The cases rest on feet, the cartons meet their supports and the sliding
   trays have runners. The original Blender file stays editable.
 - `sundog.py` defines collision, paired ladder landings, inspections, views
@@ -77,6 +77,24 @@ side clear of the moving leaves.
 The integration lead runs the actual controller and inspection checks with
 `AlphaLevelTests` in isolated Unity Play Mode. The tour has no NPCs, pickups,
 inventory, raid state, career statistics or save changes.
+
+## Outward cargo doors
+
+[ROB-126](https://linear.app/rob-and-repeat/issue/ROB-126) keeps the closed
+FBX and moves the pivots into the exterior hinge straps. Approach along
+Unity +X, face the handle and open both leaves together. They always swing
+toward −X, including when operated from inside. A1 folds back 140° to leave
+0.90 m past the stair rail. U3 stops at 80° beside the crossover. C7, D9
+and H2 open 90°. All three sliders keep their original travel.
+
+Use the two feet positions printed by `check.py` to test each pair from
+outside and inside. Walk across the sill and back, then follow Starboard
+passage both ways with A1 open. The check tests the leaf boxes every 0.25°
+with a travel margin, including both operating positions. Collision follows
+the panel and rods. The short pull projects up to 6 cm past that box.
+`check_geometry.py --open` also sweeps the FBX including pulls every 0.5°.
+Each panel must stay on its three hinge straps and clear other surfaces.
+Only the flexible centre seal may cross the joint between the leaves.
 
 ## Cargo motion regression
 

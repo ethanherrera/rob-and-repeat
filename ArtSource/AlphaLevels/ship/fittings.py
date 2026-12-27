@@ -179,8 +179,9 @@ class Fittings:
         self.actions.append(action)
 
     def cargo_doors(self, code, front, y, z):
-        # Swing inwards. Each leaf parks entirely in the empty 1.2 m vestibule
-        # ahead of the racks, clear of the two stairways and the U3 turn.
+        # Every cargo entrance faces -X. Fold A1 farther back to keep the aft
+        # stair lane open. Stop U3 just short of the roof crossover rail.
+        swing = {'A1':140,'U3':80}.get(code,90)
         leaves = []
         for side,d in [('left',-1),('right',1)]:
             leaf = bpy.context.scene.objects[code+' | '+side]
@@ -210,9 +211,11 @@ class Fittings:
             for h in (.42,1.31,2.14):
                 self.fixed.add(front-.011,y+d*1.09,z+h,.14,.096,.17,STEEL)
             node = code+side.title()
+            # Pivot in the exterior hinge straps. Fit collision to the panel
+            # and locking rods, without extending the pull across the jamb.
             leaves.append(self.part(node,[leaf,hardware.mesh(node+'Grip')],
-                pivot=vec(px,py,z),turn=vec(0,0,-d*90),
-                box=box(px-.04,y+d*.533,z+1.317,.27,1.053,2.28)))
+                pivot=vec(front-.032,py,z),turn=vec(0,0,d*swing),
+                box=box(front-.01,y+d*.515,z+1.317,.18,1.01,2.28)))
         self.action(code+' cargo doors','door',(front-.067,y-.424,z+1.2),leaves)
 
     def sliders(self, node, label, x, y, bottom, top, width, glass=False):
