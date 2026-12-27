@@ -120,6 +120,30 @@ namespace RobAndRepeat.Tests
             if (peak+body.height>hit.point.y+.09f) issues.Add("Jump through "+view.name);
         }
 
+        static void CheckTerminalEntrance(Robbery game,CharacterController body)
+        {
+            var level=game.Visiting;
+            var door=System.Array.Find(level.actions,a=>a.Door && a.label=="Terminal entrance");
+            Assert.NotNull(door);
+            game.PlaceVisitor(level.spawn,level.yaw);
+            var motion=new PlayerMotion();
+            // Walk until the leaves stop us. Keep the view level, as on first spawn.
+            void Forward(int steps)
+            {
+                for (int n=0;n<steps;n++)
+                    motion.Move(body,Vector3.forward*PlayerMotion.WalkSpeed,false,1f/60,game,false,false);
+            }
+            Forward(210);
+            float gap=door.at.z-body.transform.position.z;
+            Assert.That(gap,Is.InRange(.1f,.54f));
+            Assert.AreSame(door,level.Focus(body.transform.position,game.transform));
+            Assert.IsTrue(door.Toggle(body),"Door refused to slide away from a stationary visitor");
+            level.Advance(1,body);
+            Forward(48);
+            Assert.Greater(body.transform.position.z,door.at.z+.5f);
+            level.ResetMechanisms();
+        }
+
         static void CheckBoarding(Robbery game,CharacterController body,AlphaLevel.Walk route)
         {
             var level=game.Visiting;
@@ -427,6 +451,7 @@ namespace RobAndRepeat.Tests
                 Assert.IsNull(Object.FindAnyObjectByType<DroppedItem>());
                 Assert.IsNull(Object.FindAnyObjectByType<CashierReactions>());
                 Assert.IsNull(RaidFacts.Active);
+                if (map.id=="airport") CheckTerminalEntrance(game,body);
                 bool sweep=System.Environment.GetEnvironmentVariable("RR_WALK_MOTION")=="1";
                 int n=0;
                 foreach (var view in level.views)

@@ -62,7 +62,7 @@ namespace RobAndRepeat
             GUI.DrawTexture(new Rect(-641,-325,92,15),stripes);
             Text(-530,-338,400,40,"ROB & REPEAT",21,Paper,Left,heavy);
             Text(-648,-299,890,104,"ALPHA LEVELS",88,Yellow,Left,headline);
-            Text(-640,-204,1080,42,"Open doors and search empty containers. Nothing goes into your inventory.",24,Paper,Left);
+            Text(-640,-204,1080,42,"Explore without loot or NPCs.",24,Paper,Left);
             for (int i=0;i<AlphaLevel.Maps.Length;i++)
             {
                 bool current=alphaSelection==i;

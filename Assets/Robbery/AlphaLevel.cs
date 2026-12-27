@@ -142,6 +142,15 @@ namespace RobAndRepeat
             float score=float.NegativeInfinity;
             var position=eye.position;
             var forward=eye.forward;
+            // Close up, a handle can sit below the field of view even while the
+            // crosshair is on the door. Prefer the first visible panel in reach.
+            if (Physics.Raycast(position,forward,out var panel,3f,Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore))
+            {
+                foreach (var action in actions)
+                    if (panel.distance<=action.radius && action.Door && action.Owns(panel.collider))
+                        return action;
+            }
             void Check(Point[] points)
             {
                 if (points==null) return;
