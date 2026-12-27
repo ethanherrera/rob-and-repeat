@@ -148,6 +148,7 @@ namespace RobAndRepeat
             {
                 var delta=goal.at-feet;
                 if (Mathf.Abs(delta.y)>.85f || delta.sqrMagnitude>1.55f*1.55f) continue;
+                if (goal.outward!=Vector3.zero && Vector3.Dot(player.transform.forward,goal.outward)<=0) continue;
                 if (Physics.Linecast(feet+Vector3.up,goal.at+Vector3.up,Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore)) continue;
                 exit=goal;
@@ -177,13 +178,14 @@ namespace RobAndRepeat
                 if(pressed) CollectPickup();
                 occupied=true;
             }
-            if(!occupied && NearAlphaExit(out var exit))
+            // A nearby exit is a fallback, never a substitute for an aimed interaction.
+            if(!occupied) alphaFocus=alpha.Focus(player.transform.position,transform);
+            if(!occupied && alphaFocus==null && NearAlphaExit(out var exit))
             {
                 AlphaHint("Extract at "+exit.name);
                 alphaExitRequested=pressed;
                 occupied=true;
             }
-            if(!occupied) alphaFocus=alpha.Focus(player.transform.position,transform);
             if(alphaFocus!=reading) reading=null;
             var mechanism=alphaFocus as AlphaLevel.Mechanism;
             TickAlphaLoot(mechanism,dt,pressed,held);

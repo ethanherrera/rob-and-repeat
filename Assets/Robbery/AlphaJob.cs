@@ -35,6 +35,8 @@ namespace RobAndRepeat
         {
             public string name;
             public Vector3 at;
+            // Street-facing exits share an approach with an entrance. Zero allows any heading.
+            public Vector3 outward;
         }
         public string id;
         public Person[] people;

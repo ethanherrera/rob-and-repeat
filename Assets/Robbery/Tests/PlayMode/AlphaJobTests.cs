@@ -81,6 +81,78 @@ namespace RobAndRepeat.Tests
             finally { Object.Destroy(eye.gameObject); }
         }
 
+        // Exercise the live input order. The empty walkthrough does not have exits.
+        [TestCase("Main entrance",0)]
+        [TestCase("Service entrance",1)]
+        public void WalkIntoHotelThenReturnToCurb(string label,int end)
+        {
+            game.EnterAlphaJob(System.Array.FindIndex(AlphaLevel.Maps,m=>m.id=="hotel"),1234);
+            var door=System.Array.Find(game.Visiting.actions,a=>a.label==label);
+            var exit=game.LiveJob.exits[end];
+            var body=game.GetComponentInParent<CharacterController>();
+            var advance=typeof(Robbery).GetMethod("AdvanceAlphaJob",Hidden);
+            void Step(Key key=Key.None)
+            {
+                Tick(key);
+                advance.Invoke(game,new object[]{Time.deltaTime});
+            }
+            void Walk(Key key,System.Func<bool> reached)
+            {
+                for(int i=0;i<300 && !reached();i++) Step(key);
+                Assert.True(reached(),label+" stopped at "+body.transform.position);
+            }
+
+            Step();
+            if(end==1) Walk(Key.D,()=>body.transform.position.x>=door.at.x);
+            // At the near edge of the curb the door is still out of reach.
+            Walk(Key.W,()=>body.transform.position.z>=exit.at.z-1f);
+            Step(Key.E);
+            Mode("Playing");
+            Assert.False(door.Open);
+            Walk(Key.W,()=>body.transform.position.z>=exit.at.z);
+            Step();
+            Assert.AreSame(door,game.Visiting.Focus(body.transform.position,game.transform));
+            Assert.AreEqual(door.Prompt,Read("alphaHintText"),label);
+            Step(Key.E);
+            Mode("Playing");
+            Assert.True(door.Open,label);
+            for(int i=0;i<40;i++) Step();
+            AlphaLevelTests.Capture(game.GetComponent<Camera>(),"entry-hotel-"+end,warm:true);
+            Walk(Key.W,()=>body.transform.position.z>1.2f);
+            Mode("Playing");
+
+            // Turn in place and go back through the same doorway to the street.
+            game.PlaceVisitor(body.transform.position,180);
+            Walk(Key.W,()=>body.transform.position.z<=exit.at.z);
+            Step();
+            Assert.AreEqual("Extract at "+exit.name,Read("alphaHintText"));
+            Step(Key.E);
+            Mode("Results");
+            Assert.AreEqual(JobOutcome.Escaped,Read("outcome"));
+        }
+
+        [Test]
+        public void HotelExitStillWarnsForGearDroppedByThePlayer()
+        {
+            game.EnterAlphaJob(System.Array.FindIndex(AlphaLevel.Maps,m=>m.id=="hotel"),1234);
+            var bag=game.AlphaBag;
+            int index=bag.SmallestStack(ItemDefinition.Lockpick);
+            var tool=bag.ItemAt(index);
+            Tick();
+            Assert.True((bool)typeof(Robbery).GetMethod("Drop",Hidden).Invoke(game,new object[]{tool}));
+            bag.Discard(index);
+            game.PlaceVisitor(game.LiveJob.exits[0].at,180);
+            Physics.SyncTransforms();
+            Tick(Key.E);
+            typeof(Robbery).GetMethod("AdvanceAlphaJob",Hidden).Invoke(game,new object[]{.016f});
+            Mode("ConfirmExit");
+            var drops=(DroppedItem[])Read("exitDrops");
+            Assert.AreEqual(1,drops.Length);
+            Assert.AreSame(tool,drops[0].Content);
+            Press(Key.Escape);
+            Mode("Playing");
+        }
+
         [UnityTest]
         public IEnumerator EachPickerRowCanLootUseTheMapAndLeaveAtEitherExit()
         {
@@ -151,7 +223,7 @@ namespace RobAndRepeat.Tests
                         Assert.Null(stock.Item);
                     }
                     var exit=job.exits[end];
-                    game.PlaceVisitor(exit.at,0);
+                    game.PlaceVisitor(exit.at,exit.outward==Vector3.zero ? 0 : Quaternion.LookRotation(exit.outward).eulerAngles.y);
                     Physics.SyncTransforms();
                     Tick();
                     Tick(Key.E);

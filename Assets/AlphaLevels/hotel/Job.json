@@ -64,8 +64,8 @@
     {"name":"Gallery panel","at":{"x":-4.56,"y":8.48,"z":7.9}}
   ],
   "exits": [
-    {"name":"Main curb","at":{"x":0,"y":0.03,"z":-2.137}},
-    {"name":"Service lane","at":{"x":9.159,"y":0.03,"z":-2.137}}
+    {"name":"Main curb","at":{"x":0,"y":0.03,"z":-2.137},"outward":{"x":0,"y":0,"z":-1}},
+    {"name":"Service lane","at":{"x":9.159,"y":0.03,"z":-2.137},"outward":{"x":0,"y":0,"z":-1}}
   ],
   "landmarks": [
     {"name":"Reception","at":{"x":-8.28,"y":0.03,"z":6.28}},

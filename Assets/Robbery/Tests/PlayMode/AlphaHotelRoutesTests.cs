@@ -299,6 +299,9 @@ namespace RobAndRepeat.Tests
             Until(swimmer,()=>swimmer.Pivot.position.z<3.4f,"Card on chaise");
             Assert.Less(swimmer.Inventory.Grid.SmallestStack(ItemDefinition.StaffCard),0);
             Look(new Vector3(3.25f,10.83f,6.61f),new Vector3(4.14f,11.271f,5.83f));
+            var display=System.Array.Find(game.AlphaRoot.GetComponentsInChildren<DroppedItem>(),d=>d.Content==card);
+            Assert.NotNull(display);
+            Assert.True(display.ShelfStock,"An untouched room card must not trigger a dropped-item warning.");
             Shot(17);
             Press();
             Assert.True(game.HoldingAlphaToken(card),Read<string>("alphaHintText"));

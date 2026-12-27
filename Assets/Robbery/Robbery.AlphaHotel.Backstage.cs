@@ -119,6 +119,8 @@ namespace RobAndRepeat
         DroppedItem HotelDisplay(ItemInstance item,Vector3 point)
         {
             var display=DroppedItem.PlaceMissionItem(player,item,AlphaRoot,point);
+            // The swimmer still owns this card. Only a player drop belongs in the exit warning.
+            display.ShelfStock=true;
             display.GetComponent<BoxCollider>().enabled=false;
             return display;
         }
