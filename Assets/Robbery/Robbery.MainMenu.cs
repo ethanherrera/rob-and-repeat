@@ -238,6 +238,11 @@ namespace RobAndRepeat
                 return;
             }
             var choices = titleScreen ? titleChoices : PauseChoices;
+            if (!titleScreen && Pad.Triangle && System.Array.IndexOf(choices,MenuChoice.Missions)>=0)
+            {
+                Activate(MenuChoice.Missions);
+                return;
+            }
             menuIndex = StepMenu(key,menuIndex,choices.Length);
             for (int i=0;i<choices.Length;i++)
             {
@@ -245,9 +250,15 @@ namespace RobAndRepeat
                 if (!Pad.Active && rect.Contains(menuPointer) && mouse.delta.ReadValue()!=Vector2.zero) menuIndex=i;
                 if (!MenuClick(rect,mouse) && !(i==menuIndex && Enter(key))) continue;
                 menuIndex=i;
+                Activate(choices[i]);
+                return;
+            }
+
+            void Activate(MenuChoice choice)
+            {
                 pressedButton=null;
-                if (menuClick && choices[i]!=MenuChoice.Resume) menuClick.Play();
-                switch (choices[i])
+                if (menuClick && choice!=MenuChoice.Resume) menuClick.Play();
+                switch (choice)
                 {
 #if UNITY_EDITOR
                     case MenuChoice.AlphaLevels: SelectAlphaLevels(); break;
@@ -265,7 +276,7 @@ namespace RobAndRepeat
                     case MenuChoice.Back: SetSettingsMenu(false); break;
                     case MenuChoice.Settings:
                     case MenuChoice.Graphics:
-                        graphicsOpen=choices[i]==MenuChoice.Graphics;
+                        graphicsOpen=choice==MenuChoice.Graphics;
                         settingsOpen=true;
                         padSettings=!graphicsOpen && Pad.Active;
                         optionIndex=0;
@@ -274,12 +285,11 @@ namespace RobAndRepeat
                     case MenuChoice.Abandon:
                     case MenuChoice.Quit:
                     case MenuChoice.MainMenu:
-                        if (choices[i]==MenuChoice.MainMenu)
+                        if (choice==MenuChoice.MainMenu)
                             leaveSaveReminder=SaveReminder(career,GameSession.Saves,System.DateTime.UtcNow);
                         confirmingLeave=true;
                         break;
                 }
-                return;
             }
         }
 
@@ -352,7 +362,13 @@ namespace RobAndRepeat
             for(int i=0;i<choices.Length;i++)
             {
                 Color selected=choices[i]==MenuChoice.Abandon ? Coral : Yellow;
-                controls.Button(ChoiceArea(i),choices[i] is MenuChoice.Resume or MenuChoice.Back?"ESC":null,MenuLabel(choices[i]),menuIndex==i?selected:Slate,
+                string binding=choices[i] switch
+                {
+                    MenuChoice.Resume or MenuChoice.Back => "ESC",
+                    MenuChoice.Missions when Pad.Active => "NORTH",
+                    _ => null
+                };
+                controls.Button(ChoiceArea(i),binding,MenuLabel(choices[i]),menuIndex==i?selected:Slate,
                     false,light:menuIndex==i,center:true);
             }
             if (!settingsMenu && !district && (store || garage)) controls.Button(TipsToggle,"F1",career.tutorialEnabled?"Skip tutorial":"Enable tips",Slate,

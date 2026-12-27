@@ -4,18 +4,119 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.DualShock;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.XInput;
 using UnityEngine.TestTools;
 
 namespace RobAndRepeat.Tests
 {
-    public class MissionMenuTests
+    public class MissionMenuTests : DesktopInputTests
     {
         const BindingFlags Private=BindingFlags.NonPublic|BindingFlags.Instance;
         static void Select(Robbery game,string method,string field,string value)
         {
             var type=typeof(Robbery).GetField(field,Private).FieldType;
             typeof(Robbery).GetMethod(method,Private).Invoke(game,new[]{System.Enum.Parse(type,value)});
+        }
+
+        [UnityTest]
+        public IEnumerator NorthOpensMissionsAndReturnsToPauseFocus()
+        {
+            if(Application.productName!="RobAndRepeatRegression") Assert.Ignore("Isolated Play Mode only");
+            var previous=GameSession.Current;
+            var job=GameSession.Selected;
+            var random=Random.state;
+            var input=InputSystem.settings;
+            var background=input.backgroundBehavior;
+            input.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            var editor=input.editorInputBehaviorInPlayMode;
+            input.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            var mouse=InputSystem.AddDevice<Mouse>();
+            Gamepad pad=null;
+            try
+            {
+                foreach(bool garage in new[]{true,false})
+                {
+                    GameSession.Reattach(GameSaveData.NewCareer());
+                    GameSession.Selected=GameSession.Job.MissionBend;
+                    yield return SceneManager.LoadSceneAsync(garage?"Garage":"Prototype");
+                    yield return null;
+                    var game=Object.FindAnyObjectByType<Robbery>();
+                    object Read(string field)=>typeof(Robbery).GetField(field,Private).GetValue(game);
+                    ((JobTravel)Read("travel")).Release();
+                    void Tick(GamepadState state=default)
+                    {
+                        InputSystem.QueueStateEvent(pad,state);
+                        InputSystem.Update();
+                        Pad.Poll(keyboard,mouse,true);
+                        typeof(Robbery).GetMethod("HandleInput",Private).Invoke(game,new object[]{keyboard,mouse});
+                    }
+                    void Press(GamepadButton button) { Tick(new GamepadState(button)); Tick(); }
+                    foreach(bool sony in new[]{true,false})
+                    {
+                        pad=sony?InputSystem.AddDevice<DualShockGamepad>():InputSystem.AddDevice<XInputController>();
+                        Pad.Begin();
+                        Tick();
+                        Press(GamepadButton.Start);
+                        Press(GamepadButton.DpadDown);
+                        Press(GamepadButton.DpadDown);
+                        Assert.AreEqual(2,Read("menuIndex"),"Settings focused");
+                        var north=new GamepadState(GamepadButton.North);
+                        Tick(north);
+                        Assert.True((bool)Read("journal"),pad.layout);
+                        Assert.AreEqual("Missions",Read("section").ToString());
+                        Tick(north);
+                        Tick();
+                        Assert.AreEqual(0,Read("jobIndex"),"Opening or holding north must not turn the page");
+                        Press(GamepadButton.North);
+                        Assert.AreEqual(7,Read("jobIndex"),"A fresh press still pages");
+                        Press(GamepadButton.East);
+                        Assert.False((bool)Read("journal"));
+                        Assert.AreEqual("Pause",Read("mode").ToString());
+                        Assert.Zero(Time.timeScale);
+                        Assert.AreEqual(2,Read("menuIndex"));
+                        Press(GamepadButton.South);
+                        Press(GamepadButton.North);
+                        Assert.True((bool)Read("settingsMenu"));
+                        Assert.False((bool)Read("journal"));
+                        Press(GamepadButton.East);
+                        if(garage)
+                        {
+                            Press(GamepadButton.North);
+                            Press(GamepadButton.LeftShoulder);
+                            Press(GamepadButton.LeftShoulder);
+                            Press(GamepadButton.West);
+                            Assert.AreEqual("Stash",Read("mode").ToString());
+                            Press(GamepadButton.East);
+                            Assert.AreEqual("Rewards",Read("section").ToString());
+                            Press(GamepadButton.East);
+                            Assert.AreEqual(2,Read("menuIndex"),"Rewards stash must preserve pause focus");
+                        }
+                        Press(GamepadButton.East);
+                        Assert.AreEqual("Playing",Read("mode").ToString());
+                        InputSystem.RemoveDevice(pad);
+                    }
+                }
+            }
+            finally
+            {
+                if(pad!=null && pad.added) InputSystem.RemoveDevice(pad);
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                Pad.Begin();
+                input.backgroundBehavior=background;
+#if UNITY_EDITOR
+                input.editorInputBehaviorInPlayMode=editor;
+#endif
+                GameSession.Selected=job;
+                GameSession.Reattach(previous);
+                Random.state=random;
+                Time.timeScale=1;
+            }
         }
 
         [UnityTest]
