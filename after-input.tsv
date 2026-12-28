@@ -1,0 +1,251 @@
+aspect	device	action	frame	active	sony	site	product	item	bag	pointer	resolution	cash
+wide	ps	open	22	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	bags	23	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	DpadUp tap + repeat	118	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	DpadDown tap + repeat	219	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	cutters	220	True	True	Shopping	6	reserve_cutters	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	zipties	221	True	True	Shopping	1	zip_tie	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	lockpicks	222	True	True	Shopping	2	lockpick	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	bullets	223	True	True	Shopping	3	pistol_bullet	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	magazine	224	True	True	Shopping	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	meds	225	True	True	Shopping	5	ibuprofen	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	fence	226	True	True	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1920x1080	12345
+wide	ps	panels plus d-pad	226	True	True	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1920x1080	12345
+wide	ps	peptides	227	True	True	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	choose a peptide	227	True	True	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	guide	228	True	True	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	topics	228	True	True	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	controls	229	True	True	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	previous	229	True	True	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	previous	229	True	True	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	previous	229	True	True	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1920x1080	12345
+wide	ps	previous	229	True	True	Shopping	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	keyboard	230	False	True	Shopping	2	lockpick	0	(0.00, 0.00)	1920x1080	12345
+wide	ps	back to controller	230	True	True	Shopping	3	pistol_bullet	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	cancel	230	True	True	Playing	3	pistol_bullet	0	(0.00, 0.00)	1920x1080	12345
+wide	ps	open	230	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	reopened	230	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	open	231	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	first mouse down Cutters	235	False	True	Shopping	0	duffle_small	0	(488.00, -280.00)	1920x1080	12345
+wide	ps	drag off Cutters	235	False	True	Shopping	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	ps	first mouse down Cutters	235	False	True	Shopping	0	duffle_small	0	(488.00, -280.00)	1920x1080	12345
+wide	ps	click Cutters	235	False	True	Shopping	6	reserve_cutters	0	(488.00, -280.00)	1920x1080	12345
+wide	ps	mouse-cutters	236	False	True	Shopping	6	reserve_cutters	0	(488.00, -280.00)	1920x1080	12345
+wide	ps	first mouse down Bags	236	False	True	Shopping	6	reserve_cutters	0	(-391.00, -280.00)	1920x1080	12345
+wide	ps	drag off Bags	236	False	True	Shopping	6	reserve_cutters	0	(0.00, 0.00)	1920x1080	12345
+wide	ps	first mouse down Bags	236	False	True	Shopping	6	reserve_cutters	0	(-391.00, -280.00)	1920x1080	12345
+wide	ps	click Bags	236	False	True	Shopping	0	duffle_small	0	(-391.00, -280.00)	1920x1080	12345
+wide	ps	mouse-bags	237	False	True	Shopping	0	duffle_small	0	(-391.00, -280.00)	1920x1080	12345
+wide	ps	first mouse down Guide	237	False	True	Shopping	0	duffle_small	0	(-28.00, -368.00)	1920x1080	12345
+wide	ps	drag off Guide	237	False	True	Shopping	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	ps	first mouse down Guide	237	False	True	Shopping	0	duffle_small	0	(-28.00, -368.00)	1920x1080	12345
+wide	ps	click Guide	237	False	True	Guide	0	duffle_small	0	(-28.00, -368.00)	1920x1080	12345
+wide	ps	mouse-guide	238	False	True	Guide	0	duffle_small	0	(-28.00, -368.00)	1920x1080	12345
+wide	ps	first mouse down Shopping	238	False	True	Guide	0	duffle_small	0	(-606.00, -368.00)	1920x1080	12345
+wide	ps	drag off Shopping	238	False	True	Guide	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	ps	first mouse down Shopping	238	False	True	Guide	0	duffle_small	0	(-606.00, -368.00)	1920x1080	12345
+wide	ps	click Shopping	238	False	True	Shopping	0	duffle_small	0	(-606.00, -368.00)	1920x1080	12345
+wide	ps	mouse-shopping	239	False	True	Shopping	0	duffle_small	0	(-606.00, -368.00)	1920x1080	12345
+wide	ps	controller cancels pending mouse click	239	False	True	Shopping	0	duffle_small	0	(488.00, -280.00)	1920x1080	12345
+wide	ps	leave drag off	239	False	True	Shopping	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	ps	leave click	239	False	True	Playing	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	ps	open	239	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	fence-confirm	240	True	True	Fence	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	cancel Fence confirmation	240	True	True	Fence	0	duffle_small	0	(-577.00, -113.50)	1920x1080	12345
+wide	ps	cancel computer from Fence	240	True	True	Playing	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	ps	open	240	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	ps	overridden-icons	241	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	open	241	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	bags	242	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	DpadUp tap + repeat	378	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	DpadDown tap + repeat	525	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	cutters	526	True	False	Shopping	6	reserve_cutters	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	zipties	527	True	False	Shopping	1	zip_tie	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	lockpicks	528	True	False	Shopping	2	lockpick	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	bullets	529	True	False	Shopping	3	pistol_bullet	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	magazine	530	True	False	Shopping	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	meds	531	True	False	Shopping	5	ibuprofen	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	fence	532	True	False	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1920x1080	12345
+wide	xbox	panels plus d-pad	532	True	False	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1920x1080	12345
+wide	xbox	peptides	533	True	False	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	choose a peptide	533	True	False	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	guide	534	True	False	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	topics	534	True	False	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	controls	535	True	False	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	previous	535	True	False	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	previous	535	True	False	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	previous	535	True	False	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1920x1080	12345
+wide	xbox	previous	535	True	False	Shopping	4	pistol_magazine	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	keyboard	536	False	False	Shopping	2	lockpick	0	(0.00, 0.00)	1920x1080	12345
+wide	xbox	back to controller	536	True	False	Shopping	3	pistol_bullet	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	cancel	536	True	False	Playing	3	pistol_bullet	0	(0.00, 0.00)	1920x1080	12345
+wide	xbox	open	536	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	reopened	536	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	open	537	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	first mouse down Cutters	541	False	False	Shopping	0	duffle_small	0	(488.00, -280.00)	1920x1080	12345
+wide	xbox	drag off Cutters	541	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	xbox	first mouse down Cutters	541	False	False	Shopping	0	duffle_small	0	(488.00, -280.00)	1920x1080	12345
+wide	xbox	click Cutters	541	False	False	Shopping	6	reserve_cutters	0	(488.00, -280.00)	1920x1080	12345
+wide	xbox	mouse-cutters	542	False	False	Shopping	6	reserve_cutters	0	(488.00, -280.00)	1920x1080	12345
+wide	xbox	first mouse down Bags	542	False	False	Shopping	6	reserve_cutters	0	(-391.00, -280.00)	1920x1080	12345
+wide	xbox	drag off Bags	542	False	False	Shopping	6	reserve_cutters	0	(0.00, 0.00)	1920x1080	12345
+wide	xbox	first mouse down Bags	542	False	False	Shopping	6	reserve_cutters	0	(-391.00, -280.00)	1920x1080	12345
+wide	xbox	click Bags	542	False	False	Shopping	0	duffle_small	0	(-391.00, -280.00)	1920x1080	12345
+wide	xbox	mouse-bags	543	False	False	Shopping	0	duffle_small	0	(-391.00, -280.00)	1920x1080	12345
+wide	xbox	first mouse down Guide	543	False	False	Shopping	0	duffle_small	0	(-28.00, -368.00)	1920x1080	12345
+wide	xbox	drag off Guide	543	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	xbox	first mouse down Guide	543	False	False	Shopping	0	duffle_small	0	(-28.00, -368.00)	1920x1080	12345
+wide	xbox	click Guide	543	False	False	Guide	0	duffle_small	0	(-28.00, -368.00)	1920x1080	12345
+wide	xbox	mouse-guide	544	False	False	Guide	0	duffle_small	0	(-28.00, -368.00)	1920x1080	12345
+wide	xbox	first mouse down Shopping	544	False	False	Guide	0	duffle_small	0	(-606.00, -368.00)	1920x1080	12345
+wide	xbox	drag off Shopping	544	False	False	Guide	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	xbox	first mouse down Shopping	544	False	False	Guide	0	duffle_small	0	(-606.00, -368.00)	1920x1080	12345
+wide	xbox	click Shopping	544	False	False	Shopping	0	duffle_small	0	(-606.00, -368.00)	1920x1080	12345
+wide	xbox	mouse-shopping	545	False	False	Shopping	0	duffle_small	0	(-606.00, -368.00)	1920x1080	12345
+wide	xbox	controller cancels pending mouse click	545	False	False	Shopping	0	duffle_small	0	(488.00, -280.00)	1920x1080	12345
+wide	xbox	leave drag off	545	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	xbox	leave click	545	False	False	Playing	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	xbox	open	545	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	fence-confirm	546	True	False	Fence	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	cancel Fence confirmation	546	True	False	Fence	0	duffle_small	0	(-577.00, -113.50)	1920x1080	12345
+wide	xbox	cancel computer from Fence	546	True	False	Playing	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	xbox	open	546	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	xbox	overridden-icons	547	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1920x1080	12345
+wide	desktop	open	547	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	bags	548	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	zipties	549	False	False	Shopping	1	zip_tie	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	lockpicks	550	False	False	Shopping	2	lockpick	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	bullets	551	False	False	Shopping	3	pistol_bullet	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	magazine	552	False	False	Shopping	4	pistol_magazine	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	meds	553	False	False	Shopping	5	ibuprofen	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	cutters	554	False	False	Shopping	6	reserve_cutters	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	desktop 1-7 and arrows	554	False	False	Shopping	4	pistol_magazine	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	fence	555	False	False	Fence	4	pistol_magazine	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	peptides	556	False	False	Peptides	4	pistol_magazine	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	guide	557	False	False	Guide	4	pistol_magazine	0	(0.00, 0.00)	1920x1080	12345
+wide	desktop	desktop close	557	False	False	Playing	4	pistol_magazine	0	(0.00, 0.00)	1920x1080	12345
+narrow	ps	open	565	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	bags	566	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	DpadUp tap + repeat	715	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	DpadDown tap + repeat	868	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	cutters	869	True	True	Shopping	6	reserve_cutters	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	zipties	870	True	True	Shopping	1	zip_tie	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	lockpicks	871	True	True	Shopping	2	lockpick	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	bullets	872	True	True	Shopping	3	pistol_bullet	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	magazine	873	True	True	Shopping	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	meds	874	True	True	Shopping	5	ibuprofen	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	fence	875	True	True	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1294x809	12345
+narrow	ps	panels plus d-pad	875	True	True	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1294x809	12345
+narrow	ps	peptides	876	True	True	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	choose a peptide	876	True	True	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	guide	877	True	True	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	topics	877	True	True	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	controls	878	True	True	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	previous	878	True	True	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	previous	878	True	True	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	previous	878	True	True	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1294x809	12345
+narrow	ps	previous	878	True	True	Shopping	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	keyboard	879	False	True	Shopping	2	lockpick	0	(0.00, 0.00)	1294x809	12345
+narrow	ps	back to controller	879	True	True	Shopping	3	pistol_bullet	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	cancel	879	True	True	Playing	3	pistol_bullet	0	(0.00, 0.00)	1294x809	12345
+narrow	ps	open	879	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	reopened	879	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	open	880	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	first mouse down Cutters	884	False	True	Shopping	0	duffle_small	0	(488.00, -280.00)	1294x809	12345
+narrow	ps	drag off Cutters	884	False	True	Shopping	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	ps	first mouse down Cutters	884	False	True	Shopping	0	duffle_small	0	(488.00, -280.00)	1294x809	12345
+narrow	ps	click Cutters	884	False	True	Shopping	6	reserve_cutters	0	(488.00, -280.00)	1294x809	12345
+narrow	ps	mouse-cutters	885	False	True	Shopping	6	reserve_cutters	0	(488.00, -280.00)	1294x809	12345
+narrow	ps	first mouse down Bags	885	False	True	Shopping	6	reserve_cutters	0	(-391.00, -280.00)	1294x809	12345
+narrow	ps	drag off Bags	885	False	True	Shopping	6	reserve_cutters	0	(0.00, 0.00)	1294x809	12345
+narrow	ps	first mouse down Bags	885	False	True	Shopping	6	reserve_cutters	0	(-391.00, -280.00)	1294x809	12345
+narrow	ps	click Bags	885	False	True	Shopping	0	duffle_small	0	(-391.00, -280.00)	1294x809	12345
+narrow	ps	mouse-bags	886	False	True	Shopping	0	duffle_small	0	(-391.00, -280.00)	1294x809	12345
+narrow	ps	first mouse down Guide	886	False	True	Shopping	0	duffle_small	0	(-28.00, -368.00)	1294x809	12345
+narrow	ps	drag off Guide	886	False	True	Shopping	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	ps	first mouse down Guide	886	False	True	Shopping	0	duffle_small	0	(-28.00, -368.00)	1294x809	12345
+narrow	ps	click Guide	886	False	True	Guide	0	duffle_small	0	(-28.00, -368.00)	1294x809	12345
+narrow	ps	mouse-guide	887	False	True	Guide	0	duffle_small	0	(-28.00, -368.00)	1294x809	12345
+narrow	ps	first mouse down Shopping	887	False	True	Guide	0	duffle_small	0	(-606.00, -368.00)	1294x809	12345
+narrow	ps	drag off Shopping	887	False	True	Guide	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	ps	first mouse down Shopping	887	False	True	Guide	0	duffle_small	0	(-606.00, -368.00)	1294x809	12345
+narrow	ps	click Shopping	887	False	True	Shopping	0	duffle_small	0	(-606.00, -368.00)	1294x809	12345
+narrow	ps	mouse-shopping	888	False	True	Shopping	0	duffle_small	0	(-606.00, -368.00)	1294x809	12345
+narrow	ps	controller cancels pending mouse click	888	False	True	Shopping	0	duffle_small	0	(488.00, -280.00)	1294x809	12345
+narrow	ps	leave drag off	888	False	True	Shopping	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	ps	leave click	888	False	True	Playing	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	ps	open	888	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	fence-confirm	889	True	True	Fence	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	cancel Fence confirmation	889	True	True	Fence	0	duffle_small	0	(-577.00, -113.50)	1294x809	12345
+narrow	ps	cancel computer from Fence	889	True	True	Playing	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	ps	open	889	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	ps	overridden-icons	890	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	open	890	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	bags	891	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	DpadUp tap + repeat	1040	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	DpadDown tap + repeat	1195	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	cutters	1196	True	False	Shopping	6	reserve_cutters	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	zipties	1197	True	False	Shopping	1	zip_tie	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	lockpicks	1198	True	False	Shopping	2	lockpick	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	bullets	1199	True	False	Shopping	3	pistol_bullet	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	magazine	1200	True	False	Shopping	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	meds	1201	True	False	Shopping	5	ibuprofen	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	fence	1202	True	False	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1294x809	12345
+narrow	xbox	panels plus d-pad	1202	True	False	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1294x809	12345
+narrow	xbox	peptides	1203	True	False	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	choose a peptide	1203	True	False	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	guide	1204	True	False	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	topics	1204	True	False	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	controls	1205	True	False	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	previous	1205	True	False	Guide	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	previous	1205	True	False	Peptides	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	previous	1205	True	False	Fence	4	pistol_magazine	0	(-577.00, -113.50)	1294x809	12345
+narrow	xbox	previous	1205	True	False	Shopping	4	pistol_magazine	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	keyboard	1206	False	False	Shopping	2	lockpick	0	(0.00, 0.00)	1294x809	12345
+narrow	xbox	back to controller	1206	True	False	Shopping	3	pistol_bullet	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	cancel	1206	True	False	Playing	3	pistol_bullet	0	(0.00, 0.00)	1294x809	12345
+narrow	xbox	open	1206	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	reopened	1206	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	open	1207	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	first mouse down Cutters	1211	False	False	Shopping	0	duffle_small	0	(488.00, -280.00)	1294x809	12345
+narrow	xbox	drag off Cutters	1211	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	xbox	first mouse down Cutters	1211	False	False	Shopping	0	duffle_small	0	(488.00, -280.00)	1294x809	12345
+narrow	xbox	click Cutters	1211	False	False	Shopping	6	reserve_cutters	0	(488.00, -280.00)	1294x809	12345
+narrow	xbox	mouse-cutters	1212	False	False	Shopping	6	reserve_cutters	0	(488.00, -280.00)	1294x809	12345
+narrow	xbox	first mouse down Bags	1212	False	False	Shopping	6	reserve_cutters	0	(-391.00, -280.00)	1294x809	12345
+narrow	xbox	drag off Bags	1212	False	False	Shopping	6	reserve_cutters	0	(0.00, 0.00)	1294x809	12345
+narrow	xbox	first mouse down Bags	1212	False	False	Shopping	6	reserve_cutters	0	(-391.00, -280.00)	1294x809	12345
+narrow	xbox	click Bags	1212	False	False	Shopping	0	duffle_small	0	(-391.00, -280.00)	1294x809	12345
+narrow	xbox	mouse-bags	1213	False	False	Shopping	0	duffle_small	0	(-391.00, -280.00)	1294x809	12345
+narrow	xbox	first mouse down Guide	1213	False	False	Shopping	0	duffle_small	0	(-28.00, -368.00)	1294x809	12345
+narrow	xbox	drag off Guide	1213	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	xbox	first mouse down Guide	1213	False	False	Shopping	0	duffle_small	0	(-28.00, -368.00)	1294x809	12345
+narrow	xbox	click Guide	1213	False	False	Guide	0	duffle_small	0	(-28.00, -368.00)	1294x809	12345
+narrow	xbox	mouse-guide	1214	False	False	Guide	0	duffle_small	0	(-28.00, -368.00)	1294x809	12345
+narrow	xbox	first mouse down Shopping	1214	False	False	Guide	0	duffle_small	0	(-606.00, -368.00)	1294x809	12345
+narrow	xbox	drag off Shopping	1214	False	False	Guide	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	xbox	first mouse down Shopping	1214	False	False	Guide	0	duffle_small	0	(-606.00, -368.00)	1294x809	12345
+narrow	xbox	click Shopping	1214	False	False	Shopping	0	duffle_small	0	(-606.00, -368.00)	1294x809	12345
+narrow	xbox	mouse-shopping	1215	False	False	Shopping	0	duffle_small	0	(-606.00, -368.00)	1294x809	12345
+narrow	xbox	controller cancels pending mouse click	1215	False	False	Shopping	0	duffle_small	0	(488.00, -280.00)	1294x809	12345
+narrow	xbox	leave drag off	1215	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	xbox	leave click	1215	False	False	Playing	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	xbox	open	1215	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	fence-confirm	1216	True	False	Fence	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	cancel Fence confirmation	1216	True	False	Fence	0	duffle_small	0	(-577.00, -113.50)	1294x809	12345
+narrow	xbox	cancel computer from Fence	1216	True	False	Playing	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	xbox	open	1216	True	False	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	xbox	overridden-icons	1217	True	True	Shopping	0	duffle_small	0	(-2000.00, -2000.00)	1294x809	12345
+narrow	desktop	open	1217	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	bags	1218	False	False	Shopping	0	duffle_small	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	zipties	1219	False	False	Shopping	1	zip_tie	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	lockpicks	1220	False	False	Shopping	2	lockpick	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	bullets	1221	False	False	Shopping	3	pistol_bullet	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	magazine	1222	False	False	Shopping	4	pistol_magazine	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	meds	1223	False	False	Shopping	5	ibuprofen	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	cutters	1224	False	False	Shopping	6	reserve_cutters	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	desktop 1-7 and arrows	1224	False	False	Shopping	4	pistol_magazine	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	fence	1225	False	False	Fence	4	pistol_magazine	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	peptides	1226	False	False	Peptides	4	pistol_magazine	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	guide	1227	False	False	Guide	4	pistol_magazine	0	(0.00, 0.00)	1294x809	12345
+narrow	desktop	desktop close	1227	False	False	Playing	4	pistol_magazine	0	(0.00, 0.00)	1294x809	12345
