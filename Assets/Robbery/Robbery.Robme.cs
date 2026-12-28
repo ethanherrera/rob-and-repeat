@@ -240,6 +240,8 @@ namespace RobAndRepeat
             for (int i=0;i<ProductNames.Length;i++)
             {
                 var tab=ProductTab(i);
+                if(i==0)tab=DrawTabPrompt(tab,"LB",left:true);
+                else if(i==ProductNames.Length-1)tab=DrawTabPrompt(tab,"RB",left:false);
                 controls.Button(tab,Pad.Active?null:(i+1).ToString(),ProductNames[i],product==i ? Yellow : Slate,
                     tab.Contains(menuPointer),light:product==i,center:true);
             }

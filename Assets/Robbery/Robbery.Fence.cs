@@ -9,24 +9,32 @@ namespace RobAndRepeat
         string fenceReceipt;
         static readonly Rect ShopTab=new(-626,-395,148,54);
         static readonly Rect FenceTab=new(-470,-395,124,54);
+
+        // Inset only the drawn copy. The first mouse click still uses the full desktop tab.
+        Rect DrawTabPrompt(Rect tab,string key,bool left)
+        {
+            if(!Pad.Active)return tab;
+            float width=ControllerPrompts.Width(key);
+            controls.Key(left ? tab.xMin : tab.xMax-width,tab.center.y,key);
+            if(left)tab.xMin+=width+8;
+            else tab.xMax-=width+8;
+            return tab;
+        }
+
         void DrawBrowser()
         {
             Panel(-630,-405,1350,75,new Color32(3,17,16,255));
             controls.Button(LeaveComputer,"ESC","Leave computer",Dark,LeaveComputer.Contains(menuPointer),center:true);
             void Tab(Rect area,string title,bool active) =>
                 controls.Button(area,null,title,active ? Slate : Dark,area.Contains(menuPointer),center:true);
-            Tab(ShopTab,"Shopping",fence==null && !browsingPeptides && !browsingGuide);
-            Tab(GuideTab,"Thief’s Guide",browsingGuide);
+            Tab(DrawTabPrompt(ShopTab,"LT",left:true),"Shopping",fence==null && !browsingPeptides && !browsingGuide);
+            Tab(DrawTabPrompt(GuideTab,"RT",left:false),"Thief’s Guide",browsingGuide);
             Tab(PeptideTab,"Peptides",browsingPeptides);
             Tab(FenceTab,"Fence",fence!=null);
+            if(Pad.Active)return;
             string url=browsingGuide ? "thiefsguide.onion / "+Pages[guideIndex].Name.ToLowerInvariant() : browsingPeptides ? "peptides.onion / catalog / "+Peptides[peptide].name.ToLowerInvariant() : fence!=null ? "www.definitelylegit.shop / sell" :
                 "www.robme.shop / gear / "+ProductNames[product].ToLowerInvariant();
-            if(Pad.Active)
-            {
-                Hint(8,-369,"LT/RT","Sites",false,17);
-                Hint(219,-369,"LB/RB",fence!=null?"Panels":browsingGuide?"Topics":browsingPeptides?"Peptides":"Categories",false,17);
-            }
-            else Text(11,-395,475,54,url,16,Muted,Left);
+            Text(11,-395,475,54,url,16,Muted,Left);
         }
 
         static readonly Rect Review=new(49,204,548,57),AcceptSale=new(7,53,256,56),CancelSale=new(-262,53,243,56);

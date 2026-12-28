@@ -176,6 +176,41 @@ namespace RobAndRepeat.Tests
             }
         }
 
+        void CheckComputerTabClicks()
+        {
+            void MouseAt(Vector2 point,bool down)
+            {
+                InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left,down));
+                InputSystem.Update();
+                Pad.Poll(keyboard,mouse,true);
+                if(Pad.Changed)Invoke("CancelControllerInput");
+                typeof(Robbery).GetField("menuPointer",Private).SetValue(game,point);
+                Invoke("HandleInput",keyboard,mouse);
+                Assert.False(Pad.Active);
+            }
+            void ClickEnd(Vector2 point,int product,bool guide)
+            {
+                var oldProduct=Read("product");
+                var oldGuide=Read("browsingGuide");
+                foreach(bool dragOff in new[]{true,false})
+                {
+                    Press(GamepadButton.RightStick);
+                    Assert.True(Pad.Active);
+                    MouseAt(point,true);
+                    Assert.NotNull(Read("pressedButton"));
+                    if(dragOff)MouseAt(Vector2.zero,true);
+                    MouseAt(dragOff ? Vector2.zero : point,false);
+                    Assert.AreEqual(dragOff ? oldProduct : product,Read("product"));
+                    Assert.AreEqual(dragOff ? oldGuide : guide,Read("browsingGuide"));
+                }
+            }
+            // First mouse press lands where the controller glyph was drawn.
+            ClickEnd(new Vector2(488,-280),6,false);
+            ClickEnd(new Vector2(-391,-280),0,false);
+            ClickEnd(new Vector2(-28,-368),0,true);
+            ClickEnd(new Vector2(-606,-368),0,false);
+        }
+
         IEnumerator CheckRobmeDpad()
         {
             var previous=pad;
@@ -214,6 +249,7 @@ namespace RobAndRepeat.Tests
                     Input(new GamepadState(GamepadButton.DpadDown){rightStick=Vector2.up},scroll:true);
                     Input(default);
                     Assert.AreEqual(0,Read("product"),"Right-stick scroll takes priority over the D-pad");
+                    CheckComputerTabClicks();
                     Press(GamepadButton.East);
                     AssertMode("Playing");
                 }
@@ -772,6 +808,10 @@ namespace RobAndRepeat.Tests
         [TestCase("OK","Cross","A")]
         [TestCase("NORTH","Triangle","Y")]
         [TestCase("G","L1","LB")]
+        [TestCase("LT","L2","LT")]
+        [TestCase("RT","R2","RT")]
+        [TestCase("LB","L1","LB")]
+        [TestCase("RB","R1","RB")]
         [TestCase("R3","R3","RS")]
         public void PromptFamiliesUsePhysicalPositions(string token,string sony,string xbox)
         {
