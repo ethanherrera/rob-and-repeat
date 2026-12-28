@@ -57,6 +57,7 @@ namespace RobAndRepeat.Tests
         public IEnumerator AllMapsStockDistinctStaffAndTransferRealCredentialsOnce()
         {
             var identifiers=new HashSet<string>();
+            int picks=0;
             for(int map=0;map<AlphaLevel.Maps.Length;map++)
             {
                 Enter(map);
@@ -70,6 +71,8 @@ namespace RobAndRepeat.Tests
                     var grid=person.Inventory.Grid;
                     Assert.True(grid.IsPocket,level);
                     Assert.Greater(grid.Count,0,person.Spec.name);
+                    if(person.Spec.guard) Assert.Zero(grid.PickCount,person.Spec.name);
+                    else picks+=grid.PickCount;
                     for(int j=grid.Count-1;j>=0;j--)
                     {
                         var item=grid.ItemAt(j);
@@ -105,6 +108,7 @@ namespace RobAndRepeat.Tests
                 game.LeaveAlphaLevel();
                 yield return null;
             }
+            Assert.Positive(picks,"Non-store actors still roll lockpicks at seed 1234");
         }
 
         void EnterAirport()

@@ -86,6 +86,120 @@ namespace RobAndRepeat.Tests
             Time.timeScale=1;
         }
 
+        static void CheckStorePockets(Store store)
+        {
+            var people=store.Witnesses;
+            var cast=typeof(Store).GetField("cast",Private);
+            var stock=typeof(Store).GetMethod("StockPockets",Private);
+            var original=cast.GetValue(store);
+            var loaded=System.Array.ConvertAll(people,w=>w.Inventory);
+            // Cash and holder indices recorded before removing the customer grant.
+            // Seed the real roster at the stocking boundary, after the actor rolls.
+            void Check(int seed,int[] cash,int key=-1,int card=-1)
+            {
+                var rng=new System.Random(seed);
+                cast.SetValue(store,rng);
+                stock.Invoke(store,null);
+                Assert.AreEqual(cash.Length,people.Length);
+                var stream=new System.Random(seed);
+                for(int i=0;i<people.Length;i++)
+                {
+                    var role=store.Royale && i<2 ? CivilianRole.Associate :
+                        i==0 ? CivilianRole.Cashier : CivilianRole.Shopper;
+                    var grid=people[i].Inventory.Grid;
+                    string context=$"{GameSession.Selected} {role} {i}, seed {seed}";
+                    Assert.AreEqual(role,people[i].Mind.Role,context);
+                    Assert.Zero(grid.PickCount,context);
+                    Assert.AreEqual(cash[i],grid.ItemAt(0).Cash,context);
+                    Assert.AreEqual(i==key ? 1 : 0,grid.UnitsOf(ItemDefinition.StaffKey),context);
+                    Assert.AreEqual(i==card ? 1 : 0,grid.UnitsOf(ItemDefinition.StaffCard),context);
+                    Assert.AreEqual(1+(i==key ? 1 : 0)+(i==card ? 1 : 0),grid.Count,context);
+                    stream.Next(); // Cash
+                    if(role==CivilianRole.Shopper)stream.Next();
+                }
+                if(store.Royale) { stream.Next(); stream.Next(); } // Key and card
+                Assert.AreEqual(stream.Next(),rng.Next(),"Next cast draw, seed "+seed);
+            }
+            try
+            {
+                if(store.Royale)
+                {
+                    Check(3,new[]{50,100,100,100,50},0,0);
+                    Check(45,new[]{50,50,50,100,50},1,1);
+                    Check(17,new[]{100,100,100,100,100},0,1);
+                    Check(0,new[]{100,100,100,50,100},1,0);
+                    Assert.AreEqual(50,store.Security.Inventory.Grid.ItemAt(0).Cash);
+                    Assert.Zero(store.Security.Inventory.Grid.PickCount);
+                }
+                else if(store.Market)
+                {
+                    Check(2,new[]{100,50,100,50});
+                    Check(32,new[]{50,50,50,100});
+                }
+                else Check(2,new[]{100,50,100});
+            }
+            finally
+            {
+                cast.SetValue(store,original);
+                for(int i=0;i<people.Length;i++)people[i].Inventory=loaded[i];
+            }
+            foreach(var inventory in loaded) Assert.Zero(inventory.Grid.PickCount,"Initial spawn");
+        }
+
+        [UnityTest]
+        public IEnumerator StandaloneAndDistrictPocketsKeepSeededCashAndStaffAccessWithoutLockpicks()
+        {
+            CheckStorePockets(shop);
+            foreach(var job in new[]{GameSession.Job.Corner,GameSession.Job.Market,GameSession.Job.MissionBend})
+            {
+                GameSession.Selected=job;
+                yield return SceneManager.LoadSceneAsync("Prototype");
+                yield return null;
+                var stores=Object.FindObjectsByType<Store>();
+                Assert.AreEqual(job==GameSession.Job.MissionBend ? 3 : 1,stores.Length);
+                foreach(var store in stores) CheckStorePockets(store);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DistrictReentryKeepsSearchedPocketsAndRetryRestocksThem()
+        {
+            GameSession.Selected=GameSession.Job.MissionBend;
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var city=Object.FindAnyObjectByType<MissionBend>();
+            var grid=city.Active.Witnesses[1].Inventory.Grid;
+            Assert.True(grid.QuickTransfer(0,new Backpack()));
+            Assert.Zero(grid.Count);
+            var body=city.GetComponentInParent<CharacterController>();
+            foreach(var site in new[]{"market","jewelry","bank","corner"})
+            {
+                body.enabled=false;
+                body.transform.position=city.DebugPoint(site,out float yaw);
+                body.enabled=true;
+                city.Approach(body,ref yaw);
+                Assert.AreEqual(site=="bank",city.Active.AtBank);
+                Assert.AreEqual(site=="jewelry",city.Active.Royale);
+                Assert.AreEqual(site=="market" || site=="jewelry",city.Active.Market);
+                if(site!="bank")continue;
+                foreach(var w in city.Active.Witnesses)
+                {
+                    if(!w.Bank)continue;
+                    Assert.Zero(w.Inventory.Grid.PickCount);
+                    Assert.AreEqual(50,w.Inventory.Grid.ItemAt(0).Cash);
+                    Assert.AreEqual(w.BankGuard ? 1 : 0,w.Inventory.Grid.UnitsOf(ItemDefinition.Pistol));
+                }
+            }
+            Assert.AreSame(grid,city.Active.Witnesses[1].Inventory.Grid);
+            Assert.Zero(grid.Count);
+            yield return SceneManager.LoadSceneAsync("Prototype");
+            yield return null;
+            var retry=Object.FindAnyObjectByType<MissionBend>().Active.Witnesses[1].Inventory.Grid;
+            Assert.AreNotSame(grid,retry);
+            Assert.Zero(retry.PickCount);
+            Assert.True(retry.ItemAt(0).IsCash);
+        }
+
         [Test]
         public void EmployeeKeysTransferAndUnlockOnlyMatchingLocks()
         {
@@ -801,6 +915,12 @@ namespace RobAndRepeat.Tests
                 var shift=new KeyboardState(Key.LeftShift);
                 var first=new Vector2(26,-138);
                 var left=new MouseState().WithButton(MouseButton.Left);
+                var original=grid.ItemAt(0);
+                InputAt(shift,left,first);
+                InputAt(new KeyboardState(Key.Escape),left,first);
+                InputAt(default,default,first);
+                Assert.True(screen.Open);
+                Assert.AreSame(original,grid.ItemAt(0),"Cancelled transfer");
                 InputAt(shift,left,first);
                 Assert.AreEqual(before,grid.Count);
                 InputAt(shift,default,first);

@@ -181,6 +181,25 @@ namespace RobAndRepeat.Tests
         }
 
         [Test]
+        public void BarteredAndOwnedLockpicksKeepTheirIdsAcrossSaves()
+        {
+            var data=GameSaveData.NewCareer();
+            var inventory=data.inventory;
+            foreach(var cost in Barter.Picks.costs)
+                for(int i=0;i<cost.count;i++) Assert.True(inventory.stash.Receive(ItemInstance.Create(cost.id)));
+            Assert.Null(Barter.Picks.Exchange(data));
+            Assert.AreEqual(5,inventory.stash.PickCount);
+            foreach(var grid in new[]{inventory.pack,inventory.Pockets})
+                Assert.True(grid.Receive(ItemInstance.Create(ItemDefinition.Lockpick)));
+            var before=JsonUtility.ToJson(inventory);
+            Assert.True(saves.TrySave(data));
+            var loaded=new SaveManager(dir).Load(null);
+            Assert.AreEqual(before,JsonUtility.ToJson(loaded.inventory));
+            Assert.True(saves.TrySave(loaded));
+            Assert.AreEqual(before,JsonUtility.ToJson(new SaveManager(dir).Load(null).inventory));
+        }
+
+        [Test]
         public void LoadingDoesNotRefillAcquiredTools()
         {
             var data=GameSaveData.NewCareer();

@@ -75,7 +75,8 @@ namespace RobAndRepeat
                 if (w.Mind.Staff) staff++;
                 w.Inventory=new Pockets(w.Mind.Staff ? "EMPLOYEE" : "CUSTOMER");
                 w.Inventory.Give(rng.Next(2)==0 ? ItemDefinition.Change : ItemDefinition.Cash);
-                if (!w.Mind.Staff && rng.Next(4)==0) w.Inventory.Give(ItemDefinition.Lockpick);
+                // Keep the former customer draw so later cash and Royale credentials stay on the same people.
+                if (!w.Mind.Staff) rng.Next(4);
             }
             if (!Royale || staff==0) return;
             int key=rng.Next(staff), card=rng.Next(staff), index=0;
