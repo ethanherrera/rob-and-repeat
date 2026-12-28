@@ -1,0 +1,11 @@
+capture	job	site	seed	index	role	items	cells	next	resolution	frames	position	rotation	fov
+single-corner	Corner	corner	19	1	CUSTOMER	cash_50	1	349917689	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
+single-market	Market	market	55	1	CUSTOMER	cash_100	2	74775441	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
+single-royale	Royale	jewelry	45	2	CUSTOMER	cash_50	1	955157867	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
+single-both	Royale	jewelry	23	1	EMPLOYEE	cash_100,staff_key,staff_keycard	4	508327477	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
+district-corner	MissionBend	corner	55	1	CUSTOMER	cash_100	2	1338449596	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
+district-market	MissionBend	market	32	1	CUSTOMER	cash_50	1	1065321032	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
+district-royale	MissionBend	jewelry	50	2	CUSTOMER	cash_100	2	275807084	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
+district-both	MissionBend	jewelry	29	1	EMPLOYEE	cash_50,staff_key,staff_keycard	3	1411093455	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
+district-key	MissionBend	jewelry	17	0	EMPLOYEE	cash_100,staff_key	3	1753045146	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
+district-card	MissionBend	jewelry	17	1	EMPLOYEE	cash_100,staff_keycard	3	1753045146	1920x1080	3	(0.000, 1.630, -3.800)	(20.000, 0.000, 0.000)	64
